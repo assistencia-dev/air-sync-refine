@@ -30,6 +30,10 @@ assert.match(migration, /UNIQUE\(scope_key, material_request_id\)/i);
 assert.match(migration, /DBS_GAS_REFILL_EVENT_IMMUTABLE/);
 assert.match(migration, /dbs_control_link_material_request_purchase\(uuid,uuid,uuid,uuid,numeric,bigint\)/i);
 assert.match(migration, /request_type = 'gas_refill'/i);
+assert.match(migration, /part_id = coalesce\(part_id, v_item\.part_id\)/i,
+  "Gas refill patch must preserve the material-request SKU fallback introduced by the prior migration.");
+assert.match(migration, /ELSE coalesce\(part_id, v_item\.part_id\) END/i,
+  "Non-gas requests must retain their existing linked-SKU fallback.");
 assert.match(migration, /v_request\.quantity IS DISTINCT FROM 1::numeric/i);
 assert.match(migration, /dbs_control_fulfill_gas_refill_request/i);
 assert.match(migration, /dbs_control_is_inventory_finance_actor\(p_actor_user_id\)/i);
