@@ -37,7 +37,7 @@ DECLARE
   v_existing public.dbs_control_supplier_warranties%rowtype;
   v_created integer := 0;
 BEGIN
-  IF p_actor_user_id IS NULL OR NOT public.dbs_control_is_admin_actor(p_actor_user_id) THEN
+  IF p_actor_user_id IS NULL OR NOT public.dbs_control_is_inventory_finance_actor(p_actor_user_id) THEN
     RAISE EXCEPTION 'DBS_PURCHASE_RECEIVE_FORBIDDEN' USING errcode='42501';
   END IF;
   IF p_purchase_id IS NULL OR nullif(btrim(p_idempotency_key),'') IS NULL
@@ -125,8 +125,8 @@ BEGIN
       RAISE EXCEPTION 'DBS_PURCHASE_WARRANTY_EXPIRY_REQUIRED' USING errcode='22023';
     END IF;
 
-    v_serial := nullif(left(btrim(coalesce(v_warranty->>'serial_number','')),160),'');
-    v_lot := nullif(left(btrim(coalesce(v_warranty->>'lot_number','')),160),'');
+    v_serial := nullif(left(btrim(coalesce(nullif(v_warranty->>'serial_number',''),v_receipt_item.serial_number,'')),160),'');
+    v_lot := nullif(left(btrim(coalesce(nullif(v_warranty->>'lot_number',''),v_receipt_item.lot_number,'')),160),'');
     v_terms := left(btrim(coalesce(v_warranty->>'terms','')),4000);
     v_document := nullif(left(btrim(coalesce(v_warranty->>'document_reference','')),240),'');
     v_provider := coalesce(nullif(left(btrim(coalesce(v_warranty->>'provider_name','')),180),''),v_purchase.supplier_name);
