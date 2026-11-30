@@ -4706,6 +4706,7 @@ export const ensureDbsStandardMeasureUnits = createServerFn({ method: "POST" })
       ["L", "ML", 1000, "Volume"],
       ["KG", "G", 1000, "Massa"],
       ["LB", "G", 453.59237, "Massa"],
+      ["LB", "KG", 0.45359237, "Massa"],
       ["T", "KG", 1000, "Massa"],
     ];
     const conversionRows = standardConversions.flatMap(([fromCode, toCode, factor, label]) => {
