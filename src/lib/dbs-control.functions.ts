@@ -4352,12 +4352,14 @@ export const updateDbsInventoryMasterData = createServerFn({ method: "POST" })
       .eq("id", data.id).eq("scope_key", scopeKey).maybeSingle();
     if (existing.error) throw new Error(existing.error.message);
     if (!existing.data) throw new Error("Conversão não encontrada neste cadastro.");
-    const units = await admin.from("dbs_control_measure_units").select("id,status")
+    const units = await admin.from("dbs_control_measure_units").select("id,status,metadata")
       .eq("scope_key", scopeKey).in("id", [data.fromUnitId, data.toUnitId]);
     if (units.error) throw new Error(units.error.message);
     if ((units.data ?? []).length !== 2 || (units.data ?? []).some((unit: any) => unit.status !== "active")) {
       throw new Error("As duas unidades da conversão precisam estar ativas.");
     }
+    const dimensions = [...new Set((units.data ?? []).map((unit: any) => String(unit.metadata?.dimension ?? "")).filter(Boolean))];
+    if (dimensions.length > 1) throw new Error("Não é possível converter unidades de grandezas diferentes, como quilo e litro.");
     const saved = await admin.from("dbs_control_unit_conversions").update({
       from_unit_id: data.fromUnitId, to_unit_id: data.toUnitId, factor: data.factor,
       updated_by: user.id, updated_at: now, version: Number(existing.data.version ?? 1) + 1,
@@ -4622,6 +4624,7 @@ export const ensureDbsStandardMeasureUnits = createServerFn({ method: "POST" })
       { code: "CM", name: "Centímetro", symbol: "cm", decimal_places: 2, metadata: { dimension: "length", standard: true } },
       { code: "MM", name: "Milímetro", symbol: "mm", decimal_places: 1, metadata: { dimension: "length", standard: true } },
       { code: "M2", name: "Metro quadrado", symbol: "m²", decimal_places: 3, metadata: { dimension: "area", standard: true } },
+      { code: "CM2", name: "Centímetro quadrado", symbol: "cm²", decimal_places: 2, metadata: { dimension: "area", standard: true } },
       { code: "M3", name: "Metro cúbico", symbol: "m³", decimal_places: 3, metadata: { dimension: "volume", standard: true } },
       { code: "L", name: "Litro", symbol: "L", decimal_places: 3, metadata: { dimension: "volume", standard: true } },
       { code: "ML", name: "Mililitro", symbol: "mL", decimal_places: 0, metadata: { dimension: "volume", standard: true } },
@@ -4650,7 +4653,68 @@ export const ensureDbsStandardMeasureUnits = createServerFn({ method: "POST" })
       .select("id,code,name,symbol");
 
     if (error) throw new Error("Não foi possível disponibilizar as unidades padrão: " + error.message);
-    return { inserted_count: (data ?? []).length, units: data ?? [] };
+
+    const { data: availableUnits, error: readError } = await (supabaseAdmin as any)
+      .from("dbs_control_measure_units")
+      .select("id,code,metadata")
+      .eq("scope_key", scopeKey)
+      .in("code", standardUnits.map((unit) => unit.code));
+    if (readError) throw new Error("Unidades padrão foram adicionadas, mas não foi possível conferir os fatores de conversão: " + readError.message);
+
+    const byCode = new Map<string, any>((availableUnits ?? []).map((unit: any) => [String(unit.code), unit] as const));
+    const standardConversions: Array<[string, string, number, string]> = [
+      ["M", "CM", 100, "Comprimento"],
+      ["M", "MM", 1000, "Comprimento"],
+      ["M2", "CM2", 10000, "Área"],
+      ["M3", "L", 1000, "Volume"],
+      ["L", "ML", 1000, "Volume"],
+      ["KG", "G", 1000, "Massa"],
+      ["LB", "G", 453.59237, "Massa"],
+      ["T", "KG", 1000, "Massa"],
+    ];
+    const conversionRows = standardConversions.flatMap(([fromCode, toCode, factor, label]) => {
+      const from = byCode.get(fromCode);
+      const to = byCode.get(toCode);
+      const fromDimension = String(from?.metadata?.dimension ?? "");
+      const toDimension = String(to?.metadata?.dimension ?? "");
+      if (!from?.id || !to?.id || !fromDimension || fromDimension !== toDimension) return [];
+      return [
+        {
+          company_id: user.company_id,
+          scope_key: scopeKey,
+          from_unit_id: from.id,
+          to_unit_id: to.id,
+          factor,
+          status: "active",
+          notes: "Conversão métrica padrão · " + label,
+          metadata: { standard: true },
+        },
+        {
+          company_id: user.company_id,
+          scope_key: scopeKey,
+          from_unit_id: to.id,
+          to_unit_id: from.id,
+          factor: 1 / factor,
+          status: "active",
+          notes: "Conversão métrica padrão inversa · " + label,
+          metadata: { standard: true },
+        },
+      ];
+    });
+    let conversionCount = 0;
+    if (conversionRows.length) {
+      const { data: savedConversions, error: conversionError } = await (supabaseAdmin as any)
+        .from("dbs_control_unit_conversions")
+        .upsert(conversionRows, { onConflict: "scope_key,from_unit_id,to_unit_id", ignoreDuplicates: true })
+        .select("id");
+      if (conversionError) throw new Error("Unidades adicionadas, mas não foi possível disponibilizar as conversões padrão: " + conversionError.message);
+      conversionCount = (savedConversions ?? []).length;
+    }
+    return {
+      inserted_count: (data ?? []).length,
+      conversions_inserted_count: conversionCount,
+      units: data ?? [],
+    };
   });
 
 export const createDbsUnitConversion = createServerFn({ method: "POST" })
@@ -4662,7 +4726,15 @@ export const createDbsUnitConversion = createServerFn({ method: "POST" })
   })
   .handler(async ({context,data}) => {
     const user=await requireDbsInventoryFinanceAdmin(context);
-    const { scopeKey, companyId, ownerUserId } = getDbsInventoryFinanceScope(user);
+    const { scopeKey } = getDbsInventoryFinanceScope(user);
+    const units = await (supabaseAdmin as any).from("dbs_control_measure_units")
+      .select("id,status,metadata").eq("scope_key",scopeKey).in("id",[data.fromUnitId,data.toUnitId]);
+    if(units.error) throw new Error(units.error.message);
+    if((units.data??[]).length!==2 || (units.data??[]).some((unit:any)=>unit.status!=="active")) {
+      throw new Error("As duas unidades precisam estar ativas no mesmo cadastro.");
+    }
+    const dimensions=[...new Set((units.data??[]).map((unit:any)=>String(unit.metadata?.dimension??"")).filter(Boolean))];
+    if(dimensions.length>1) throw new Error("Não é possível converter unidades de grandezas diferentes, como quilo e litro.");
     const saved=await (supabaseAdmin as any).from("dbs_control_unit_conversions").upsert({
       company_id:user.company_id,scope_key:scopeKey,from_unit_id:data.fromUnitId,to_unit_id:data.toUnitId,
       factor:data.factor,status:"active",notes:"Conversão cadastrada pela tela de suprimentos"
