@@ -1483,11 +1483,12 @@ export function DbsInventoryPage({
                     {suppliers.map((supplier:any)=><option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
                   </select>
                 </label>
-                <label className="text-xs font-bold text-slate-600">Centro de custo *
+                <label className="text-xs font-bold text-slate-600">Centro de custo da compra *
                   <select required value={costCenterId} onChange={e=>setCostCenterId(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100">
                     <option value="">Selecione o centro de custo</option>
                     {costCenters.map((center:any)=><option key={center.id} value={center.id}>{center.code} · {center.name}</option>)}
                   </select>
+                  <span className="mt-1 block text-[11px] font-normal leading-4 text-slate-500">Define a atribuição financeira da compra. Após o recebimento, a peça entra no Estoque Central; transfira para o depósito operacional quando necessário.</span>
                 </label>
                 <label className="text-xs font-bold text-slate-600">Nº da cotação / documento
                   <input maxLength={100} value={purchaseDocument} onChange={e => setPurchaseDocument(e.target.value)} placeholder="Referência do fornecedor" className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100" />
