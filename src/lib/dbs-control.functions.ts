@@ -4611,6 +4611,48 @@ export const createDbsMeasureUnit = createServerFn({ method: "POST" })
     return saved.data;
   });
 
+export const ensureDbsStandardMeasureUnits = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const user = await requireDbsInventoryFinanceAdmin(context);
+    const { scopeKey } = getDbsInventoryFinanceScope(user);
+    const standardUnits = [
+      { code: "UN", name: "Unidade", symbol: "un", decimal_places: 0, metadata: { dimension: "count", standard: true } },
+      { code: "M", name: "Metro", symbol: "m", decimal_places: 3, metadata: { dimension: "length", standard: true } },
+      { code: "CM", name: "Centímetro", symbol: "cm", decimal_places: 2, metadata: { dimension: "length", standard: true } },
+      { code: "MM", name: "Milímetro", symbol: "mm", decimal_places: 1, metadata: { dimension: "length", standard: true } },
+      { code: "M2", name: "Metro quadrado", symbol: "m²", decimal_places: 3, metadata: { dimension: "area", standard: true } },
+      { code: "M3", name: "Metro cúbico", symbol: "m³", decimal_places: 3, metadata: { dimension: "volume", standard: true } },
+      { code: "L", name: "Litro", symbol: "L", decimal_places: 3, metadata: { dimension: "volume", standard: true } },
+      { code: "ML", name: "Mililitro", symbol: "mL", decimal_places: 0, metadata: { dimension: "volume", standard: true } },
+      { code: "G", name: "Grama", symbol: "g", decimal_places: 2, metadata: { dimension: "mass", standard: true } },
+      { code: "KG", name: "Quilograma", symbol: "kg", decimal_places: 3, metadata: { dimension: "mass", standard: true } },
+      { code: "LB", name: "Libra", symbol: "lb", decimal_places: 3, metadata: { dimension: "mass", standard: true } },
+      { code: "T", name: "Tonelada", symbol: "t", decimal_places: 3, metadata: { dimension: "mass", standard: true } },
+      { code: "CX", name: "Caixa", symbol: "cx", decimal_places: 0, metadata: { dimension: "package", standard: true } },
+      { code: "PCT", name: "Pacote", symbol: "pct", decimal_places: 0, metadata: { dimension: "package", standard: true } },
+      { code: "RL", name: "Rolo", symbol: "rl", decimal_places: 0, metadata: { dimension: "package", standard: true } },
+      { code: "PAR", name: "Par", symbol: "par", decimal_places: 0, metadata: { dimension: "package", standard: true } },
+      { code: "KIT", name: "Kit", symbol: "kit", decimal_places: 0, metadata: { dimension: "package", standard: true } },
+    ].map((unit) => ({
+      company_id: user.company_id,
+      scope_key: scopeKey,
+      ...unit,
+      status: "active",
+      is_system: true,
+      created_by: user.id,
+      updated_by: user.id,
+    }));
+
+    const { data, error } = await (supabaseAdmin as any)
+      .from("dbs_control_measure_units")
+      .upsert(standardUnits, { onConflict: "scope_key,normalized_code", ignoreDuplicates: true })
+      .select("id,code,name,symbol");
+
+    if (error) throw new Error("Não foi possível disponibilizar as unidades padrão: " + error.message);
+    return { inserted_count: (data ?? []).length, units: data ?? [] };
+  });
+
 export const createDbsUnitConversion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { fromUnitId:string; toUnitId:string; factor:number }) => {
