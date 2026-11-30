@@ -49,7 +49,7 @@ assert.match(warrantyFunctions, /export const openDbsWarrantyClaim/i);
 assert.match(warrantyFunctions, /export const updateDbsWarrantyClaim/i);
 assert.match(warrantyFunctions, /dbs_control_purchase_receipt_items/i);
 assert.match(warrantyFunctions, /function saoPauloDateFromTimestamp/i);
-assert.match(warrantyFunctions, /timeZone: "America\\/Sao_Paulo"/i);
+assert.ok(warrantyFunctions.includes('timeZone: "America/Sao_Paulo"'));
 assert.match(warrantyFunctions, /effectiveStartsOn = receivedAt;/i);
 assert.match(warrantyFunctions, /\.eq\("id", data\.partId\)\.eq\("scope_key", scope\.scopeKey\)/i);
 assert.match(warrantyFunctions, /effectiveStartsOn = invoiceDate/i);
