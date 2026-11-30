@@ -129,6 +129,7 @@ export function DbsInventoryPage({
   const [workOrderId, setWorkOrderId] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [purchaseReceiptQuantities, setPurchaseReceiptQuantities] = useState<Record<string, string>>({});
+  const [purchaseReceiptDestinations, setPurchaseReceiptDestinations] = useState<Record<string, string>>({});
   const [purchaseReceiptWarrantyFields, setPurchaseReceiptWarrantyFields] = useState<Record<string, {
     serialNumber: string; lotNumber: string; durationMonths: string; expiresOn: string; terms: string; documentReference: string;
   }>>({});
@@ -550,13 +551,15 @@ export function DbsInventoryPage({
       setMessage("Informe quantidades válidas para os itens conferidos.");
       return;
     }
-    const fingerprint = JSON.stringify({ purchaseId: String(purchase.id), items });
+    const destinationStockId = purchaseReceiptDestinations[String(purchase.id)] || "central";
+    const fingerprint = JSON.stringify({ purchaseId: String(purchase.id), destinationStockId, items });
     const operation = await getPersistentPurchaseIdempotencyKey("purchase-receipt", fingerprint);
     const saved = await runAction(() => receiveDbsPurchaseItems({ data: {
       purchaseId: purchase.id,
       idempotencyKey: "purchase-receive:" + purchase.id + ":" + operation.key,
+      destinationStockId: destinationStockId === "central" ? null : destinationStockId,
       items,
-    } }), "Recebimento físico registrado. O estoque e o custo médio foram atualizados; a parte financeira permanece no DBS Treasury.");
+    } }), destinationStockId === "central" ? "Recebimento registrado no Estoque Central. O custo médio e a parte financeira foram preservados." : "Recebimento registrado diretamente no estoque operacional escolhido. O movimento foi feito junto com a conferência física.");
     if (saved) {
       clearPersistentPurchaseIdempotencyKey(operation.storageKey);
       setPurchaseReceiptQuantities((previous) => {
@@ -1646,6 +1649,14 @@ export function DbsInventoryPage({
                             Conferir {outstanding.length} item(ns) pendente(s)
                           </summary>
                           <div className="mt-2 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                          <div className="mb-2">
+                            <label className="block text-xs font-bold text-slate-700">Destino físico do recebimento
+                              <select value={purchaseReceiptDestinations[String(purchase.id)] ?? "central"} onChange={e => setPurchaseReceiptDestinations(prev => ({ ...prev, [String(purchase.id)]: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm">
+                                <option value="central">Estoque Central</option>
+                                {(data?.operationalStocks ?? []).filter((stock: any) => String(stock.cost_center_id) === String(purchase.cost_center_id) && stock.status === "active").map((stock: any) => <option key={stock.id} value={String(stock.id)}>{stock.name} · Centro {costCenters.find((center: any) => String(center.id) === String(stock.cost_center_id))?.code ?? ""}</option>)}
+                              </select>
+                            </label>
+                          </div>
                             {outstanding.map((item: any) => {
                               const part = parts.find((entry: any) => String(entry.id) === String(item.part_id));
                               const remaining = Math.max(0, Number(item.quantity) - Number(item.quantity_received ?? 0));
@@ -1697,6 +1708,14 @@ export function DbsInventoryPage({
                         <details className="mt-2">
                           <summary className="min-h-10 cursor-pointer rounded-lg bg-sky-700 px-3 py-2.5 text-center text-xs font-black text-white">Conferir {outstanding.length} item(ns) pendente(s)</summary>
                           <div className="mt-2 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                          <div className="mb-2">
+                            <label className="block text-xs font-bold text-slate-700">Destino físico do recebimento
+                              <select value={purchaseReceiptDestinations[String(purchase.id)] ?? "central"} onChange={e => setPurchaseReceiptDestinations(prev => ({ ...prev, [String(purchase.id)]: e.target.value }))} className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm">
+                                <option value="central">Estoque Central</option>
+                                {(data?.operationalStocks ?? []).filter((stock: any) => String(stock.cost_center_id) === String(purchase.cost_center_id) && stock.status === "active").map((stock: any) => <option key={stock.id} value={String(stock.id)}>{stock.name} · Centro {costCenters.find((center: any) => String(center.id) === String(stock.cost_center_id))?.code ?? ""}</option>)}
+                              </select>
+                            </label>
+                          </div>
                             {outstanding.map((item:any)=>{
                               const part=parts.find((entry:any)=>String(entry.id)===String(item.part_id));
                               const remaining=Math.max(0,Number(item.quantity)-Number(item.quantity_received??0));
