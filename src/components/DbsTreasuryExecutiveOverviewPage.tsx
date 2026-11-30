@@ -115,7 +115,7 @@ export function DbsTreasuryExecutiveOverviewPage({ onOpenPurchases, onOpenAgreem
         </section>
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Valor atual do estoque</span><Package className="h-4 w-4 text-blue-600"/></div><p className="mt-3 text-2xl font-semibold tabular-nums text-slate-950">{brl(data?.stock_catalog_value_cents)}</p><p className="mt-1 text-xs text-slate-500">{Number(data?.stock_catalog_item_count ?? 0)} peças cadastradas · custo médio atual</p></article>
+          <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Valor físico do estoque</span><Package className="h-4 w-4 text-blue-600"/></div><p className="mt-3 text-2xl font-semibold tabular-nums text-slate-950">{brl(data?.stock_catalog_value_cents)}</p><p className="mt-1 text-xs text-slate-500">Central {brl(data?.central_stock_value_cents)} · Depósitos {brl(data?.operational_stock_value_cents)} · custo médio atual</p></article>
           <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Compras no período</span><ShoppingCart className="h-4 w-4 text-blue-600"/></div><p className="mt-3 text-2xl font-semibold tabular-nums text-slate-950">{brl(monthPurchaseCents)}</p><p className="mt-1 text-xs text-slate-500">Pedidos registrados em {period}</p></article>
           <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Compras a pagar</span><Wallet className="h-4 w-4 text-amber-600"/></div><p className="mt-3 text-2xl font-semibold tabular-nums text-slate-950">{brl(purchaseDebtCents)}</p><p className="mt-1 text-xs text-slate-500">Compras aprovadas, descontados os pagamentos</p></article>
           <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Saldo de acordos</span><CalendarClock className="h-4 w-4 text-amber-600"/></div><p className="mt-3 text-2xl font-semibold tabular-nums text-slate-950">{brl(agreementDebtCents)}</p><p className="mt-1 text-xs text-slate-500">{agreements.filter((item: any) => !item.archived).length} acordos ativos</p></article>
@@ -148,21 +148,22 @@ export function DbsTreasuryExecutiveOverviewPage({ onOpenPurchases, onOpenAgreem
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-semibold text-slate-950">Estoque por centro de custo</h2><p className="mt-1 text-xs text-slate-500">Valor calculado a partir das entradas, consumos e estornos registrados.</p></div>
+            <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-semibold text-slate-950">Depósitos operacionais por centro</h2><p className="mt-1 text-xs text-slate-500">Saldos físicos de cada depósito. O estoque central aparece separado no indicador acima até ser transferido.</p></div>
             <div className="divide-y divide-slate-100">
-              {(data?.stock_by_cost_center ?? []).map((stock: any) => <article key={stock.cost_center_id || "unassigned"} className="px-5 py-4">
+              {(data?.stock_by_cost_center ?? []).map((stock: any) => <article key={stock.cost_center_id} className="px-5 py-4">
                 <div className="flex items-center justify-between gap-3">
-                  <div><p className="font-semibold text-slate-900">{stock.code ? stock.code + " · " : ""}{stock.name}</p><p className="mt-1 text-xs text-slate-500">{Number(stock.items?.length ?? 0)} tipos de peça · {Number(stock.movements)} movimentos</p></div>
+                  <div className="min-w-0"><p className="font-semibold text-slate-900">{stock.code ? stock.code + " · " : ""}{stock.name}</p><p className="mt-1 text-xs text-slate-500">{(stock.stock_names ?? []).join(" · ") || "Depósito operacional"} · {Number(stock.items?.length ?? 0)} tipos de peça</p></div>
                   <strong className="shrink-0 text-sm tabular-nums text-slate-950">{brl(stock.value_cents)}</strong>
                 </div>
                 <div className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-100">
                   {(stock.items ?? []).map((item: any) => <div key={item.part_id} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                    <div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-800">{item.sku ? item.sku + " · " : ""}{item.name}</p><p className="mt-0.5 text-[11px] text-slate-500">{Number(item.quantity).toLocaleString("pt-BR", { maximumFractionDigits: 4 })} {item.unit_symbol || item.unit_code || "unidade não cadastrada"}</p></div>
+                    <div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-800">{item.sku ? item.sku + " · " : ""}{item.name}</p><p className="mt-0.5 text-[11px] text-slate-500">Disponível {Number(item.available_quantity).toLocaleString("pt-BR", { maximumFractionDigits: 4 })} {item.unit_symbol || item.unit_code || "unidade não definida"} · Reservado {Number(item.reserved_quantity).toLocaleString("pt-BR", { maximumFractionDigits: 4 })}</p></div>
                     <strong className="shrink-0 text-xs tabular-nums text-slate-800">{brl(item.value_cents)}</strong>
                   </div>)}
+                  {!(stock.items ?? []).length && <p className="px-3 py-3 text-xs text-slate-500">Nenhum saldo operacional lançado. Compras recebidas no estoque central precisam ser transferidas para este depósito.</p>}
                 </div>
               </article>)}
-              {!data?.stock_by_cost_center?.length && <p className="px-5 py-8 text-center text-sm text-slate-500">Nenhuma movimentação com centro de custo atribuída.</p>}
+              {!data?.stock_by_cost_center?.length && <p className="px-5 py-8 text-center text-sm text-slate-500">Nenhum depósito operacional ativo com centro de custo vinculado.</p>}
             </div>
           </div>
         </section>
