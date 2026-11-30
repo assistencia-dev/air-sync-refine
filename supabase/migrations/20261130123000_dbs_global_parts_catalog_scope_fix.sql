@@ -249,5 +249,3 @@ GRANT EXECUTE ON FUNCTION public.dbs_control_fulfill_gas_refill_request(uuid,uui
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;
-
-COMMIT;
