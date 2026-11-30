@@ -1,6 +1,7 @@
 const fs=require("node:fs");
 const assert=require("node:assert/strict");
 const migration=fs.readFileSync("supabase/migrations/20261127220000_dbs_purchase_receipt_supplier_warranties.sql","utf8");
+const destinationMigration=fs.readFileSync("supabase/migrations/20261130180000_dbs_purchase_receipt_stock_destination.sql","utf8");
 const functions=fs.readFileSync("src/lib/dbs-control.functions.ts","utf8");
 const warrantyFunctions=fs.readFileSync("src/lib/dbs-warranty.functions.ts","utf8");
 const route=fs.readFileSync("src/routes/_authenticated/dbs-inventory.tsx","utf8");
@@ -25,7 +26,9 @@ assert.match(warrantyUi,/function saoPauloDateKey\(value: string \| Date\)[\s\S]
 assert.match(warrantyUi,/function dateToday\(\)[\s\S]*?return saoPauloDateKey\(new Date\(\)\)/);
 assert.doesNotMatch(warrantyUi,/function dateToday\(\)[\s\S]*?toISOString/);
 assert.match(migration,/REVOKE ALL ON FUNCTION public\.dbs_control_receive_purchase_items_with_warranties/i);
-assert.match(functions,/dbs_control_receive_purchase_items_with_warranties/);
+assert.match(functions,/dbs_control_receive_purchase_items_with_destination/);
+assert.match(destinationMigration,/dbs_control_receive_purchase_items_with_warranties/);
+assert.match(destinationMigration,/dbs_control_operational_stock_transfer/);
 assert.match(functions,/duration_months/);
 assert.match(functions,/serial_number: serialNumber/);
 assert.match(functions,/lot_number: lotNumber/);
