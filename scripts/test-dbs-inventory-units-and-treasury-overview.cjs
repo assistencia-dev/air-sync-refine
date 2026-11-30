@@ -21,9 +21,13 @@ assert.match(unitSeed, /ignoreDuplicates:\s*true/, "Adding standards must never 
 assert.match(unitSeed, /metadata:\s*\{\s*dimension:/, "Standard units must be classified by physical dimension.");
 assert.match(unitSeed, /standardConversions/, "Metric conversions should be prepared explicitly.");
 assert.match(unitSeed, /fromUnitId|from_unit_id/, "Conversion rows must use real unit references.");
-assert.match(functions, /Não é possível converter unidades de grandezas diferentes/, "Different physical dimensions must never convert.");
+assert.match(functions, /Classifique as duas unidades na mesma grandeza/, "Unclassified or incompatible physical dimensions must never convert.");
+assert.match(functions, /metadata:\s*\{ \.\.\.previousMetadata, dimension: data\.dimension \}/, "Classifying a custom unit must preserve its other metadata.");
+assert.match(functions, /validDimensions/, "Custom units must use a controlled dimension list.");
 
 assert.match(inventory, /Carregar unidades usuais/, "The user needs a direct way to add the standard unit catalog.");
+assert.match(inventory, /Grandeza da unidade/);
+assert.match(inventory, /newUnitDimension/);
 assert.match(inventory, /formatPartQuantity/, "All stock quantities should be rendered with each part's unit.");
 assert.match(inventory, /formatPartQuantity\(part, part\.stock_quantity\)/);
 assert.match(inventory, /formatPartQuantity\(part, balance\.quantity\)/);
