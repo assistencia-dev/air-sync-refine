@@ -6,7 +6,7 @@ import { createClientUser } from "@/lib/admin.functions";
 import { hasMyDbsControlAccess, listRhEmployeeRegistry, listRhCollaboratorUsers, saveRhEmployeeRecord, saveRhEmployeeAccess, updateDbsControlTechnician, archiveDbsControlTechnician, deleteDbsControlTechnician, restoreDbsControlTechnician } from "@/lib/rh.functions";
 import { getMyProfile } from "@/lib/admin-profile.functions";
 import { MobileAdminNavigation } from "@/components/MobileAdminNavigation";
-import { DbsInventoryPage } from "./dbs-inventory";
+import { DbsOperationalInventoryPage } from "@/components/DbsOperationalInventoryPage";
 import { supabase } from "@/integrations/supabase/client";
 import { applyDbsControlDelta, deleteDbsControlWorkOrder, getDbsControlCloudState, getDbsControlSyncCursor, getDbsControlDashboardSummary, auditDbsControlDatabase, uploadDbsControlOsAttachment, getDbsControlWorkOrderAudit, getDbsControlCatalogMasterData, saveDbsControlSiteMapCoordinates, geocodeDbsControlSiteAddress } from "@/lib/dbs-control.functions";
 import {
@@ -600,7 +600,13 @@ function DbsControlPage() {
   const [inventoryPortals, setInventoryPortals] = useState<Partial<Record<DbsMaterialsSection, {
     target: HTMLElement;
     quoteId: string;
+    initialRequestType?: "new_part";
+    initialWorkOrderId?: string;
+    requestToken: number;
   }>>>({});
+  const [employeeMaterialRequestOpen, setEmployeeMaterialRequestOpen] = useState(false);
+  const [employeeMaterialRequestToken, setEmployeeMaterialRequestToken] = useState(0);
+  const [employeeMaterialRequestWorkOrderId, setEmployeeMaterialRequestWorkOrderId] = useState("");
 
   // O HTML legado pode chegar do CDN sem o último asset de navegação. O shell
   // autenticado reaplica apenas a apresentação do colaborador no carregamento
@@ -1636,9 +1642,18 @@ function DbsControlPage() {
         return;
       }
       if (msg.type === "DBS_CONTROL_OPEN_INVENTORY_DRAWER") {
-        if (employeeModeRef.current) return;
-        const drawer = msg.drawer === "purchase" ? "purchase" : "part";
-        const section: DbsMaterialsSection = drawer === "purchase" ? "purchases" : "parts";
+        const drawer = msg.drawer === "request" ? "request" : msg.drawer === "purchase" ? "purchase" : "part";
+        if (employeeModeRef.current) {
+          // No modo colaborador, somente a solicitação operacional é permitida.
+          // O componente usa as validações de RH/OS no servidor e não expõe custos.
+          if (drawer === "request") {
+            setEmployeeMaterialRequestWorkOrderId(String(msg.workOrderId ?? "").trim());
+            setEmployeeMaterialRequestToken((current) => current + 1);
+            setEmployeeMaterialRequestOpen(true);
+          }
+          return;
+        }
+        const section: DbsMaterialsSection = drawer === "purchase" || drawer === "request" ? "purchases" : "parts";
         const target = mountDbsMaterialsPortal(iframeRef.current, section);
         if (!target) {
           iframeRef.current?.contentWindow?.postMessage({
@@ -1649,7 +1664,13 @@ function DbsControlPage() {
         }
         setInventoryPortals((current) => ({
           ...current,
-          [section]: { target, quoteId: "" },
+          [section]: {
+            target,
+            quoteId: "",
+            initialRequestType: drawer === "request" ? "new_part" : undefined,
+            initialWorkOrderId: String(msg.workOrderId ?? "").trim(),
+            requestToken: (current[section]?.requestToken ?? 0) + 1,
+          },
         }));
         window.dispatchEvent(new CustomEvent("dbs-inventory-open-drawer", { detail: { drawer } }));
         return;
@@ -1667,7 +1688,7 @@ function DbsControlPage() {
         }
         setInventoryPortals((current) => ({
           ...current,
-          [section]: { target, quoteId: String(msg.quoteId || "") },
+          [section]: { target, quoteId: String(msg.quoteId || ""), requestToken: (current[section]?.requestToken ?? 0) + 1 },
         }));
         return;
       }
@@ -2952,6 +2973,28 @@ function DbsControlPage() {
           </section>
         )}
         <iframe ref={iframeRef} title="DBS CONTROL" src={src} onLoad={handleEmployeeFrameLoad} className="min-h-0 w-full flex-1 border-0" allow="camera; geolocation" />
+        {employeeMaterialRequestOpen && (
+          <section role="dialog" aria-modal="true" aria-label="Solicitação de materiais" className="absolute inset-0 z-30 flex min-h-0 flex-col bg-[#f4f8fc]">
+            <header className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 py-3 shadow-sm">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">Solicitar material ao Financeiro</h2>
+                <p className="text-xs text-slate-500">Pedido operacional · sem acesso a custos ou compras</p>
+              </div>
+              <button type="button" onClick={() => setEmployeeMaterialRequestOpen(false)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                Voltar aos atendimentos
+              </button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <DbsOperationalInventoryPage
+                key={employeeMaterialRequestToken}
+                initialSection="purchases"
+                initialRequestType="new_part"
+                initialWorkOrderId={employeeMaterialRequestWorkOrderId}
+                requestToken={employeeMaterialRequestToken}
+              />
+            </div>
+          </section>
+        )}
         {mapsLaunchUrl && <DbsControlMapsLaunchDialog url={mapsLaunchUrl} onClose={() => setMapsLaunchUrl(null)} />}
       </main>
     );
@@ -2970,15 +3013,11 @@ function DbsControlPage() {
         />
       </div>
       {inventoryPortals.parts && createPortal(
-        <DbsInventoryPage embedded initialSection="parts" />,
+        <DbsOperationalInventoryPage initialSection="parts" requestToken={inventoryPortals.parts.requestToken} initialRequestType={inventoryPortals.parts.initialRequestType} />,
         inventoryPortals.parts.target,
       )}
       {inventoryPortals.purchases && createPortal(
-        <DbsInventoryPage
-          embedded
-          initialSection="purchases"
-          initialQuoteId={inventoryPortals.purchases.quoteId}
-        />,
+        <DbsOperationalInventoryPage initialSection="purchases" initialQuoteId={inventoryPortals.purchases.quoteId} requestToken={inventoryPortals.purchases.requestToken} initialRequestType={inventoryPortals.purchases.initialRequestType} initialWorkOrderId={inventoryPortals.purchases.initialWorkOrderId} />,
         inventoryPortals.purchases.target,
       )}
       {mapsLaunchUrl && <DbsControlMapsLaunchDialog url={mapsLaunchUrl} onClose={() => setMapsLaunchUrl(null)} />}
