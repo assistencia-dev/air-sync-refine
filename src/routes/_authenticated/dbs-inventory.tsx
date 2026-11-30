@@ -8,7 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { supabase } from "@/integrations/supabase/client";
 import { decideDbsPurchaseApprovalFromTreasury } from "@/lib/treasury.functions";
 import {
-  createDbsPurchase, createDbsSupplier, createDbsMeasureUnit, createDbsUnitConversion, ensureDbsStandardMeasureUnits,
+  createDbsPurchase, settleDbsPurchase, createDbsSupplier, createDbsMeasureUnit, createDbsUnitConversion, ensureDbsStandardMeasureUnits,
   createDbsOperationalStock, setDbsOperationalStockStatus, transferDbsOperationalStock, reserveDbsOperationalStockForWorkOrder, releaseDbsOperationalStockReservation,
   getDbsPhase2InventoryOverview, getDbsQuotePurchaseItems, releaseDbsWorkOrderReservation,
   setDbsWorkOrderCostCenter, receiveDbsPurchaseItems,
@@ -77,7 +77,7 @@ export function DbsInventoryPage({
   });
   const [moduleSection, setModuleSection] = useState<DbsInventorySection>(initialSection);
   type PartsView = "catalog" | "stock" | "reservations" | "settings";
-  type PurchasesView = "new" | "approval" | "orders";
+  type PurchasesView = "new" | "approval" | "orders" | "history";
   type SettingsView = "suppliers" | "cost-centers" | "units" | "conversions" | "pricing";
   type InventoryDrawer = "new-part" | "new-purchase" | "transfer" | "reservation" | "supplier" | "cost-center" | "unit" | "conversion" | "link-cost-center" | "gas-cylinder" | "operational-stock" | null;
   const [partsView, setPartsView] = useState<PartsView>("catalog");
