@@ -67,10 +67,6 @@ export function DbsTreasuryExecutiveOverviewPage({ onOpenPurchases, onOpenAgreem
           expenses += debit - credit;
           if (debit !== credit) expenseEntryCount += 1;
         }
-        const accountCode = String(line?.account?.code ?? "");
-        const cashAccount = accountType === "asset" && (/^bank:/.test(accountCode) || /^1\.1\.01(?:\.|$)/.test(accountCode));
-        const cashMonth = String(entry?.displayDate || entry?.documentDate || entry?.competenceDate || "").slice(0, 7);
-        if (cashMonth === period && cashAccount) {
         }
       }
     }
