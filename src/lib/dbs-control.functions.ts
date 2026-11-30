@@ -4339,6 +4339,30 @@ export const updateDbsInventoryMasterData = createServerFn({ method: "POST" })
       if (existing.error) throw new Error(existing.error.message);
       if (!existing.data) throw new Error("Unidade de medida não encontrada neste cadastro.");
       if (existing.data.is_system) throw new Error("Esta é uma unidade padrão do sistema e não pode ser alterada.");
+      const relatedConversions = await admin.from("dbs_control_unit_conversions")
+        .select("from_unit_id,to_unit_id")
+        .eq("scope_key", scopeKey)
+        .eq("status", "active")
+        .limit(1000);
+      if (relatedConversions.error) throw new Error("Não foi possível conferir conversões vinculadas à unidade: " + relatedConversions.error.message);
+      const relatedUnitIds = [...new Set((relatedConversions.data ?? [])
+        .filter((conversion: any) => String(conversion.from_unit_id) === data.id || String(conversion.to_unit_id) === data.id)
+        .map((conversion: any) => String(conversion.from_unit_id) === data.id
+          ? String(conversion.to_unit_id) : String(conversion.from_unit_id))
+        .filter(Boolean))];
+      if (relatedUnitIds.length) {
+        const partners = await admin.from("dbs_control_measure_units")
+          .select("id,metadata")
+          .eq("scope_key", scopeKey)
+          .in("id", relatedUnitIds);
+        if (partners.error) throw new Error("Não foi possível validar as grandezas das conversões: " + partners.error.message);
+        const incompatible = (partners.data ?? []).some((unit: any) =>
+          String(unit.metadata?.dimension ?? "") !== data.dimension
+        );
+        if (incompatible) {
+          throw new Error("Esta unidade possui conversões ativas de outra grandeza. Ajuste primeiro as conversões vinculadas antes de mudar sua classificação.");
+        }
+      }
       const previousMetadata = existing.data.metadata && typeof existing.data.metadata === "object" && !Array.isArray(existing.data.metadata)
         ? existing.data.metadata : {};
       const saved = await admin.from("dbs_control_measure_units").update({
