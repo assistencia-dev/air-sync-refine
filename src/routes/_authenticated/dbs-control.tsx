@@ -2970,7 +2970,7 @@ function DbsControlPage() {
         )}
         <iframe ref={iframeRef} title="DBS CONTROL" src={src} onLoad={handleEmployeeFrameLoad} className="min-h-0 w-full flex-1 border-0" allow="camera; geolocation" />
         {employeeMaterialRequestOpen && (
-          <section className="absolute inset-0 z-30 flex min-h-0 flex-col bg-[#f4f8fc]" aria-label="Solicitação de materiais">
+          <section role="dialog" aria-modal="true" aria-label="Solicitação de materiais" className="absolute inset-0 z-30 flex min-h-0 flex-col bg-[#f4f8fc]">
             <header className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 py-3 shadow-sm">
               <div>
                 <h2 className="text-sm font-bold text-slate-900">Solicitar material ao Financeiro</h2>
