@@ -95,12 +95,13 @@ BEGIN
 
   v_old := $old$  UPDATE public.dbs_control_material_requests
      SET status = 'awaiting_purchase',
+         part_id = coalesce(part_id, v_item.part_id),
          updated_at = now(),
          version = version + 1
    WHERE id = p_request_id
    RETURNING * INTO v_request;$old$;
   v_new := $new$  UPDATE public.dbs_control_material_requests
-     SET part_id = CASE WHEN request_type = 'gas_refill' THEN v_item.part_id ELSE part_id END,
+     SET part_id = CASE WHEN request_type = 'gas_refill' THEN v_item.part_id ELSE coalesce(part_id, v_item.part_id) END,
          status = 'awaiting_purchase',
          updated_at = now(),
          version = version + 1
