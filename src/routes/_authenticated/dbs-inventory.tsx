@@ -8,7 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { supabase } from "@/integrations/supabase/client";
 import { decideDbsPurchaseApprovalFromTreasury } from "@/lib/treasury.functions";
 import {
-  createDbsPurchase, createDbsSupplier, createDbsMeasureUnit, createDbsUnitConversion,
+  createDbsPurchase, createDbsSupplier, createDbsMeasureUnit, createDbsUnitConversion, ensureDbsStandardMeasureUnits,
   createDbsOperationalStock, setDbsOperationalStockStatus, transferDbsOperationalStock, reserveDbsOperationalStockForWorkOrder, releaseDbsOperationalStockReservation,
   getDbsPhase2InventoryOverview, getDbsQuotePurchaseItems, releaseDbsWorkOrderReservation,
   setDbsWorkOrderCostCenter, receiveDbsPurchaseItems,
@@ -230,6 +230,14 @@ export function DbsInventoryPage({
   const suppliers = data?.suppliers ?? [];
   const measureUnits = data?.measureUnits ?? [];
   const unitConversions = data?.unitConversions ?? [];
+  const unitForPart = (part: any) => measureUnits.find((unit: any) => String(unit.id) === String(part?.measure_unit_id));
+  const formatPartQuantity = (part: any, value: unknown) => {
+    const unit = unitForPart(part);
+    const amount = Number(value ?? 0);
+    const decimals = Number.isInteger(Number(unit?.decimal_places)) ? Math.max(0, Math.min(4, Number(unit?.decimal_places))) : 3;
+    const formatted = (Number.isFinite(amount) ? amount : 0).toLocaleString("pt-BR", { maximumFractionDigits: decimals });
+    return unit ? formatted + " " + String(unit.symbol || unit.code) : formatted + " · unidade não definida";
+  };
   const costCenters = data?.costCenters ?? [];
   const activeParts = parts.filter((part: any) => String(part.status ?? "ativo").toLowerCase() !== "inativo");
   const activeSuppliers = suppliers.filter((supplier: any) => String(supplier.status ?? "active") === "active");
@@ -887,7 +895,10 @@ export function DbsInventoryPage({
             <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
                 <div>{(!suppliers.length||!measureUnits.length||!costCenters.length)&&<p className="text-xs text-amber-700">Complete os cadastros básicos para liberar o fluxo de compras.</p>}</div>
-                {settingsView !== "pricing" && <button type="button" onClick={openNewMasterRecord} className="min-h-10 rounded-lg bg-[#1557a0] px-4 text-sm font-semibold text-white">+ Adicionar</button>}
+                <div className="flex flex-wrap items-center gap-2">
+                  {settingsView === "units" && <button type="button" disabled={busy} onClick={() => void runAction(() => ensureDbsStandardMeasureUnits(), "Unidades padrão adicionadas sem alterar as unidades e vínculos já existentes.")} className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Carregar unidades usuais</button>}
+                  {settingsView !== "pricing" && <button type="button" onClick={openNewMasterRecord} className="min-h-10 rounded-lg bg-[#1557a0] px-4 text-sm font-semibold text-white">+ Adicionar</button>}
+                </div>
               </div>
               {settingsView==="suppliers"&&<div className="divide-y divide-slate-100">{suppliers.map((supplier:any)=><div key={supplier.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><div className="min-w-0"><p className="text-sm font-medium text-slate-900">{supplier.name}</p><p className="text-xs text-slate-500">{supplier.cnpj||"Sem CNPJ/CPF"} {supplier.phone?"· "+supplier.phone:""}</p></div>{inventoryRecordActions("supplier",supplier,supplier.name)}</div>)}{!suppliers.length&&<p className="px-5 py-8 text-center text-sm text-slate-500">Nenhum fornecedor cadastrado.</p>}</div>}
               {settingsView==="cost-centers"&&<div className="divide-y divide-slate-100">{costCenters.map((center:any)=><div key={center.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><div className="min-w-0"><p className="text-sm font-medium text-slate-900">{center.name}</p><p className="text-xs text-slate-500">{center.code}</p></div>{inventoryRecordActions("cost_center",center,center.name)}</div>)}{!costCenters.length&&<p className="px-5 py-8 text-center text-sm text-slate-500">Nenhum centro de custo cadastrado.</p>}</div>}
@@ -987,7 +998,7 @@ export function DbsInventoryPage({
                         <span>Fornecedor: <strong>{supplier?.name||"Vincular"}</strong></span>
                         <span>Unidade: <strong>{unit?.symbol||unit?.code||"Definir"}</strong></span>
                         <span>Custo: <strong>{money(part.cost_cents)}</strong></span>
-                        <span>Saldo: <strong>{Number(part.stock_quantity||0).toLocaleString("pt-BR")}</strong></span>
+                        <span>Saldo: <strong>{formatPartQuantity(part, part.stock_quantity)}</strong></span>
                       </span>
                     </button>
                     <div className="mt-3 border-t border-slate-100 pt-3">{inventoryRecordActions("part",part,part.name||part.sku||"Peça")}</div>
@@ -1025,8 +1036,8 @@ export function DbsInventoryPage({
                     return <tr key={part.id} className="border-t border-slate-100">
                       <td className="p-3"><strong>{part.name||part.description||"Peça"}</strong><span className="block text-xs text-slate-500">{part.sku||"Sem SKU"}</span></td>
                       <td className="p-3">{physical.toLocaleString("pt-BR")} {unit?.symbol||""}</td>
-                      <td className="p-3">{reserved.toLocaleString("pt-BR")}</td>
-                      <td className="p-3 font-bold">{Math.max(0,physical-reserved).toLocaleString("pt-BR")}</td>
+                      <td className="p-3">{formatPartQuantity(part, reserved)}</td>
+                      <td className="p-3 font-bold">{formatPartQuantity(part, Math.max(0,physical-reserved))}</td>
                       <td className="p-3">{money(part.cost_cents)}</td>
                       <td className="p-3 text-right"><button type="button" disabled={Math.max(0,physical-reserved)<=0} onClick={()=>{setTransferPartId(String(part.id));setActiveDrawer("transfer");}} className="min-h-8 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-sky-50 disabled:opacity-40">Transferir</button></td>
                     </tr>;
@@ -1043,8 +1054,8 @@ export function DbsInventoryPage({
                       <p className="text-right text-sm font-black text-sky-800">{Math.max(0,physical-reserved).toLocaleString("pt-BR")} <span className="text-xs font-medium">{unit?.symbol||""} livres</span></p>
                     </div>
                     <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-2 text-xs">
-                      <div><p className="text-slate-500">Físico</p><p className="font-bold">{physical.toLocaleString("pt-BR")}</p></div>
-                      <div><p className="text-slate-500">Reservado</p><p className="font-bold">{reserved.toLocaleString("pt-BR")}</p></div>
+                      <div><p className="text-slate-500">Físico</p><p className="font-bold">{formatPartQuantity(part, physical)}</p></div>
+                      <div><p className="text-slate-500">Reservado</p><p className="font-bold">{formatPartQuantity(part, reserved)}</p></div>
                       <div><p className="text-slate-500">Custo médio</p><p className="font-bold">{money(part.cost_cents)}</p></div>
                     </div>
                     <button type="button" disabled={Math.max(0,physical-reserved)<=0} onClick={()=>{setTransferPartId(String(part.id));setActiveDrawer("transfer");}} className="mt-3 min-h-9 w-full rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-sky-50 disabled:opacity-40">Transferir</button>
@@ -1157,7 +1168,7 @@ export function DbsInventoryPage({
                 </label>
                 <label className="block text-xs font-bold text-slate-600">Peça / insumo *
                   <select required value={transferPartId} onChange={e=>setTransferPartId(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm">
-                    <option value="">Selecione material</option>{activeParts.map((part:any)=>{const b=operationalBalances.find((x:any)=>x.stock_id===transferSourceStockId&&x.part_id===part.id);const free=transferSourceStockId==="central"?Math.max(0,Number(part.stock_quantity||0)-Number(part.reserved_quantity||0)):Math.max(0,Number(b?.quantity||0)-Number(b?.reserved_quantity||0));return <option key={part.id} value={part.id}>{part.sku||part.name} · disponível {free.toLocaleString("pt-BR")}</option>;})}
+                    <option value="">Selecione material</option>{activeParts.map((part:any)=>{const b=operationalBalances.find((x:any)=>x.stock_id===transferSourceStockId&&x.part_id===part.id);const free=transferSourceStockId==="central"?Math.max(0,Number(part.stock_quantity||0)-Number(part.reserved_quantity||0)):Math.max(0,Number(b?.quantity||0)-Number(b?.reserved_quantity||0));return <option key={part.id} value={part.id}>{part.sku||part.name} · disponível {formatPartQuantity(part, free)}</option>;})}
                   </select>
                 </label>
                 <label className="block text-xs font-bold text-slate-600">Quantidade *
@@ -1714,8 +1725,8 @@ export function DbsInventoryPage({
               <datalist id="dbs-reservation-parts">
                 {activeParts.map((part:any)=>{const unit=measureUnits.find((u:any)=>String(u.id)===String(part.measure_unit_id));const bal=operationalBalances.find((b:any)=>String(b.stock_id)===String(selectedOperationalStock?.id)&&String(b.part_id)===String(part.id));const opFree=Math.max(0,Number(bal?.quantity??0)-Number(bal?.reserved_quantity??0));const centralFree=Math.max(0,Number(part.stock_quantity??0)-Number(part.reserved_quantity??0));const label=(String(part.sku||"")+" · "+String(part.name||part.description||part.id)).trim();return <option key={part.id} value={label}>{unit?.symbol||unit?.code||"un"} · operacional {opFree.toLocaleString("pt-BR")} · central {centralFree.toLocaleString("pt-BR")}</option>;})}
               </datalist>
-              <label className="mt-3 block text-xs font-bold text-slate-600">Quantidade<input type="number" min="0.001" step="0.001" required value={quantity} onChange={e => setQuantity(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100" /></label>
-              {partId && <div className="rounded-xl border border-slate-200 p-3 text-xs"><p>Saldo no estoque operacional: <strong>{Math.max(0,Number(selectedOperationalBalance?.quantity??0)-Number(selectedOperationalBalance?.reserved_quantity??0)).toLocaleString("pt-BR")}</strong></p><p className="mt-1">Saldo livre no Estoque Central: <strong>{selectedCentralAvailable.toLocaleString("pt-BR")}</strong></p>{!selectedOperationalStock&&<p className="mt-2 font-bold text-rose-700">Este centro de custo ainda não possui Estoque Operacional. Cadastre-o antes de reservar.</p>}{selectedOperationalStock&&selectedCentralAvailable>0&&Number(selectedOperationalBalance?.quantity??0)===0&&<p className="mt-2 text-sky-800">O estoque operacional está zerado. Há saldo central; use + Transferir para abastecer este centro de custo.</p>}{selectedOperationalStock&&Number(quantity)>Math.max(0,Number(selectedOperationalBalance?.quantity??0)-Number(selectedOperationalBalance?.reserved_quantity??0))&&<p className="mt-2 font-bold text-rose-700">Saldo operacional insuficiente. A reserva não será abatida do Estoque Central.</p>}</div>}
+              <label className="mt-3 block text-xs font-bold text-slate-600">Quantidade {partId && <span className="font-normal text-slate-500">({unitForPart(selectedPart)?.symbol || unitForPart(selectedPart)?.code || "unidade não definida"})</span>}<input type="number" min="0.001" step="0.001" required value={quantity} onChange={e => setQuantity(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100" /></label>
+              {partId && <div className="rounded-xl border border-slate-200 p-3 text-xs"><p>Saldo no estoque operacional: <strong>{formatPartQuantity(selectedPart, Math.max(0,Number(selectedOperationalBalance?.quantity??0)-Number(selectedOperationalBalance?.reserved_quantity??0)))}</strong></p><p className="mt-1">Saldo livre no Estoque Central: <strong>{formatPartQuantity(selectedPart, selectedCentralAvailable)}</strong></p>{!selectedOperationalStock&&<p className="mt-2 font-bold text-rose-700">Este centro de custo ainda não possui Estoque Operacional. Cadastre-o antes de reservar.</p>}{selectedOperationalStock&&selectedCentralAvailable>0&&Number(selectedOperationalBalance?.quantity??0)===0&&<p className="mt-2 text-sky-800">O estoque operacional está zerado. Há saldo central; use + Transferir para abastecer este centro de custo.</p>}{selectedOperationalStock&&Number(quantity)>Math.max(0,Number(selectedOperationalBalance?.quantity??0)-Number(selectedOperationalBalance?.reserved_quantity??0))&&<p className="mt-2 font-bold text-rose-700">Saldo operacional insuficiente. A reserva não será abatida do Estoque Central.</p>}</div>}
               <button disabled={busy || !selectedOperationalStock || !reservationFiltersApplied || !workOrderId || !partId || Number(quantity)<=0 || Number(quantity)>Math.max(0,Number(selectedOperationalBalance?.quantity??0)-Number(selectedOperationalBalance?.reserved_quantity??0))} className="mt-5 min-h-11 w-full rounded-xl bg-sky-700 px-4 py-2 text-sm font-black text-white disabled:opacity-50">{busy ? "Processando..." : "Reservar estoque"}</button>
               <p className="mt-3 text-xs text-slate-500">A reserva bloqueia a disponibilidade, mas não baixa o estoque físico. A baixa ocorre ao concluir a OS.</p>
             </form>
@@ -1726,14 +1737,14 @@ export function DbsInventoryPage({
               <div className="hidden overflow-x-auto md:block"><table className="w-full min-w-[620px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="p-3">Reserva</th><th className="p-3">OS / finalidade</th><th className="p-3">Peça / estoque</th><th className="p-3">Quantidade</th><th className="p-3">Custo capturado</th><th className="p-3">Status</th><th className="p-3">Ação</th></tr></thead>
                 <tbody>{reservations.map((reservation: any) => <tr key={reservation.id} className="border-t border-slate-100">
-                  <td className="p-3 font-mono text-xs">{String(reservation.id).slice(0, 8)}</td><td className="p-3 font-mono text-xs">{String(workOrders.find((o:any)=>o.id===reservation.work_order_id)?.protocol||reservation.work_order_id).slice(0, 18)}<span className="ml-2 rounded-full bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-800">{reservation.purpose==="ATIVO_EQUIPAMENTO"?"Ativo / Equipamento":reservation.purpose==="TROCA_PECA"?"Troca de Peça":"Legada"}</span><span className="mt-1 block text-[10px] text-slate-500">{clients.find((cl:any)=>cl.id===workOrders.find((o:any)=>o.id===reservation.work_order_id)?.client_id)?.trade_name||clients.find((cl:any)=>cl.id===workOrders.find((o:any)=>o.id===reservation.work_order_id)?.client_id)?.legal_name||"Cliente"}</span></td><td className="p-3">{parts.find((p:any)=>p.id===reservation.part_id)?.sku} · {parts.find((p:any)=>p.id===reservation.part_id)?.name}<span className="block text-[10px] text-slate-500">{reservation.is_operational?operationalStocks.find((s:any)=>s.id===reservation.stock_id)?.name:"Estoque legado"}</span></td><td className="p-3">{reservation.quantity}</td><td className="p-3">{money(Number(reservation.quantity) * Number(reservation.unit_cost_cents))}</td><td className="p-3">{reservation.status}</td>
+                  <td className="p-3 font-mono text-xs">{String(reservation.id).slice(0, 8)}</td><td className="p-3 font-mono text-xs">{String(workOrders.find((o:any)=>o.id===reservation.work_order_id)?.protocol||reservation.work_order_id).slice(0, 18)}<span className="ml-2 rounded-full bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-800">{reservation.purpose==="ATIVO_EQUIPAMENTO"?"Ativo / Equipamento":reservation.purpose==="TROCA_PECA"?"Troca de Peça":"Legada"}</span><span className="mt-1 block text-[10px] text-slate-500">{clients.find((cl:any)=>cl.id===workOrders.find((o:any)=>o.id===reservation.work_order_id)?.client_id)?.trade_name||clients.find((cl:any)=>cl.id===workOrders.find((o:any)=>o.id===reservation.work_order_id)?.client_id)?.legal_name||"Cliente"}</span></td><td className="p-3">{parts.find((p:any)=>p.id===reservation.part_id)?.sku} · {parts.find((p:any)=>p.id===reservation.part_id)?.name}<span className="block text-[10px] text-slate-500">{reservation.is_operational?operationalStocks.find((s:any)=>s.id===reservation.stock_id)?.name:"Estoque legado"}</span></td><td className="p-3">{formatPartQuantity(parts.find((part:any)=>String(part.id)===String(reservation.part_id)), reservation.quantity)}</td><td className="p-3">{money(Number(reservation.quantity) * Number(reservation.unit_cost_cents))}</td><td className="p-3">{reservation.status}</td>
                   <td className="p-3">{reservation.status === "reserved" ? <button disabled={busy} onClick={() => void runAction(() => reservation.is_operational ? releaseDbsOperationalStockReservation({data:{reservationId:reservation.id,idempotencyKey:"op-release:"+crypto.randomUUID()}}) : releaseDbsWorkOrderReservation({ data: { reservationId: reservation.id, idempotencyKey: "release:" + crypto.randomUUID() } }), "Reserva liberada.")} className="rounded-lg border border-rose-200 px-3 py-1 text-xs font-bold text-rose-700">Liberar</button> : "—"}</td>
                 </tr>)}</tbody>
               </table></div>
               <div className="grid gap-2 p-3 md:hidden">
                 {reservations.map((reservation:any)=><article key={reservation.id} className="rounded-xl border border-slate-200 bg-white p-3">
                   <div className="flex items-start justify-between gap-3"><div><p className="font-mono text-xs font-bold">{String(reservation.id).slice(0,8)}</p><p className="mt-1 text-xs text-slate-500">OS {String(workOrders.find((o:any)=>o.id===reservation.work_order_id)?.protocol||reservation.work_order_id).slice(0,18)}</p><p className="text-xs text-slate-600">{parts.find((p:any)=>p.id===reservation.part_id)?.sku} · {parts.find((p:any)=>p.id===reservation.part_id)?.name}</p><span className="mt-1 inline-flex rounded-full bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-800">{reservation.purpose==="ATIVO_EQUIPAMENTO"?"Ativo / Equipamento":reservation.purpose==="TROCA_PECA"?"Troca de Peça":"Reserva legada"}</span></div><span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold">{reservation.status}</span></div>
-                  <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2 text-xs"><div><p className="text-slate-500">Quantidade</p><p className="font-bold">{reservation.quantity}</p></div><div><p className="text-slate-500">Custo capturado</p><p className="font-bold">{money(Number(reservation.quantity)*Number(reservation.unit_cost_cents))}</p></div></div>
+                  <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2 text-xs"><div><p className="text-slate-500">Quantidade</p><p className="font-bold">{formatPartQuantity(parts.find((part:any)=>String(part.id)===String(reservation.part_id)), reservation.quantity)}</p></div><div><p className="text-slate-500">Custo capturado</p><p className="font-bold">{money(Number(reservation.quantity)*Number(reservation.unit_cost_cents))}</p></div></div>
                   {reservation.status==="reserved"&&<button type="button" disabled={busy} onClick={()=>void runAction(()=>reservation.is_operational?releaseDbsOperationalStockReservation({data:{reservationId:reservation.id,idempotencyKey:"op-release:"+crypto.randomUUID()}}):releaseDbsWorkOrderReservation({data:{reservationId:reservation.id,idempotencyKey:"release:"+crypto.randomUUID()}}),"Reserva liberada.")} className="mt-3 min-h-10 w-full rounded-lg border border-rose-200 text-xs font-bold text-rose-700">Liberar reserva</button>}
                 </article>)}
                 {!reservations.length&&<p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Nenhuma reserva registrada ainda.</p>}
