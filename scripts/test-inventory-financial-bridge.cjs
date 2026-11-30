@@ -626,7 +626,7 @@ assert.match(functions, /purchase_unit_cost_cents/);
 assert.doesNotMatch(functions, /select\("id,purchase_id,part_id,quantity,purchase_quantity,quantity_received/i, "purchase_quantity não é coluna física; deve vir dos metadados da linha.");
 assert.match(phase2Ui, /quantityReceived: Number\(purchaseReceiptQuantities\[item.id\]\) \* Number\(item.conversion_factor \|\| 1\)/);
 assert.match(phase2Ui, /remainingPurchase/);
-assert.match(phase2Ui, /function defaultPurchaseUnitForPart/);
+assert.match(phase2Ui, /const defaultPurchaseUnitForPart = \(part: any\) =>/);
 assert.match(phase2Ui, /part\?\.purchase_measure_unit_id \?\? baseId/);
 assert.match(phase2Ui, /conversionFor\(String\(selected\?\.id/);
 assert.match(phase2Ui, /configuredUnit\.metadata\?\.dimension/);
