@@ -601,10 +601,12 @@ function DbsControlPage() {
     target: HTMLElement;
     quoteId: string;
     initialRequestType?: "new_part";
+    initialWorkOrderId?: string;
     requestToken: number;
   }>>>({});
   const [employeeMaterialRequestOpen, setEmployeeMaterialRequestOpen] = useState(false);
   const [employeeMaterialRequestToken, setEmployeeMaterialRequestToken] = useState(0);
+  const [employeeMaterialRequestWorkOrderId, setEmployeeMaterialRequestWorkOrderId] = useState("");
 
   // O HTML legado pode chegar do CDN sem o último asset de navegação. O shell
   // autenticado reaplica apenas a apresentação do colaborador no carregamento
@@ -1645,6 +1647,7 @@ function DbsControlPage() {
           // No modo colaborador, somente a solicitação operacional é permitida.
           // O componente usa as validações de RH/OS no servidor e não expõe custos.
           if (drawer === "request") {
+            setEmployeeMaterialRequestWorkOrderId(String(msg.workOrderId ?? "").trim());
             setEmployeeMaterialRequestToken((current) => current + 1);
             setEmployeeMaterialRequestOpen(true);
           }
@@ -1665,6 +1668,7 @@ function DbsControlPage() {
             target,
             quoteId: "",
             initialRequestType: drawer === "request" ? "new_part" : undefined,
+            initialWorkOrderId: String(msg.workOrderId ?? "").trim(),
             requestToken: (current[section]?.requestToken ?? 0) + 1,
           },
         }));
@@ -2985,6 +2989,7 @@ function DbsControlPage() {
                 key={employeeMaterialRequestToken}
                 initialSection="purchases"
                 initialRequestType="new_part"
+                initialWorkOrderId={employeeMaterialRequestWorkOrderId}
                 requestToken={employeeMaterialRequestToken}
               />
             </div>
@@ -3012,7 +3017,7 @@ function DbsControlPage() {
         inventoryPortals.parts.target,
       )}
       {inventoryPortals.purchases && createPortal(
-        <DbsOperationalInventoryPage initialSection="purchases" initialQuoteId={inventoryPortals.purchases.quoteId} requestToken={inventoryPortals.purchases.requestToken} initialRequestType={inventoryPortals.purchases.initialRequestType} />,
+        <DbsOperationalInventoryPage initialSection="purchases" initialQuoteId={inventoryPortals.purchases.quoteId} requestToken={inventoryPortals.purchases.requestToken} initialRequestType={inventoryPortals.purchases.initialRequestType} initialWorkOrderId={inventoryPortals.purchases.initialWorkOrderId} />,
         inventoryPortals.purchases.target,
       )}
       {mapsLaunchUrl && <DbsControlMapsLaunchDialog url={mapsLaunchUrl} onClose={() => setMapsLaunchUrl(null)} />}
