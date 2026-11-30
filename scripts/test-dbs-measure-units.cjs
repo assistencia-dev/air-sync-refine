@@ -26,6 +26,8 @@ assert.match(seed, /ignoreDuplicates:\s*true/,
   "The standard-unit initializer must be additive and idempotent.");
 assert.match(seed, /dbs_control_measure_units/);
 assert.match(seed, /dbs_control_unit_conversions/);
+assert.match(seed, /\["LB", "KG", 0\.45359237, "Massa"\]/,
+  "A libra must convert directly to kilograms without approximating the factor.");
 
 const conversionStart = functions.indexOf("export const createDbsUnitConversion");
 const conversionEnd = functions.indexOf("export const setDbsWorkOrderCostCenter", conversionStart);
@@ -49,5 +51,17 @@ assert.match(inventoryUi, /defaultPurchaseUnitForPart\(selected\)/,
   "Selecting a part must default to its configured purchase unit only when dimension-compatible.");
 assert.match(inventoryUi, /formatPartQuantity\(part, physical\)/,
   "Stock balances must always display the matching measurement symbol.");
+assert.match(inventoryUi, /label: "Unidade antiga vinculada a esta peça \(preservada\)"/,
+  "Old units without a classified dimension must remain selectable only for parts already linked to them.");
+assert.match(inventoryUi, /const formatUnitQuantity = \(unit: any, value: unknown\)/,
+  "Purchase quantities must format with the purchase unit, not the stock unit.");
+assert.match(inventoryUi, /formatUnitQuantity\(unit, line\.purchase_quantity\)/,
+  "Purchase approvals must show quantity with its own selected unit.");
+assert.match(inventoryUi, /formatUnitQuantity\(purchaseUnit, item\.purchase_quantity/,
+  "Physical receipt must show the purchased quantity with its purchase unit.");
+assert.match(inventoryUi, /formatPartQuantity\(part, item\.quantity_received/,
+  "Received stock must show quantity with the part's stock unit.");
+assert.doesNotMatch(inventoryUi, /Number\(row\.quantity\|\|0\)\.toLocaleString/,
+  "Legacy vehicle quantities must not be displayed without the unit's configured precision.");
 
 console.log("DBS measure units: standard metric/imperial choices, additive bootstrap, same-dimension purchase selection and stock labels verified.");
