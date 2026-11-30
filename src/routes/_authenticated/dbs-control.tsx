@@ -1653,7 +1653,9 @@ function DbsControlPage() {
           }
           return;
         }
-        const section: DbsMaterialsSection = drawer === "purchase" || drawer === "request" ? "purchases" : "parts";
+        // New catalog/stock requests stay in the visible Peças tab. Sending
+        // them to the hidden Compras tab made the header action appear to do nothing.
+        const section: DbsMaterialsSection = drawer === "purchase" ? "purchases" : "parts";
         const target = mountDbsMaterialsPortal(iframeRef.current, section);
         if (!target) {
           iframeRef.current?.contentWindow?.postMessage({

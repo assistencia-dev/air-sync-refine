@@ -37,9 +37,9 @@
     // cria SKU/saldo/custo local dentro da OS; envia uma solicitação rastreável.
     if(window.parent!==window){
       var navItem = Array.from(document.querySelectorAll(".nav-item")).find(function(item){
-        return String(item.getAttribute("onclick") || "").indexOf("switchTab('tab-compras'") >= 0;
+        return String(item.getAttribute("onclick") || "").indexOf("switchTab('tab-pecas'") >= 0;
       }) || null;
-      if(typeof window.switchTab === "function") window.switchTab("tab-compras", navItem);
+      if(typeof window.switchTab === "function") window.switchTab("tab-pecas", navItem);
       window.parent.postMessage({ type:"DBS_CONTROL_OPEN_INVENTORY_DRAWER", drawer:"request", workOrderId:String(workOrderId || "") },window.location.origin);
       return;
     }
@@ -267,6 +267,9 @@
         background-image:none!important;
         box-shadow:none!important;
       }
+      /* Solicitações agora são acompanhadas dentro de Peças & Estoque.
+         A antiga entrada de menu permanece no HTML apenas para compatibilidade. */
+      aside .nav-item[onclick*="tab-compras"]{display:none!important;}
       .brand-header{
         min-height:62px!important;
         padding:14px 16px!important;

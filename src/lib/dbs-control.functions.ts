@@ -5051,11 +5051,11 @@ export const getDbsOperationalInventoryOverview = createServerFn({ method: "GET"
         .eq("scope_key", scopeKey).limit(5000),
       isCollaborator
         ? (supabaseAdmin as any).from("dbs_control_work_orders")
-            .select("id,protocol,status,type,client_id,assigned_employee_id,created_at")
+            .select("id,protocol,status,type,client_id,assigned_employee_id,created_at,scheduled_at")
             .eq("assigned_employee_id", employee.id).is("deleted_at", null)
             .order("created_at", { ascending: false }).limit(500)
         : (supabaseAdmin as any).from("dbs_control_work_orders")
-            .select("id,protocol,status,type,client_id,created_by_user_id,created_at")
+            .select("id,protocol,status,type,client_id,created_by_user_id,created_at,scheduled_at")
             .in("created_by_user_id", scopedUserIds).is("deleted_at", null)
             .order("created_at", { ascending: false }).limit(500),
       (supabaseAdmin as any).from("dbs_control_material_requests")
@@ -5103,12 +5103,35 @@ export const getDbsOperationalInventoryOverview = createServerFn({ method: "GET"
       );
       visibleWorkOrders = visibleWorkOrders.map((order: any) => ({
         id: order.id, protocol: order.protocol, status: order.status, type: order.type,
-        client_id: order.client_id, created_at: order.created_at,
+        client_id: order.client_id, created_at: order.created_at, scheduled_at: order.scheduled_at,
       }));
       visibleRequests = visibleRequests.filter((request: any) =>
         !request.work_order_id || visibleWorkOrderIds.has(String(request.work_order_id))
       );
     }
+
+    // Resolve only the client names referenced by already-scoped work orders.
+    // This adds identification to the selector without broadening the user's client access.
+    const workOrderClientIds = [...new Set(
+      visibleWorkOrders.map((order: any) => String(order.client_id ?? "")).filter(Boolean),
+    )];
+    const workOrderClientsResult = workOrderClientIds.length
+      ? await (supabaseAdmin as any).from("dbs_control_clients")
+          .select("id,legal_name,trade_name").in("id", workOrderClientIds)
+      : { data: [], error: null };
+    if (workOrderClientsResult.error) {
+      throw new Error("Falha ao identificar os clientes das OS: " + workOrderClientsResult.error.message);
+    }
+    const workOrderClientNames = new Map<string, string>(
+      (workOrderClientsResult.data ?? []).map((client: any) => [
+        String(client.id),
+        String(client.trade_name || client.legal_name || "Cliente sem nome"),
+      ] as const),
+    );
+    visibleWorkOrders = visibleWorkOrders.map((order: any) => ({
+      ...order,
+      client_name: workOrderClientNames.get(String(order.client_id ?? "")) ?? "Cliente não identificado",
+    }));
 
     const visibleCylinderIds = visibleGasCylinders.map((cylinder: any) => String(cylinder.id));
     const gasCylinderMovementsResult = visibleCylinderIds.length

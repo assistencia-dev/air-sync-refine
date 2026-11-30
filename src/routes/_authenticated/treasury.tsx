@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Shield, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { decideDbsPurchaseApprovalFromTreasury, getTreasuryCloudState, postTreasuryLedgerEntry, saveTreasuryCostCenter } from "@/lib/treasury.functions";
@@ -24,8 +24,44 @@ export const Route = createFileRoute("/_authenticated/treasury")({
 
 // HTML completo do DBS TREASURY V10 fornecido pelo usuário
 // Os links de CDN foram removidos das crases acidentais no original
-const TREASURY_URL = "/treasury.html?v=20261119-brazil-date-1";
+const TREASURY_URL = "/treasury.html?v=20261130-handshake-recovery-1";
 
+function treasuryErrorStatus(error: unknown) {
+  const candidate = error as any;
+  return Number(candidate?.status ?? candidate?.statusCode ?? candidate?.context?.status
+    ?? candidate?.response?.status ?? candidate?.cause?.status ?? candidate?.cause?.statusCode
+    ?? candidate?.cause?.context?.status ?? candidate?.cause?.response?.status ?? 0);
+}
+
+function isTreasuryTransientReadError(error: unknown) {
+  const status = treasuryErrorStatus(error);
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return [408, 425, 429, 500, 502, 503, 504].includes(status)
+    || /(timeout|timed out|timeout manager|warp|gateway|temporar|network|fetch failed|connection reset|connection closed|upstream)/i.test(message);
+}
+
+async function getTreasuryCloudStateWithRecovery() {
+  const delays = [0, 700, 1600];
+  let lastError: unknown;
+  for (let attempt = 0; attempt < delays.length; attempt += 1) {
+    if (delays[attempt]) await new Promise((resolve) => window.setTimeout(resolve, delays[attempt]));
+    try {
+      return await getTreasuryCloudState();
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : String(error ?? "");
+      if (/token.*expired|bad_jwt|jwt.*expired/i.test(message)) {
+        const refreshed = await supabase.auth.refreshSession();
+        if (refreshed.error || !refreshed.data.session) {
+          throw new Error("A sessão do Financeiro expirou. Entre novamente no DBS Air e abra o Treasury.");
+        }
+        return await getTreasuryCloudState();
+      }
+      if (!isTreasuryTransientReadError(error) || attempt === delays.length - 1) throw error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Não foi possível sincronizar o DBS TREASURY.");
+}
 
 function TreasuryPage() {
   const navigate = useNavigate();
@@ -81,7 +117,7 @@ function TreasuryPage() {
     );
   }, [profile?.role_key]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let treasuryCloudLoadInFlight = false;
     const handler = async (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
@@ -127,12 +163,12 @@ function TreasuryPage() {
       }
       if (msg.type === "DBS_TREASURY_READY") {
         treasuryReadyMessageRef.current = true;
-        if (treasuryCloudLoadInFlight) return;
+        if (cloudReadyRef.current || treasuryCloudLoadInFlight) return;
         treasuryCloudLoadInFlight = true;
         let timeoutId: number | null = null;
         try {
           const cloud = await Promise.race([
-            getTreasuryCloudState(),
+            getTreasuryCloudStateWithRecovery(),
             new Promise<never>((_resolve, reject) => {
               timeoutId = window.setTimeout(() => {
                 reject(new Error("A leitura inicial do DBS TREASURY ultrapassou 20 segundos. A nuvem não confirmou a sincronização; tente novamente."));
@@ -317,7 +353,23 @@ function TreasuryPage() {
             <div className="flex flex-col items-center gap-4"><Loader2 className="h-10 w-10 animate-spin text-blue-600" /><p className="text-sm font-semibold text-slate-600">Sincronizando DBS TREASURY com a nuvem…</p></div>
           )}
         </div>}
-        <iframe className="admin-mobile-iframe treasury-content-frame" key={iframeReloadKey} ref={iframeRef} title="DBS TREASURY" src={TREASURY_URL} sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals allow-downloads" style={{ width: "100%", height: "calc(100dvh - 64px)", border: "none", display: "block", background: "#f5f7fb" }} />
+        <iframe
+          className="admin-mobile-iframe treasury-content-frame"
+          key={iframeReloadKey}
+          ref={iframeRef}
+          title="DBS TREASURY"
+          src={TREASURY_URL}
+          onLoad={() => {
+            // The initial READY event can fire before the React shell finishes
+            // attaching its listener. Ask the child to replay the current state.
+            iframeRef.current?.contentWindow?.postMessage(
+              { type: "DBS_TREASURY_REQUEST_READY" },
+              window.location.origin,
+            );
+          }}
+          sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals allow-downloads"
+          style={{ width: "100%", height: "calc(100dvh - 64px)", border: "none", display: "block", background: "#f5f7fb" }}
+        />
         </>}
       </main>
       {profile?.role_key === "SUPER_ADMIN" && <MobileAdminNavigation active="finance" currentPage="finance" />}
