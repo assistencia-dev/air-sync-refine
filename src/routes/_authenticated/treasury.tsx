@@ -74,7 +74,7 @@ function TreasuryPage() {
   const [iframeReloadKey, setIframeReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [cloudError, setCloudError] = useState<string | null>(null);
-  const [financeWorkspace, setFinanceWorkspace] = useState<"overview" | "treasury" | "inventory" | "requests" | "warranties">("treasury");
+  const [financeWorkspace, setFinanceWorkspace] = useState<"overview" | "treasury" | "inventory" | "requests" | "warranties">("overview");
   const [financeInventorySection, setFinanceInventorySection] = useState<"parts" | "purchases">("parts");
   const [pendingTreasuryModule, setPendingTreasuryModule] = useState<string | null>(null);
 
