@@ -20,6 +20,7 @@ for (const table of [
   assert.match(warrantySchema, new RegExp(`ALTER TABLE public\\.${table} ENABLE ROW LEVEL SECURITY`, "i"));
 }
 assert.match(warrantySchema, /source_receipt_item_id uuid REFERENCES public\.dbs_control_purchase_receipt_items\(id\) ON DELETE RESTRICT/i);
+assert.match(warrantySchema, /CREATE UNIQUE INDEX IF NOT EXISTS dbs_control_supplier_warranties_receipt_uidx/i);
 assert.match(warrantySchema, /work_order_id uuid NOT NULL REFERENCES public\.dbs_control_work_orders\(id\) ON DELETE RESTRICT/i);
 assert.match(warrantySchema, /work_order_part_id uuid REFERENCES public\.dbs_control_work_order_parts\(id\) ON DELETE RESTRICT/i);
 assert.match(warrantySchema, /start_anchor IN \('invoice_date','receipt_date','installation_date','manual_date'\)/i);
@@ -51,6 +52,8 @@ assert.match(warrantyFunctions, /dbs_control_purchase_receipt_items/i);
 assert.match(warrantyFunctions, /function saoPauloDateFromTimestamp/i);
 assert.ok(warrantyFunctions.includes('timeZone: "America/Sao_Paulo"'));
 assert.match(warrantyFunctions, /effectiveStartsOn = receivedAt;/i);
+assert.match(warrantyFunctions, /source_receipt_item_id.*maybeSingle/i);
+assert.match(warrantyFunctions, /Já existe uma garantia vinculada a este item de recebimento/i);
 assert.match(warrantyFunctions, /\.eq\("id", data\.partId\)\.eq\("scope_key", scope\.scopeKey\)/i);
 assert.match(warrantyFunctions, /effectiveStartsOn = invoiceDate/i);
 assert.match(warrantyFunctions, /addWarrantyMonths/i);
