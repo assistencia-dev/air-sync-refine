@@ -174,7 +174,7 @@ export const getDbsWarrantyOverview = createServerFn({ method: "GET" })
       (supabaseAdmin as any).from("dbs_control_service_catalog")
         .select("id,name,status").eq("status", "active").order("name").limit(500),
       (supabaseAdmin as any).from("dbs_control_parts")
-        .select("id,sku,name,status").eq("scope_key", scope.scopeKey).eq("status", "ativo").order("name").limit(2000),
+        .select("id,sku,name,status").eq("status", "ativo").order("name").limit(2000),
     ]);
     for (const result of [supplierWarranties, customerWarranties, claims, suppliers, receipts, workOrders, warrantyPolicies, services, catalogParts]) {
       if (result.error) throw new Error("Falha ao consultar garantias: " + result.error.message);
@@ -343,7 +343,7 @@ export const saveDbsCustomerWarrantyPolicy = createServerFn({ method: "POST" })
     const scope = await requireWarrantyFinance(context);
     if (data.partId) {
       const part = await (supabaseAdmin as any).from("dbs_control_parts")
-        .select("id,status").eq("id", data.partId).eq("scope_key", scope.scopeKey).maybeSingle();
+        .select("id,status").eq("id", data.partId).maybeSingle();
       if (part.error) throw new Error(part.error.message);
       if (!part.data || part.data.status !== "ativo") throw new Error("Peça não encontrada ou inativa neste escopo.");
     }
@@ -446,7 +446,7 @@ export const createDbsSupplierWarranty = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const scope = await requireWarrantyFinance(context);
     const part = await (supabaseAdmin as any).from("dbs_control_parts")
-      .select("id,supplier_id,status").eq("id", data.partId).eq("scope_key", scope.scopeKey).maybeSingle();
+      .select("id,supplier_id,status").eq("id", data.partId).maybeSingle();
     if (part.error) throw new Error(part.error.message);
     if (!part.data || part.data.status !== "ativo") throw new Error("Peça não encontrada ou inativa.");
 
