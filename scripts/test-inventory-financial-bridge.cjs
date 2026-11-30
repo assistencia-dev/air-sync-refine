@@ -338,7 +338,8 @@ assert.match(phase2Ui, /Custos de materiais por OS/);
 assert.match(functions, /workOrderFinancials: workOrderFinancials\.data/);
 assert.match(functions, /dbs_control_work_order_financials/);
 assert.match(phase2Ui, /Abrir Financeiro \/ DBS Treasury/);
-assert.doesNotMatch(phase2Ui, /settleDbsPurchase|gross_margin_pct/);
+assert.match(phase2Ui, /submitPurchasePayment[\s\S]*settleDbsPurchase/);
+assert.doesNotMatch(phase2Ui, /gross_margin_pct|settlementAmounts/);
 
 assert.match(mainHtml, /id="peca-status"/);
 assert.match(mainHtml, /status: document\.getElementById\('peca-status'\)/);
