@@ -164,7 +164,18 @@ export function DbsTreasuryExecutiveOverviewPage({ onOpenPurchases, onOpenAgreem
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-semibold text-slate-950">Estoque por centro de custo</h2><p className="mt-1 text-xs text-slate-500">Valor calculado a partir das entradas, consumos e estornos registrados.</p></div>
             <div className="divide-y divide-slate-100">
-              {(data?.stock_by_cost_center ?? []).map((stock: any) => <article key={stock.cost_center_id || "unassigned"} className="flex items-center justify-between gap-3 px-5 py-4"><div><p className="font-semibold text-slate-900">{stock.code ? stock.code + " · " : ""}{stock.name}</p><p className="mt-1 text-xs text-slate-500">{Number(stock.quantity).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} unidades líquidas · {Number(stock.movements)} movimentos</p></div><strong className="shrink-0 text-sm tabular-nums text-slate-950">{brl(stock.value_cents)}</strong></article>)}
+              {(data?.stock_by_cost_center ?? []).map((stock: any) => <article key={stock.cost_center_id || "unassigned"} className="px-5 py-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div><p className="font-semibold text-slate-900">{stock.code ? stock.code + " · " : ""}{stock.name}</p><p className="mt-1 text-xs text-slate-500">{Number(stock.items?.length ?? 0)} tipos de peça · {Number(stock.movements)} movimentos</p></div>
+                  <strong className="shrink-0 text-sm tabular-nums text-slate-950">{brl(stock.value_cents)}</strong>
+                </div>
+                <div className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-100">
+                  {(stock.items ?? []).map((item: any) => <div key={item.part_id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                    <div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-800">{item.sku ? item.sku + " · " : ""}{item.name}</p><p className="mt-0.5 text-[11px] text-slate-500">{Number(item.quantity).toLocaleString("pt-BR", { maximumFractionDigits: 4 })} {item.unit_symbol || item.unit_code || "unidade não cadastrada"}</p></div>
+                    <strong className="shrink-0 text-xs tabular-nums text-slate-800">{brl(item.value_cents)}</strong>
+                  </div>)}
+                </div>
+              </article>)}
               {!data?.stock_by_cost_center?.length && <p className="px-5 py-8 text-center text-sm text-slate-500">Nenhuma movimentação com centro de custo atribuída.</p>}
             </div>
           </div>
