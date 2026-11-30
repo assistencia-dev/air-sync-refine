@@ -458,7 +458,9 @@ export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
       name: String(center.name ?? "Centro sem nome"),
       status: String(center.status ?? "active"),
     }));
-    const centerById = new Map(centers.map((center: any) => [center.id, center]));
+    const centerById = new Map<string, { code: string; name: string }>(
+      centers.map((center: any) => [center.id, { code: center.code, name: center.name }] as const),
+    );
     const parts = (partsResult.data ?? []).map((part: any) => ({
       id: String(part.id),
       sku: String(part.sku ?? ""),
