@@ -55,7 +55,7 @@ assert.match(portalMount, /child\.hidden = true/);
 assert.match(portalMount, /data-dbs-materials-react-root/);
 
 // All catalog-request entry points must open inside the visible Peças tab.
-assert.match(route, /const section: DbsMaterialsSection = drawer === "purchase" \\? "purchases" : "parts"/);
+assert.match(route, /const section: DbsMaterialsSection = drawer === "purchase" \? "purchases" : "parts"/);
 assert.match(quickPart, /switchTab\("tab-pecas"/);
 assert.doesNotMatch(quickPart, /switchTab\("tab-compras"/);
 assert.match(operational, /function workOrderOptionLabel\(order: any\)/);
