@@ -459,6 +459,31 @@ export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
       status: String(center.status ?? "active"),
     }));
     const centerById = new Map(centers.map((center: any) => [center.id, center]));
+    const parts = (partsResult.data ?? []).map((part: any) => ({
+      id: String(part.id),
+      sku: String(part.sku ?? ""),
+      name: String(part.name ?? "Peça sem nome"),
+      measure_unit_id: part.measure_unit_id ? String(part.measure_unit_id) : null,
+      stock_quantity: Number(part.stock_quantity ?? 0),
+      reserved_quantity: Number(part.reserved_quantity ?? 0),
+      cost_cents: Number(part.cost_cents ?? 0),
+      sale_cents: part.sale_cents == null ? null : Number(part.sale_cents),
+      status: String(part.status ?? "ativo"),
+    }));
+    const unitsResult = await admin.from("dbs_control_measure_units")
+      .select("id,code,name,symbol,decimal_places")
+      .eq("scope_key", scopeKey)
+      .eq("status", "active")
+      .limit(500);
+    if (unitsResult.error) throw new Error("Falha ao carregar unidades de medida do Financeiro: " + unitsResult.error.message);
+    const unitsById = new Map<string, any>((unitsResult.data ?? [])
+      .map((unit: any) => [String(unit.id), unit] as const));
+    const partsById = new Map<string, any>(parts.map((part: any) => [part.id, part] as const));
+    const stockCatalogValueCents = parts.reduce(
+      (sum: number, part: any) => sum + Math.round(Math.max(0, part.stock_quantity) * Math.max(0, part.cost_cents)),
+      0,
+    );
+
     const stockByCenter = new Map<string, {
       cost_center_id: string | null;
       code: string;
@@ -514,30 +539,6 @@ export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
       stockByCenter.set(key, row);
     }
 
-    const parts = (partsResult.data ?? []).map((part: any) => ({
-      id: String(part.id),
-      sku: String(part.sku ?? ""),
-      name: String(part.name ?? "Peça sem nome"),
-      measure_unit_id: part.measure_unit_id ? String(part.measure_unit_id) : null,
-      stock_quantity: Number(part.stock_quantity ?? 0),
-      reserved_quantity: Number(part.reserved_quantity ?? 0),
-      cost_cents: Number(part.cost_cents ?? 0),
-      sale_cents: part.sale_cents == null ? null : Number(part.sale_cents),
-      status: String(part.status ?? "ativo"),
-    }));
-    const unitsResult = await admin.from("dbs_control_measure_units")
-      .select("id,code,name,symbol,decimal_places")
-      .eq("scope_key", scopeKey)
-      .eq("status", "active")
-      .limit(500);
-    if (unitsResult.error) throw new Error("Falha ao carregar unidades de medida do Financeiro: " + unitsResult.error.message);
-    const unitsById = new Map<string, any>((unitsResult.data ?? [])
-      .map((unit: any) => [String(unit.id), unit] as const));
-    const partsById = new Map<string, any>(parts.map((part: any) => [part.id, part] as const));
-    const stockCatalogValueCents = parts.reduce(
-      (sum: number, part: any) => sum + Math.round(Math.max(0, part.stock_quantity) * Math.max(0, part.cost_cents)),
-      0,
-    );
     const postedFinancialRows = (workOrderFinancialsResult.data ?? []).filter((row: any) => row.status === "posted");
     const agreements = (treasury.state?.passivos ?? []).map((agreement: any) => {
       const installments = Array.isArray(agreement?.parcelas) ? agreement.parcelas : [];
