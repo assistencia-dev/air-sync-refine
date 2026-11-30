@@ -326,8 +326,10 @@ const inventoryOverview = inventoryOverviewStart >= 0 && inventoryOverviewEnd > 
   : "";
 assert.ok(inventoryOverview.length > 0);
 assert.doesNotMatch(inventoryOverview, /from\("dbs_control_sale_settlements"\)|from\("dbs_control_sales"\)/);
+assert.match(inventoryOverview, /requireDbsInventoryFinanceAdmin/);
 assert.match(inventoryOverview, /select\("work_order_id,parts_cost_cents,status,updated_at"\)/);
-assert.doesNotMatch(inventoryOverview, /revenue_cents|paid_cents|payment_status/);
+assert.match(inventoryOverview, /payment_status,paid_cents/, "Finance inventory history may read supplier payment state.");
+assert.doesNotMatch(inventoryOverview, /revenue_cents/, "Operational inventory overview must not expose work-order revenue.");
 
 assert.match(functions, /payment_status: "unpaid"/);
 assert.match(functions, /paid_cents/);
