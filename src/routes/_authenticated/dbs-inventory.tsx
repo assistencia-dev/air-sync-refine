@@ -251,6 +251,7 @@ export function DbsInventoryPage({
   const suppliers = data?.suppliers ?? [];
   const measureUnits = data?.measureUnits ?? [];
   const unitConversions = data?.unitConversions ?? [];
+  const activeMeasureUnits = measureUnits.filter((unit: any) => String(unit.status ?? "active") === "active");
   const unitForPart = (part: any) => measureUnits.find((unit: any) => String(unit.id) === String(part?.measure_unit_id));
   const measureDimensionLabels: Record<string, string> = {
     count: "Unidades e embalagens",
@@ -299,7 +300,6 @@ export function DbsInventoryPage({
   const costCenters = data?.costCenters ?? [];
   const activeParts = parts.filter((part: any) => String(part.status ?? "ativo").toLowerCase() !== "inativo");
   const activeSuppliers = suppliers.filter((supplier: any) => String(supplier.status ?? "active") === "active");
-  const activeMeasureUnits = measureUnits.filter((unit: any) => String(unit.status ?? "active") === "active");
   const activeCostCenters = costCenters.filter((center: any) => String(center.status ?? "active") === "active");
   const gasCylinders = data?.gasCylinders ?? [];
   const carStock = data?.carStock ?? [];
