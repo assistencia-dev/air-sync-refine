@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpRight, CalendarClock, CircleAlert, Package, RefreshCw, ShoppingCart, Wallet } from "lucide-react";
+import { ArrowUpRight, CalendarClock, CircleAlert, Package, RefreshCw, ShoppingCart, Wallet } from "lucide-react";
 import { getTreasuryExecutiveOverview } from "@/lib/treasury.functions";
 
 type Props = {
@@ -49,8 +49,6 @@ export function DbsTreasuryExecutiveOverviewPage({ onOpenPurchases, onOpenAgreem
   const finance = useMemo(() => {
     let revenue = 0;
     let expenses = 0;
-    let cashIn = 0;
-    let cashOut = 0;
     let revenueEntryCount = 0;
     let expenseEntryCount = 0;
     const entries = data?.ledger_report?.entries ?? [];
@@ -73,8 +71,6 @@ export function DbsTreasuryExecutiveOverviewPage({ onOpenPurchases, onOpenAgreem
         const cashAccount = accountType === "asset" && (/^bank:/.test(accountCode) || /^1\.1\.01(?:\.|$)/.test(accountCode));
         const cashMonth = String(entry?.displayDate || entry?.documentDate || entry?.competenceDate || "").slice(0, 7);
         if (cashMonth === period && cashAccount) {
-          cashIn += debit;
-          cashOut += credit;
         }
       }
     }
@@ -82,8 +78,6 @@ export function DbsTreasuryExecutiveOverviewPage({ onOpenPurchases, onOpenAgreem
       revenue,
       expenses,
       result: revenue - expenses,
-      cashIn,
-      cashOut,
       determined: revenueEntryCount + expenseEntryCount > 0,
     };
   }, [data?.ledger_report?.entries, period]);
@@ -96,10 +90,6 @@ export function DbsTreasuryExecutiveOverviewPage({ onOpenPurchases, onOpenAgreem
   const monthPurchaseCents = (data?.purchases ?? [])
     .filter((item: any) => String(item.purchase_date ?? "").slice(0, 7) === period && item.status !== "cancelled")
     .reduce((sum: number, item: any) => sum + (Number(item.total_cents) || 0), 0);
-  const nextAgreementDue = agreements
-    .filter((item: any) => !item.archived && item.next_due_date)
-    .sort((a: any, b: any) => String(a.next_due_date).localeCompare(String(b.next_due_date)))[0];
-
   if (overview.isLoading) {
     return <div className="mx-auto max-w-[1440px] p-4 sm:p-6"><div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Carregando balanço financeiro...</div></div>;
   }
