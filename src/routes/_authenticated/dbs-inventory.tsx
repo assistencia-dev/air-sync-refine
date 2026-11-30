@@ -176,6 +176,7 @@ export function DbsInventoryPage({
   const [newUnitCode, setNewUnitCode] = useState("");
   const [newUnitName, setNewUnitName] = useState("");
   const [newUnitSymbol, setNewUnitSymbol] = useState("");
+  const [newUnitDimension, setNewUnitDimension] = useState<"count"|"length"|"area"|"volume"|"mass">("count");
   const [conversionFrom, setConversionFrom] = useState("");
   const [conversionTo, setConversionTo] = useState("");
   const [conversionFactor, setConversionFactor] = useState("1");
@@ -578,7 +579,7 @@ export function DbsInventoryPage({
     } else if (settingsView === "cost-centers") {
       setNewCostCenterCode(""); setNewCostCenterName(""); setActiveDrawer("cost-center");
     } else if (settingsView === "units") {
-      setNewUnitCode(""); setNewUnitName(""); setNewUnitSymbol(""); setActiveDrawer("unit");
+      setNewUnitCode(""); setNewUnitName(""); setNewUnitSymbol(""); setNewUnitDimension("count"); setActiveDrawer("unit");
     } else {
       setConversionFrom(""); setConversionTo(""); setConversionFactor("1"); setActiveDrawer("conversion");
     }
@@ -595,7 +596,7 @@ export function DbsInventoryPage({
     } else if (entity === "cost_center") {
       setNewCostCenterCode(String(record.code ?? "")); setNewCostCenterName(String(record.name ?? "")); setActiveDrawer("cost-center");
     } else if (entity === "measure_unit") {
-      setNewUnitCode(String(record.code ?? "")); setNewUnitName(String(record.name ?? "")); setNewUnitSymbol(String(record.symbol ?? record.code ?? "")); setActiveDrawer("unit");
+      setNewUnitCode(String(record.code ?? "")); setNewUnitName(String(record.name ?? "")); setNewUnitSymbol(String(record.symbol ?? record.code ?? "")); setNewUnitDimension((record.metadata?.dimension || "count") as "count"|"length"|"area"|"volume"|"mass"); setActiveDrawer("unit");
     } else {
       setConversionFrom(String(record.from_unit_id ?? "")); setConversionTo(String(record.to_unit_id ?? "")); setConversionFactor(String(record.factor ?? "1")); setActiveDrawer("conversion");
     }
@@ -702,16 +703,16 @@ export function DbsInventoryPage({
     event.preventDefault();
     if (masterRecordId) {
       const selected = measureUnits.find((unit: any) => String(unit.id) === masterRecordId);
-      const saved = await runAction(() => updateDbsInventoryMasterData({ data: { entity: "measure_unit", id: masterRecordId, code: newUnitCode, name: newUnitName, symbol: newUnitSymbol || newUnitCode, decimalPlaces: Number(selected?.decimal_places ?? 3) } }), "Unidade de medida atualizada.");
-      if (saved) { setNewUnitCode(""); setNewUnitName(""); setNewUnitSymbol(""); setMasterRecordId(""); setActiveDrawer(null); }
+      const saved = await runAction(() => updateDbsInventoryMasterData({ data: { entity: "measure_unit", id: masterRecordId, code: newUnitCode, name: newUnitName, symbol: newUnitSymbol || newUnitCode, decimalPlaces: Number(selected?.decimal_places ?? 3), dimension: newUnitDimension } }), "Unidade de medida atualizada. As conversões passam a respeitar a grandeza cadastrada.");
+      if (saved) { setNewUnitCode(""); setNewUnitName(""); setNewUnitSymbol(""); setNewUnitDimension("count"); setMasterRecordId(""); setActiveDrawer(null); }
       return;
     }
     let createdId = "";
     const saved = await runAction(async () => {
-      const created: any = await createDbsMeasureUnit({ data: { code:newUnitCode, name:newUnitName, symbol:newUnitSymbol||newUnitCode } });
+      const created: any = await createDbsMeasureUnit({ data: { code:newUnitCode, name:newUnitName, symbol:newUnitSymbol||newUnitCode, dimension:newUnitDimension } });
       createdId = String(created?.id ?? "");
     }, "Unidade de medida cadastrada e disponível como unidade-base.");
-    if (saved) { setNewUnitCode(""); setNewUnitName(""); setNewUnitSymbol(""); setActiveDrawer(null); if (createdId) setCatalogPartUnitId((current) => current || createdId); }
+    if (saved) { setNewUnitCode(""); setNewUnitName(""); setNewUnitSymbol(""); setNewUnitDimension("count"); setActiveDrawer(null); if (createdId) setCatalogPartUnitId((current) => current || createdId); }
   }
   async function addUnitConversion(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -947,6 +948,12 @@ export function DbsInventoryPage({
                 <input required value={newUnitSymbol} onChange={e=>setNewUnitSymbol(e.target.value)} placeholder="Símbolo" className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"/>
               </div>
               <input required value={newUnitName} onChange={e=>setNewUnitName(e.target.value)} placeholder="Nome da unidade" className="mt-2 min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"/>
+              <label className="mt-2 block text-xs font-semibold text-slate-600">Grandeza da unidade
+                <select value={newUnitDimension} onChange={e=>setNewUnitDimension(e.target.value as "count"|"length"|"area"|"volume"|"mass")} className="mt-1 min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm">
+                  <option value="count">Quantidade / embalagem</option><option value="length">Comprimento</option><option value="area">Área</option><option value="volume">Volume</option><option value="mass">Massa / peso</option>
+                </select>
+              </label>
+              <p className="text-xs text-slate-500">A grandeza evita conversões inválidas, como quilo para litro. Para caixa, pacote e unidade, use quantidade / embalagem e informe o fator real.</p>
               <button disabled={busy} className="mt-3 min-h-10 w-full rounded-lg bg-sky-700 px-3 text-sm font-bold text-white">{masterRecordId ? "Salvar unidade" : "Cadastrar unidade"}</button>
             </form></SheetContent></Sheet>
             <Sheet open={activeDrawer==="conversion"} onOpenChange={(open)=>setActiveDrawer(open?"conversion":null)}><SheetContent side="right" className="dbs-operations-drawer w-[96vw] max-w-[480px] overflow-y-auto bg-white p-5 sm:p-7"><SheetHeader className="mb-6 border-b border-slate-100 pb-4"><SheetTitle>{masterRecordId ? "Editar conversão" : "Nova conversão"}</SheetTitle></SheetHeader><form onSubmit={addUnitConversion} className="space-y-3">
