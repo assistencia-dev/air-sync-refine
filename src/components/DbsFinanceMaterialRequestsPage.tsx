@@ -149,7 +149,7 @@ export function DbsFinanceMaterialRequestsPage() {
   const workOrders: any[] = queue.data?.workOrders ?? [];
   const operationalStocks = queue.data?.operationalStocks ?? [];
   const partMap = useMemo(() => new Map(parts.map((part: any) => [String(part.id), part])), [parts]);
-  const workOrderMap = useMemo(() => new Map(workOrders.map((order: any) => [String(order.id), order])), [workOrders]);
+  const workOrderMap = useMemo(() => new Map<string, any>(workOrders.map((order: any) => [String(order.id), order] as [string, any])), [workOrders]);
   const purchaseById = useMemo(() => new Map(purchases.map((purchase: any) => [String(purchase.id), purchase])), [purchases]);
 
   const openRequests = requests.filter((request: any) => !["fulfilled", "rejected", "cancelled"].includes(request.status));
