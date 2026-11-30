@@ -94,25 +94,6 @@ export function DbsInventoryPage({
   }, [initialSection]);
 
   useEffect(() => {
-    let cancelled = false;
-    const prepareStandardUnits = async () => {
-      try {
-        await ensureDbsStandardMeasureUnits();
-        if (!cancelled) await overview.refetch();
-      } catch (error) {
-        if (!cancelled) {
-          setMessage(error instanceof Error
-            ? "Não foi possível disponibilizar as unidades usuais: " + error.message
-            : "Não foi possível disponibilizar as unidades usuais.");
-        }
-      }
-    };
-    void prepareStandardUnits();
-    return () => { cancelled = true; };
-  }, [overview.refetch]);
-
-
-  useEffect(() => {
     const openFromHeader = (event: Event) => {
       const drawer = (event as CustomEvent<{ drawer?: string }>).detail?.drawer;
       if (drawer === "part") {
@@ -159,6 +140,24 @@ export function DbsInventoryPage({
   const [purchasePaymentMethods, setPurchasePaymentMethods] = useState<Record<string, "cash" | "pix" | "bank_transfer" | "card" | "other">>({});
 
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    const prepareStandardUnits = async () => {
+      try {
+        await ensureDbsStandardMeasureUnits();
+        if (!cancelled) await overview.refetch();
+      } catch (error) {
+        if (!cancelled) {
+          setMessage(error instanceof Error
+            ? "Não foi possível disponibilizar as unidades usuais: " + error.message
+            : "Não foi possível disponibilizar as unidades usuais.");
+        }
+      }
+    };
+    void prepareStandardUnits();
+    return () => { cancelled = true; };
+  }, [overview.refetch]);
   const [supplierId, setSupplierId] = useState("");
   const [catalogPartId, setCatalogPartId] = useState("");
   const [catalogPartName, setCatalogPartName] = useState("");
