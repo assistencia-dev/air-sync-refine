@@ -1613,6 +1613,55 @@ export function DbsInventoryPage({
             </div>
           </section>
           </>}
+          {purchasesView === "history" && <>
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <div className="border-b border-slate-100 px-5 py-4">
+                <h2 className="text-base font-semibold text-slate-900">Histórico de compras e pagamentos</h2>
+                <p className="mt-1 text-xs text-slate-500">Consulte aprovação, entrada física, total pago e saldo restante de cada fornecedor.</p>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {(data?.purchases ?? []).map((purchase: any) => {
+                  const id = String(purchase.id);
+                  const center = costCenters.find((item: any) => String(item.id) === String(purchase.cost_center_id));
+                  const total = Number(purchase.total_cents ?? 0);
+                  const paid = Number(purchase.paid_cents ?? 0);
+                  const outstanding = Math.max(0, total - paid);
+                  const canPay = outstanding > 0 && ["approved", "legacy_received"].includes(String(purchase.approval_status)) && purchase.status !== "cancelled";
+                  const method = purchasePaymentMethods[id] ?? "pix";
+                  return <article key={id} className="grid gap-3 px-5 py-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(170px,0.7fr)_minmax(240px,0.9fr)] lg:items-center">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-900">{purchase.supplier_name || "Fornecedor não informado"}</p>
+                      <p className="mt-1 text-xs text-slate-500">{purchase.document_number || "Sem documento"} · {purchase.purchase_date ? new Date(String(purchase.purchase_date) + "T12:00:00").toLocaleDateString("pt-BR") : "Data não informada"}</p>
+                      <p className="mt-1 text-xs text-slate-500">{center?.code ? String(center.code) + " · " : ""}{center?.name || "Centro não informado"}</p>
+                    </div>
+                    <div className="space-y-1 text-xs text-slate-600">
+                      <p>Pedido: <strong className="text-slate-900">{purchase.approval_status === "approved" ? "Aprovado" : purchase.approval_status === "pending" ? "Aguardando aprovação" : purchase.approval_status === "rejected" ? "Rejeitado" : "Registro anterior"}</strong></p>
+                      <p>Estoque: <strong className="text-slate-900">{purchase.status === "received" ? "Recebido" : purchase.status === "partially_received" ? "Recebimento parcial" : purchase.status === "cancelled" ? "Cancelado" : "Aguardando recebimento"}</strong></p>
+                      <p>Pagamento: <strong className={outstanding === 0 ? "text-emerald-700" : "text-amber-700"}>{outstanding === 0 ? "Quitado" : paid > 0 ? "Parcial" : "Em aberto"}</strong></p>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-3">
+                      <div className="flex justify-between gap-3 text-xs"><span className="text-slate-500">Total</span><strong className="text-slate-900">{money(total)}</strong></div>
+                      <div className="mt-1 flex justify-between gap-3 text-xs"><span className="text-slate-500">Pago</span><strong className="text-emerald-700">{money(paid)}</strong></div>
+                      <div className="mt-1 flex justify-between gap-3 text-xs"><span className="text-slate-500">Saldo a pagar</span><strong className="text-slate-900">{money(outstanding)}</strong></div>
+                      {canPay && <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_110px_auto] lg:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_110px_auto]">
+                        <label className="text-[11px] font-semibold text-slate-600">Valor do pagamento (R$)
+                          <input inputMode="decimal" value={purchasePaymentAmounts[id] ?? ""} onChange={(event) => setPurchasePaymentAmounts((current) => ({ ...current, [id]: event.target.value }))} placeholder={(outstanding / 100).toFixed(2)} className="mt-1 min-h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs"/>
+                        </label>
+                        <label className="text-[11px] font-semibold text-slate-600">Meio
+                          <select value={method} onChange={(event) => setPurchasePaymentMethods((current) => ({ ...current, [id]: event.target.value as "cash" | "pix" | "bank_transfer" | "card" | "other" }))} className="mt-1 min-h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs">
+                            <option value="pix">PIX</option><option value="bank_transfer">Transferência</option><option value="cash">Dinheiro</option><option value="card">Cartão</option><option value="other">Outro</option>
+                          </select>
+                        </label>
+                        <button type="button" disabled={busy} onClick={() => void submitPurchasePayment(purchase)} className="mt-1 min-h-9 self-end rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-40">Registrar pagamento</button>
+                      </div>}
+                      {!canPay && outstanding > 0 && <p className="mt-2 text-[11px] text-slate-500">A baixa fica disponível após a aprovação financeira.</p>}
+                    </div>
+                  </article>;
+                })}
+                {!(data?.purchases ?? []).length && <p className="px-5 py-8 text-center text-sm text-slate-500">Nenhuma compra registrada neste cadastro.</p>}
+              </div>
+            </section>
+          </>}
           </>}
           {moduleSection === "parts" && partsView === "stock" && <>
           <section className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white">
