@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 
 const functions = fs.readFileSync("src/lib/dbs-control.functions.ts", "utf8");
 const operational = fs.readFileSync("src/components/DbsOperationalInventoryPage.tsx", "utf8");
+const controlRoute = fs.readFileSync("src/routes/_authenticated/dbs-control.tsx", "utf8");
 
 const actorStart = functions.indexOf("async function resolveDbsOperationalMaterialActor");
 const actorEnd = functions.indexOf("function requireInventoryId", actorStart);
@@ -48,5 +49,18 @@ assert.match(operational, /\{canReserveStock && \([\s\S]*?reservePart\.mutate\(\
 assert.match(operational, /requestType !== "gas_refill" && canChooseDestination/);
 assert.match(operational, /Quantidade<input readOnly value="1"/);
 assert.doesNotMatch(operational, /cost_cents|unit_cost_cents|sale_cents|total_cost_cents/i);
+
+
+const drawerHandlerStart = controlRoute.indexOf('if (msg.type === "DBS_CONTROL_OPEN_INVENTORY_DRAWER")');
+const drawerHandlerEnd = controlRoute.indexOf('if (msg.type === "DBS_CONTROL_OPEN_INVENTORY_FINANCE"', drawerHandlerStart);
+assert.ok(drawerHandlerStart >= 0 && drawerHandlerEnd > drawerHandlerStart, "Material drawer message handler must exist");
+const drawerHandler = controlRoute.slice(drawerHandlerStart, drawerHandlerEnd);
+assert.match(drawerHandler,/if \(employeeModeRef\.current\)[\s\S]*?if \(drawer === "request"\)[\s\S]*?setEmployeeMaterialRequestOpen\(true\)/,
+  "Collaborators must be able to open a material request from the technician PWA.");
+assert.match(drawerHandler,/if \(drawer === "request"\)[\s\S]*?return;/,
+  "Collaborators must not open the purchase or catalog administration drawers.");
+assert.match(controlRoute,/employeeMaterialRequestOpen && \([\s\S]*?DbsOperationalInventoryPage[\s\S]*?initialRequestType="new_part"/,
+  "The employee request overlay must open the scoped new-part request form.");
+assert.match(controlRoute,/Pedido operacional · sem acesso a custos ou compras/);
 
 console.log("DBS operational collaborator boundary: RH link, base/client scope, own OS/cylinder requests and no financial data verified.");
