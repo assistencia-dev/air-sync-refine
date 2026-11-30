@@ -3960,7 +3960,7 @@ export const getDbsPhase2InventoryOverview = createServerFn({ method: "GET" })
         .select("id,work_order_id,part_id,quantity,unit_cost_cents,status,created_at,scope_key")
         .eq("scope_key", scopeKey).order("created_at", { ascending: false }).limit(200),
       (supabaseAdmin as any).from("dbs_control_purchases")
-        .select("id,supplier_id,supplier_name,cost_center_id,source_quote_id,document_number,purchase_date,status,approval_status,rejection_reason,version,total_cents,received_total_cents,created_at")
+        .select("id,supplier_id,supplier_name,cost_center_id,source_quote_id,document_number,purchase_date,status,approval_status,payment_status,paid_cents,rejection_reason,version,total_cents,received_total_cents,created_at")
         .eq("scope_key", scopeKey).order("purchase_date", { ascending: false }).limit(200),
       (supabaseAdmin as any).from("dbs_control_work_order_financials")
         .select("work_order_id,parts_cost_cents,status,updated_at")
