@@ -54,6 +54,10 @@ const portalMount = route.slice(route.indexOf("function mountDbsMaterialsPortal"
 assert.match(portalMount, /child\.hidden = true/);
 assert.match(portalMount, /data-dbs-materials-react-root/);
 
+// The standalone left-menu destination is hidden; requests remain inside the
+// inventory page's Solicitações tab. The old static compras tab stays for compatibility.
+assert.match(ux, /aside \.nav-item\[onclick\*="tab-compras"\]\{display:none!important;\}/);
+
 // All catalog-request entry points must open inside the visible Peças tab.
 assert.match(route, /const section: DbsMaterialsSection = drawer === "purchase" \? "purchases" : "parts"/);
 assert.match(quickPart, /switchTab\("tab-pecas"/);
