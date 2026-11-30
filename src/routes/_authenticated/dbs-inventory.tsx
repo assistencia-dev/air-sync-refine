@@ -261,13 +261,23 @@ export function DbsInventoryPage({
     mass: "Massa e peso",
   };
   const measureDimensionOrder = ["count", "length", "area", "volume", "mass"];
-  const measureUnitGroups = measureDimensionOrder.map((dimension) => ({
-    dimension,
-    label: measureDimensionLabels[dimension],
-    units: activeMeasureUnits
-      .filter((unit: any) => String(unit.metadata?.dimension ?? "") === dimension)
-      .sort((a: any, b: any) => String(a.name ?? a.code).localeCompare(String(b.name ?? b.code), "pt-BR")),
-  })).filter((group) => group.units.length > 0);
+  const measureUnitGroups = [
+    ...measureDimensionOrder.map((dimension) => ({
+      dimension,
+      label: measureDimensionLabels[dimension],
+      units: activeMeasureUnits
+        .filter((unit: any) => String(unit.metadata?.dimension ?? "") === dimension)
+        .sort((a: any, b: any) => String(a.name ?? a.code).localeCompare(String(b.name ?? b.code), "pt-BR")),
+    })),
+    {
+      dimension: "legacy",
+      label: "Unidade antiga vinculada a esta peça (preservada)",
+      units: activeMeasureUnits.filter((unit: any) =>
+        !measureDimensionOrder.includes(String(unit.metadata?.dimension ?? "")) &&
+        String(unit.id) === catalogPartUnitId
+      ),
+    },
+  ].filter((group) => group.units.length > 0);
   const purchaseUnitsForPart = (part: any) => {
     const baseUnit = unitForPart(part);
     const dimension = String(baseUnit?.metadata?.dimension ?? "");
