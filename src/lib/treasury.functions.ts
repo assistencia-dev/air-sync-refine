@@ -426,7 +426,7 @@ export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
         .order("created_at", { ascending: true })
         .limit(5000),
       admin.from("dbs_control_parts")
-        .select("id,sku,name,stock_quantity,reserved_quantity,cost_cents,sale_cents,status")
+        .select("id,sku,name,measure_unit_id,stock_quantity,reserved_quantity,cost_cents,sale_cents,status")
         .order("name", { ascending: true })
         .limit(2000),
       admin.from("dbs_control_cost_centers")
