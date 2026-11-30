@@ -463,9 +463,18 @@ export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
       cost_center_id: string | null;
       code: string;
       name: string;
-      quantity: number;
       value_cents: number;
       movements: number;
+      items: Map<string, {
+        part_id: string;
+        sku: string;
+        name: string;
+        unit_code: string;
+        unit_symbol: string;
+        quantity: number;
+        value_cents: number;
+        movements: number;
+      }>;
     }>();
 
     for (const movement of movementResult.data ?? []) {
@@ -476,14 +485,31 @@ export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
         cost_center_id: centerId,
         code: center?.code ?? "",
         name: center?.name ?? "Sem centro de custo atribuído",
+        value_cents: 0,
+        movements: 0,
+        items: new Map(),
+      };
+      const partId = String(movement.part_id ?? "");
+      const part = partsById.get(partId);
+      const unit = part?.measure_unit_id ? unitsById.get(part.measure_unit_id) : null;
+      const quantityDelta = Number(movement.quantity_delta ?? 0);
+      const unitCostCents = Number(movement.unit_cost_cents ?? 0);
+      const item = row.items.get(partId) ?? {
+        part_id: partId,
+        sku: String(part?.sku ?? ""),
+        name: String(part?.name ?? "Peça sem cadastro"),
+        unit_code: String(unit?.code ?? ""),
+        unit_symbol: String(unit?.symbol ?? ""),
         quantity: 0,
         value_cents: 0,
         movements: 0,
       };
-      const quantityDelta = Number(movement.quantity_delta ?? 0);
-      const unitCostCents = Number(movement.unit_cost_cents ?? 0);
-      row.quantity += quantityDelta;
-      row.value_cents += Math.round(quantityDelta * unitCostCents);
+      const movementValue = Math.round(quantityDelta * unitCostCents);
+      item.quantity += quantityDelta;
+      item.value_cents += movementValue;
+      item.movements += 1;
+      row.items.set(partId, item);
+      row.value_cents += movementValue;
       row.movements += 1;
       stockByCenter.set(key, row);
     }
@@ -492,12 +518,22 @@ export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
       id: String(part.id),
       sku: String(part.sku ?? ""),
       name: String(part.name ?? "Peça sem nome"),
+      measure_unit_id: part.measure_unit_id ? String(part.measure_unit_id) : null,
       stock_quantity: Number(part.stock_quantity ?? 0),
       reserved_quantity: Number(part.reserved_quantity ?? 0),
       cost_cents: Number(part.cost_cents ?? 0),
       sale_cents: part.sale_cents == null ? null : Number(part.sale_cents),
       status: String(part.status ?? "ativo"),
     }));
+    const unitsResult = await admin.from("dbs_control_measure_units")
+      .select("id,code,name,symbol,decimal_places")
+      .eq("scope_key", scopeKey)
+      .eq("status", "active")
+      .limit(500);
+    if (unitsResult.error) throw new Error("Falha ao carregar unidades de medida do Financeiro: " + unitsResult.error.message);
+    const unitsById = new Map<string, any>((unitsResult.data ?? [])
+      .map((unit: any) => [String(unit.id), unit] as const));
+    const partsById = new Map<string, any>(parts.map((part: any) => [part.id, part] as const));
     const stockCatalogValueCents = parts.reduce(
       (sum: number, part: any) => sum + Math.round(Math.max(0, part.stock_quantity) * Math.max(0, part.cost_cents)),
       0,
@@ -549,7 +585,17 @@ export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
       })),
       cost_centers: centers,
       stock_by_cost_center: [...stockByCenter.values()]
-        .filter((row) => Math.abs(row.quantity) > 0.000001 || Math.abs(row.value_cents) > 0)
+        .map((row) => ({
+          cost_center_id: row.cost_center_id,
+          code: row.code,
+          name: row.name,
+          value_cents: row.value_cents,
+          movements: row.movements,
+          items: [...row.items.values()]
+            .filter((item) => Math.abs(item.quantity) > 0.000001 || Math.abs(item.value_cents) > 0)
+            .sort((a, b) => a.name.localeCompare(b.name)),
+        }))
+        .filter((row) => row.items.length > 0 || Math.abs(row.value_cents) > 0)
         .sort((a, b) => a.code.localeCompare(b.code) || a.name.localeCompare(b.name)),
       stock_catalog_value_cents: stockCatalogValueCents,
       stock_catalog_item_count: parts.length,
