@@ -627,7 +627,7 @@ assert.doesNotMatch(functions, /select\("id,purchase_id,part_id,quantity,purchas
 assert.match(phase2Ui, /quantityReceived: Number\(purchaseReceiptQuantities\[item.id\]\) \* Number\(item.conversion_factor \|\| 1\)/);
 assert.match(phase2Ui, /remainingPurchase/);
 assert.match(phase2Ui, /function defaultPurchaseUnitForPart/);
-assert.match(phase2Ui, /purchase_measure_unit_id\?\.\.\.\?\? baseId/);
+assert.match(phase2Ui, /part\?\.purchase_measure_unit_id \?\? baseId/);
 assert.match(phase2Ui, /conversionFor\(String\(selected\?\.id/);
 assert.match(phase2Ui, /configuredUnit\.metadata\?\.dimension/);
 assert.match(phase2Ui, /Regra configurada:/);
