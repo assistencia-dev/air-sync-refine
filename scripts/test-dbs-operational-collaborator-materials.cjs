@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const functions = fs.readFileSync("src/lib/dbs-control.functions.ts", "utf8");
 const operational = fs.readFileSync("src/components/DbsOperationalInventoryPage.tsx", "utf8");
 const controlRoute = fs.readFileSync("src/routes/_authenticated/dbs-control.tsx", "utf8");
+const ux = fs.readFileSync("public/dbs-control-ux.js", "utf8");
 
 const actorStart = functions.indexOf("async function resolveDbsOperationalMaterialActor");
 const actorEnd = functions.indexOf("function requireInventoryId", actorStart);
@@ -62,5 +63,14 @@ assert.match(drawerHandler,/if \(drawer === "request"\)[\s\S]*?return;/,
 assert.match(controlRoute,/employeeMaterialRequestOpen && \([\s\S]*?DbsOperationalInventoryPage[\s\S]*?initialRequestType="new_part"/,
   "The employee request overlay must open the scoped new-part request form.");
 assert.match(controlRoute,/Pedido operacional · sem acesso a custos ou compras/);
+const quickPartStart = ux.indexOf("function quickPart()");
+const quickPartEnd = ux.indexOf("function addInlineButtons", quickPartStart);
+assert.ok(quickPartStart >= 0 && quickPartEnd > quickPartStart, "Technician quick-part action must exist");
+const quickPart = ux.slice(quickPartStart, quickPartEnd);
+assert.match(quickPart,/DBS_CONTROL_OPEN_INVENTORY_DRAWER/);
+assert.match(quickPart,/drawer:"request"/);
+assert.doesNotMatch(quickPart,/pecas\.push|qp-custo|qp-venda/,
+  "Technicians must not create local catalog items or enter costs/sale prices inside an OS.");
+assert.match(ux,/Solicitar cadastro ao Financeiro/);
 
 console.log("DBS operational collaborator boundary: RH link, base/client scope, own OS/cylinder requests and no financial data verified.");
