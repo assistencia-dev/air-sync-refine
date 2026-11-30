@@ -1206,7 +1206,6 @@ export function DbsInventoryPage({
                 <tbody>{carStock.map((row:any)=>{
                   const employee=employees.find((entry:any)=>String(entry.id)===String(row.employee_id));
                   const part=parts.find((entry:any)=>String(entry.id)===String(row.part_id));
-                  const unit=measureUnits.find((entry:any)=>String(entry.id)===String(part?.measure_unit_id));
                   return <tr key={row.id} className="border-t border-slate-100">
                     <td className="p-3 font-semibold">{employee?.full_name||"Técnico"}</td><td className="p-3">{row.vehicle_label||"Veículo"}</td>
                     <td className="p-3">{part?.name||part?.sku||"Peça"}</td><td className="p-3 font-bold">{formatPartQuantity(part, row.quantity)}</td><td className="p-3">{money(row.unit_cost_cents)}</td>
@@ -1218,7 +1217,6 @@ export function DbsInventoryPage({
                 {carStock.map((row:any)=>{
                   const employee=employees.find((entry:any)=>String(entry.id)===String(row.employee_id));
                   const part=parts.find((entry:any)=>String(entry.id)===String(row.part_id));
-                  const unit=measureUnits.find((entry:any)=>String(entry.id)===String(part?.measure_unit_id));
                   return <article key={row.id} className="rounded-xl border border-slate-200 bg-white p-3">
                     <div className="flex items-start justify-between gap-2"><div><p className="font-bold">{part?.name||part?.sku||"Peça"}</p><p className="text-xs text-slate-500">{employee?.full_name||"Técnico"} · {row.vehicle_label||"Veículo"}</p></div><p className="text-sm font-black">{formatPartQuantity(part, row.quantity)}</p></div>
                     <p className="mt-2 text-xs text-slate-500">Custo unitário: {money(row.unit_cost_cents)}</p>
@@ -1644,7 +1642,6 @@ export function DbsInventoryPage({
                               const factor=Math.max(Number(item.conversion_factor??1),0.000001);
                               const remainingPurchase=remaining/factor;
                               const purchaseUnit=measureUnits.find((u:any)=>String(u.id)===String(item.purchase_unit_id));
-                              const baseUnit=measureUnits.find((u:any)=>String(u.id)===String(part?.measure_unit_id));
                               return <div key={item.id} className="block text-xs font-semibold text-slate-700"><label className="block">
                                 <span className="block">{part?.sku ? part.sku + " · " : ""}{part?.name || part?.description || "Peça"}</span>
                                 <span className="mt-1 block font-normal text-slate-500">Pedido: {formatUnitQuantity(purchaseUnit, item.purchase_quantity??(Number(item.quantity)/factor))} = {formatPartQuantity(part, item.quantity)} · Recebido: {formatPartQuantity(part, item.quantity_received??0)} · Falta: {formatPartQuantity(part, remaining)}</span>
@@ -1696,7 +1693,6 @@ export function DbsInventoryPage({
                               const factor=Math.max(Number(item.conversion_factor??1),0.000001);
                               const remainingPurchase=remaining/factor;
                               const purchaseUnit=measureUnits.find((u:any)=>String(u.id)===String(item.purchase_unit_id));
-                              const baseUnit=measureUnits.find((u:any)=>String(u.id)===String(part?.measure_unit_id));
                               return <div key={item.id} className="block text-xs font-semibold text-slate-700"><label className="block">
                                 <span className="block">{part?.sku?part.sku+" · ":""}{part?.name||part?.description||"Peça"}</span>
                                 <span className="mt-1 block font-normal text-slate-500">Pedido: {formatUnitQuantity(purchaseUnit, item.purchase_quantity??(Number(item.quantity)/factor))} = {formatPartQuantity(part, item.quantity)} · Recebido: {formatPartQuantity(part, item.quantity_received??0)} · Falta: {formatPartQuantity(part, remaining)}</span>
