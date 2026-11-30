@@ -267,6 +267,9 @@
         background-image:none!important;
         box-shadow:none!important;
       }
+      /* Solicitações agora são acompanhadas dentro de Peças & Estoque.
+         A antiga entrada de menu permanece no HTML apenas para compatibilidade. */
+      aside .nav-item[onclick*="tab-compras"]{display:none!important;}
       .brand-header{
         min-height:62px!important;
         padding:14px 16px!important;
