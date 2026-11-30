@@ -93,6 +93,24 @@ export function DbsInventoryPage({
     setModuleSection(initialSection);
   }, [initialSection]);
 
+  useEffect(() => {
+    let cancelled = false;
+    const prepareStandardUnits = async () => {
+      try {
+        await ensureDbsStandardMeasureUnits();
+        if (!cancelled) await overview.refetch();
+      } catch (error) {
+        if (!cancelled) {
+          setMessage(error instanceof Error
+            ? "Não foi possível disponibilizar as unidades usuais: " + error.message
+            : "Não foi possível disponibilizar as unidades usuais.");
+        }
+      }
+    };
+    void prepareStandardUnits();
+    return () => { cancelled = true; };
+  }, [overview.refetch]);
+
 
   useEffect(() => {
     const openFromHeader = (event: Event) => {
@@ -234,6 +252,43 @@ export function DbsInventoryPage({
   const measureUnits = data?.measureUnits ?? [];
   const unitConversions = data?.unitConversions ?? [];
   const unitForPart = (part: any) => measureUnits.find((unit: any) => String(unit.id) === String(part?.measure_unit_id));
+  const measureDimensionLabels: Record<string, string> = {
+    count: "Unidades e embalagens",
+    length: "Comprimento",
+    area: "Área",
+    volume: "Volume",
+    mass: "Massa e peso",
+  };
+  const measureDimensionOrder = ["count", "length", "area", "volume", "mass"];
+  const measureUnitGroups = measureDimensionOrder.map((dimension) => ({
+    dimension,
+    label: measureDimensionLabels[dimension],
+    units: activeMeasureUnits
+      .filter((unit: any) => String(unit.metadata?.dimension ?? "") === dimension)
+      .sort((a: any, b: any) => String(a.name ?? a.code).localeCompare(String(b.name ?? b.code), "pt-BR")),
+  })).filter((group) => group.units.length > 0);
+  const purchaseUnitsForPart = (part: any) => {
+    const baseUnit = unitForPart(part);
+    const dimension = String(baseUnit?.metadata?.dimension ?? "");
+    if (!baseUnit || !dimension) return baseUnit ? [baseUnit] : [];
+    return activeMeasureUnits.filter((unit: any) => String(unit.metadata?.dimension ?? "") === dimension);
+  };
+  const defaultPurchaseUnitForPart = (part: any) => {
+    const baseId = String(part?.measure_unit_id ?? "");
+    const configuredId = String(part?.purchase_measure_unit_id ?? baseId);
+    const baseUnit = unitForPart(part);
+    const configuredUnit = measureUnits.find((unit: any) => String(unit.id) === configuredId);
+    if (!configuredUnit || !baseUnit ||
+        String(configuredUnit.metadata?.dimension ?? "") !== String(baseUnit.metadata?.dimension ?? "")) {
+      return baseId;
+    }
+    return configuredId;
+  };
+  const catalogBaseUnit = measureUnits.find((unit: any) => String(unit.id) === String(catalogPartUnitId));
+  const catalogPurchaseUnits = catalogBaseUnit
+    ? activeMeasureUnits.filter((unit: any) =>
+        String(unit.metadata?.dimension ?? "") === String(catalogBaseUnit.metadata?.dimension ?? ""))
+    : [];
   const formatPartQuantity = (part: any, value: unknown) => {
     const unit = unitForPart(part);
     const amount = Number(value ?? 0);
@@ -297,7 +352,7 @@ export function DbsInventoryPage({
     if (!quotePurchase.data || !parts.length) return;
     const lines = quotePurchase.data.items.map((item: any) => {
       const part = parts.find((entry: any) => String(entry.id) === String(item.part_id));
-      const purchaseUnitId=String(part?.purchase_measure_unit_id || part?.measure_unit_id || "");
+      const purchaseUnitId=defaultPurchaseUnitForPart(part);
       return {
         partId: String(item.part_id),
         description: String(item.description || part?.name || ""),
@@ -529,7 +584,7 @@ export function DbsInventoryPage({
     setCatalogPartDescription(String(part.description ?? ""));
     setCatalogPartSupplierId(String(part.supplier_id ?? ""));
     setCatalogPartUnitId(String(part.measure_unit_id ?? ""));
-    setCatalogPartPurchaseUnitId(String(part.purchase_measure_unit_id ?? ""));
+    setCatalogPartPurchaseUnitId(defaultPurchaseUnitForPart(part));
     setCatalogPartCost((Number(part.cost_cents ?? 0) / 100).toFixed(2));
   }
 
@@ -879,15 +934,21 @@ export function DbsInventoryPage({
                     {suppliers.map((supplier:any)=><option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
                   </select>
                 </label>
-                <label className="text-xs font-bold text-slate-600">Unidade de controle / consumo *
-                  <select required value={catalogPartUnitId} onChange={e=>setCatalogPartUnitId(e.target.value)} className="mt-1 min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm">
-                    <option value="">Selecione unidade de estoque</option>{activeMeasureUnits.map((unit:any)=><option key={unit.id} value={unit.id}>{unit.code} · {unit.name}</option>)}
+                <label className="text-xs font-bold text-slate-600">Unidade do estoque / consumo *
+                  <select required value={catalogPartUnitId} onChange={e=>{setCatalogPartUnitId(e.target.value);setCatalogPartPurchaseUnitId("");}} className="mt-1 min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm">
+                    <option value="">Selecione como o saldo será medido</option>
+                    {measureUnitGroups.map((group) => <optgroup key={group.dimension} label={group.label}>
+                      {group.units.map((unit:any)=><option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol || unit.code})</option>)}
+                    </optgroup>)}
                   </select>
+                  <span className="mt-1 block text-[11px] font-normal text-slate-500">Ex.: unidade, metro, m², m³, litro, grama, quilo ou libra. O saldo sempre será mostrado nessa medida.</span>
                 </label>
-                <label className="text-xs font-bold text-slate-600">Unidade de compra / entrada (opcional)
-                  <select value={catalogPartPurchaseUnitId} onChange={e=>setCatalogPartPurchaseUnitId(e.target.value)} className="mt-1 min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm">
-                    <option value="">Igual à unidade de controle</option>{activeMeasureUnits.map((unit:any)=><option key={unit.id} value={unit.id}>{unit.code} · {unit.name}</option>)}
+                <label className="text-xs font-bold text-slate-600">Unidade usada na compra (opcional)
+                  <select value={catalogPartPurchaseUnitId} onChange={e=>setCatalogPartPurchaseUnitId(e.target.value)} disabled={!catalogBaseUnit} className="mt-1 min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm disabled:bg-slate-50">
+                    <option value="">Igual à unidade do estoque</option>
+                    {catalogPurchaseUnits.map((unit:any)=><option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol || unit.code})</option>)}
                   </select>
+                  <span className="mt-1 block text-[11px] font-normal text-slate-500">Só mostra unidades da mesma grandeza. Conversões entre embalagem e estoque são configuradas separadamente.</span>
                 </label>
                 <label className="text-xs font-bold text-slate-600">Custo de referência (R$)
                   <input type="number" min="0" step="0.01" value={catalogPartCost} onChange={e=>setCatalogPartCost(e.target.value)} className="mt-1 min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"/>
@@ -1434,8 +1495,7 @@ export function DbsInventoryPage({
                       <td className="p-2">
                         <select value={line.partId} onChange={e => {
                           const selected = parts.find((entry: any) => String(entry.id) === e.target.value);
-                          const baseUnitId=String(selected?.measure_unit_id||"");
-                          const purchaseUnitId=String(selected?.purchase_measure_unit_id||baseUnitId);
+                          const purchaseUnitId=defaultPurchaseUnitForPart(selected);
                           updatePurchaseLine(index,{partId:e.target.value,description:String(selected?.name||selected?.description||""),purchaseUnitId,conversionFactor:purchaseUnitId?conversionFor(String(selected?.id||""),purchaseUnitId):0});
                         }} className="min-h-10 w-full rounded-lg border border-slate-200 px-2 text-sm">
                           <option value="">Selecione a peça cadastrada</option>
@@ -1446,8 +1506,8 @@ export function DbsInventoryPage({
                       </td>
                       <td className="p-2">
                         <select value={line.purchaseUnitId} disabled={!part} onChange={e=>updatePurchaseLine(index,{purchaseUnitId:e.target.value,conversionFactor:conversionFor(line.partId,e.target.value)})} className="min-h-10 w-full rounded-lg border border-slate-200 px-2 text-sm">
-                          <option value="">Unidade</option>
-                          {measureUnits.map((u:any)=><option key={u.id} value={u.id}>{u.code} · {u.name}</option>)}
+                          <option value="">Selecione unidade</option>
+                          {purchaseUnitsForPart(part).map((u:any)=><option key={u.id} value={u.id}>{u.name} ({u.symbol || u.code})</option>)}
                         </select>
                       </td>
                       <td className="p-2"><input aria-label="Quantidade na unidade de compra" type="number" min="0.001" step="0.001" value={line.quantity} onChange={e=>updatePurchaseLine(index,{quantity:e.target.value})} className="min-h-10 w-24 rounded-lg border border-slate-200 px-2"/></td>
@@ -1474,8 +1534,7 @@ export function DbsInventoryPage({
                     <label className="block text-xs font-bold text-slate-600">Peça cadastrada *
                       <select value={line.partId} onChange={e=>{
                         const selected=parts.find((entry:any)=>String(entry.id)===e.target.value);
-                        const baseUnitId=String(selected?.measure_unit_id||"");
-                        const purchaseUnitId=String(selected?.purchase_measure_unit_id||baseUnitId);
+                        const purchaseUnitId=defaultPurchaseUnitForPart(selected);
                         updatePurchaseLine(index,{partId:e.target.value,description:String(selected?.name||selected?.description||""),purchaseUnitId,conversionFactor:purchaseUnitId?conversionFor(String(selected?.id||""),purchaseUnitId):0});
                       }} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100">
                         <option value="">Selecione a peça cadastrada</option>
@@ -1486,7 +1545,7 @@ export function DbsInventoryPage({
                     <div className="mt-3 grid grid-cols-2 gap-2">
                       <label className="text-xs font-bold text-slate-600">Unidade da compra *
                         <select value={line.purchaseUnitId} disabled={!part} onChange={e=>updatePurchaseLine(index,{purchaseUnitId:e.target.value,conversionFactor:conversionFor(line.partId,e.target.value)})} className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 px-2 text-sm">
-                          <option value="">Unidade</option>{measureUnits.map((u:any)=><option key={u.id} value={u.id}>{u.code} · {u.name}</option>)}
+                          <option value="">Selecione unidade</option>{purchaseUnitsForPart(part).map((u:any)=><option key={u.id} value={u.id}>{u.name} ({u.symbol || u.code})</option>)}
                         </select>
                       </label>
                       <label className="text-xs font-bold text-slate-600">Quantidade *
