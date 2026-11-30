@@ -486,6 +486,15 @@ export const createDbsSupplierWarranty = createServerFn({ method: "POST" })
         throw new Error("O fornecedor escolhido não corresponde ao recebimento informado.");
       }
     }
+    if (data.sourceReceiptItemId) {
+      const existingReceiptWarranty = await (supabaseAdmin as any).from("dbs_control_supplier_warranties")
+        .select("id").eq("scope_key", scope.scopeKey)
+        .eq("source_receipt_item_id", data.sourceReceiptItemId).maybeSingle();
+      if (existingReceiptWarranty.error) throw new Error(existingReceiptWarranty.error.message);
+      if (existingReceiptWarranty.data) {
+        throw new Error("Já existe uma garantia vinculada a este item de recebimento. Consulte o registro existente para evitar duplicidade.");
+      }
+    }
     const supplierId = data.supplierId ?? receiptSupplierId ?? part.data.supplier_id ?? null;
     if (!supplierId) throw new Error("Selecione o fornecedor ou vincule o item do recebimento.");
     const supplier = await (supabaseAdmin as any).from("dbs_control_suppliers")
@@ -506,7 +515,9 @@ export const createDbsSupplierWarranty = createServerFn({ method: "POST" })
       notes: data.notes, evidence: data.evidence, created_by: scope.id, updated_by: scope.id,
     }).select("id,part_id,supplier_id,serial_number,lot_number,starts_on,expires_on,status").single();
     if (saved.error) {
-      if (saved.error.code === "23505") throw new Error("Já existe garantia ativa cadastrada para este número de série e peça.");
+      if (saved.error.code === "23505") throw new Error(data.sourceReceiptItemId
+        ? "Já existe garantia vinculada a este item de recebimento."
+        : "Já existe garantia ativa cadastrada para este número de série e peça.");
       throw new Error(saved.error.message);
     }
     return saved.data;
