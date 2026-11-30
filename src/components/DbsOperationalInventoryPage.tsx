@@ -39,6 +39,59 @@ const statusLabels: Record<string, string> = {
   cancelled: "Cancelada",
 };
 
+const workOrderStatusLabels: Record<string, string> = {
+  aberta: "Aberta",
+  open: "Aberta",
+  em_atendimento: "Em atendimento",
+  em_andamento: "Em andamento",
+  despachada: "Despachada",
+  aguardando_peca: "Aguardando peça",
+  aguardando_cliente: "Aguardando cliente",
+  concluida: "Concluída",
+  concluida_com_pendencia: "Concluída com pendência",
+  cancelada: "Cancelada",
+};
+
+function formatOperationalDate(value: unknown) {
+  const raw = String(value ?? "").trim();
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) return match[3] + "/" + match[2] + "/" + match[1];
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? "Data não informada" : parsed.toLocaleDateString("pt-BR");
+}
+
+function describeWorkOrderType(value: unknown) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "Atendimento";
+  const key = raw.toLocaleLowerCase("pt-BR").replace(/[\s-]+/g, "_");
+  const labels: Record<string, string> = {
+    corretiva: "Corretiva",
+    preventiva: "Preventiva",
+    pmoc: "PMOC",
+    visita: "Visita técnica",
+    visita_tecnica: "Visita técnica",
+    instalacao: "Instalação",
+    retorno: "Retorno",
+  };
+  return labels[key] ?? raw.replace(/_/g, " ").replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase("pt-BR"));
+}
+
+function describeWorkOrderStatus(value: unknown) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "Status não informado";
+  const key = raw.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s-]+/g, "_");
+  return workOrderStatusLabels[key] ?? raw.replace(/_/g, " ");
+}
+
+function workOrderOptionLabel(order: any) {
+  const protocol = String(order?.protocol || order?.id || "OS sem protocolo");
+  const client = String(order?.client_name || "Cliente não identificado");
+  const date = order?.scheduled_at
+    ? "Agendada: " + formatOperationalDate(order.scheduled_at)
+    : "Aberta: " + formatOperationalDate(order?.created_at);
+  return protocol + " · " + client + " · " + describeWorkOrderType(order?.type) + " · " + date + " · " + describeWorkOrderStatus(order?.status);
+}
+
 function requestKey() {
   return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
     ? crypto.randomUUID()
@@ -157,6 +210,7 @@ export function DbsOperationalInventoryPage({
   const parts = overview.data?.parts ?? [];
   const workOrders = overview.data?.workOrders ?? [];
   const selectedWorkOrder = workOrders.find((order: any) => String(order.id) === String(workOrderId));
+  const selectedUseWorkOrder = workOrders.find((order: any) => String(order.id) === String(useWorkOrderId));
   const materialRequests = overview.data?.materialRequests ?? [];
   const operationalStocks = overview.data?.operationalStocks ?? [];
   const employees = overview.data?.employees ?? [];
@@ -254,10 +308,6 @@ export function DbsOperationalInventoryPage({
             className={section === "requests" ? "inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-bold text-white" : "inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-slate-700 ring-1 ring-slate-200"}>
             <ClipboardList className="h-4 w-4" /> Solicitações
           </button>
-          <button type="button" onClick={() => { setSection("request"); setSuccessMessage(""); }}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-slate-700 ring-1 ring-slate-200">
-            <Send className="h-4 w-4" /> Solicitar material
-          </button>
           <button type="button" onClick={() => setSection("tools")} aria-pressed={section === "tools"}
             className={section === "tools" ? "inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-bold text-white" : "inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-slate-700 ring-1 ring-slate-200"}>
             <Wrench className="h-4 w-4" /> Ferramentas
@@ -325,9 +375,15 @@ export function DbsOperationalInventoryPage({
                 <label className="block text-sm font-semibold">OS
                   <select required value={useWorkOrderId} onChange={(e) => setUseWorkOrderId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 font-normal">
                     <option value="">Selecione</option>
-                    {workOrders.map((order: any) => <option key={order.id} value={order.id}>{order.protocol || order.id} · {order.status}</option>)}
+                    {workOrders.map((order: any) => <option key={order.id} value={order.id}>{workOrderOptionLabel(order)}</option>)}
                   </select>
                 </label>
+                {selectedUseWorkOrder && (
+                  <div className="sm:col-start-2 -mt-1 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+                    <p className="font-bold">{selectedUseWorkOrder.protocol || selectedUseWorkOrder.id} · {selectedUseWorkOrder.client_name || "Cliente não identificado"}</p>
+                    <p className="mt-1">{describeWorkOrderType(selectedUseWorkOrder.type)} · {selectedUseWorkOrder.scheduled_at ? "Agendada" : "Aberta"} em {formatOperationalDate(selectedUseWorkOrder.scheduled_at || selectedUseWorkOrder.created_at)} · {describeWorkOrderStatus(selectedUseWorkOrder.status)}</p>
+                  </div>
+                )}
                 <label className="block text-sm font-semibold">Estoque operacional
                   <select required value={useStockId} onChange={(e) => setUseStockId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 font-normal">
                     <option value="">Selecione</option>
@@ -474,7 +530,7 @@ export function DbsOperationalInventoryPage({
                   <select value={workOrderId} onChange={(e) => setWorkOrderId(e.target.value)}
                     className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 font-normal">
                     <option value="">Sem OS específica</option>
-                    {workOrders.map((order: any) => <option key={order.id} value={order.id}>{order.protocol || order.id} · {order.status}</option>)}
+                    {workOrders.map((order: any) => <option key={order.id} value={order.id}>{workOrderOptionLabel(order)}</option>)}
                   </select>
                 </label>
               )}
@@ -496,7 +552,7 @@ export function DbsOperationalInventoryPage({
                   <select required value={workOrderId} onChange={(e) => setWorkOrderId(e.target.value)}
                     className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 font-normal">
                     <option value="">Selecione a OS</option>
-                    {workOrders.map((order: any) => <option key={order.id} value={order.id}>{order.protocol || order.id} · {order.status}</option>)}
+                    {workOrders.map((order: any) => <option key={order.id} value={order.id}>{workOrderOptionLabel(order)}</option>)}
                   </select>
                 </label>
               </>}
