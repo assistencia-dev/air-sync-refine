@@ -137,6 +137,8 @@ export function DbsInventoryPage({
   const [busy, setBusy] = useState(false);
   const [purchaseApprovalBusyId, setPurchaseApprovalBusyId] = useState<string | null>(null);
   const [purchaseRejectionReasons, setPurchaseRejectionReasons] = useState<Record<string, string>>({});
+  const [purchasePaymentAmounts, setPurchasePaymentAmounts] = useState<Record<string, string>>({});
+  const [purchasePaymentMethods, setPurchasePaymentMethods] = useState<Record<string, "cash" | "pix" | "bank_transfer" | "card" | "other">>({});
 
   const [message, setMessage] = useState("");
   const [supplierId, setSupplierId] = useState("");
@@ -403,6 +405,31 @@ export function DbsInventoryPage({
       setPurchaseDocument("");
       setPurchaseLines([{ partId:"", description:"", quantity:"1", unitCost:"", purchaseUnitId:"", conversionFactor:0 }]);
       setActiveDrawer(null);
+    }
+  }
+
+  async function submitPurchasePayment(purchase: any) {
+    const purchaseId = String(purchase?.id ?? "");
+    const rawAmount = String(purchasePaymentAmounts[purchaseId] ?? "").trim().replace(",", ".");
+    const amount = Number(rawAmount);
+    const amountCents = Math.round(amount * 100);
+    const outstandingCents = Math.max(0, Number(purchase?.total_cents ?? 0) - Number(purchase?.paid_cents ?? 0));
+    if (!purchaseId || !Number.isSafeInteger(amountCents) || amountCents <= 0 || amountCents > outstandingCents) {
+      setMessage("Informe um pagamento válido, maior que zero e até o saldo em aberto.");
+      return;
+    }
+    const method = purchasePaymentMethods[purchaseId] ?? "pix";
+    const fingerprint = JSON.stringify({ purchaseId, amountCents, method });
+    const operation = await getPersistentPurchaseIdempotencyKey("purchase-payment", fingerprint);
+    const saved = await runAction(() => settleDbsPurchase({ data: {
+      purchaseId,
+      amountCents,
+      paymentMethod: method,
+      idempotencyKey: "purchase-payment:" + operation.key,
+    } }), "Pagamento registrado no Ledger. O saldo a pagar da compra foi atualizado.");
+    if (saved) {
+      clearPersistentPurchaseIdempotencyKey(operation.storageKey);
+      setPurchasePaymentAmounts((current) => ({ ...current, [purchaseId]: "" }));
     }
   }
 
@@ -1250,7 +1277,12 @@ export function DbsInventoryPage({
             <button type="button" role="tab" aria-selected={purchasesView==="new"} onClick={()=>setPurchasesView("new")} className={purchasesView==="new"?"dbs-op-tab is-active":"dbs-op-tab"}>Pedidos em aberto</button>
             <button type="button" role="tab" aria-selected={purchasesView==="approval"} onClick={()=>setPurchasesView("approval")} className={purchasesView==="approval"?"dbs-op-tab is-active":"dbs-op-tab"}>Aprovações <span className="dbs-op-count">{pendingPurchases.length}</span></button>
             <button type="button" role="tab" aria-selected={purchasesView==="orders"} onClick={()=>setPurchasesView("orders")} className={purchasesView==="orders"?"dbs-op-tab is-active":"dbs-op-tab"}>Recebimento físico <span className="dbs-op-count">{purchasesAwaitingReceipt.length}</span></button>
+            <button type="button" role="tab" aria-selected={purchasesView==="history"} onClick={()=>setPurchasesView("history")} className={purchasesView==="history"?"dbs-op-tab is-active":"dbs-op-tab"}>Histórico <span className="dbs-op-count">{(data?.purchases ?? []).length}</span></button>
           </nav>
+          {embedded && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <div><h2 className="text-sm font-semibold text-slate-900">Compras e pagamentos</h2><p className="mt-1 text-xs text-slate-500">Registre pedidos, confira o recebimento e acompanhe o saldo dos fornecedores.</p></div>
+            <button type="button" onClick={() => { setPurchasesView("new"); setActiveDrawer("new-purchase"); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800">+ Nova compra</button>
+          </div>}
           {purchasesView === "approval" && <>
           <section aria-label="Fila de aprovação financeira de compras" className="mb-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
