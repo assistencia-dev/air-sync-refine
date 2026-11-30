@@ -412,7 +412,7 @@ export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
     const scopeKey = owner.company_id ? `company:${owner.company_id}` : `user:${owner.id}`;
     const admin = supabaseAdmin as any;
 
-    const [treasury, purchaseResult, movementResult, partsResult, centersResult, workOrderFinancialsResult] = await Promise.all([
+    const [treasury, purchaseResult, partsResult, centersResult, workOrderFinancialsResult, operationalStocksResult, operationalBalancesResult] = await Promise.all([
       readTreasuryScope(owner),
       admin.from("dbs_control_purchases")
         .select("id,supplier_name,document_number,purchase_date,status,approval_status,payment_status,total_cents,paid_cents,received_total_cents,cost_center_id,created_at,updated_at")
@@ -420,11 +420,6 @@ export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
         .neq("status", "cancelled")
         .order("purchase_date", { ascending: false })
         .limit(500),
-      admin.from("dbs_control_inventory_movements")
-        .select("id,part_id,movement_type,quantity_delta,unit_cost_cents,cost_center_id,purchase_id,work_order_id,created_at,reversal_of_movement_id")
-        .eq("scope_key", scopeKey)
-        .order("created_at", { ascending: true })
-        .limit(5000),
       admin.from("dbs_control_parts")
         .select("id,sku,name,measure_unit_id,stock_quantity,reserved_quantity,cost_cents,sale_cents,status")
         .order("name", { ascending: true })
@@ -440,14 +435,25 @@ export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
         .neq("status", "reversed")
         .order("updated_at", { ascending: false })
         .limit(2000),
+      admin.from("dbs_control_operational_stocks")
+        .select("id,cost_center_id,name,status")
+        .eq("scope_key", scopeKey)
+        .eq("status", "active")
+        .order("name", { ascending: true })
+        .limit(1000),
+      admin.from("dbs_control_operational_stock_balances")
+        .select("id,stock_id,part_id,quantity,reserved_quantity")
+        .eq("scope_key", scopeKey)
+        .limit(5000),
     ]);
 
     for (const [label, result] of [
       ["compras", purchaseResult],
-      ["movimentações de estoque", movementResult],
       ["catálogo de peças", partsResult],
       ["centros de custo", centersResult],
       ["custos e receitas das OS", workOrderFinancialsResult],
+      ["depósitos operacionais", operationalStocksResult],
+      ["saldos dos depósitos operacionais", operationalBalancesResult],
     ] as const) {
       if (result.error) throw new Error(`Falha ao carregar ${label} do Financeiro: ${result.error.message}`);
     }
@@ -481,17 +487,17 @@ export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
     const unitsById = new Map<string, any>((unitsResult.data ?? [])
       .map((unit: any) => [String(unit.id), unit] as const));
     const partsById = new Map<string, any>(parts.map((part: any) => [part.id, part] as const));
-    const stockCatalogValueCents = parts.reduce(
+    const centralStockValueCents = parts.reduce(
       (sum: number, part: any) => sum + Math.round(Math.max(0, part.stock_quantity) * Math.max(0, part.cost_cents)),
       0,
     );
 
     const stockByCenter = new Map<string, {
-      cost_center_id: string | null;
+      cost_center_id: string;
       code: string;
       name: string;
+      stock_names: Set<string>;
       value_cents: number;
-      movements: number;
       items: Map<string, {
         part_id: string;
         sku: string;
@@ -499,48 +505,63 @@ export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
         unit_code: string;
         unit_symbol: string;
         quantity: number;
+        reserved_quantity: number;
+        available_quantity: number;
         value_cents: number;
-        movements: number;
       }>;
     }>();
-
-    for (const movement of movementResult.data ?? []) {
-      const centerId = movement.cost_center_id ? String(movement.cost_center_id) : null;
-      const key = centerId ?? "unassigned";
-      const center = centerId ? centerById.get(centerId) : null;
-      const row = stockByCenter.get(key) ?? {
+    const stockById = new Map<string, any>();
+    for (const stock of operationalStocksResult.data ?? []) {
+      const centerId = String(stock.cost_center_id ?? "");
+      const center = centerById.get(centerId);
+      if (!centerId || !center) continue;
+      stockById.set(String(stock.id), { ...stock, cost_center_id: centerId });
+      const row = stockByCenter.get(centerId) ?? {
         cost_center_id: centerId,
-        code: center?.code ?? "",
-        name: center?.name ?? "Sem centro de custo atribuído",
+        code: center.code,
+        name: center.name,
+        stock_names: new Set<string>(),
         value_cents: 0,
-        movements: 0,
         items: new Map(),
       };
-      const partId = String(movement.part_id ?? "");
+      row.stock_names.add(String(stock.name ?? "Depósito operacional"));
+      stockByCenter.set(centerId, row);
+    }
+
+    for (const balance of operationalBalancesResult.data ?? []) {
+      const stock = stockById.get(String(balance.stock_id ?? ""));
+      if (!stock) continue;
+      const centerId = String(stock.cost_center_id);
+      const row = stockByCenter.get(centerId);
+      if (!row) continue;
+      const partId = String(balance.part_id ?? "");
       const part = partsById.get(partId);
-      const unit = part?.measure_unit_id ? unitsById.get(part.measure_unit_id) : null;
-      const quantityDelta = Number(movement.quantity_delta ?? 0);
-      const unitCostCents = Number(movement.unit_cost_cents ?? 0);
+      if (!part) continue;
+      const unit = part.measure_unit_id ? unitsById.get(part.measure_unit_id) : null;
+      const quantity = Number(balance.quantity ?? 0);
+      const reservedQuantity = Number(balance.reserved_quantity ?? 0);
       const item = row.items.get(partId) ?? {
         part_id: partId,
-        sku: String(part?.sku ?? ""),
-        name: String(part?.name ?? "Peça sem cadastro"),
+        sku: String(part.sku ?? ""),
+        name: String(part.name ?? "Peça sem cadastro"),
         unit_code: String(unit?.code ?? ""),
         unit_symbol: String(unit?.symbol ?? ""),
         quantity: 0,
+        reserved_quantity: 0,
+        available_quantity: 0,
         value_cents: 0,
-        movements: 0,
       };
-      const movementValue = Math.round(quantityDelta * unitCostCents);
-      item.quantity += quantityDelta;
-      item.value_cents += movementValue;
-      item.movements += 1;
+      item.quantity += quantity;
+      item.reserved_quantity += reservedQuantity;
+      item.available_quantity += Math.max(0, quantity - reservedQuantity);
+      item.value_cents = Math.round(item.quantity * Math.max(0, Number(part.cost_cents ?? 0)));
       row.items.set(partId, item);
-      row.value_cents += movementValue;
-      row.movements += 1;
-      stockByCenter.set(key, row);
+      row.value_cents = [...row.items.values()].reduce((sum, current) => sum + current.value_cents, 0);
     }
 
+    const operationalStockValueCents = [...stockByCenter.values()]
+      .reduce((sum, row) => sum + row.value_cents, 0);
+    const totalStockValueCents = centralStockValueCents + operationalStockValueCents;
     const postedFinancialRows = (workOrderFinancialsResult.data ?? []).filter((row: any) => row.status === "posted");
     const agreements = (treasury.state?.passivos ?? []).map((agreement: any) => {
       const installments = Array.isArray(agreement?.parcelas) ? agreement.parcelas : [];
@@ -592,15 +613,16 @@ export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
           cost_center_id: row.cost_center_id,
           code: row.code,
           name: row.name,
+          stock_names: [...row.stock_names].sort((a, b) => a.localeCompare(b, "pt-BR")),
           value_cents: row.value_cents,
-          movements: row.movements,
           items: [...row.items.values()]
-            .filter((item) => Math.abs(item.quantity) > 0.000001 || Math.abs(item.value_cents) > 0)
+            .filter((item) => Math.abs(item.quantity) > 0.000001 || Math.abs(item.reserved_quantity) > 0)
             .sort((a, b) => a.name.localeCompare(b.name)),
         }))
-        .filter((row) => row.items.length > 0 || Math.abs(row.value_cents) > 0)
         .sort((a, b) => a.code.localeCompare(b.code) || a.name.localeCompare(b.name)),
-      stock_catalog_value_cents: stockCatalogValueCents,
+      stock_catalog_value_cents: totalStockValueCents,
+      central_stock_value_cents: centralStockValueCents,
+      operational_stock_value_cents: operationalStockValueCents,
       stock_catalog_item_count: parts.length,
       ledger_report: treasury.ledger_report,
       purchase_commitments: treasury.purchase_commitments,
