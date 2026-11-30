@@ -54,4 +54,15 @@ const portalMount = route.slice(route.indexOf("function mountDbsMaterialsPortal"
 assert.match(portalMount, /child\.hidden = true/);
 assert.match(portalMount, /data-dbs-materials-react-root/);
 
-console.log("DBS operational/finance boundary: no local piece-with-cost creation, legacy costs hidden before portal, operational DTO contains only item and quantity, OS button opens a finance new-part request.");
+// All catalog-request entry points must open inside the visible Peças tab.
+assert.match(route, /const section: DbsMaterialsSection = drawer === "purchase" \\? "purchases" : "parts"/);
+assert.match(quickPart, /switchTab\("tab-pecas"/);
+assert.doesNotMatch(quickPart, /switchTab\("tab-compras"/);
+assert.match(operational, /function workOrderOptionLabel\(order: any\)/);
+assert.match(operational, /client_name/);
+assert.match(operational, /scheduled_at/);
+assert.doesNotMatch(operational, /<Send className="h-4 w-4" \/> Solicitar material/);
+assert.match(operational, /Solicitações ao Financeiro/);
+assert.match(operational, /Nova solicitação/);
+
+console.log("DBS operational/finance boundary: no local piece-with-cost creation, OS selector with customer/date, one request flow and one visible catalog-request destination.");
