@@ -1256,6 +1256,14 @@ table.mobile-card-table td:last-child{border-bottom:0!important}table.mobile-car
     window.addEventListener("message", (event) => {
         if (event.origin !== window.location.origin || event.source !== window.parent) return;
         const msg = event.data || {};
+        if (msg.type === "DBS_TREASURY_REQUEST_READY") {
+            // Replays the one-time READY payload if the authenticated parent
+            // attached its listener after this iframe's initial load event.
+            treasuryPost("DBS_TREASURY_READY", {
+                state: typeof STATE === "object" && STATE ? STATE : null,
+            });
+            return;
+        }
         if (msg.type === "DBS_TREASURY_ADMIN_PASSWORD_RESULT") {
             const finish = treasuryAdminAuthRequests.get(String(msg.requestId || ""));
             if (finish) finish(msg.ok === true);
