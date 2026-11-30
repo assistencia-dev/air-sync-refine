@@ -47,33 +47,34 @@ export function DbsTreasuryExecutiveOverviewPage({ onOpenPurchases, onOpenAgreem
     .sort((a: any, b: any) => (Number(b.outstanding_cents) || 0) - (Number(a.outstanding_cents) || 0)), [data?.agreements, showArchived]);
 
   const finance = useMemo(() => {
-    let revenue = 0;
-    let expenses = 0;
-    let revenueEntryCount = 0;
-    let expenseEntryCount = 0;
+    const totals = {
+      revenue: 0,
+      expenses: 0,
+      revenueEntryCount: 0,
+      expenseEntryCount: 0,
+    };
     const entries = data?.ledger_report?.entries ?? [];
     for (const entry of entries) {
       if (entry?.status !== "posted" || String(entry?.competenceDate ?? "").slice(0, 7) !== period) continue;
-      const type = String(entry?.entryType ?? "");
+      const entryType = String(entry?.entryType ?? "");
       for (const line of entry?.lines ?? []) {
         const accountType = String(line?.account?.accountType ?? "");
         const debit = Number(line?.debitCents) || 0;
         const credit = Number(line?.creditCents) || 0;
         if (accountType === "revenue") {
-          revenue += credit - debit;
-          if (credit !== debit) revenueEntryCount += 1;
-        }
-        if (accountType === "expense" && !["installment_payment", "installment_reversal"].includes(type)) {
-          expenses += debit - credit;
-          if (debit !== credit) expenseEntryCount += 1;
+          totals.revenue += credit - debit;
+          if (credit !== debit) totals.revenueEntryCount += 1;
+        } else if (accountType === "expense" && !["installment_payment", "installment_reversal"].includes(entryType)) {
+          totals.expenses += debit - credit;
+          if (debit !== credit) totals.expenseEntryCount += 1;
         }
       }
     }
     return {
-      revenue,
-      expenses,
-      result: revenue - expenses,
-      determined: revenueEntryCount + expenseEntryCount > 0,
+      revenue: totals.revenue,
+      expenses: totals.expenses,
+      result: totals.revenue - totals.expenses,
+      determined: totals.revenueEntryCount + totals.expenseEntryCount > 0,
     };
   }, [data?.ledger_report?.entries, period]);
 
