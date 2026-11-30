@@ -146,7 +146,7 @@ export function DbsFinanceMaterialRequestsPage() {
   const purchases = queue.data?.purchases ?? [];
   const purchaseItems = queue.data?.purchaseItems ?? [];
   const parts = queue.data?.parts ?? [];
-  const workOrders = queue.data?.workOrders ?? [];
+  const workOrders: any[] = queue.data?.workOrders ?? [];
   const operationalStocks = queue.data?.operationalStocks ?? [];
   const partMap = useMemo(() => new Map(parts.map((part: any) => [String(part.id), part])), [parts]);
   const workOrderMap = useMemo(() => new Map(workOrders.map((order: any) => [String(order.id), order])), [workOrders]);
