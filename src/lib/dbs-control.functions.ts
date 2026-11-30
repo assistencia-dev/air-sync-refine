@@ -4241,10 +4241,11 @@ export const updateDbsPartCatalog = createServerFn({ method: "POST" })
   });
 
 
+type DbsMeasureDimension = "count" | "length" | "area" | "volume" | "mass";
 type DbsInventoryMasterUpdateInput =
   | { entity: "supplier"; id: string; name: string; cnpj?: string; phone?: string }
   | { entity: "cost_center"; id: string; code: string; name: string }
-  | { entity: "measure_unit"; id: string; code: string; name: string; symbol: string; decimalPlaces: number }
+  | { entity: "measure_unit"; id: string; code: string; name: string; symbol: string; decimalPlaces: number; dimension: DbsMeasureDimension }
   | { entity: "unit_conversion"; id: string; fromUnitId: string; toUnitId: string; factor: number };
 
 export const updateDbsInventoryMasterData = createServerFn({ method: "POST" })
@@ -4271,11 +4272,14 @@ export const updateDbsInventoryMasterData = createServerFn({ method: "POST" })
       const name = String(input.name ?? "").trim();
       const symbol = String(input.symbol ?? "").trim();
       const decimalPlaces = Number(input.decimalPlaces);
+      const dimension = String(input.dimension ?? "count") as DbsMeasureDimension;
+      const validDimensions: DbsMeasureDimension[] = ["count", "length", "area", "volume", "mass"];
       if (!/^[A-Z0-9_-]{1,12}$/.test(code) || name.length < 2 || name.length > 80 ||
-          symbol.length < 1 || symbol.length > 12 || !Number.isInteger(decimalPlaces) || decimalPlaces < 0 || decimalPlaces > 4) {
-        throw new Error("Código, nome, símbolo ou precisão da unidade inválidos.");
+          symbol.length < 1 || symbol.length > 12 || !Number.isInteger(decimalPlaces) || decimalPlaces < 0 || decimalPlaces > 4 ||
+          !validDimensions.includes(dimension)) {
+        throw new Error("Código, nome, símbolo, grandeza ou precisão da unidade inválidos.");
       }
-      return { entity: input.entity, id, code, name, symbol, decimalPlaces };
+      return { entity: input.entity, id, code, name, symbol, decimalPlaces, dimension };
     }
     if (input.entity === "unit_conversion") {
       const fromUnitId = requireInventoryId(input.fromUnitId, "Unidade de compra");
@@ -4330,13 +4334,16 @@ export const updateDbsInventoryMasterData = createServerFn({ method: "POST" })
     }
 
     if (data.entity === "measure_unit") {
-      const existing = await admin.from("dbs_control_measure_units").select("id,is_system,version")
+      const existing = await admin.from("dbs_control_measure_units").select("id,is_system,version,metadata")
         .eq("id", data.id).eq("scope_key", scopeKey).maybeSingle();
       if (existing.error) throw new Error(existing.error.message);
       if (!existing.data) throw new Error("Unidade de medida não encontrada neste cadastro.");
       if (existing.data.is_system) throw new Error("Esta é uma unidade padrão do sistema e não pode ser alterada.");
+      const previousMetadata = existing.data.metadata && typeof existing.data.metadata === "object" && !Array.isArray(existing.data.metadata)
+        ? existing.data.metadata : {};
       const saved = await admin.from("dbs_control_measure_units").update({
         code: data.code, name: data.name, symbol: data.symbol, decimal_places: data.decimalPlaces,
+        metadata: { ...previousMetadata, dimension: data.dimension },
         updated_by: user.id, updated_at: now, version: Number(existing.data.version ?? 1) + 1,
       }).eq("id", data.id).eq("scope_key", scopeKey).eq("version", Number(existing.data.version ?? 1))
         .select("id,code,name,symbol,decimal_places,status,is_system,metadata,version").maybeSingle();
@@ -4358,8 +4365,10 @@ export const updateDbsInventoryMasterData = createServerFn({ method: "POST" })
     if ((units.data ?? []).length !== 2 || (units.data ?? []).some((unit: any) => unit.status !== "active")) {
       throw new Error("As duas unidades da conversão precisam estar ativas.");
     }
-    const dimensions = [...new Set((units.data ?? []).map((unit: any) => String(unit.metadata?.dimension ?? "")).filter(Boolean))];
-    if (dimensions.length > 1) throw new Error("Não é possível converter unidades de grandezas diferentes, como quilo e litro.");
+    const dimensions = (units.data ?? []).map((unit: any) => String(unit.metadata?.dimension ?? ""));
+    if (dimensions.length !== 2 || dimensions.some((dimension: string) => !dimension) || dimensions[0] !== dimensions[1]) {
+      throw new Error("Classifique as duas unidades na mesma grandeza antes de cadastrar a conversão. Não é possível misturar, por exemplo, quilo e litro.");
+    }
     const saved = await admin.from("dbs_control_unit_conversions").update({
       from_unit_id: data.fromUnitId, to_unit_id: data.toUnitId, factor: data.factor,
       updated_by: user.id, updated_at: now, version: Number(existing.data.version ?? 1) + 1,
@@ -4590,13 +4599,15 @@ export const transferDbsStockToTechnician = createServerFn({ method: "POST" })
 
 export const createDbsMeasureUnit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: { code:string; name:string; symbol?:string; decimalPlaces?:number }) => {
+  .validator((input: { code:string; name:string; symbol?:string; decimalPlaces?:number; dimension?: DbsMeasureDimension }) => {
     const code=String(input?.code||"").trim().toUpperCase();
     const name=String(input?.name||"").trim();
     const decimals=Number(input?.decimalPlaces??3);
-    if(!/^[A-Z0-9_-]{1,12}$/.test(code)||name.length<2||name.length>80||!Number.isInteger(decimals)||decimals<0||decimals>4)
-      throw new Error("Código, nome ou precisão da unidade inválidos.");
-    return {code,name,symbol:String(input?.symbol||code).trim().slice(0,12)||code,decimalPlaces:decimals};
+    const dimension=String(input?.dimension??"count") as DbsMeasureDimension;
+    const validDimensions: DbsMeasureDimension[] = ["count", "length", "area", "volume", "mass"];
+    if(!/^[A-Z0-9_-]{1,12}$/.test(code)||name.length<2||name.length>80||!Number.isInteger(decimals)||decimals<0||decimals>4||!validDimensions.includes(dimension))
+      throw new Error("Código, nome, grandeza ou precisão da unidade inválidos.");
+    return {code,name,symbol:String(input?.symbol||code).trim().slice(0,12)||code,decimalPlaces:decimals,dimension};
   })
   .handler(async ({context,data}) => {
     const user=await requireDbsInventoryFinanceAdmin(context);
@@ -4604,6 +4615,7 @@ export const createDbsMeasureUnit = createServerFn({ method: "POST" })
     const saved=await (supabaseAdmin as any).from("dbs_control_measure_units").insert({
       company_id:user.company_id,scope_key:scopeKey,code:data.code,
       name:data.name,symbol:data.symbol,decimal_places:data.decimalPlaces,status:"active",is_system:false,
+      metadata:{dimension:data.dimension,standard:false},
       created_by:user.id,updated_by:user.id
     }).select("id,code,name,symbol,status").single();
     if(saved.error) {
@@ -4733,8 +4745,10 @@ export const createDbsUnitConversion = createServerFn({ method: "POST" })
     if((units.data??[]).length!==2 || (units.data??[]).some((unit:any)=>unit.status!=="active")) {
       throw new Error("As duas unidades precisam estar ativas no mesmo cadastro.");
     }
-    const dimensions=[...new Set((units.data??[]).map((unit:any)=>String(unit.metadata?.dimension??"")).filter(Boolean))];
-    if(dimensions.length>1) throw new Error("Não é possível converter unidades de grandezas diferentes, como quilo e litro.");
+    const dimensions=(units.data??[]).map((unit:any)=>String(unit.metadata?.dimension??""));
+    if(dimensions.length!==2 || dimensions.some((dimension:string)=>!dimension) || dimensions[0]!==dimensions[1]) {
+      throw new Error("Classifique as duas unidades na mesma grandeza antes de cadastrar a conversão. Não é possível misturar, por exemplo, quilo e litro.");
+    }
     const saved=await (supabaseAdmin as any).from("dbs_control_unit_conversions").upsert({
       company_id:user.company_id,scope_key:scopeKey,from_unit_id:data.fromUnitId,to_unit_id:data.toUnitId,
       factor:data.factor,status:"active",notes:"Conversão cadastrada pela tela de suprimentos"
