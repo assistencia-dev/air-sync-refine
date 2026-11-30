@@ -22,8 +22,7 @@ function idempotencyKey() {
 }
 
 function expiryLabel(dateValue: string) {
-  const today = new Date();
-  const todayKey = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())).toISOString().slice(0, 10);
+  const todayKey = saoPauloDateKey(new Date());
   if (dateValue < todayKey) return "Vencida";
   const diff = Math.ceil((Date.parse(dateValue + "T00:00:00Z") - Date.parse(todayKey + "T00:00:00Z")) / 86400000);
   return diff <= 30 ? `Vence em ${diff} dia(s)` : "Vigente";
