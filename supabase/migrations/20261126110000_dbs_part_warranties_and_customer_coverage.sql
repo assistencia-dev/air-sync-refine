@@ -40,6 +40,9 @@ CREATE INDEX IF NOT EXISTS dbs_control_supplier_warranties_part_idx
 CREATE INDEX IF NOT EXISTS dbs_control_supplier_warranties_receipt_idx
   ON public.dbs_control_supplier_warranties(source_receipt_item_id)
   WHERE source_receipt_item_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS dbs_control_supplier_warranties_receipt_uidx
+  ON public.dbs_control_supplier_warranties(scope_key, source_receipt_item_id)
+  WHERE source_receipt_item_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS dbs_control_supplier_warranties_serial_uq
   ON public.dbs_control_supplier_warranties(scope_key, part_id, upper(btrim(serial_number)))
   WHERE serial_number IS NOT NULL;
