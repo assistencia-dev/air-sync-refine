@@ -129,7 +129,7 @@ function TreasuryPage() {
         treasuryReadyMessageRef.current = true;
         if (treasuryCloudLoadInFlight) return;
         treasuryCloudLoadInFlight = true;
-        let timeoutId: ReturnType<typeof window.setTimeout> | null = null;
+        let timeoutId: number | null = null;
         try {
           const cloud = await Promise.race([
             getTreasuryCloudState(),
