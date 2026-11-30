@@ -67,7 +67,6 @@ export function DbsTreasuryExecutiveOverviewPage({ onOpenPurchases, onOpenAgreem
           expenses += debit - credit;
           if (debit !== credit) expenseEntryCount += 1;
         }
-        }
       }
     }
     return {
