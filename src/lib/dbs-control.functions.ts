@@ -3966,7 +3966,7 @@ export const getDbsPhase2InventoryOverview = createServerFn({ method: "GET" })
         .select("work_order_id,parts_cost_cents,status,updated_at")
         .eq("scope_key", scopeKey).order("updated_at", { ascending: false }).limit(500),
       (supabaseAdmin as any).from("dbs_control_suppliers").select("id,name,legal_name,trade_name,cnpj,phone,status,version").eq("scope_key",scopeKey).order("name").limit(500),
-      (supabaseAdmin as any).from("dbs_control_measure_units").select("id,code,name,symbol,decimal_places,status,is_system,version").eq("scope_key",scopeKey).order("code").limit(100),
+      (supabaseAdmin as any).from("dbs_control_measure_units").select("id,code,name,symbol,decimal_places,status,is_system,metadata,version").eq("scope_key",scopeKey).order("code").limit(100),
       (supabaseAdmin as any).from("dbs_control_unit_conversions").select("id,from_unit_id,to_unit_id,factor,status,version").eq("scope_key",scopeKey).limit(500),
       (supabaseAdmin as any).from("dbs_control_cost_centers").select("id,code,name,status").eq("scope_key",scopeKey).order("code").limit(500),
       (supabaseAdmin as any).from("dbs_control_gas_cylinders")
@@ -4339,7 +4339,7 @@ export const updateDbsInventoryMasterData = createServerFn({ method: "POST" })
         code: data.code, name: data.name, symbol: data.symbol, decimal_places: data.decimalPlaces,
         updated_by: user.id, updated_at: now, version: Number(existing.data.version ?? 1) + 1,
       }).eq("id", data.id).eq("scope_key", scopeKey).eq("version", Number(existing.data.version ?? 1))
-        .select("id,code,name,symbol,decimal_places,status,is_system,version").maybeSingle();
+        .select("id,code,name,symbol,decimal_places,status,is_system,metadata,version").maybeSingle();
       if (saved.error) {
         if (saved.error.code === "23505") throw new Error("Já existe unidade com este código.");
         throw new Error(saved.error.message);
@@ -4778,7 +4778,7 @@ export const getDbsControlCatalogMasterData = createServerFn({ method: "GET" })
     const scopeKey=user.company_id?"company:"+user.company_id:"user:"+user.id;
     const [suppliers,measureUnits,unitConversions,costCenters]=await Promise.all([
       (supabaseAdmin as any).from("dbs_control_suppliers").select("id,name,status").eq("scope_key",scopeKey).eq("status","active").order("name"),
-      (supabaseAdmin as any).from("dbs_control_measure_units").select("id,code,name,symbol,status").eq("scope_key",scopeKey).eq("status","active").order("code"),
+      (supabaseAdmin as any).from("dbs_control_measure_units").select("id,code,name,symbol,metadata,status").eq("scope_key",scopeKey).eq("status","active").order("code"),
       (supabaseAdmin as any).from("dbs_control_unit_conversions").select("id,from_unit_id,to_unit_id,factor,status").eq("scope_key",scopeKey).eq("status","active"),
       (supabaseAdmin as any).from("dbs_control_cost_centers").select("id,code,name,status").eq("scope_key",scopeKey).eq("status","active").order("code")
     ]);
