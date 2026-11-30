@@ -83,7 +83,7 @@ assert.match(roleGuard, /GESTOR_CONTA/);
 
 // Gas-refill fulfillment keeps the Finance approval, receipt, idempotency,
 // stock movement and Ledger protections, but resolves the global part by ID.
-assert.match(migration, /^--[\\s\\S]*?\\nBEGIN;/);
+assert.match(migration, /^--[^\n]*\n--[^\n]*\n--[^\n]*\nBEGIN;/);
 assert.match(migration, /WHERE id=v_request\.part_id AND status='ativo'\s+FOR UPDATE;/);
 assert.doesNotMatch(migration, /WHERE id=v_request\.part_id AND scope_key=v_scope/);
 assert.match(migration, /dbs_control_is_inventory_finance_actor/);
