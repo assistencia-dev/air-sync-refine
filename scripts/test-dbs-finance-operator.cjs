@@ -23,6 +23,8 @@ assert.match(migration, /dbs_control_settle_purchase\(uuid,uuid,bigint,text,text
 assert.match(migration, /dbs_control_inventory_financial_overview\(uuid\)/);
 assert.match(migration, /dbs_control_decide_purchase_approval\(uuid,uuid,text,text,bigint\)/);
 assert.match(migration, /v_purchase\.scope_key IS DISTINCT FROM public\.dbs_control_inventory_finance_scope_key/i);
+assert.match(migration, /v_old := 'IF v_actor_company IS NOT NULL AND v_actor_company IS DISTINCT FROM v_purchase\.company_id THEN'/i,
+  "Receipt scope patch must anchor on the stable company guard, not whitespace around IF NOT FOUND.");
 assert.match(migration, /FINANCEIRO_LEITURA/);
 assert.match(migration, /FINANCEIRO_OPERADOR/);
 assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.dbs_control_inventory_finance_scope_key\(uuid\)\s+TO service_role/i);

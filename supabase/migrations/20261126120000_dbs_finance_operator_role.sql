@@ -194,19 +194,18 @@ DECLARE
 BEGIN
   v_signature := 'public.dbs_control_receive_purchase_items(uuid,uuid,text,jsonb)';
   SELECT pg_get_functiondef(v_signature::regprocedure) INTO v_def;
-  v_old := 'IF NOT FOUND THEN' ||
-    E'\n    RAISE EXCEPTION ''DBS_PURCHASE_NOT_FOUND'' USING errcode = ''23503'';' ||
-    E'\n  END IF;' ||
-    E'\n  IF v_actor_company IS NOT NULL AND v_actor_company IS DISTINCT FROM v_purchase.company_id THEN';
-  v_new := 'IF NOT FOUND THEN' ||
-    E'\n    RAISE EXCEPTION ''DBS_PURCHASE_NOT_FOUND'' USING errcode = ''23503'';' ||
-    E'\n  END IF;' ||
-    E'\n  IF v_purchase.scope_key IS DISTINCT FROM public.dbs_control_inventory_finance_scope_key(p_actor_user_id) THEN' ||
+  -- Injeta a validação antes da checagem de empresa sem depender da formatação
+  -- do IF NOT FOUND existente (a função remota pode ter esse IF em uma ou várias linhas).
+  v_old := 'IF v_actor_company IS NOT NULL AND v_actor_company IS DISTINCT FROM v_purchase.company_id THEN';
+  v_new := 'IF v_purchase.scope_key IS DISTINCT FROM public.dbs_control_inventory_finance_scope_key(p_actor_user_id) THEN' ||
     E'\n    RAISE EXCEPTION ''DBS_PURCHASE_SCOPE_MISMATCH'' USING errcode = ''42501'';' ||
     E'\n  END IF;' ||
     E'\n  IF v_actor_company IS NOT NULL AND v_actor_company IS DISTINCT FROM v_purchase.company_id THEN';
   IF v_def IS NULL OR position(v_old IN v_def) = 0 THEN
     RAISE EXCEPTION 'DBS finance role migration: validação de escopo de recebimento mudou; migração abortada.';
+  END IF;
+  IF length(v_def) - length(replace(v_def, v_old, '')) <> length(v_old) THEN
+    RAISE EXCEPTION 'DBS finance role migration: guarda de escopo de recebimento ambígua; migração abortada.';
   END IF;
   EXECUTE replace(v_def, v_old, v_new);
 
