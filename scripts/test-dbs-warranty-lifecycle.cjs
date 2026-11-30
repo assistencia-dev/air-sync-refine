@@ -52,7 +52,7 @@ assert.match(warrantyFunctions, /dbs_control_purchase_receipt_items/i);
 assert.match(warrantyFunctions, /function saoPauloDateFromTimestamp/i);
 assert.ok(warrantyFunctions.includes('timeZone: "America/Sao_Paulo"'));
 assert.match(warrantyFunctions, /effectiveStartsOn = receivedAt;/i);
-assert.match(warrantyFunctions, /source_receipt_item_id.*maybeSingle/i);
+assert.match(warrantyFunctions, /eq\("source_receipt_item_id", data\.sourceReceiptItemId\)[\s\S]*?\.maybeSingle\(\)/i);
 assert.match(warrantyFunctions, /Já existe uma garantia vinculada a este item de recebimento/i);
 assert.match(warrantyFunctions, /\.eq\("id", data\.partId\)\.eq\("scope_key", scope\.scopeKey\)/i);
 assert.match(warrantyFunctions, /effectiveStartsOn = invoiceDate/i);
@@ -61,6 +61,8 @@ assert.match(warrantyFunctions, /workOrderPartId: optionalId\(input\.workOrderPa
 assert.match(warrantyFunctions, /Selecione a peça instalada a partir dos itens registrados na OS/i);
 assert.doesNotMatch(warrantyFunctions, /cost_cents|unit_cost_cents|sale_cents/i);
 
+assert.match(warrantyUi, /function saoPauloDateKey/i);
+assert.match(warrantyUi, /saoPauloDateKey\(String\(selected\.receivedAt\)\)/i);
 assert.match(warrantyUi, /Garantias de fornecedor cadastradas/i);
 assert.match(warrantyUi, /Coberturas DBS vinculadas à OS/i);
 assert.match(warrantyUi, /Chamados de garantia/i);
