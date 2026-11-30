@@ -109,7 +109,7 @@ BEGIN
     END IF;
 
     v_starts_on := CASE
-      WHEN v_anchor='receipt_date' THEN v_receipt.received_at::date
+      WHEN v_anchor='receipt_date' THEN (v_receipt.received_at AT TIME ZONE 'America/Sao_Paulo')::date
       WHEN v_anchor='invoice_date' THEN v_purchase.purchase_date
       ELSE nullif(v_warranty->>'starts_on','')::date
     END;
