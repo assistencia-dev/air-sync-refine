@@ -31,7 +31,10 @@ assert.match(functions,/serial_number: serialNumber/);
 assert.match(functions,/lot_number: lotNumber/);
 assert.match(warrantyFunctions,/function saoPauloDateFromTimestamp/);
 assert.match(warrantyFunctions,/timeZone: "America\/Sao_Paulo"/);
-assert.match(warrantyFunctions,/\.eq\("id", data\.partId\)\.eq\("scope_key", scope\.scopeKey\)/);
+assert.match(warrantyFunctions,/\.eq\("id", data\.partId\)\.maybeSingle\(\)/,
+  "Supplier warranty validation must resolve the piece in the shared catalog without a nonexistent scope_key filter.");
+assert.doesNotMatch(warrantyFunctions,/from\("dbs_control_parts"\)[\s\S]{0,240}\.eq\("scope_key"/,
+  "Shared part catalog lookups must not apply tenant scope filters.");
 assert.match(warrantyFunctions,/effectiveStartsOn = receivedAt;/);
 assert.match(route,/Garantia do fornecedor/);
 assert.match(route,/purchaseReceiptWarrantyFields/);

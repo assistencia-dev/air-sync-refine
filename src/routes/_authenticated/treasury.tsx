@@ -32,6 +32,7 @@ function TreasuryPage() {
   const [profile, setProfile] = useState<{ role_key?: string } | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const cloudReadyRef = useRef(false);
+  const treasuryReadyMessageRef = useRef(false);
   const canApprovePurchasesRef = useRef(false);
   const [iframeReloadKey, setIframeReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -62,6 +63,17 @@ function TreasuryPage() {
   }, [navigate]);
 
   useEffect(() => {
+    treasuryReadyMessageRef.current = false;
+    const handshakeTimeout = window.setTimeout(() => {
+      if (!treasuryReadyMessageRef.current) {
+        setCloudError("O DBS TREASURY não respondeu à inicialização. Recarregue o módulo para tentar novamente.");
+        setLoading(true);
+      }
+    }, 20_000);
+    return () => window.clearTimeout(handshakeTimeout);
+  }, [iframeReloadKey]);
+
+  useEffect(() => {
     canApprovePurchasesRef.current = profile?.role_key === "SUPER_ADMIN" || profile?.role_key === "FINANCEIRO_OPERADOR";
     iframeRef.current?.contentWindow?.postMessage(
       { type: "DBS_TREASURY_APPROVAL_CAPABILITY", canApprovePurchases: canApprovePurchasesRef.current },
@@ -70,6 +82,7 @@ function TreasuryPage() {
   }, [profile?.role_key]);
 
   useEffect(() => {
+    let treasuryCloudLoadInFlight = false;
     const handler = async (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
       if (event.source !== iframeRef.current?.contentWindow) return;
@@ -113,8 +126,19 @@ function TreasuryPage() {
         return;
       }
       if (msg.type === "DBS_TREASURY_READY") {
+        treasuryReadyMessageRef.current = true;
+        if (treasuryCloudLoadInFlight) return;
+        treasuryCloudLoadInFlight = true;
+        let timeoutId: number | null = null;
         try {
-          const cloud = await getTreasuryCloudState();
+          const cloud = await Promise.race([
+            getTreasuryCloudState(),
+            new Promise<never>((_resolve, reject) => {
+              timeoutId = window.setTimeout(() => {
+                reject(new Error("A leitura inicial do DBS TREASURY ultrapassou 20 segundos. A nuvem não confirmou a sincronização; tente novamente."));
+              }, 20_000);
+            }),
+          ]);
           const cloudState = cloud?.state && typeof cloud.state === "object" && !Array.isArray(cloud.state)
             ? cloud.state as Record<string, unknown>
             : null;
@@ -152,6 +176,9 @@ function TreasuryPage() {
           // Keep the iframe covered until shared state is hydrated; local-only edits
           // could otherwise appear saved even while the cloud is unavailable.
           setLoading(true);
+        } finally {
+          if (timeoutId !== null) window.clearTimeout(timeoutId);
+          treasuryCloudLoadInFlight = false;
         }
         return;
       }
@@ -278,6 +305,7 @@ function TreasuryPage() {
               <p className="mt-2 text-xs text-slate-500">O módulo permanecerá bloqueado para evitar alterações locais que não sejam gravadas na nuvem.</p>
               <button onClick={() => {
                 cloudReadyRef.current = false;
+                treasuryReadyMessageRef.current = false;
                 setCloudError(null);
                 setLoading(true);
                 setIframeReloadKey((key) => key + 1);

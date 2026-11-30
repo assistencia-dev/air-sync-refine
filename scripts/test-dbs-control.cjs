@@ -571,7 +571,9 @@ const attachmentHydrator = persistence.slice(
 assert.ok(attachmentHydrator.includes('from("dbs_control_work_order_attachments")'), "A hidratação deve ler os anexos relacionais já gravados para a OS.");
 assert.match(attachmentHydrator, /\.in\("work_order_id", batch\)/, "A leitura dos anexos deve ficar restrita aos IDs de OS já filtrados por escopo.");
 assert.match(attachmentHydrator, /\.range\(page \* 500, page \* 500 \+ 499\)/, "A leitura dos anexos deve paginar sem truncar históricos extensos.");
-assert.match(attachmentHydrator, /createSignedUrl\(path, 3600\)/, "Arquivos privados devem receber URL temporária assinada para visualização.");
+assert.match(persistence, /async function getDbsControlAttachmentSignedUrl\(path: string\)/, "A assinatura de arquivos privados deve usar o helper compartilhado com cache.");
+assert.match(persistence, /createSignedUrl\(key, 3600\)/, "O helper deve gerar URLs temporárias assinadas para arquivos privados.");
+assert.match(attachmentHydrator, /getDbsControlAttachmentSignedUrl\(path\)/, "A hidratação deve reutilizar o helper de assinatura sem fazer chamadas repetidas ao Storage.");
 assert.match(attachmentHydrator, /latest\("assinatura"\)/, "A assinatura relacional mais recente deve ser recuperada mesmo quando o campo da OS estiver vazio.");
 assert.match(attachmentHydrator, /latest\("foto_antes"\)[\s\S]*?latest\("foto_depois"\)/, "Fotos antes/depois devem ser ligadas novamente à OS.");
 assert.match(attachmentHydrator, /copy\.fotos = existingPhotos\.concat/, "Fotos relacionais antigas devem permanecer na galeria sem substituir fotos legadas.");

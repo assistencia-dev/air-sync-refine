@@ -54,7 +54,10 @@ assert.ok(warrantyFunctions.includes('timeZone: "America/Sao_Paulo"'));
 assert.match(warrantyFunctions, /effectiveStartsOn = receivedAt;/i);
 assert.match(warrantyFunctions, /eq\("source_receipt_item_id", data\.sourceReceiptItemId\)[\s\S]*?\.maybeSingle\(\)/i);
 assert.match(warrantyFunctions, /Já existe uma garantia vinculada a este item de recebimento/i);
-assert.match(warrantyFunctions, /\.eq\("id", data\.partId\)\.eq\("scope_key", scope\.scopeKey\)/i);
+assert.match(warrantyFunctions, /\.eq\("id", data\.partId\)\.maybeSingle\(\)/i,
+  "The parts catalog is global; warranty validation must resolve the part by ID without a scope_key predicate.");
+assert.doesNotMatch(warrantyFunctions, /from\("dbs_control_parts"\)[\s\S]{0,220}\.eq\("scope_key"/i,
+  "Queries against the global parts catalog must never filter by a nonexistent scope_key column.");
 assert.match(warrantyFunctions, /effectiveStartsOn = invoiceDate/i);
 assert.match(warrantyFunctions, /addWarrantyMonths/i);
 assert.match(warrantyFunctions, /workOrderPartId: optionalId\(input\.workOrderPartId/i);
