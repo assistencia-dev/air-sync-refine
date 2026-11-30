@@ -24,6 +24,20 @@ function isIsoDate(value: unknown): value is string {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
+function saoPauloDateFromTimestamp(value: unknown): string | null {
+  const parsed = new Date(String(value ?? ""));
+  if (!Number.isFinite(parsed.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(parsed);
+  const dateParts = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const date = `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
+  return isIsoDate(date) ? date : null;
+}
+
 function requiredId(value: unknown, label: string) {
   const id = String(value ?? "").trim();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
@@ -432,7 +446,7 @@ export const createDbsSupplierWarranty = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const scope = await requireWarrantyFinance(context);
     const part = await (supabaseAdmin as any).from("dbs_control_parts")
-      .select("id,supplier_id,status").eq("id", data.partId).maybeSingle();
+      .select("id,supplier_id,status").eq("id", data.partId).eq("scope_key", scope.scopeKey).maybeSingle();
     if (part.error) throw new Error(part.error.message);
     if (!part.data || part.data.status !== "ativo") throw new Error("Peça não encontrada ou inativa.");
 
@@ -459,9 +473,9 @@ export const createDbsSupplierWarranty = createServerFn({ method: "POST" })
         .select("supplier_id,supplier_name,purchase_date").eq("id", receipt.data.purchase_id).eq("scope_key", scope.scopeKey).maybeSingle();
       if (purchase.error) throw new Error(purchase.error.message);
       if (data.startAnchor === "receipt_date") {
-        const receivedAt = String(receipt.data.received_at ?? "");
-        if (!isIsoDate(receivedAt.slice(0, 10))) throw new Error("O recebimento não possui data válida para iniciar a garantia.");
-        effectiveStartsOn = receivedAt.slice(0, 10);
+        const receivedAt = saoPauloDateFromTimestamp(receipt.data.received_at);
+        if (!receivedAt) throw new Error("O recebimento não possui data válida para iniciar a garantia.");
+        effectiveStartsOn = receivedAt;
       } else if (data.startAnchor === "invoice_date") {
         const invoiceDate = String(purchase.data?.purchase_date ?? "");
         if (!isIsoDate(invoiceDate)) throw new Error("A compra não possui data válida de nota fiscal para iniciar a garantia.");
