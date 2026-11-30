@@ -1073,6 +1073,37 @@ async function hydrateDbsControlStateFromCanonicalDb(
 
 const DBS_CONTROL_ATTACHMENT_BUCKET = "dbs-control-os";
 const DBS_CONTROL_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+const DBS_CONTROL_ATTACHMENT_URL_TTL_MS = 50 * 60 * 1000;
+const dbsControlAttachmentUrlCache = new Map<string, { url: string | null; expiresAt: number }>();
+
+async function getDbsControlAttachmentSignedUrl(path: string) {
+  const key = String(path ?? "").trim();
+  if (!key) return null;
+  const now = Date.now();
+  const cached = dbsControlAttachmentUrlCache.get(key);
+  if (cached && cached.expiresAt > now + 30_000) return cached.url;
+
+  const { data, error } = await supabaseAdmin.storage
+    .from(DBS_CONTROL_ATTACHMENT_BUCKET)
+    .createSignedUrl(key, 3600);
+  if (error) return null;
+
+  const url = data?.signedUrl ?? null;
+  if (url) {
+    dbsControlAttachmentUrlCache.set(key, { url, expiresAt: now + DBS_CONTROL_ATTACHMENT_URL_TTL_MS });
+    if (dbsControlAttachmentUrlCache.size > 2000) {
+      for (const [cachedPath, entry] of dbsControlAttachmentUrlCache) {
+        if (entry.expiresAt <= now) dbsControlAttachmentUrlCache.delete(cachedPath);
+      }
+      while (dbsControlAttachmentUrlCache.size > 2000) {
+        const oldest = dbsControlAttachmentUrlCache.keys().next().value;
+        if (!oldest) break;
+        dbsControlAttachmentUrlCache.delete(oldest);
+      }
+    }
+  }
+  return url;
+}
 const DBS_CONTROL_ATTACHMENT_TYPES: Record<string, string> = {
   "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
 };
@@ -1105,7 +1136,7 @@ function stripStoredAttachmentPayloads(state: Record<string, unknown>) {
 async function hydrateStoredAttachmentUrls(state: Record<string, unknown>) {
   const next = normalizeState(state);
   const orders = Array.isArray(next.ordens) ? next.ordens as any[] : [];
-  const orderIds = [...new Set(orders.map((order) => String(order?.id ?? "").trim()).filter(Boolean))];
+  const orderIds = [...new Set(orders.map((order) => String(order?.id ?? "").trim()).filter((id) => isDbsControlUuid(id)))];
 
   // Keep the established storage-path hydration for legacy records and add
   // the relational attachment table as the durable source for photos/files.
@@ -1144,10 +1175,8 @@ async function hydrateStoredAttachmentUrls(state: Record<string, unknown>) {
     signedRows.push(...await Promise.all(batch.map(async (attachment) => {
       const path = String(attachment?.storage_path ?? "").trim();
       if (!path) return { ...attachment, signedUrl: null };
-      const { data, error } = await supabaseAdmin.storage
-        .from(DBS_CONTROL_ATTACHMENT_BUCKET)
-        .createSignedUrl(path, 3600);
-      return { ...attachment, signedUrl: error ? null : data?.signedUrl ?? null };
+      const signedUrl = await getDbsControlAttachmentSignedUrl(path);
+      return { ...attachment, signedUrl };
     })));
   }
 
@@ -1165,8 +1194,8 @@ async function hydrateStoredAttachmentUrls(state: Record<string, unknown>) {
     for (const [pathField, valueField] of fields) {
       const path = String(copy[pathField] ?? "").trim();
       if (!path) continue;
-      const { data, error } = await supabaseAdmin.storage.from(DBS_CONTROL_ATTACHMENT_BUCKET).createSignedUrl(path, 3600);
-      if (!error && data?.signedUrl) copy[valueField] = data.signedUrl;
+      const signedUrl = await getDbsControlAttachmentSignedUrl(path);
+      if (signedUrl) copy[valueField] = signedUrl;
     }
 
     const attachments = attachmentsByOrder.get(String(copy.id)) ?? [];
@@ -5011,7 +5040,9 @@ export const getDbsOperationalInventoryOverview = createServerFn({ method: "GET"
     const [parts, stocks, balances, workOrders, requests, employees, gasCylinders, toolAssetsResult] = await Promise.all([
       (supabaseAdmin as any).from("dbs_control_parts")
         .select("id,sku,name,description,stock_quantity,reserved_quantity,status,version")
-        .eq("scope_key", scopeKey).eq("status", "ativo").order("name").limit(1000),
+        // dbs_control_parts is the shared global catalog; company scope belongs
+        // to operational balances, movements and reservations, not the part row.
+        .eq("status", "ativo").order("name").limit(1000),
       (supabaseAdmin as any).from("dbs_control_operational_stocks")
         .select("id,cost_center_id,name,status,created_at")
         .eq("scope_key", scopeKey).eq("status", "active").order("created_at"),
@@ -5253,7 +5284,7 @@ export const createDbsMaterialRequest = createServerFn({ method: "POST" })
 
     if (data.partId) {
       const { data: part, error } = await admin.from("dbs_control_parts")
-        .select("id,name,status").eq("id", data.partId).eq("scope_key", scopeKey).maybeSingle();
+        .select("id,name,status").eq("id", data.partId).maybeSingle();
       if (error) throw new Error(error.message);
       if (!part || part.status !== "ativo") throw new Error("Peça não encontrada ou inativa.");
     }
