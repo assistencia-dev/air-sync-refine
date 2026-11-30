@@ -23,17 +23,28 @@ const operationalOverview = section(
   "export const getDbsOperationalInventoryOverview",
   "export const createDbsSupplier",
 );
-assert.match(operationalOverview, /from\("dbs_control_parts"\)\s*\.select\("id,sku,name,description,stock_quantity,reserved_quantity,status,version"\)/);
-assert.doesNotMatch(operationalOverview, /from\("dbs_control_parts"\)[\s\S]{0,260}\.eq\("scope_key"/i);
+const operationalPartQueryStart = operationalOverview.indexOf('from("dbs_control_parts")');
+assert.notEqual(operationalPartQueryStart, -1);
+const operationalPartQuery = operationalOverview.slice(operationalPartQueryStart, operationalOverview.indexOf(".limit(1000)", operationalPartQueryStart));
+assert.match(operationalPartQuery, /select\("id,sku,name,description,stock_quantity,reserved_quantity,status,version"\)/);
+assert.doesNotMatch(operationalPartQuery, /\.eq\("scope_key"/i);
 
 const materialRequest = section(inventory, "export const createDbsMaterialRequest", "export const ");
-assert.match(materialRequest, /from\("dbs_control_parts"\)\s*\.select\("id,name,status"\)\.eq\("id", data\.partId\)\.maybeSingle\(\)/);
-assert.doesNotMatch(materialRequest, /from\("dbs_control_parts"\)[\s\S]{0,180}\.eq\("scope_key"/i);
+const requestPartQueryStart = materialRequest.indexOf('from("dbs_control_parts")');
+assert.notEqual(requestPartQueryStart, -1);
+const requestPartQuery = materialRequest.slice(requestPartQueryStart, materialRequest.indexOf(".maybeSingle()", requestPartQueryStart));
+assert.match(requestPartQuery, /select\("id,name,status"\)\.eq\("id", data\.partId\)/);
+assert.doesNotMatch(requestPartQuery, /\.eq\("scope_key"/i);
 
-assert.match(warranty, /from\("dbs_control_parts"\)\s*\.select\("id,sku,name,status"\)\.eq\("status", "ativo"\)/);
-assert.match(warranty, /from\("dbs_control_parts"\)\s*\.select\("id,status"\)\.eq\("id", data\.partId\)\.maybeSingle\(\)/);
-assert.match(warranty, /from\("dbs_control_parts"\)\s*\.select\("id,supplier_id,status"\)\.eq\("id", data\.partId\)\.maybeSingle\(\)/);
-assert.doesNotMatch(warranty, /from\("dbs_control_parts"\)[\s\S]{0,240}\.eq\("scope_key"/i);
+const warrantyPartQueries = [...warranty.matchAll(/from\("dbs_control_parts"\)([\s\S]{0,320}?)(?:\.limit\(\d+\)|\.maybeSingle\(\))/g)]
+  .map((match) => match[0]);
+assert.equal(warrantyPartQueries.length, 3, "Expected exactly the warranty overview, policy and supplier-warranty part lookups.");
+for (const query of warrantyPartQueries) {
+  assert.doesNotMatch(query, /\.eq\("scope_key"/i, "Global parts catalog queries must not filter by scope_key.");
+}
+assert.match(warrantyPartQueries[0], /select\("id,sku,name,status"\)\.eq\("status", "ativo"\)/);
+assert.match(warrantyPartQueries[1], /select\("id,status"\)\.eq\("id", data\.partId\)/);
+assert.match(warrantyPartQueries[2], /select\("id,supplier_id,status"\)\.eq\("id", data\.partId\)/);
 
 // Legacy OS protocol labels must never be sent to the UUID foreign key of
 // relational attachments. Signed URLs are cached shorter than their expiry.
