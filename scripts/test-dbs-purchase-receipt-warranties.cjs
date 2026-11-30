@@ -4,6 +4,11 @@ const migration=fs.readFileSync("supabase/migrations/20261127220000_dbs_purchase
 const functions=fs.readFileSync("src/lib/dbs-control.functions.ts","utf8");
 const route=fs.readFileSync("src/routes/_authenticated/dbs-inventory.tsx","utf8");
 assert.match(migration,/dbs_control_receive_purchase_items_with_warranties/i);
+assert.match(migration,/NOT public\.dbs_control_is_inventory_finance_actor\(p_actor_user_id\)/i);
+assert.doesNotMatch(migration,/NOT public\.dbs_control_is_admin_actor\(p_actor_user_id\)/i);
+assert.match(migration,/nullif\(v_warranty->>'serial_number',''\),v_receipt_item\.serial_number/i);
+assert.match(migration,/nullif\(v_warranty->>'lot_number',''\),v_receipt_item\.lot_number/i);
+assert.match(functions,/user\.role_key !== "SUPER_ADMIN" && user\.role_key !== "FINANCEIRO_OPERADOR"/);
 assert.match(migration,/public\.dbs_control_receive_purchase_items\(/i);
 assert.match(migration,/source_receipt_item_id/);
 assert.match(migration,/ADD COLUMN IF NOT EXISTS serial_number text/i);
