@@ -1074,7 +1074,7 @@ export function DbsInventoryPage({
                       <td className="p-3">{supplier?.name||<span className="font-semibold text-amber-700">Vincular</span>}</td>
                       <td className="p-3">{unit?.symbol||unit?.code||<span className="font-semibold text-amber-700">Definir</span>}</td>
                       <td className="p-3">{money(part.cost_cents)}</td>
-                      <td className="p-3 font-bold">{Number(part.stock_quantity||0).toLocaleString("pt-BR")} {unit?.symbol||""}</td>
+                      <td className="p-3 font-bold">{formatPartQuantity(part, part.stock_quantity)}</td>
                       <td className="p-3 text-right">{inventoryRecordActions("part",part,part.name||part.sku||"Peça")}</td>
                     </tr>;
                   })}</tbody>
@@ -1130,7 +1130,7 @@ export function DbsInventoryPage({
                     const physical=Number(part.stock_quantity||0),reserved=Number(part.reserved_quantity||0);
                     return <tr key={part.id} className="border-t border-slate-100">
                       <td className="p-3"><strong>{part.name||part.description||"Peça"}</strong><span className="block text-xs text-slate-500">{part.sku||"Sem SKU"}</span></td>
-                      <td className="p-3">{physical.toLocaleString("pt-BR")} {unit?.symbol||""}</td>
+                      <td className="p-3">{formatPartQuantity(part, physical)}</td>
                       <td className="p-3">{formatPartQuantity(part, reserved)}</td>
                       <td className="p-3 font-bold">{formatPartQuantity(part, Math.max(0,physical-reserved))}</td>
                       <td className="p-3">{money(part.cost_cents)}</td>
@@ -1146,7 +1146,7 @@ export function DbsInventoryPage({
                   return <article key={part.id} className="rounded-xl border border-slate-200 bg-white p-3">
                     <div className="flex items-start justify-between gap-3">
                       <div><p className="font-bold text-slate-900">{part.name||part.description||"Peça"}</p><p className="text-xs text-slate-500">{part.sku||"Sem SKU"}</p></div>
-                      <p className="text-right text-sm font-black text-sky-800">{Math.max(0,physical-reserved).toLocaleString("pt-BR")} <span className="text-xs font-medium">{unit?.symbol||""} livres</span></p>
+                      <p className="text-right text-sm font-black text-sky-800">{formatPartQuantity(part, Math.max(0,physical-reserved))} <span className="text-xs font-medium">disponíveis</span></p>
                     </div>
                     <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-2 text-xs">
                       <div><p className="text-slate-500">Físico</p><p className="font-bold">{formatPartQuantity(part, physical)}</p></div>
@@ -1870,7 +1870,7 @@ export function DbsInventoryPage({
               <label className="mt-3 block text-xs font-bold text-slate-600">Peça</label>
               <input list="dbs-reservation-parts" required value={reservationPartSearch} onChange={e=>{const value=e.target.value;setReservationPartSearch(value);const match=activeParts.find((part:any)=>{const base=(String(part.sku||"")+" · "+String(part.name||part.description||part.id)).trim();return value===base;});setPartId(match?String(match.id):"");}} placeholder="Digite código/SKU ou nome da peça" className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm"/>
               <datalist id="dbs-reservation-parts">
-                {activeParts.map((part:any)=>{const unit=measureUnits.find((u:any)=>String(u.id)===String(part.measure_unit_id));const bal=operationalBalances.find((b:any)=>String(b.stock_id)===String(selectedOperationalStock?.id)&&String(b.part_id)===String(part.id));const opFree=Math.max(0,Number(bal?.quantity??0)-Number(bal?.reserved_quantity??0));const centralFree=Math.max(0,Number(part.stock_quantity??0)-Number(part.reserved_quantity??0));const label=(String(part.sku||"")+" · "+String(part.name||part.description||part.id)).trim();return <option key={part.id} value={label}>{unit?.symbol||unit?.code||"unidade não definida"} · operacional {opFree.toLocaleString("pt-BR")} {unit?.symbol||unit?.code||""} · central {centralFree.toLocaleString("pt-BR")} {unit?.symbol||unit?.code||""}</option>;})}
+                {activeParts.map((part:any)=>{const bal=operationalBalances.find((b:any)=>String(b.stock_id)===String(selectedOperationalStock?.id)&&String(b.part_id)===String(part.id));const opFree=Math.max(0,Number(bal?.quantity??0)-Number(bal?.reserved_quantity??0));const centralFree=Math.max(0,Number(part.stock_quantity??0)-Number(part.reserved_quantity??0));const label=(String(part.sku||"")+" · "+String(part.name||part.description||part.id)).trim();return <option key={part.id} value={label}>operacional {formatPartQuantity(part,opFree)} · central {formatPartQuantity(part,centralFree)}</option>;})}
               </datalist>
               <label className="mt-3 block text-xs font-bold text-slate-600">Quantidade {partId && <span className="font-normal text-slate-500">({unitForPart(selectedPart)?.symbol || unitForPart(selectedPart)?.code || "unidade não definida"})</span>}<input type="number" min="0.001" step="0.001" required value={quantity} onChange={e => setQuantity(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100" /></label>
               {partId && <div className="rounded-xl border border-slate-200 p-3 text-xs"><p>Saldo no estoque operacional: <strong>{formatPartQuantity(selectedPart, Math.max(0,Number(selectedOperationalBalance?.quantity??0)-Number(selectedOperationalBalance?.reserved_quantity??0)))}</strong></p><p className="mt-1">Saldo livre no Estoque Central: <strong>{formatPartQuantity(selectedPart, selectedCentralAvailable)}</strong></p>{!selectedOperationalStock&&<p className="mt-2 font-bold text-rose-700">Este centro de custo ainda não possui Estoque Operacional. Cadastre-o antes de reservar.</p>}{selectedOperationalStock&&selectedCentralAvailable>0&&Number(selectedOperationalBalance?.quantity??0)===0&&<p className="mt-2 text-sky-800">O estoque operacional está zerado. Há saldo central; use + Transferir para abastecer este centro de custo.</p>}{selectedOperationalStock&&Number(quantity)>Math.max(0,Number(selectedOperationalBalance?.quantity??0)-Number(selectedOperationalBalance?.reserved_quantity??0))&&<p className="mt-2 font-bold text-rose-700">Saldo operacional insuficiente. A reserva não será abatida do Estoque Central.</p>}</div>}
