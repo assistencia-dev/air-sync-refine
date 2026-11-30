@@ -404,6 +404,172 @@ export const getTreasuryCloudState = createServerFn({ method: "GET" })
     return readTreasuryScope(owner);
   });
 
+export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const user = await requireTreasuryReader(context);
+    const owner = await resolveTreasuryScopeOwner(user);
+    const scopeKey = owner.company_id ? `company:${owner.company_id}` : `user:${owner.id}`;
+    const admin = supabaseAdmin as any;
+
+    const [treasury, purchaseResult, movementResult, partsResult, centersResult, workOrderFinancialsResult] = await Promise.all([
+      readTreasuryScope(owner),
+      admin.from("dbs_control_purchases")
+        .select("id,supplier_name,document_number,purchase_date,status,approval_status,payment_status,total_cents,paid_cents,received_total_cents,cost_center_id,created_at,updated_at")
+        .eq("scope_key", scopeKey)
+        .neq("status", "cancelled")
+        .order("purchase_date", { ascending: false })
+        .limit(500),
+      admin.from("dbs_control_inventory_movements")
+        .select("id,part_id,movement_type,quantity_delta,unit_cost_cents,cost_center_id,purchase_id,work_order_id,created_at,reversal_of_movement_id")
+        .eq("scope_key", scopeKey)
+        .order("created_at", { ascending: true })
+        .limit(5000),
+      admin.from("dbs_control_parts")
+        .select("id,sku,name,stock_quantity,reserved_quantity,cost_cents,sale_cents,status")
+        .order("name", { ascending: true })
+        .limit(2000),
+      admin.from("dbs_control_cost_centers")
+        .select("id,code,name,status")
+        .eq("scope_key", scopeKey)
+        .order("code", { ascending: true })
+        .limit(500),
+      admin.from("dbs_control_work_order_financials")
+        .select("work_order_id,revenue_cents,parts_cost_cents,status,updated_at")
+        .eq("scope_key", scopeKey)
+        .neq("status", "reversed")
+        .order("updated_at", { ascending: false })
+        .limit(2000),
+    ]);
+
+    for (const [label, result] of [
+      ["compras", purchaseResult],
+      ["movimentações de estoque", movementResult],
+      ["catálogo de peças", partsResult],
+      ["centros de custo", centersResult],
+      ["custos e receitas das OS", workOrderFinancialsResult],
+    ] as const) {
+      if (result.error) throw new Error(`Falha ao carregar ${label} do Financeiro: ${result.error.message}`);
+    }
+
+    const centers = (centersResult.data ?? []).map((center: any) => ({
+      id: String(center.id),
+      code: String(center.code ?? ""),
+      name: String(center.name ?? "Centro sem nome"),
+      status: String(center.status ?? "active"),
+    }));
+    const centerById = new Map(centers.map((center: any) => [center.id, center]));
+    const stockByCenter = new Map<string, {
+      cost_center_id: string | null;
+      code: string;
+      name: string;
+      quantity: number;
+      value_cents: number;
+      movements: number;
+    }>();
+
+    for (const movement of movementResult.data ?? []) {
+      const centerId = movement.cost_center_id ? String(movement.cost_center_id) : null;
+      const key = centerId ?? "unassigned";
+      const center = centerId ? centerById.get(centerId) : null;
+      const row = stockByCenter.get(key) ?? {
+        cost_center_id: centerId,
+        code: center?.code ?? "",
+        name: center?.name ?? "Sem centro de custo atribuído",
+        quantity: 0,
+        value_cents: 0,
+        movements: 0,
+      };
+      const quantityDelta = Number(movement.quantity_delta ?? 0);
+      const unitCostCents = Number(movement.unit_cost_cents ?? 0);
+      row.quantity += quantityDelta;
+      row.value_cents += Math.round(quantityDelta * unitCostCents);
+      row.movements += 1;
+      stockByCenter.set(key, row);
+    }
+
+    const parts = (partsResult.data ?? []).map((part: any) => ({
+      id: String(part.id),
+      sku: String(part.sku ?? ""),
+      name: String(part.name ?? "Peça sem nome"),
+      stock_quantity: Number(part.stock_quantity ?? 0),
+      reserved_quantity: Number(part.reserved_quantity ?? 0),
+      cost_cents: Number(part.cost_cents ?? 0),
+      sale_cents: part.sale_cents == null ? null : Number(part.sale_cents),
+      status: String(part.status ?? "ativo"),
+    }));
+    const stockCatalogValueCents = parts.reduce(
+      (sum: number, part: any) => sum + Math.round(Math.max(0, part.stock_quantity) * Math.max(0, part.cost_cents)),
+      0,
+    );
+    const postedFinancialRows = (workOrderFinancialsResult.data ?? []).filter((row: any) => row.status === "posted");
+    const agreements = (treasury.state?.passivos ?? []).map((agreement: any) => {
+      const installments = Array.isArray(agreement?.parcelas) ? agreement.parcelas : [];
+      const totalCents = Math.round(Math.max(0, Number(agreement?.valorTotal) || 0) * 100);
+      const paidCents = Math.round(installments
+        .filter((item: any) => String(item?.status ?? "").toLocaleLowerCase("pt-BR") === "pago")
+        .reduce((sum: number, item: any) => sum + Math.max(0, Number(item?.valor) || 0), 0) * 100);
+      const pending = installments
+        .filter((item: any) => String(item?.status ?? "").toLocaleLowerCase("pt-BR") !== "pago")
+        .sort((a: any, b: any) => String(a?.vencimento ?? "").localeCompare(String(b?.vencimento ?? "")));
+      return {
+        id: String(agreement?.id ?? ""),
+        creditor: String(agreement?.credor ?? "Credor não informado"),
+        document: String(agreement?.doc ?? ""),
+        category: String(agreement?.categoria ?? "Acordo"),
+        total_cents: totalCents,
+        paid_cents: Math.min(totalCents, paidCents),
+        outstanding_cents: Math.max(0, totalCents - paidCents),
+        installment_count: installments.length,
+        pending_installment_count: pending.length,
+        next_due_date: pending[0]?.vencimento ? String(pending[0].vencimento) : null,
+        next_due_cents: pending[0] ? Math.round(Math.max(0, Number(pending[0].valor) || 0) * 100) : 0,
+        archived: agreement?.arquivado === true,
+      };
+    });
+
+    return {
+      scope_key: scopeKey,
+      as_of: new Date().toISOString(),
+      state_updated_at: treasury.updated_at ?? null,
+      agreements,
+      purchases: (purchaseResult.data ?? []).map((purchase: any) => ({
+        id: String(purchase.id),
+        supplier_name: String(purchase.supplier_name ?? "Fornecedor não informado"),
+        document_number: String(purchase.document_number ?? ""),
+        purchase_date: String(purchase.purchase_date ?? ""),
+        status: String(purchase.status ?? ""),
+        approval_status: String(purchase.approval_status ?? ""),
+        payment_status: String(purchase.payment_status ?? "unpaid"),
+        total_cents: Number(purchase.total_cents ?? 0),
+        paid_cents: Number(purchase.paid_cents ?? 0),
+        outstanding_cents: Math.max(0, Number(purchase.total_cents ?? 0) - Number(purchase.paid_cents ?? 0)),
+        received_total_cents: Number(purchase.received_total_cents ?? 0),
+        cost_center_id: purchase.cost_center_id ? String(purchase.cost_center_id) : null,
+      })),
+      cost_centers: centers,
+      stock_by_cost_center: [...stockByCenter.values()]
+        .filter((row) => Math.abs(row.quantity) > 0.000001 || Math.abs(row.value_cents) > 0)
+        .sort((a, b) => a.code.localeCompare(b.code) || a.name.localeCompare(b.name)),
+      stock_catalog_value_cents: stockCatalogValueCents,
+      stock_catalog_item_count: parts.length,
+      ledger_report: treasury.ledger_report,
+      purchase_commitments: treasury.purchase_commitments,
+      pending_purchase_approvals: treasury.pending_purchase_approvals,
+      receivables: treasury.state?.recebimentos ?? [],
+      payables: treasury.state?.contasPagar ?? [],
+      recurring_expenses: treasury.state?.recorrencias ?? [],
+      work_order_financials: postedFinancialRows.map((row: any) => ({
+        work_order_id: String(row.work_order_id),
+        revenue_cents: Number(row.revenue_cents ?? 0),
+        parts_cost_cents: Number(row.parts_cost_cents ?? 0),
+        status: String(row.status ?? ""),
+        updated_at: String(row.updated_at ?? ""),
+      })),
+      work_order_financials_pending_count: (workOrderFinancialsResult.data ?? []).filter((row: any) => row.status !== "posted").length,
+    };
+  });
+
 function isTransientTreasuryError(error: unknown) {
   const message = String((error as any)?.message || error || "").toLowerCase();
   const status = Number((error as any)?.status || (error as any)?.code || 0);
