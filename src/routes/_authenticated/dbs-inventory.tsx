@@ -287,16 +287,23 @@ export function DbsInventoryPage({
   };
   const catalogBaseUnit = measureUnits.find((unit: any) => String(unit.id) === String(catalogPartUnitId));
   const catalogPurchaseUnits = catalogBaseUnit
-    ? activeMeasureUnits.filter((unit: any) =>
-        String(unit.metadata?.dimension ?? "") === String(catalogBaseUnit.metadata?.dimension ?? ""))
+    ? (() => {
+        const dimension = String(catalogBaseUnit.metadata?.dimension ?? "");
+        return dimension
+          ? activeMeasureUnits.filter((unit: any) => String(unit.metadata?.dimension ?? "") === dimension)
+          : [catalogBaseUnit];
+      })()
     : [];
-  const formatPartQuantity = (part: any, value: unknown) => {
-    const unit = unitForPart(part);
+  const formatUnitQuantity = (unit: any, value: unknown) => {
     const amount = Number(value ?? 0);
-    const decimals = Number.isInteger(Number(unit?.decimal_places)) ? Math.max(0, Math.min(4, Number(unit?.decimal_places))) : 3;
+    const configuredDecimals = Number(unit?.decimal_places);
+    const decimals = Number.isInteger(configuredDecimals) ? Math.max(0, Math.min(4, configuredDecimals)) : 3;
     const formatted = (Number.isFinite(amount) ? amount : 0).toLocaleString("pt-BR", { maximumFractionDigits: decimals });
-    return unit ? formatted + " " + String(unit.symbol || unit.code) : formatted + " · unidade não definida";
+    return unit
+      ? formatted + " " + String(unit.symbol || unit.code)
+      : formatted + " · unidade não definida";
   };
+  const formatPartQuantity = (part: any, value: unknown) => formatUnitQuantity(unitForPart(part), value);
   const costCenters = data?.costCenters ?? [];
   const activeParts = parts.filter((part: any) => String(part.status ?? "ativo").toLowerCase() !== "inativo");
   const activeSuppliers = suppliers.filter((supplier: any) => String(supplier.status ?? "active") === "active");
@@ -1202,7 +1209,7 @@ export function DbsInventoryPage({
                   const unit=measureUnits.find((entry:any)=>String(entry.id)===String(part?.measure_unit_id));
                   return <tr key={row.id} className="border-t border-slate-100">
                     <td className="p-3 font-semibold">{employee?.full_name||"Técnico"}</td><td className="p-3">{row.vehicle_label||"Veículo"}</td>
-                    <td className="p-3">{part?.name||part?.sku||"Peça"}</td><td className="p-3 font-bold">{Number(row.quantity||0).toLocaleString("pt-BR")} {unit?.symbol||""}</td><td className="p-3">{money(row.unit_cost_cents)}</td>
+                    <td className="p-3">{part?.name||part?.sku||"Peça"}</td><td className="p-3 font-bold">{formatPartQuantity(part, row.quantity)}</td><td className="p-3">{money(row.unit_cost_cents)}</td>
                   </tr>;
                 })}</tbody>
               </table>
@@ -1213,7 +1220,7 @@ export function DbsInventoryPage({
                   const part=parts.find((entry:any)=>String(entry.id)===String(row.part_id));
                   const unit=measureUnits.find((entry:any)=>String(entry.id)===String(part?.measure_unit_id));
                   return <article key={row.id} className="rounded-xl border border-slate-200 bg-white p-3">
-                    <div className="flex items-start justify-between gap-2"><div><p className="font-bold">{part?.name||part?.sku||"Peça"}</p><p className="text-xs text-slate-500">{employee?.full_name||"Técnico"} · {row.vehicle_label||"Veículo"}</p></div><p className="text-sm font-black">{Number(row.quantity||0).toLocaleString("pt-BR")} {unit?.symbol||""}</p></div>
+                    <div className="flex items-start justify-between gap-2"><div><p className="font-bold">{part?.name||part?.sku||"Peça"}</p><p className="text-xs text-slate-500">{employee?.full_name||"Técnico"} · {row.vehicle_label||"Veículo"}</p></div><p className="text-sm font-black">{formatPartQuantity(part, row.quantity)}</p></div>
                     <p className="mt-2 text-xs text-slate-500">Custo unitário: {money(row.unit_cost_cents)}</p>
                   </article>;
                 })}
@@ -1374,7 +1381,7 @@ export function DbsInventoryPage({
                               const unit = measureUnits.find((entry: any) => String(entry.id) === String(line.purchase_unit_id));
                               return <div key={line.id} className="rounded-lg bg-slate-50 p-2 text-xs">
                                 <p className="font-semibold text-slate-800">{part?.sku ? String(part.sku) + " · " : ""}{part?.name || part?.description || "Peça sem nome"}</p>
-                                <p className="mt-1 text-slate-600">{Number(line.purchase_quantity ?? 0).toLocaleString("pt-BR")} {unit?.symbol || unit?.code || "un."} × {money(line.purchase_unit_cost_cents)} = <strong>{money(line.total_cents)}</strong></p>
+                                <p className="mt-1 text-slate-600">{formatUnitQuantity(unit, line.purchase_quantity)} × {money(line.purchase_unit_cost_cents)} = <strong>{money(line.total_cents)}</strong></p>
                               </div>;
                             })}
                             {!lines.length && <p className="text-xs text-rose-700">Itens não carregados. Não aprove até atualizar e conferir o pedido.</p>}
@@ -1416,7 +1423,7 @@ export function DbsInventoryPage({
                         const unit = measureUnits.find((entry: any) => String(entry.id) === String(line.purchase_unit_id));
                         return <div key={line.id} className="rounded-lg border border-slate-200 bg-white p-2 text-xs">
                           <p className="font-semibold text-slate-800">{part?.sku ? String(part.sku) + " · " : ""}{part?.name || part?.description || "Peça sem nome"}</p>
-                          <p className="mt-1 text-slate-600">{Number(line.purchase_quantity ?? 0).toLocaleString("pt-BR")} {unit?.symbol || unit?.code || "un."} × {money(line.purchase_unit_cost_cents)} = <strong>{money(line.total_cents)}</strong></p>
+                          <p className="mt-1 text-slate-600">{formatUnitQuantity(unit, line.purchase_quantity)} × {money(line.purchase_unit_cost_cents)} = <strong>{money(line.total_cents)}</strong></p>
                         </div>;
                       })}
                       {!lines.length && <p className="text-xs text-rose-700">Itens não carregados. Não aprove até atualizar e conferir o pedido.</p>}
@@ -1640,7 +1647,7 @@ export function DbsInventoryPage({
                               const baseUnit=measureUnits.find((u:any)=>String(u.id)===String(part?.measure_unit_id));
                               return <div key={item.id} className="block text-xs font-semibold text-slate-700"><label className="block">
                                 <span className="block">{part?.sku ? part.sku + " · " : ""}{part?.name || part?.description || "Peça"}</span>
-                                <span className="mt-1 block font-normal text-slate-500">Pedido: {Number(item.purchase_quantity??(Number(item.quantity)/factor)).toLocaleString("pt-BR")} {purchaseUnit?.symbol||purchaseUnit?.code||""} = {Number(item.quantity).toLocaleString("pt-BR")} {baseUnit?.symbol||baseUnit?.code||"unidade não definida"} · Recebido: {Number(item.quantity_received??0).toLocaleString("pt-BR")} {baseUnit?.symbol||baseUnit?.code||""} · Falta: {remaining.toLocaleString("pt-BR")} {baseUnit?.symbol||baseUnit?.code||""}</span>
+                                <span className="mt-1 block font-normal text-slate-500">Pedido: {formatUnitQuantity(purchaseUnit, item.purchase_quantity??(Number(item.quantity)/factor))} = {formatPartQuantity(part, item.quantity)} · Recebido: {formatPartQuantity(part, item.quantity_received??0)} · Falta: {formatPartQuantity(part, remaining)}</span>
                                 <input aria-label={"Quantidade recebida em "+(purchaseUnit?.code||"unidade de compra")+" de "+(part?.name||part?.sku||item.id)} type="number" min="0.001" max={remainingPurchase} step="0.001" value={purchaseReceiptQuantities[item.id] ?? ""} onChange={e => setPurchaseReceiptQuantities(prev => ({ ...prev, [item.id]: e.target.value }))} placeholder={"Conferido agora em "+(purchaseUnit?.code||"unidade de compra")+" (máx. "+remainingPurchase.toLocaleString("pt-BR")+")"} className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"/>
                               </label>
                               {renderPurchaseReceiptWarrantyFields(String(item.id))}
@@ -1692,7 +1699,7 @@ export function DbsInventoryPage({
                               const baseUnit=measureUnits.find((u:any)=>String(u.id)===String(part?.measure_unit_id));
                               return <div key={item.id} className="block text-xs font-semibold text-slate-700"><label className="block">
                                 <span className="block">{part?.sku?part.sku+" · ":""}{part?.name||part?.description||"Peça"}</span>
-                                <span className="mt-1 block font-normal text-slate-500">Pedido: {Number(item.purchase_quantity??(Number(item.quantity)/factor)).toLocaleString("pt-BR")} {purchaseUnit?.symbol||purchaseUnit?.code||""} = {Number(item.quantity).toLocaleString("pt-BR")} {baseUnit?.symbol||baseUnit?.code||"unidade não definida"} · Recebido: {Number(item.quantity_received??0).toLocaleString("pt-BR")} {baseUnit?.symbol||baseUnit?.code||""} · Falta: {remaining.toLocaleString("pt-BR")} {baseUnit?.symbol||baseUnit?.code||""}</span>
+                                <span className="mt-1 block font-normal text-slate-500">Pedido: {formatUnitQuantity(purchaseUnit, item.purchase_quantity??(Number(item.quantity)/factor))} = {formatPartQuantity(part, item.quantity)} · Recebido: {formatPartQuantity(part, item.quantity_received??0)} · Falta: {formatPartQuantity(part, remaining)}</span>
                                 <input aria-label={"Quantidade recebida em "+(purchaseUnit?.code||"unidade de compra")+" de "+(part?.name||part?.sku||item.id)} type="number" min="0.001" max={remainingPurchase} step="0.001" value={purchaseReceiptQuantities[item.id]??""} onChange={e=>setPurchaseReceiptQuantities(prev=>({...prev,[item.id]:e.target.value}))} placeholder={"Conferido agora em "+(purchaseUnit?.code||"unidade de compra")+" (máx. "+remainingPurchase.toLocaleString("pt-BR")+")"} className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"/>
                               </label>
                               {renderPurchaseReceiptWarrantyFields(String(item.id))}
