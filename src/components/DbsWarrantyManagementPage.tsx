@@ -29,12 +29,21 @@ function expiryLabel(dateValue: string) {
   return diff <= 30 ? `Vence em ${diff} dia(s)` : "Vigente";
 }
 
+function saoPauloDateKey(value: string | Date) {
+  const parsed = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(parsed.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(parsed);
+  const dateParts = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
+}
+
 function dateToday() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return saoPauloDateKey(new Date());
 }
 
 const warrantyStartAnchorLabels: Record<string, string> = {
@@ -317,8 +326,8 @@ export function DbsWarrantyManagementPage() {
             </select>
           </label>
           <label className="block text-sm font-semibold text-slate-700">Item do recebimento (recomendado)
-            <select value={receiptItemId} onChange={e => { const selected=receipts.find((r:any)=>String(r.id)===e.target.value);setReceiptItemId(e.target.value);if(selected){setSupplierPartId(String(selected.partId));setSupplierId(String(selected.supplierId||""));setSerialNumber(String(selected.serialNumber||""));setLotNumber(String(selected.lotNumber||""));if(startAnchor==="receipt_date"&&selected.receivedAt)setSupplierStartsOn(String(selected.receivedAt).slice(0,10));if(startAnchor==="invoice_date"&&selected.purchaseDate)setSupplierStartsOn(String(selected.purchaseDate).slice(0,10));} }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2.5 font-normal">
-              <option value="">Sem vínculo de recebimento</option>{receipts.filter((r:any)=>!supplierPartId||String(r.partId)===supplierPartId).map((r:any)=><option key={r.id} value={r.id}>{r.partSku} · {r.receiptNumber||"Recebimento"} · {r.serialNumber?"Série "+r.serialNumber+" · ":""}{r.lotNumber?"Lote "+r.lotNumber+" · ":""}{r.receivedAt?String(r.receivedAt).slice(0,10):""} · {r.supplierName}</option>)}
+            <select value={receiptItemId} onChange={e => { const selected=receipts.find((r:any)=>String(r.id)===e.target.value);setReceiptItemId(e.target.value);if(selected){setSupplierPartId(String(selected.partId));setSupplierId(String(selected.supplierId||""));setSerialNumber(String(selected.serialNumber||""));setLotNumber(String(selected.lotNumber||""));if(startAnchor==="receipt_date"&&selected.receivedAt)setSupplierStartsOn(saoPauloDateKey(String(selected.receivedAt)));if(startAnchor==="invoice_date"&&selected.purchaseDate)setSupplierStartsOn(String(selected.purchaseDate).slice(0,10));} }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2.5 font-normal">
+              <option value="">Sem vínculo de recebimento</option>{receipts.filter((r:any)=>!supplierPartId||String(r.partId)===supplierPartId).map((r:any)=><option key={r.id} value={r.id}>{r.partSku} · {r.receiptNumber||"Recebimento"} · {r.serialNumber?"Série "+r.serialNumber+" · ":""}{r.lotNumber?"Lote "+r.lotNumber+" · ":""}{r.receivedAt?saoPauloDateKey(String(r.receivedAt)):""} · {r.supplierName}</option>)}
             </select>
           </label>
           <label className="block text-sm font-semibold text-slate-700">Fornecedor
@@ -330,7 +339,7 @@ export function DbsWarrantyManagementPage() {
           </div>
           <label className="block text-sm font-semibold text-slate-700">Fabricante / prestador (opcional)<input value={providerName} onChange={e=>setProviderName(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 p-2.5 font-normal" /></label>
           <label className="block text-sm font-semibold text-slate-700">Início conforme documento
-            <select value={startAnchor} onChange={e=>{const next=e.target.value as typeof startAnchor;setStartAnchor(next);const selected=receipts.find((r:any)=>String(r.id)===receiptItemId);if(next==="receipt_date"&&selected?.receivedAt)setSupplierStartsOn(String(selected.receivedAt).slice(0,10));if(next==="invoice_date"&&selected?.purchaseDate)setSupplierStartsOn(String(selected.purchaseDate).slice(0,10));}} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2.5 font-normal"><option value="receipt_date">Recebimento físico</option><option value="invoice_date">Nota fiscal</option><option value="installation_date">Instalação</option><option value="manual_date">Data manual</option></select>
+            <select value={startAnchor} onChange={e=>{const next=e.target.value as typeof startAnchor;setStartAnchor(next);const selected=receipts.find((r:any)=>String(r.id)===receiptItemId);if(next==="receipt_date"&&selected?.receivedAt)setSupplierStartsOn(saoPauloDateKey(String(selected.receivedAt)));if(next==="invoice_date"&&selected?.purchaseDate)setSupplierStartsOn(String(selected.purchaseDate).slice(0,10));}} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2.5 font-normal"><option value="receipt_date">Recebimento físico</option><option value="invoice_date">Nota fiscal</option><option value="installation_date">Instalação</option><option value="manual_date">Data manual</option></select>
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-sm font-semibold text-slate-700">Início<input type="date" required value={supplierStartsOn} onChange={e=>setSupplierStartsOn(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 p-2.5 font-normal" /></label>
@@ -345,7 +354,7 @@ export function DbsWarrantyManagementPage() {
           <h2 className="font-bold text-slate-900">Garantias de fornecedor cadastradas</h2>
           {filteredSupplierWarranties.map((row:any)=><article key={row.id} className="rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex flex-wrap items-start justify-between gap-2"><div><div className="font-semibold text-slate-900">{row.partSku} · {row.partName}</div><div className="mt-1 text-sm text-slate-600">{row.supplierName}</div></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">{expiryLabel(row.expires_on)}</span></div>
-            <div className="mt-3 grid gap-2 text-sm text-slate-600 sm:grid-cols-2"><div>Série/lote: {row.serial_number||"—"} / {row.lot_number||"—"}</div><div>Período: {row.starts_on} até {row.expires_on}</div><div>Origem: {warrantyStartAnchorLabels[String(row.start_anchor)] ?? String(row.start_anchor)}</div><div>Quantidade coberta: {row.quantity_covered}</div>{row.receiptNumber&&<div>Recebimento: {row.receiptNumber} {row.receivedAt? "· "+String(row.receivedAt).slice(0,10):""}</div>}</div>
+            <div className="mt-3 grid gap-2 text-sm text-slate-600 sm:grid-cols-2"><div>Série/lote: {row.serial_number||"—"} / {row.lot_number||"—"}</div><div>Período: {row.starts_on} até {row.expires_on}</div><div>Origem: {warrantyStartAnchorLabels[String(row.start_anchor)] ?? String(row.start_anchor)}</div><div>Quantidade coberta: {row.quantity_covered}</div>{row.receiptNumber&&<div>Recebimento: {row.receiptNumber} {row.receivedAt? "· "+saoPauloDateKey(String(row.receivedAt)):""}</div>}</div>
             {row.terms&&<p className="mt-3 text-sm text-slate-700">{row.terms}</p>}
             {row.document_reference&&<p className="mt-1 text-xs text-slate-500">Documento: {row.document_reference}</p>}
             <button type="button" onClick={()=>{setClaimType("supplier");setClaimWarrantyId(row.id);setTab("claims");}} className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700"><ClipboardCheck className="h-4 w-4"/> Abrir chamado</button>
@@ -360,7 +369,7 @@ export function DbsWarrantyManagementPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{row.partSku} · {row.partName}</p>
                   <span className={warranty?"rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700":"rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800"}>{warranty?"Garantia cadastrada":"Sem prazo de garantia informado"}</span></div>
                 <p className="mt-1 text-xs text-slate-600">Série: {row.serialNumber||"—"} · Lote: {row.lotNumber||"—"}</p>
-                <p className="mt-1 text-xs text-slate-500">Recebimento {row.receiptNumber||"—"} · {row.receivedAt?String(row.receivedAt).slice(0,10):"Data não informada"} · {row.supplierName||"Fornecedor não informado"}</p>
+                <p className="mt-1 text-xs text-slate-500">Recebimento {row.receiptNumber||"—"} · {row.receivedAt?saoPauloDateKey(String(row.receivedAt)):"Data não informada"} · {row.supplierName||"Fornecedor não informado"}</p>
               </article>;
             })}
             {!filteredReceiptItems.length&&<p className="text-sm text-slate-500">Nenhum recebimento com série ou lote informado.</p>}
