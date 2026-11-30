@@ -5,6 +5,8 @@ const functions = fs.readFileSync("src/lib/dbs-control.functions.ts", "utf8");
 const operational = fs.readFileSync("src/components/DbsOperationalInventoryPage.tsx", "utf8");
 const controlRoute = fs.readFileSync("src/routes/_authenticated/dbs-control.tsx", "utf8");
 const ux = fs.readFileSync("public/dbs-control-ux.js", "utf8");
+const operationalPage = fs.readFileSync("src/components/DbsOperationalInventoryPage.tsx", "utf8");
+const financeRequests = fs.readFileSync("src/components/DbsFinanceMaterialRequestsPage.tsx", "utf8");
 
 const actorStart = functions.indexOf("async function resolveDbsOperationalMaterialActor");
 const actorEnd = functions.indexOf("function requireInventoryId", actorStart);
@@ -63,6 +65,32 @@ assert.match(drawerHandler,/if \(drawer === "request"\)[\s\S]*?return;/,
 assert.match(controlRoute,/employeeMaterialRequestOpen && \([\s\S]*?DbsOperationalInventoryPage[\s\S]*?initialRequestType="new_part"/,
   "The employee request overlay must open the scoped new-part request form.");
 assert.match(controlRoute,/Pedido operacional · sem acesso a custos ou compras/);
+assert.match(controlRoute,/setEmployeeMaterialRequestWorkOrderId\(String\(msg\.workOrderId \?\? ""\)\.trim\(\)\)/,
+  "Employee request modal must retain the OS sent by the technician PWA.");
+assert.match(controlRoute,/initialWorkOrderId=\{employeeMaterialRequestWorkOrderId\}/);
+assert.match(controlRoute,/initialWorkOrderId=\{inventoryPortals\.purchases\.initialWorkOrderId\}/);
+
+assert.match(quickPart,/function quickPart\(workOrderId\)/);
+assert.match(quickPart,/workOrderId:String\(workOrderId \|\| ""\)/,
+  "Technician PWA must send the source work-order ID to the authenticated parent.");
+const mobileButtonStart = ux.indexOf("function addPartButtonToMobile()");
+const mobileButtonEnd = ux.indexOf("function wrapOsSave", mobileButtonStart);
+assert.ok(mobileButtonStart >= 0 && mobileButtonEnd > mobileButtonStart);
+const mobileButton = ux.slice(mobileButtonStart, mobileButtonEnd);
+assert.match(mobileButton,/pwa-peca-select-\(\.\+\)/);
+assert.match(mobileButton,/quickPart\(workOrderId\)/,
+  "Each OS request button must capture its own work-order ID from its PWA selector.");
+
+assert.match(operationalPage,/initialWorkOrderId\?: string/);
+assert.match(operationalPage,/useState\(initialWorkOrderId\)/);
+assert.match(operationalPage,/setWorkOrderId\(initialWorkOrderId\)/);
+assert.match(operationalPage,/selectedWorkOrder\?\.protocol/);
+assert.match(operationalPage,/workOrderId: workOrderId \|\| undefined/);
+assert.match(operationalPage,/OS relacionada \(opcional\)/);
+
+assert.match(financeRequests,/workOrderMap = useMemo/);
+assert.match(financeRequests,/workOrderMap\.get\(String\(request\.work_order_id\)\)\?\.protocol/,
+  "Finance must see the OS protocol rather than only the internal UUID.");
 const quickPartStart = ux.indexOf("function quickPart()");
 const quickPartEnd = ux.indexOf("function addInlineButtons", quickPartStart);
 assert.ok(quickPartStart >= 0 && quickPartEnd > quickPartStart, "Technician quick-part action must exist");
