@@ -98,4 +98,42 @@ assert.equal((migration.match(/\bBEGIN;/g) || []).length, 1);
 assert.equal((migration.match(/\bCOMMIT;/g) || []).length, 1);
 assert.doesNotMatch(migration, /\b(DROP TABLE|DROP COLUMN|DELETE FROM|TRUNCATE)\b/i);
 
-console.log("DBS module load regressions: shared catalog, UUID-only attachments, signed URL cache, finite Treasury loading and operational OS reservation boundaries verified.");
+// OS identification: include protocol, scoped client display name, type and date
+// without broadening the caller's already-filtered OS/client set.
+assert.match(inventory, /select\("id,protocol,status,type,client_id,assigned_employee_id,created_at,scheduled_at"\)/);
+assert.match(inventory, /select\("id,protocol,status,type,client_id,created_by_user_id,created_at,scheduled_at"\)/);
+assert.match(inventory, /const workOrderClientIds = \[\.\.\.new Set\(/);
+assert.match(inventory, /from\("dbs_control_clients"\)[\s\S]{0,120}select\("id,legal_name,trade_name"\)\.in\("id", workOrderClientIds\)/);
+assert.match(inventory, /client_name: workOrderClientNames\.get/);
+assert.match(operationalUi, /function workOrderOptionLabel\(order: any\)/);
+assert.match(operationalUi, /order\?\.client_name/);
+assert.match(operationalUi, /order\?\.scheduled_at/);
+assert.match(operationalUi, /selectedUseWorkOrder\.client_name/);
+assert.doesNotMatch(operationalUi, /<Send className="h-4 w-4" \/> Solicitar material/,
+  "The duplicate standalone material-request tab must be removed.");
+assert.match(operationalUi, /Nova solicitação/);
+assert.match(operationalUi, /Voltar às solicitações/);
+
+// A material-request shortcut must open the visible Peças tab, not mount
+// the request form under the hidden Compras tab.
+const controlRoute = fs.readFileSync("src/routes/_authenticated/dbs-control.tsx", "utf8");
+const controlUx = fs.readFileSync("public/dbs-control-ux.js", "utf8");
+assert.match(controlRoute, /const section: DbsMaterialsSection = drawer === "purchase" \? "purchases" : "parts"/);
+const quickPartStart = controlUx.indexOf("function quickPart(workOrderId)");
+const quickPartEnd = controlUx.indexOf("function addInlineButtons", quickPartStart);
+assert.ok(quickPartStart >= 0 && quickPartEnd > quickPartStart);
+const quickPart = controlUx.slice(quickPartStart, quickPartEnd);
+assert.match(quickPart, /switchTab\("tab-pecas"/);
+assert.doesNotMatch(quickPart, /switchTab\("tab-compras"/);
+
+// Treasury bootstrap is replayable after iframe load, its listener is attached
+// before the child message, and only transient/expired-session reads are retried.
+assert.match(treasuryRoute, /useLayoutEffect/);
+assert.match(treasuryRoute, /onLoad=\{\(\) => \{/);
+assert.match(treasuryRoute, /DBS_TREASURY_REQUEST_READY/);
+assert.match(treasuryRoute, /getTreasuryCloudStateWithRecovery/);
+assert.match(treasuryRoute, /supabase\.auth\.refreshSession\(\)/);
+assert.match(treasuryHtml, /msg\.type === "DBS_TREASURY_REQUEST_READY"/);
+assert.match(treasuryHtml, /treasuryPost\("DBS_TREASURY_READY",/);
+
+console.log("DBS module load regressions: catalog, attachments, operational OS reservation, client-aware OS selectors, single request flow and replayable Treasury handshake verified.");
