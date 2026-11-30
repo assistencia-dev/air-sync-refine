@@ -70,9 +70,6 @@ assert.match(controlRoute,/setEmployeeMaterialRequestWorkOrderId\(String\(msg\.w
 assert.match(controlRoute,/initialWorkOrderId=\{employeeMaterialRequestWorkOrderId\}/);
 assert.match(controlRoute,/initialWorkOrderId=\{inventoryPortals\.purchases\.initialWorkOrderId\}/);
 
-assert.match(quickPart,/function quickPart\(workOrderId\)/);
-assert.match(quickPart,/workOrderId:String\(workOrderId \|\| ""\)/,
-  "Technician PWA must send the source work-order ID to the authenticated parent.");
 const mobileButtonStart = ux.indexOf("function addPartButtonToMobile()");
 const mobileButtonEnd = ux.indexOf("function wrapOsSave", mobileButtonStart);
 assert.ok(mobileButtonStart >= 0 && mobileButtonEnd > mobileButtonStart);
@@ -91,10 +88,12 @@ assert.match(operationalPage,/OS relacionada \(opcional\)/);
 assert.match(financeRequests,/workOrderMap = useMemo/);
 assert.match(financeRequests,/workOrderMap\.get\(String\(request\.work_order_id\)\)\?\.protocol/,
   "Finance must see the OS protocol rather than only the internal UUID.");
-const quickPartStart = ux.indexOf("function quickPart()");
+const quickPartStart = ux.indexOf("function quickPart(workOrderId)");
 const quickPartEnd = ux.indexOf("function addInlineButtons", quickPartStart);
 assert.ok(quickPartStart >= 0 && quickPartEnd > quickPartStart, "Technician quick-part action must exist");
 const quickPart = ux.slice(quickPartStart, quickPartEnd);
+assert.match(quickPart,/workOrderId:String\(workOrderId \|\| ""\)/,
+  "Technician PWA must send the source work-order ID to the authenticated parent.");
 assert.match(quickPart,/DBS_CONTROL_OPEN_INVENTORY_DRAWER/);
 assert.match(quickPart,/drawer:"request"/);
 assert.doesNotMatch(quickPart,/pecas\.push|qp-custo|qp-venda/,
