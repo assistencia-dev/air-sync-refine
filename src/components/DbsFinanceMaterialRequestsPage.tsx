@@ -146,8 +146,10 @@ export function DbsFinanceMaterialRequestsPage() {
   const purchases = queue.data?.purchases ?? [];
   const purchaseItems = queue.data?.purchaseItems ?? [];
   const parts = queue.data?.parts ?? [];
+  const workOrders = queue.data?.workOrders ?? [];
   const operationalStocks = queue.data?.operationalStocks ?? [];
   const partMap = useMemo(() => new Map(parts.map((part: any) => [String(part.id), part])), [parts]);
+  const workOrderMap = useMemo(() => new Map(workOrders.map((order: any) => [String(order.id), order])), [workOrders]);
   const purchaseById = useMemo(() => new Map(purchases.map((purchase: any) => [String(purchase.id), purchase])), [purchases]);
 
   const openRequests = requests.filter((request: any) => !["fulfilled", "rejected", "cancelled"].includes(request.status));
@@ -211,7 +213,13 @@ export function DbsFinanceMaterialRequestsPage() {
                   {requestedPart && <p className="mt-1 text-sm text-slate-600">SKU {requestedPart.sku} · {requestedPart.name}</p>}
                   {isGasRefill && gasCylinder && <p className="mt-1 text-sm font-semibold text-blue-800">Botija {gasCylinder.serial_number} · {gasCylinder.refrigerant_type} · {gasCylinder.remaining_charges}/{gasCylinder.total_charges} cargas atuais</p>}
                   <p className="mt-1 text-sm text-slate-600">{Number(request.quantity).toLocaleString("pt-BR")} {request.unit_label} solicitados · {fulfilled.toLocaleString("pt-BR")} atendidos</p>
-                  {request.work_order_id && <p className="mt-1 text-xs text-slate-500">OS: {request.work_order_id}</p>}
+                  {request.work_order_id && (
+                    <p className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-800">
+                      <ClipboardList className="h-3.5 w-3.5" />
+                      OS {workOrderMap.get(String(request.work_order_id))?.protocol || String(request.work_order_id).slice(0, 8)}
+                      {workOrderMap.get(String(request.work_order_id))?.status && <span className="font-normal text-blue-700">· {workOrderMap.get(String(request.work_order_id))?.status}</span>}
+                    </p>
+                  )}
                   <p className="mt-2 rounded-xl bg-slate-50 p-3 text-sm text-slate-700">{request.reason}</p>
                   {request.need_by_date && <p className="mt-1 text-xs text-slate-500">Necessário até: {new Date(request.need_by_date + "T12:00:00").toLocaleDateString("pt-BR")}</p>}
                 </div>
