@@ -603,6 +603,8 @@ function DbsControlPage() {
     initialRequestType?: "new_part";
     requestToken: number;
   }>>>({});
+  const [employeeMaterialRequestOpen, setEmployeeMaterialRequestOpen] = useState(false);
+  const [employeeMaterialRequestToken, setEmployeeMaterialRequestToken] = useState(0);
 
   // O HTML legado pode chegar do CDN sem o último asset de navegação. O shell
   // autenticado reaplica apenas a apresentação do colaborador no carregamento
@@ -1638,8 +1640,16 @@ function DbsControlPage() {
         return;
       }
       if (msg.type === "DBS_CONTROL_OPEN_INVENTORY_DRAWER") {
-        if (employeeModeRef.current) return;
         const drawer = msg.drawer === "request" ? "request" : msg.drawer === "purchase" ? "purchase" : "part";
+        if (employeeModeRef.current) {
+          // No modo colaborador, somente a solicitação operacional é permitida.
+          // O componente usa as validações de RH/OS no servidor e não expõe custos.
+          if (drawer === "request") {
+            setEmployeeMaterialRequestToken((current) => current + 1);
+            setEmployeeMaterialRequestOpen(true);
+          }
+          return;
+        }
         const section: DbsMaterialsSection = drawer === "purchase" || drawer === "request" ? "purchases" : "parts";
         const target = mountDbsMaterialsPortal(iframeRef.current, section);
         if (!target) {
@@ -2959,6 +2969,27 @@ function DbsControlPage() {
           </section>
         )}
         <iframe ref={iframeRef} title="DBS CONTROL" src={src} onLoad={handleEmployeeFrameLoad} className="min-h-0 w-full flex-1 border-0" allow="camera; geolocation" />
+        {employeeMaterialRequestOpen && (
+          <section className="absolute inset-0 z-30 flex min-h-0 flex-col bg-[#f4f8fc]" aria-label="Solicitação de materiais">
+            <header className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 py-3 shadow-sm">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">Solicitar material ao Financeiro</h2>
+                <p className="text-xs text-slate-500">Pedido operacional · sem acesso a custos ou compras</p>
+              </div>
+              <button type="button" onClick={() => setEmployeeMaterialRequestOpen(false)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                Voltar aos atendimentos
+              </button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <DbsOperationalInventoryPage
+                key={employeeMaterialRequestToken}
+                initialSection="purchases"
+                initialRequestType="new_part"
+                requestToken={employeeMaterialRequestToken}
+              />
+            </div>
+          </section>
+        )}
         {mapsLaunchUrl && <DbsControlMapsLaunchDialog url={mapsLaunchUrl} onClose={() => setMapsLaunchUrl(null)} />}
       </main>
     );
