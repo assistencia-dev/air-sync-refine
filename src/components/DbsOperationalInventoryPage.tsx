@@ -16,6 +16,7 @@ type DbsOperationalInventoryPageProps = {
   initialSection?: "parts" | "purchases";
   initialQuoteId?: string;
   initialRequestType?: RequestType;
+  initialWorkOrderId?: string;
   requestToken?: number;
 };
 
@@ -48,6 +49,7 @@ export function DbsOperationalInventoryPage({
   initialSection = "parts",
   initialQuoteId = "",
   initialRequestType,
+  initialWorkOrderId = "",
   requestToken = 0,
 }: DbsOperationalInventoryPageProps) {
   const queryClient = useQueryClient();
@@ -55,7 +57,7 @@ export function DbsOperationalInventoryPage({
   const [search, setSearch] = useState("");
   const [requestType, setRequestType] = useState<RequestType>(initialRequestType ?? "part");
   const [partId, setPartId] = useState("");
-  const [workOrderId, setWorkOrderId] = useState("");
+  const [workOrderId, setWorkOrderId] = useState(initialWorkOrderId);
   const [description, setDescription] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [unitLabel, setUnitLabel] = useState("un");
@@ -91,13 +93,14 @@ export function DbsOperationalInventoryPage({
     if (!initialRequestType || requestToken < 1) return;
     setRequestType(initialRequestType);
     setSection("request");
+    setWorkOrderId(initialWorkOrderId);
     setDescription("");
     setReason("");
     setQuantity("1");
     setErrorMessage("");
     setSuccessMessage("");
     setIdempotencyKey(requestKey());
-  }, [initialRequestType, requestToken]);
+  }, [initialRequestType, initialWorkOrderId, requestToken]);
 
   const overview = useQuery({
     queryKey: ["dbs-operational-inventory-overview"],
@@ -153,6 +156,7 @@ export function DbsOperationalInventoryPage({
 
   const parts = overview.data?.parts ?? [];
   const workOrders = overview.data?.workOrders ?? [];
+  const selectedWorkOrder = workOrders.find((order: any) => String(order.id) === String(workOrderId));
   const materialRequests = overview.data?.materialRequests ?? [];
   const operationalStocks = overview.data?.operationalStocks ?? [];
   const employees = overview.data?.employees ?? [];
@@ -457,6 +461,23 @@ export function DbsOperationalInventoryPage({
                 <h3 className="font-bold">Nova solicitação ao Financeiro</h3>
                 <p className="mt-1 text-sm text-slate-600">Informe o que precisa e por que é necessário.</p>
               </div>
+              {requestType === "new_part" && initialWorkOrderId && (
+                <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-3 text-sm text-blue-900">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-blue-700">OS de origem</p>
+                  <p className="mt-1 font-bold">{selectedWorkOrder?.protocol || initialWorkOrderId}</p>
+                  {selectedWorkOrder?.status && <p className="mt-0.5 text-xs text-blue-800">Status: {selectedWorkOrder.status}</p>}
+                  <p className="mt-1 text-xs text-blue-800">O pedido será encaminhado ao Financeiro vinculado a este atendimento.</p>
+                </div>
+              )}
+              {requestType === "new_part" && !initialWorkOrderId && (
+                <label className="block text-sm font-semibold">OS relacionada (opcional)
+                  <select value={workOrderId} onChange={(e) => setWorkOrderId(e.target.value)}
+                    className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 font-normal">
+                    <option value="">Sem OS específica</option>
+                    {workOrders.map((order: any) => <option key={order.id} value={order.id}>{order.protocol || order.id} · {order.status}</option>)}
+                  </select>
+                </label>
+              )}
               <label className="block text-sm font-semibold">Tipo de necessidade
                 <select value={requestType} onChange={(e) => { const next = e.target.value as RequestType; setRequestType(next); setPartId(""); setGasCylinderId(""); setDestinationStockId(""); if (next === "gas_refill") { setQuantity("1"); setUnitLabel("recarga"); } else if (requestType === "gas_refill") { setQuantity("1"); setUnitLabel("un"); } }}
                   className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 font-normal">
