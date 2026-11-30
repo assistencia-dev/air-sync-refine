@@ -513,15 +513,18 @@ export function DbsOperationalInventoryPage({
         ) : section === "request" ? (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.85fr)]">
             <form onSubmit={submit} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div>
-                <h3 className="font-bold">Nova solicitação ao Financeiro</h3>
-                <p className="mt-1 text-sm text-slate-600">Informe o que precisa e por que é necessário.</p>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-bold">Nova solicitação ao Financeiro</h3>
+                  <p className="mt-1 text-sm text-slate-600">Informe o que precisa e por que é necessário.</p>
+                </div>
+                <button type="button" onClick={() => setSection("requests")} className="shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Voltar às solicitações</button>
               </div>
               {requestType === "new_part" && initialWorkOrderId && (
                 <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-3 text-sm text-blue-900">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-blue-700">OS de origem</p>
-                  <p className="mt-1 font-bold">{selectedWorkOrder?.protocol || initialWorkOrderId}</p>
-                  {selectedWorkOrder?.status && <p className="mt-0.5 text-xs text-blue-800">Status: {selectedWorkOrder.status}</p>}
+                  <p className="mt-1 font-bold">{selectedWorkOrder?.protocol || initialWorkOrderId} · {selectedWorkOrder?.client_name || "Cliente não identificado"}</p>
+                  <p className="mt-1 text-xs text-blue-800">{selectedWorkOrder ? describeWorkOrderType(selectedWorkOrder.type) + " · " + (selectedWorkOrder.scheduled_at ? "Agendada" : "Aberta") + " em " + formatOperationalDate(selectedWorkOrder.scheduled_at || selectedWorkOrder.created_at) + " · " + describeWorkOrderStatus(selectedWorkOrder.status) : "Atendimento selecionado"}</p>
                   <p className="mt-1 text-xs text-blue-800">O pedido será encaminhado ao Financeiro vinculado a este atendimento.</p>
                 </div>
               )}
@@ -532,6 +535,12 @@ export function DbsOperationalInventoryPage({
                     <option value="">Sem OS específica</option>
                     {workOrders.map((order: any) => <option key={order.id} value={order.id}>{workOrderOptionLabel(order)}</option>)}
                   </select>
+                  {workOrderId && selectedWorkOrder && (
+                    <div className="mt-2 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+                      <p className="font-bold">{selectedWorkOrder.protocol || selectedWorkOrder.id} · {selectedWorkOrder.client_name || "Cliente não identificado"}</p>
+                      <p className="mt-1">{describeWorkOrderType(selectedWorkOrder.type)} · {selectedWorkOrder.scheduled_at ? "Agendada" : "Aberta"} em {formatOperationalDate(selectedWorkOrder.scheduled_at || selectedWorkOrder.created_at)} · {describeWorkOrderStatus(selectedWorkOrder.status)}</p>
+                    </div>
+                  )}
                 </label>
               )}
               <label className="block text-sm font-semibold">Tipo de necessidade
@@ -631,21 +640,21 @@ export function DbsOperationalInventoryPage({
                 <div className="flex items-center gap-2"><Wrench className="h-5 w-5 text-blue-700" /><h3 className="font-bold">Como funciona</h3></div>
                 <p className="mt-2 text-sm leading-6 text-slate-600">O DBS Control registra a necessidade. O Financeiro confere o estoque central, aprova a separação ou vincula a solicitação a uma compra. O SKU da peça permanece o mesmo em todo o processo.</p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <h3 className="font-bold">Últimas solicitações</h3>
-                <div className="mt-3 space-y-2">
-                  {materialRequests.slice(0, 6).map((request: any) => <div key={request.id} className="rounded-xl bg-slate-50 p-3">
-                    <div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold">{request.description}</p><span className="shrink-0 text-xs font-semibold text-blue-700">{statusLabels[request.status] ?? request.status}</span></div>
-                    <p className="mt-1 text-xs text-slate-500">{Number(request.quantity).toLocaleString("pt-BR")} {request.unit_label} · {request.created_at ? new Date(request.created_at).toLocaleDateString("pt-BR") : ""}</p>
-                  </div>)}
-                  {materialRequests.length === 0 && <p className="text-sm text-slate-500">Nenhuma solicitação registrada.</p>}
-                </div>
-              </div>
+
             </aside>
           </div>
         ) : (
           <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
-            <h3 className="font-bold">Acompanhamento</h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold">Solicitações ao Financeiro</h3>
+                <p className="mt-1 text-sm text-slate-600">Acompanhe aqui todos os pedidos e o andamento de cada um.</p>
+              </div>
+              <button type="button" onClick={() => { setSection("request"); setSuccessMessage(""); setErrorMessage(""); }}
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-bold text-white hover:bg-blue-800">
+                <Send className="h-4 w-4" /> Nova solicitação
+              </button>
+            </div>
             <div className="mt-3 space-y-2">
               {materialRequests.map((request: any) => <div key={request.id} className="flex flex-col gap-2 rounded-xl border border-slate-100 p-3 sm:flex-row sm:items-center sm:justify-between">
                 <div><p className="text-sm font-semibold">{request.description}</p><p className="text-xs text-slate-500">{requestLabels[request.request_type as RequestType] ?? request.request_type} · {Number(request.quantity).toLocaleString("pt-BR")} {request.unit_label}</p>{request.reason && <p className="mt-1 text-xs text-slate-600">{request.reason}</p>}</div>
