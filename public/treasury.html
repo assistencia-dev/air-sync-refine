@@ -1264,6 +1264,15 @@ table.mobile-card-table td:last-child{border-bottom:0!important}table.mobile-car
             });
             return;
         }
+        if (msg.type === "DBS_TREASURY_OPEN_MODULE") {
+            const moduleId = String(msg.moduleId || "");
+            const section = /^mod-[a-z0-9-]+$/.test(moduleId) ? document.getElementById(moduleId) : null;
+            if (!section || !section.classList.contains("module-section")) return;
+            const navItem = Array.from(document.querySelectorAll(".nav-item"))
+                .find((item) => String(item.getAttribute("onclick") || "").includes("'" + moduleId + "'"));
+            switchModule(moduleId, navItem || null);
+            return;
+        }
         if (msg.type === "DBS_TREASURY_ADMIN_PASSWORD_RESULT") {
             const finish = treasuryAdminAuthRequests.get(String(msg.requestId || ""));
             if (finish) finish(msg.ok === true);
