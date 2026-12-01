@@ -285,7 +285,7 @@ export function DbsOperationalInventoryPage({
   }
 
   return (
-    <section className="min-h-full bg-slate-50 px-3 py-4 text-slate-900 sm:px-5">
+    <section className="dbs-operations-page min-h-full bg-slate-50 px-3 py-4 text-slate-900 sm:px-5">
       <div className="mx-auto max-w-6xl space-y-4">
         {initialQuoteId && <div role="status" className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">Cotação {initialQuoteId} preservada para análise e conversão pelo Financeiro. O DBS Control não registra compras.</div>}
         <header className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
@@ -299,9 +299,9 @@ export function DbsOperationalInventoryPage({
           </button>
         </header>
 
-        <nav className="flex flex-wrap gap-2" aria-label="Materiais operacionais">
+        <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3" aria-label="Materiais operacionais">
           <button type="button" onClick={() => setSection("parts")} aria-pressed={section === "parts"}
-            className={section === "parts" ? "inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-bold text-white" : "inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-slate-700 ring-1 ring-slate-200"}>
+            className={section === "parts" ? "inline-flex min-h-11 items-center gap-2 rounded-lg bg-blue-700 px-3 text-sm font-bold text-white" : "inline-flex min-h-11 items-center gap-2 rounded-lg bg-white px-3 text-sm font-semibold text-slate-700 ring-1 ring-slate-200"}>
             <Package className="h-4 w-4" /> Peças e estoque
           </button>
           <button type="button" onClick={() => setSection("requests")} aria-pressed={section === "requests"}
@@ -512,8 +512,8 @@ export function DbsOperationalInventoryPage({
           </div>
         ) : section === "request" ? (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.85fr)]">
-            <form onSubmit={submit} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex items-start justify-between gap-3">
+            <form onSubmit={submit} className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-2">
+              <div className="flex items-start justify-between gap-3 md:col-span-2">
                 <div>
                   <h3 className="font-bold">Nova solicitação ao Financeiro</h3>
                   <p className="mt-1 text-sm text-slate-600">Informe o que precisa e por que é necessário.</p>
@@ -521,7 +521,7 @@ export function DbsOperationalInventoryPage({
                 <button type="button" onClick={() => setSection("requests")} className="shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Voltar às solicitações</button>
               </div>
               {requestType === "new_part" && initialWorkOrderId && (
-                <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-3 text-sm text-blue-900">
+                <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-3 text-sm text-blue-900 md:col-span-2">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-blue-700">OS de origem</p>
                   <p className="mt-1 font-bold">{selectedWorkOrder?.protocol || initialWorkOrderId} · {selectedWorkOrder?.client_name || "Cliente não identificado"}</p>
                   <p className="mt-1 text-xs text-blue-800">{selectedWorkOrder ? describeWorkOrderType(selectedWorkOrder.type) + " · " + (selectedWorkOrder.scheduled_at ? "Agendada" : "Aberta") + " em " + formatOperationalDate(selectedWorkOrder.scheduled_at || selectedWorkOrder.created_at) + " · " + describeWorkOrderStatus(selectedWorkOrder.status) : "Atendimento selecionado"}</p>
@@ -591,13 +591,13 @@ export function DbsOperationalInventoryPage({
                   {operationalStocks.map((stock: any) => <option key={stock.id} value={stock.id}>{stock.name}</option>)}
                 </select>
               </label>}
-              <label className="block text-sm font-semibold">Descrição
+              <label className="block text-sm font-semibold md:col-span-2">Descrição
                 <input required minLength={2} maxLength={240} value={description} onChange={(e) => setDescription(e.target.value)}
                   placeholder={requestType === "part" ? "Ex.: filtro secador 1/2" : "Informe o material ou ferramenta"}
                   className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3 font-normal" />
               </label>
               {requestType === "gas_refill" ? (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3 md:col-span-2">
                   <label className="block text-sm font-semibold">Quantidade<input readOnly value="1" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-normal" /></label>
                   <label className="block text-sm font-semibold">Unidade<input readOnly value="recarga" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-normal" /></label>
                   <p className="col-span-2 text-xs text-slate-600">Uma solicitação representa uma recarga para a botija escolhida. O Financeiro confirma a compra e define a capacidade de cargas após a recarga.</p>
@@ -614,12 +614,12 @@ export function DbsOperationalInventoryPage({
                 </label>
               </div>
               )}
-              <label className="block text-sm font-semibold">Necessidade / justificativa
+              <label className="block text-sm font-semibold md:col-span-2">Necessidade / justificativa
                 <textarea required minLength={5} maxLength={2000} rows={3} value={reason} onChange={(e) => setReason(e.target.value)}
                   placeholder="Explique a necessidade da peça, ferramenta ou insumo."
                   className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 font-normal" />
               </label>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2 md:col-span-2">
                 <label className="block text-sm font-semibold">Veículo (opcional)
                   <input value={vehicleLabel} onChange={(e) => setVehicleLabel(e.target.value)} maxLength={80}
                     className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3 font-normal" />
@@ -630,15 +630,15 @@ export function DbsOperationalInventoryPage({
                 </label>
               </div>
               <button type="submit" disabled={submitRequest.isPending}
-                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 font-bold text-white hover:bg-blue-800 disabled:opacity-50">
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 font-bold text-white hover:bg-blue-800 disabled:opacity-50 md:col-span-2">
                 <Send className="h-4 w-4" /> {submitRequest.isPending ? "Enviando…" : "Enviar solicitação"}
               </button>
             </form>
 
-            <aside className="space-y-3">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <div className="flex items-center gap-2"><Wrench className="h-5 w-5 text-blue-700" /><h3 className="font-bold">Como funciona</h3></div>
-                <p className="mt-2 text-sm leading-6 text-slate-600">O DBS Control registra a necessidade. O Financeiro confere o estoque central, aprova a separação ou vincula a solicitação a uma compra. O SKU da peça permanece o mesmo em todo o processo.</p>
+            <aside className="h-fit space-y-3 self-start">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                <div className="flex items-center gap-2"><Wrench className="h-4 w-4 shrink-0 text-blue-700" /><h3 className="text-sm font-semibold">Como funciona</h3></div>
+                <p className="mt-2 text-xs leading-5 text-slate-600">O DBS Control registra a necessidade. O Financeiro confere o estoque central, aprova a separação ou vincula a solicitação a uma compra. O SKU da peça permanece o mesmo em todo o processo.</p>
               </div>
 
             </aside>
