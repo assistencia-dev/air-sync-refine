@@ -62,7 +62,7 @@ function PontoRh() {
   const report = useQuery({ queryKey: ["rh-ponto-report", reportStart, reportEnd], queryFn: () => listRhPontoRecords({ data: { start_date: reportStart, end_date: reportEnd } }), refetchInterval: 30_000 });
   const management = useQuery({ queryKey: ["rh-ponto-day-management", reportStart, reportEnd], queryFn: () => listRhPontoDayManagement({ data: { start_date: reportStart, end_date: reportEnd } }), refetchInterval: 30_000 });
   const failedQueries = [employees, report, management].filter(query => query.isError);
-  const loadingQueries = [employees, report, management].some(query => query.isLoading);
+  const loadingQueries = [employees, report, management].some(query => query.isPending);
   const dataIncomplete = loadingQueries || failedQueries.length > 0;
   const refreshPontoData = () => Promise.all([employees.refetch(), report.refetch(), management.refetch()]);
 
