@@ -315,6 +315,10 @@ assert.match(html, /id="pmoc-route-map-status"/, 'A interface deve informar esta
 assert.match(html, /type: 'DBS_CONTROL_GEOCODE_SITE_ADDRESS'/, 'PMOC deve usar a geocodificação administrativa já validada no shell.');
 assert.match(html, /DBS_PMOC_ROUTE\.candidates\.filter\(candidate => !window\.DbsPmocRoutePlanner\.hasCoordinates\(candidate\)\)/, 'Coordenadas já salvas devem ser reutilizadas sem geocodificar novamente.');
 assert.match(html, /buildRouteLegs\(selected\)/, 'Lojas sem pino devem continuar nas etapas do Google Maps pelo endereço.');
+const pmocMapRenderStart = html.indexOf('async function desenharMapaRotaPMOC');
+const pmocMapLinkBuild = html.indexOf('buildRouteLegs(selected)', pmocMapRenderStart);
+const pmocLeafletLoad = html.indexOf('await carregarLeafletPMOC()', pmocMapRenderStart);
+assert.ok(pmocMapLinkBuild >= pmocMapRenderStart && pmocMapLinkBuild < pmocLeafletLoad, 'Links por endereço devem ser montados antes do CDN do mapa para não depender do Leaflet.');
 assert.match(html, /void desenharMapaRotaPMOC\(\)/, 'O mapa-base deve ser carregado ao abrir a aba e após redefinir a análise.');
 assert.match(html, /cdnjs\.cloudflare\.com\/ajax\/libs\/leaflet/, 'A biblioteca de mapa deve ter um segundo CDN de contingência.');
 assert.match(html, /Boolean\(String\(item\.address \|\| ''\)\.trim\(\)\)/, 'Lojas com endereço e sem coordenadas devem continuar selecionáveis.');
