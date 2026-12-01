@@ -309,7 +309,7 @@ const plannerScriptEnd = html.indexOf('</script>', plannerScriptStart);
 assert.ok(plannerFunctionIndex >= 0 && plannerScriptStart >= 0 && plannerScriptEnd > plannerScriptStart, 'O script do planejador PMOC deve estar presente no HTML.');
 new vm.Script(html.slice(plannerScriptStart + '<script>'.length, plannerScriptEnd), { filename: 'dbs-control-pmoc-inline.js' });
 
-assert.match(html, /dbs-control-pmoc-route\\.js\\?v=20261201-2/, 'O planejador PMOC deve entrar com cache busting.');
+assert.ok(html.includes('dbs-control-pmoc-route.js?v=20261201-2'), 'O planejador PMOC deve entrar com cache busting.');
 assert.match(html, /id="pmoc-route-map"/, 'A interface deve exibir o mapa dentro do DBS.');
 assert.match(html, /id="pmoc-route-map-status"/, 'A interface deve informar estado e falha do mapa.');
 assert.match(html, /type: 'DBS_CONTROL_GEOCODE_SITE_ADDRESS'/, 'PMOC deve usar a geocodificação administrativa já validada no shell.');
