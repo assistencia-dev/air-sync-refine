@@ -6,7 +6,7 @@
     <title>DBS AIR - ERP & Field Service Enterprise v6.0</title>
     <!-- Bibliotecas para Geração de PDF e Exportação em ZIP -->
     <script src="/vendor/jspdf.umd.min.js"></script>
-    <script src="/dbs-control-pdf.js?v=20261030-pdf-complete-2"></script>
+    <script src="/dbs-control-pdf.js?v=20261201-client-filename-1"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
@@ -5683,7 +5683,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const options = await escolherModeloPdf();
                 if (!options) return;
                 const doc = await gerarPDFObjeto(osId, options);
-                if (doc) doc.save(`Ordem_de_Servico_${osId}.pdf`);
+                if (doc) doc.save(window.DbsControlPdf.fileName(ERP_STATE, osId));
             } catch (error) {
                 console.error('Exportação da OS:', error);
                 alert(error instanceof Error ? error.message : 'Não foi possível gerar o PDF. Tente novamente.');
@@ -5698,14 +5698,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 if (!options) return;
                 if (ids.length === 1) {
                     const doc = await gerarPDFObjeto(ids[0], options);
-                    if (doc) doc.save(`Ordem_de_Servico_${ids[0]}.pdf`);
+                    if (doc) doc.save(window.DbsControlPdf.fileName(ERP_STATE, ids[0]));
                     return;
                 }
                 const zip = new JSZip();
                 const folder = zip.folder('Ordens_de_Servico_DBS_AIR');
                 for (const osId of ids) {
                     const doc = await gerarPDFObjeto(osId, options);
-                    if (doc) folder.file(`OS_${osId}.pdf`, doc.output('blob'));
+                    if (doc) folder.file(window.DbsControlPdf.fileName(ERP_STATE, osId), doc.output('blob'));
                 }
                 const url = URL.createObjectURL(await zip.generateAsync({ type: 'blob' }));
                 const link = document.createElement('a');
