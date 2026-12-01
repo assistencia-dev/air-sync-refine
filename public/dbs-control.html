@@ -8511,7 +8511,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 audit.review.push(...nonCanonical.map(item => ({ id: item.id, name: item.name, address: item.address, reason: 'Loja/cliente ainda não possui ID relacional canônico; sincronize o cadastro antes de emitir OS.' })));
                 DBS_PMOC_ROUTE.candidates = audit.candidates.filter(item => (!isPmocRoute || clienteIncluidoPMOC(item.clientId, competence)) && canonicalUuid.test(String(item.id)) && canonicalUuid.test(String(item.clientId)));
                 DBS_PMOC_ROUTE.selected = [];
-                DBS_PMOC_ROUTE.geocoded = 0;
+                DBS_PMOC_ROUTE.geocoded = DBS_PMOC_ROUTE.candidates.filter(candidate => window.DbsPmocRoutePlanner.hasCoordinates(candidate)).length;
                 DBS_PMOC_ROUTE.analyzed = true;
                 DBS_PMOC_ROUTE.review = audit.review.slice();
                 DBS_PMOC_ROUTE.origin = await obterOrigemRotaPMOC();
@@ -8525,22 +8525,30 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 
                 // Coordenadas já gravadas no cadastro são reutilizadas; só consultamos as lojas sem pino.
                 const pendingGeocoding = DBS_PMOC_ROUTE.candidates.filter(candidate => !window.DbsPmocRoutePlanner.hasCoordinates(candidate));
-                for (let index = 0; index < pendingGeocoding.length; index += 1) {
-                    const candidate = pendingGeocoding[index];
-                    try {
-                        const point = await geocodificarLojaPMOC(candidate.address);
-                        Object.assign(candidate, point);
-                        DBS_PMOC_ROUTE.geocoded += 1;
-                    } catch (error) {
-                        candidate.geocodeFailed = true;
-                        DBS_PMOC_ROUTE.review.push({
-                            id: candidate.id, name: candidate.name, address: candidate.address,
-                            reason: 'Endereço cadastrado, mas não foi possível confirmar o pino: ' + (error?.message || 'endereço não reconhecido') + ' A loja continua disponível pela lista e pelo Google Maps.'
-                        });
+                let geocodingCursor = 0;
+                let geocodingCompleted = 0;
+                const geocodeWorker = async () => {
+                    while (geocodingCursor < pendingGeocoding.length) {
+                        const index = geocodingCursor++;
+                        const candidate = pendingGeocoding[index];
+                        try {
+                            const point = await geocodificarLojaPMOC(candidate.address);
+                            Object.assign(candidate, point);
+                            DBS_PMOC_ROUTE.geocoded += 1;
+                        } catch (error) {
+                            candidate.geocodeFailed = true;
+                            DBS_PMOC_ROUTE.review.push({
+                                id: candidate.id, name: candidate.name, address: candidate.address,
+                                reason: 'Endereço cadastrado, mas não foi possível confirmar o pino: ' + (error?.message || 'endereço não reconhecido') + ' A loja continua disponível pela lista e pelo Google Maps.'
+                            });
+                        }
+                        geocodingCompleted += 1;
+                        if (button) button.textContent = 'Localizando ' + geocodingCompleted + '/' + pendingGeocoding.length + '…';
+                        if (geocodingCursor < pendingGeocoding.length) await DBS_PMOC_ROUTE_WAIT(350);
                     }
-                    if (index < pendingGeocoding.length - 1) await DBS_PMOC_ROUTE_WAIT(700);
-                    if (button) button.textContent = 'Localizando ' + (index + 1) + '/' + pendingGeocoding.length + '…';
-                }
+                };
+                // Lotes pequenos evitam dezenas de consultas simultâneas ao provedor público.
+                await Promise.all(Array.from({ length: Math.min(3, pendingGeocoding.length) }, () => geocodeWorker()));
 
                 const located = DBS_PMOC_ROUTE.candidates.filter(item => window.DbsPmocRoutePlanner.hasCoordinates(item));
                 const withoutPin = DBS_PMOC_ROUTE.candidates.filter(item => !window.DbsPmocRoutePlanner.hasCoordinates(item));
