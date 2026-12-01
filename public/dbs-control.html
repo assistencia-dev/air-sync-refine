@@ -8661,6 +8661,13 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const element = document.getElementById('pmoc-route-map');
             const status = document.getElementById('pmoc-route-map-status');
             if (!element) return;
+            const selected = DBS_PMOC_ROUTE.selected.filter(item => item && String(item.address || '').trim());
+            // Os links por endereço não dependem do Leaflet/CDN: permanecem disponíveis mesmo se o mapa visual falhar.
+            const maps = document.getElementById('pmoc-route-maps-links');
+            const legs = window.DbsControlRoutePlanner?.buildRouteLegs(selected);
+            if (maps) maps.innerHTML = (legs || []).map(leg => leg.url
+                ? '<div class="dbs-route-leg"><div><b>Google Maps · etapa ' + leg.index + '</b><small>Paradas ' + leg.firstStop + '–' + leg.lastStop + '</small></div><button type="button" class="dbs-route-open" data-dbs-maps-url="' + escDbsControl(leg.url) + '">Abrir etapa no Google Maps →</button></div>'
+                : '<p class="pmoc-route-empty">Etapa muito longa para um único link do Google Maps.</p>').join('');
             try {
                 const L = await carregarLeafletPMOC();
                 if (!DBS_PMOC_ROUTE.map) {
@@ -8676,7 +8683,6 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 DBS_PMOC_ROUTE.markers = [];
                 if (DBS_PMOC_ROUTE.polyline) { DBS_PMOC_ROUTE.polyline.remove(); DBS_PMOC_ROUTE.polyline = null; }
 
-                const selected = DBS_PMOC_ROUTE.selected.filter(item => item && String(item.address || '').trim());
                 const points = selected.filter(item => window.DbsPmocRoutePlanner.hasCoordinates(item));
                 points.forEach(item => {
                     const routeIndex = selected.indexOf(item);
@@ -8713,11 +8719,6 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         : 'Mapa-base disponível · ')
                         + points.length + ' pinos e ' + unlocatedCount + ' endereços sem pino. A navegação por endereço continua disponível.';
                 }
-                const maps = document.getElementById('pmoc-route-maps-links');
-                const legs = window.DbsControlRoutePlanner?.buildRouteLegs(selected);
-                if (maps) maps.innerHTML = (legs || []).map(leg => leg.url
-                    ? '<div class="dbs-route-leg"><div><b>Google Maps · etapa ' + leg.index + '</b><small>Paradas ' + leg.firstStop + '–' + leg.lastStop + '</small></div><button type="button" class="dbs-route-open" data-dbs-maps-url="' + escDbsControl(leg.url) + '">Abrir etapa no Google Maps →</button></div>'
-                    : '<p class="pmoc-route-empty">Etapa muito longa para um único link do Google Maps.</p>').join('');
                 if (status && !status.textContent.includes('imagens do mapa-base')) {
                     status.textContent = selected.length
                         ? 'Mapa ativo · ' + points.length + ' lojas posicionadas e ' + (selected.length - points.length) + ' disponíveis pelo endereço.'
