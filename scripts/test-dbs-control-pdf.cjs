@@ -138,6 +138,25 @@ async function main() {
     assinaturaTecnico: "data:image/png;base64,DDDD",
   });
 
+  const filenameSampleState = {
+    ...baseState,
+    ordens: [{ id: "os-321", protocolo: "OS-321", clienteId: "client-1" }]
+  };
+  assert.equal(windowObject.DbsControlPdf.fileName(filenameSampleState, "os-321"), "OS-321 - Cliente de Teste.pdf",
+    "the individual PDF filename must include the OS protocol and linked customer name");
+  assert.equal(windowObject.DbsControlPdf.fileName({
+    ...baseState,
+    clientes: [{ id: "client-2", nome: "Drogaria A/B: Loja * Centro" }],
+    ordens: [{ id: "os-322", protocolo: "322", clienteId: "client-2" }]
+  }, "os-322"), "OS-322 - Drogaria A B Loja Centro.pdf",
+    "customer names must be normalized for filesystem-safe PDF filenames");
+  assert.equal(windowObject.DbsControlPdf.fileName({
+    ...baseState,
+    clientes: [],
+    ordens: [{ id: "os-323", protocolo: "OS-323", clienteId: "missing" }]
+  }, "os-323"), "OS-323 - Cliente não informado.pdf",
+    "missing customer records must retain a clear fallback filename");
+
   const withoutPhotos = await render({
     id: "os-6", protocolo: "OS-6", clienteId: "client-1", tipo: "Corretiva", status: "Concluída",
   });
@@ -199,6 +218,14 @@ async function main() {
   const shellReportFieldCount = (mobileShellSource.match(/id="dbs-mob-relato-\$\{o\.id\}"/g) || []).length;
   assert.equal(mobileReportFieldCount, 1, "mobile login must expose one canonical technical report field");
   assert.equal(shellReportFieldCount, 1, "mobile shell must expose one canonical technical report field");
+  assert.match(mobileSource, /window\.DbsControlPdf\.fileName\(ERP_STATE, osId\)/,
+    "main individual OS downloads must use the customer-aware filename helper");
+  assert.match(mobileShellSource, /window\.DbsControlPdf\.fileName\(ERP_STATE, osId\)/,
+    "PWA individual OS downloads must use the customer-aware filename helper");
+  assert.match(mobileSource, /folder\.file\(window\.DbsControlPdf\.fileName\(ERP_STATE, osId\)/,
+    "ZIP entries must use the same customer-aware PDF filename helper");
+  assert.match(mobileShellSource, /folder\.file\(window\.DbsControlPdf\.fileName\(ERP_STATE, osId\)/,
+    "PWA ZIP entries must use the same customer-aware PDF filename helper");
   assert.doesNotMatch(mobileSource, /<label class="employee-observation-field">/);
   assert.doesNotMatch(mobileShellSource, /<label class="employee-observation-field">/);
   assert.doesNotMatch(uxSource, /dbs-mob-diag-|dbs-mob-work-/,
