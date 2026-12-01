@@ -737,7 +737,7 @@ function UsersPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                             }
                             className="text-xs font-semibold px-3 py-1.5 rounded-md border border-red-600 text-red-700 hover:bg-red-50"
                           >
-                            Excluir acesso
+                            Bloquear acesso
                           </button>
                         )}
                       </div>
@@ -762,13 +762,13 @@ function UsersPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-lg font-bold text-slate-900">
-              {confirm.nextStatus === "bloqueado" ? "Excluir acesso" : "Reativar acesso"}
+              {confirm.nextStatus === "bloqueado" ? "Bloquear acesso" : "Reativar acesso"}
             </h3>
             <p className="mt-3 text-sm text-slate-600">
               {confirm.nextStatus === "bloqueado" ? (
                 <>
-                  Tem certeza que deseja excluir o acesso de <strong>{confirm.name}</strong>? O
-                  usuário não poderá mais fazer login, mas os chamados e o histórico serão
+                  Tem certeza que deseja bloquear o acesso de <strong>{confirm.name}</strong>? O
+                  usuário não poderá mais fazer login enquanto estiver bloqueado, mas os chamados e o histórico serão
                   preservados.
                 </>
               ) : (
@@ -802,7 +802,7 @@ function UsersPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                 {mut.isPending
                   ? "Processando..."
                   : confirm.nextStatus === "bloqueado"
-                    ? "Confirmar exclusão do acesso"
+                    ? "Confirmar bloqueio"
                     : "Confirmar reativação"}
               </button>
             </div>

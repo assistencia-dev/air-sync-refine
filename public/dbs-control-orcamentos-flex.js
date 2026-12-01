@@ -4,6 +4,7 @@
   var money = function (v) { return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); };
   var esc = function (v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); };
   var num = function (v) { var n = Number(String(v == null ? "" : v).replace(",", ".")); return Number.isFinite(n) ? n : 0; };
+  var quoteSaveInFlight = false;
   var catalog = function () {
     var s = Array.isArray(ERP_STATE.servicos) ? ERP_STATE.servicos : [];
     var p = Array.isArray(ERP_STATE.pecas) ? ERP_STATE.pecas : [];
@@ -298,6 +299,7 @@
 
   async function save(ev) {
     ev.preventDefault();
+    if (quoteSaveInFlight) return;
     var items = readItems().filter(function (x) { return x.descricao && x.quantidade > 0 && x.valorUnitario >= 0; });
     var invalidUnits=Array.from($("oq-items").querySelectorAll("tr")).some(function(row){return !unitsCompatible(row.querySelector(".oq-unit").value,row.querySelector(".oq-price-unit").value);});
     if(invalidUnits){alert("Há itens com unidades incompatíveis. Confira se quantidade e preço usam medidas compatíveis.");return;}
@@ -317,12 +319,28 @@
       serviceId: first.tipo === "servico" ? first.catalogoId : null, servicoId: first.tipo === "servico" ? first.catalogoId : null,
       qtd: first.quantidade, valorUnitario: first.valorUnitario, pagamento: $("oq-payment").value.trim(),
       desc: $("oq-notes").value.trim(), status: "Rascunho", osId: null };
+    var form = $("oq-form");
+    var submitButton = ev.submitter || (form && form.querySelector('[type="submit"]'));
+    var submitLabel = submitButton ? submitButton.textContent : "";
+    quoteSaveInFlight = true;
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = "Salvando...";
+      submitButton.setAttribute("aria-busy", "true");
+    }
     try {
       var relational = await saveQuoteRelational(q);
       q.relationalQuoteId = relational.quote_id || null;
     } catch (error) {
       alert("A proposta não foi salva na base relacional. " + (error && error.message ? error.message : "Tente novamente."));
       return;
+    } finally {
+      quoteSaveInFlight = false;
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.textContent = submitLabel;
+        submitButton.removeAttribute("aria-busy");
+      }
     }
     ERP_STATE.orcamentos = Array.isArray(ERP_STATE.orcamentos) ? ERP_STATE.orcamentos : [];
     ERP_STATE.orcamentos.push(q);

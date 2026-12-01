@@ -194,7 +194,7 @@ function PortalPage() {
               className="w-full inline-flex items-center justify-center gap-2 text-white px-4 py-2.5 rounded-md font-semibold text-sm disabled:opacity-60"
               style={{ background: "#0F9F8F" }}
             >
-              {mut.isPending ? "Enviando..." : "Gerar Ordem de Serviço"}
+              {mut.isPending ? "Enviando..." : "Abrir chamado"}
             </button>
           </form>
         </section>
@@ -210,10 +210,11 @@ function PortalPage() {
               </p>
             </div>
             <button
-              onClick={() => tickets.refetch()}
-              className="text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center gap-1"
+              onClick={() => void tickets.refetch()}
+              disabled={tickets.isFetching}
+              className="text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center gap-1 disabled:opacity-50"
             >
-              <RefreshCw className="w-3.5 h-3.5" /> Atualizar
+              <RefreshCw className={`w-3.5 h-3.5 ${tickets.isFetching ? "animate-spin" : ""}`} /> {tickets.isFetching ? "Atualizando..." : "Atualizar"}
             </button>
           </div>
           <div className="flex gap-2 px-6 pb-4">
@@ -227,7 +228,7 @@ function PortalPage() {
               onClick={() => setTicketView("closed")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition ${ticketView === "closed" ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
             >
-              <CheckCircle2 className="h-3.5 w-3.5" /> Concluídos
+              <CheckCircle2 className="h-3.5 w-3.5" /> Encerrados
             </button>
           </div>
           <div className="overflow-x-auto">
@@ -250,7 +251,17 @@ function PortalPage() {
                     </td>
                   </tr>
                 )}
-                {tickets.data?.filter((t: any) =>
+                {tickets.isError && (
+                  <tr>
+                    <td colSpan={6} className="p-6 text-center">
+                      <p role="alert" className="text-sm font-semibold text-rose-700">Não foi possível consultar seus chamados. Verifique a conexão e tente novamente.</p>
+                      <button type="button" onClick={() => void tickets.refetch()} disabled={tickets.isFetching} className="mt-3 rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-50">
+                        {tickets.isFetching ? "Consultando..." : "Tentar novamente"}
+                      </button>
+                    </td>
+                  </tr>
+                )}
+                {tickets.isSuccess && tickets.data?.filter((t: any) =>
                   ticketView === "closed"
                     ? t.status === "concluido" || t.status === "cancelado"
                     : t.status !== "concluido" && t.status !== "cancelado",

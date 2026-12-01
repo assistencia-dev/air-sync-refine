@@ -508,6 +508,13 @@ p, label, h1, h2, h3, h4, th, td, a, button, span {
   .admin-mobile-shell [role="tablist"]::-webkit-scrollbar { display: none; }
 }
 
+/* O menu lateral começa em lg (1024px); mantenha a navegação inferior
+   visível no intervalo intermediário para não deixar tablets sem navegação. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .admin-mobile-nav { display: block; }
+  .admin-mobile-shell { padding-bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+}
+
 /* Mobile experience pass: one clear hierarchy, safe-area aware controls and
    a bottom navigation that stays usable with one hand. No data or permission
    behavior is coupled to these presentation rules. */
