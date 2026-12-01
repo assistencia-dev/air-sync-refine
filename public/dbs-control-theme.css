@@ -623,3 +623,194 @@ table td{vertical-align:middle}
   .filter-bar>*{flex:1 1 140px;min-width:0}
 }
 @media (prefers-reduced-motion:reduce){.btn,button{transition:none}}
+
+
+/* DBS CONTROL — polimento visual localizado (2026-12). */
+
+/* Ícones vetoriais no menu legado: substituem apenas os pontos decorativos. */
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item {
+  min-height: 38px;
+  gap: 10px;
+  border-left: 2px solid transparent !important;
+  border-radius: 8px !important;
+  font-weight: 500 !important;
+}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  border-radius: 0;
+  background: #9db2c8;
+  box-shadow: none;
+  -webkit-mask: var(--dbs-nav-icon) center / contain no-repeat;
+  mask: var(--dbs-nav-icon) center / contain no-repeat;
+  transition: background-color .16s ease;
+}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item[onclick*="tab-dashboard"]::before{--dbs-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%228%22%20height%3D%228%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%2213%22%20y%3D%223%22%20width%3D%228%22%20height%3D%225%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%2213%22%20y%3D%2210%22%20width%3D%228%22%20height%3D%2211%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%2213%22%20width%3D%228%22%20height%3D%228%22%20rx%3D%221%22%2F%3E%3C%2Fsvg%3E");}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item[onclick*="tab-pwa"]::before{--dbs-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%224%22%20y%3D%223%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22M8%207h8M8%2011h8M8%2015h5%22%2F%3E%3C%2Fsvg%3E");}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item[onclick*="tab-nova-os"]::before{--dbs-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M12%208v8M8%2012h8%22%2F%3E%3C%2Fsvg%3E");}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item[onclick*="tab-atividades"]::before{--dbs-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M12%207v5l3%202%22%2F%3E%3C%2Fsvg%3E");}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item[onclick*="tab-despacho"]::before{--dbs-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2011.5%2012%203l9%208.5%22%2F%3E%3Cpath%20d%3D%22M5%2010v10h14V10M9%2020v-6h6v6%22%2F%3E%3C%2Fsvg%3E");}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item[onclick*="tab-ordens"]::before{--dbs-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%204H6a2%202%200%200%200-2%202v14h16V6a2%202%200%200%200-2-2h-2%22%2F%3E%3Crect%20x%3D%228%22%20y%3D%222%22%20width%3D%228%22%20height%3D%224%22%20rx%3D%221%22%2F%3E%3Cpath%20d%3D%22m8%2013%202.5%202.5L16%2010%22%2F%3E%3C%2Fsvg%3E");}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item[onclick*="tab-cadastros"]::before{--dbs-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cellipse%20cx%3D%2212%22%20cy%3D%225%22%20rx%3D%228%22%20ry%3D%223%22%2F%3E%3Cpath%20d%3D%22M4%205v7c0%201.7%203.6%203%208%203s8-1.3%208-3V5M4%2012v7c0%201.7%203.6%203%208%203s8-1.3%208-3v-7%22%2F%3E%3C%2Fsvg%3E");}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item[onclick*="tab-clientes"]::before{--dbs-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2021h18M5%2021V5l7-3%207%203v16M9%209h1M14%209h1M9%2013h1M14%2013h1M10%2021v-4h4v4%22%2F%3E%3C%2Fsvg%3E");}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item[onclick*="tab-pmoc"]::before{--dbs-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%2218%22%20height%3D%2217%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22M16%202v4M8%202v4M3%209h18M8%2014l2%202%205-5%22%2F%3E%3C%2Fsvg%3E");}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item[onclick*="tab-importacao"]::before{--dbs-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%2016V3m-5%205%205-5%205%205%22%2F%3E%3Cpath%20d%3D%22M4%2014v6a1%201%200%200%200%201%201h14a1%201%200%200%200%201-1v-6%22%2F%3E%3C%2Fsvg%3E");}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item[onclick*="tab-equipamentos"]::before{--dbs-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%202v20M4%207l16%2010M4%2017%2020%207%22%2F%3E%3Cpath%20d%3D%22m8%203%204%203%204-3M8%2021l4-3%204%203M2%2012l4-3v6l-4-3M22%2012l-4-3v6l4-3%22%2F%3E%3C%2Fsvg%3E");}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item[onclick*="tab-tecnicos"]::before{--dbs-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M16%2021v-2a4%204%200%200%200-4-4H8a4%204%200%200%200-4%204v2%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%227%22%20r%3D%224%22%2F%3E%3Cpath%20d%3D%22M20%208v6M17%2011h6%22%2F%3E%3C%2Fsvg%3E");}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item[onclick*="tab-pecas"]::before{--dbs-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m12%203%209%205-9%205-9-5%209-5Z%22%2F%3E%3Cpath%20d%3D%22m3%208%209%205%209-5M3%208v9l9%205%209-5V8M12%2013v9%22%2F%3E%3C%2Fsvg%3E");}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item[onclick*="tab-servicos"]::before{--dbs-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14.7%206.3a5%205%200%200%200-6.4%206.4L3%2018l3%203%205.3-5.3a5%205%200%200%200%206.4-6.4L14%2013l-3-3%203.7-3.7Z%22%2F%3E%3C%2Fsvg%3E");}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item[onclick*="tab-compras"]::before{--dbs-nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%204h2l2.2%2011h11.5L21%208H6%22%2F%3E%3Ccircle%20cx%3D%229%22%20cy%3D%2219%22%20r%3D%221.5%22%2F%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%2219%22%20r%3D%221.5%22%2F%3E%3C%2Fsvg%3E");}
+
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item:hover {
+  background: rgba(255,255,255,.07) !important;
+  color: #fff !important;
+}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item:hover::before {
+  background: #d8eaff;
+  box-shadow: none;
+}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active {
+  background: rgba(255,255,255,.10) !important;
+  border-left: 2px solid #7dd3fc !important;
+  color: #fff !important;
+  font-weight: 650 !important;
+  box-shadow: none !important;
+}
+html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::before {
+  background: #7dd3fc;
+  box-shadow: none;
+}
+
+/* Superfícies operacionais: densidade consistente sem seletores globais. */
+#tab-atividades .dbs-day-workspace,
+#tab-despacho .dbs-dispatch-workspace,
+#tab-ordens > .data-card,
+#tab-cadastros > .data-card,
+#tab-clientes .data-card,
+#tab-equipamentos .data-card,
+#tab-tecnicos .data-card,
+#tab-pecas .data-card,
+#tab-servicos .data-card,
+#tab-compras .data-card {
+  border: 1px solid #e2eaf2;
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(16,36,63,.035);
+}
+#tab-dashboard .metric-value {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+}
+#tab-despacho .kanban-col {
+  padding: 10px;
+  border-radius: 10px;
+}
+#tab-despacho .kanban-col-header {
+  font-size: 10px;
+  padding-bottom: 7px;
+  border-bottom-width: 1px;
+}
+#tab-despacho .kanban-card {
+  padding: 9px;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(15,23,42,.04);
+}
+#tab-atividades .dbs-day-workspace {
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #a9bfd3 #f3f7fa;
+}
+#tab-atividades .dbs-day-workspace .day-table {
+  min-width: 1040px;
+}
+#tab-atividades .dbs-day-workspace .day-table th:nth-child(4),
+#tab-atividades .dbs-day-workspace .day-table td:nth-child(4),
+#tab-atividades .dbs-day-workspace .day-table th:nth-child(5),
+#tab-atividades .dbs-day-workspace .day-table td:nth-child(5) {
+  white-space: nowrap;
+}
+#tab-atividades .dbs-day-workspace .day-table td:last-child {
+  white-space: nowrap;
+}
+#tab-atividades .dbs-day-workspace .day-table td:last-child .btn {
+  min-height: 28px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+#tab-ordens #os-table thead th,
+#tab-atividades .dbs-day-workspace table thead th {
+  white-space: nowrap;
+}
+#tab-ordens #os-table td:last-child .btn {
+  min-height: 28px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+#tab-atividades .badge-andamento,
+#tab-atividades .badge-concluido,
+#tab-atividades .badge-pendente,
+#tab-atividades .badge-danger,
+#tab-ordens .badge-andamento,
+#tab-ordens .badge-concluido,
+#tab-ordens .badge-pendente,
+#tab-ordens .badge-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 650;
+}
+#tab-atividades .badge-andamento::before,
+#tab-atividades .badge-concluido::before,
+#tab-atividades .badge-pendente::before,
+#tab-atividades .badge-danger::before,
+#tab-ordens .badge-andamento::before,
+#tab-ordens .badge-concluido::before,
+#tab-ordens .badge-pendente::before,
+#tab-ordens .badge-danger::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: 0 0 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (min-width: 761px) {
+  #tab-clientes .form-group input,
+  #tab-clientes .form-group select,
+  #tab-equipamentos .form-group input,
+  #tab-equipamentos .form-group select,
+  #tab-tecnicos .form-group input,
+  #tab-tecnicos .form-group select,
+  #tab-pecas .form-group input,
+  #tab-pecas .form-group select,
+  #tab-servicos .form-group input,
+  #tab-servicos .form-group select,
+  #tab-nova-os .form-group input,
+  #tab-nova-os .form-group select {
+    min-height: 36px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+    border-radius: 7px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 760px) {
+  #tab-atividades .dbs-day-workspace .day-table {
+    min-width: 1040px;
+  }
+  #tab-despacho .kanban-col {
+    min-width: 0;
+  }
+  #tab-atividades .dbs-day-workspace .day-table td:last-child .btn,
+  #tab-ordens #os-table td:last-child .btn {
+    min-height: 34px;
+  }
+}
