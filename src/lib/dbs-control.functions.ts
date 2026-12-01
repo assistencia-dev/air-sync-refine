@@ -3664,7 +3664,7 @@ export const reverseDbsInventoryMovement = createServerFn({ method: "POST" })
 
 export const receiveDbsPurchaseItems = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: { purchaseId: string; idempotencyKey: string; items: Array<{ purchaseItemId: string; quantityReceived: number; serialNumber?: string; lotNumber?: string; warranty?: { serialNumber?: string; lotNumber?: string; durationMonths?: number; expiresOn?: string; terms?: string; documentReference?: string } }> }) => {
+  .validator((input: { purchaseId: string; idempotencyKey: string; destinationStockId?: string | null; items: Array<{ purchaseItemId: string; quantityReceived: number; serialNumber?: string; lotNumber?: string; warranty?: { serialNumber?: string; lotNumber?: string; durationMonths?: number; expiresOn?: string; terms?: string; documentReference?: string } }> }) => {
     const purchaseId = requireInventoryId(input?.purchaseId, "Compra");
     const idempotencyKey = String(input?.idempotencyKey ?? "").trim();
     const items = Array.isArray(input?.items) ? input.items : [];
@@ -3672,6 +3672,7 @@ export const receiveDbsPurchaseItems = createServerFn({ method: "POST" })
     if (!items.length || items.length > 100) throw new Error("Informe ao menos um item conferido.");
     return {
       purchaseId, idempotencyKey,
+      destinationStockId: input.destinationStockId ? requireInventoryId(input.destinationStockId, "Estoque operacional de destino") : null,
       items: items.map((item) => {
         if (!Number.isFinite(item.quantityReceived) || item.quantityReceived <= 0) {
           throw new Error("A quantidade conferida deve ser maior que zero.");
@@ -3710,11 +3711,12 @@ export const receiveDbsPurchaseItems = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }) => {
     const user = await requireDbsInventoryFinanceAdmin(context);
-    const { data: result, error } = await (supabaseAdmin as any).rpc("dbs_control_receive_purchase_items_with_warranties", {
+    const { data: result, error } = await (supabaseAdmin as any).rpc("dbs_control_receive_purchase_items_with_destination", {
       p_purchase_id: data.purchaseId,
       p_actor_user_id: user.id,
       p_idempotency_key: data.idempotencyKey,
       p_items: data.items,
+      p_destination_stock_id: data.destinationStockId,
     });
     if (error) throw new Error(error.message);
     return result;
