@@ -72,7 +72,7 @@
     const candidate = text(value);
     if (candidate.length < 9) return false;
     const normalized = norm(candidate);
-    const streetPrefix = /^(rua|r\.|r |avenida|av\.|av |estrada|est\.|rodovia|rod\.|alameda|travessa|tv\.|praca|praça|largo|viela|via)\b/.test(normalized);
+    const streetPrefix = /^(rua\b|r\.?\s|avenida\b|av\.?\s|estrada\b|est\.?\s|rodovia\b|rod\.?\s|alameda\b|travessa\b|tv\.?\s|praca\b|largo\b|viela\b|via\b)/.test(normalized);
     const numberedStreet = /\b\d{1,6}\b/.test(candidate)
       && candidate.split(/\s+/).filter(Boolean).length >= 3
       && (candidate.includes(',') || /\b(km|lote|quadra|s\/n|sn)\b/i.test(candidate));
@@ -143,7 +143,7 @@
       const siteId = idOf(site);
       const clientId = clientIdOf(site);
       const client = clientMap.get(clientId);
-      const name = text(site.nome ?? site.name) || 'Loja sem nome';
+      const name = text(site.nome) || text(site.name) || 'Loja sem nome';
       if (!siteId || !clientId || !client) {
         review.push({ id: siteId || clientId || name, name, reason: 'Loja sem vínculo válido com cliente; revisar cadastro.' });
         continue;
