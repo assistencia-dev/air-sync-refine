@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
 
-const migration = fs.readFileSync("supabase/migrations/20261130180000_dbs_purchase_receipt_stock_destination.sql", "utf8");
+const migration = fs.readFileSync("supabase/migrations/20261201124349_dbs_purchase_receipt_stock_destination.sql", "utf8");
 const functions = fs.readFileSync("src/lib/dbs-control.functions.ts", "utf8");
 const inventory = fs.readFileSync("src/routes/_authenticated/dbs-inventory.tsx", "utf8");
 
