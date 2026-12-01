@@ -628,5 +628,31 @@
     return doc;
   }
 
-  window.DbsControlPdf = { generate, equipment };
+
+  function fileName(state, id) {
+    const order = list(state?.ordens).find(row => String(row.id) === String(id));
+    if (!order) throw new Error('A Ordem de Serviço não está disponível na base carregada.');
+    const client = lookup(state?.clientes, first(order.clienteId, order.client_id, order.clientId));
+    const rawProtocol = first(order.protocolo, order.protocol, order.numero, order.id, id);
+    const protocol = /^OS(?:\s*[-#]|\s)/i.test(rawProtocol) ? rawProtocol : 'OS-' + rawProtocol;
+    const clientLabel = first(
+      client.razaoSocial, client.nome, client.nomeFantasia,
+      order.clienteNome, order.client_name, 'Cliente não informado'
+    );
+    const safePart = (value, fallback) => {
+      const cleaned = text(value)
+        .normalize('NFC')
+        .replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .replace(/[. ]+$/g, '')
+        .trim()
+        .slice(0, 100)
+        .replace(/[. ]+$/g, '')
+        .trim();
+      return cleaned || fallback;
+    };
+    return safePart(protocol, 'OS-' + String(id)) + ' - ' + safePart(clientLabel, 'Cliente não informado') + '.pdf';
+  }
+
+  window.DbsControlPdf = { generate, equipment, fileName };
 })();
