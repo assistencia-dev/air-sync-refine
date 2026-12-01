@@ -1,7 +1,7 @@
 const fs=require("node:fs");
 const assert=require("node:assert/strict");
 const migration=fs.readFileSync("supabase/migrations/20261127220000_dbs_purchase_receipt_supplier_warranties.sql","utf8");
-const destinationMigration=fs.readFileSync("supabase/migrations/20261130180000_dbs_purchase_receipt_stock_destination.sql","utf8");
+const destinationMigration=fs.readFileSync("supabase/migrations/20261201124349_dbs_purchase_receipt_stock_destination.sql","utf8");
 const functions=fs.readFileSync("src/lib/dbs-control.functions.ts","utf8");
 const warrantyFunctions=fs.readFileSync("src/lib/dbs-warranty.functions.ts","utf8");
 const route=fs.readFileSync("src/routes/_authenticated/dbs-inventory.tsx","utf8");
