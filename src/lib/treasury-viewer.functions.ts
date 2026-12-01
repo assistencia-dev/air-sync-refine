@@ -57,7 +57,13 @@ export const createTreasuryViewer = createServerFn({ method: "POST" })
 
 export const getTreasuryViewerData = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .validator((input: { offset?: number }) => {
+    const offset = Number.isInteger(input?.offset) && Number(input.offset) >= 0
+      ? Number(input.offset)
+      : 0;
+    return { offset };
+  })
+  .handler(async ({ context, data }) => {
     const { admin, user } = await getCaller(context);
     if (user.role_key !== "FINANCEIRO_LEITURA" && user.role_key !== "SUPER_ADMIN") {
       throw new Error("Este painel é exclusivo para acompanhamento financeiro.");
@@ -119,7 +125,10 @@ export const getTreasuryViewerData = createServerFn({ method: "GET" })
         pendingPayables: sum(pending), passives: sum(installments),
         expectedReceipts: sum(incoming), recurringMonthly
       },
-      dues: dues.slice(0, 250),
+      dues: dues.slice(data.offset, data.offset + 250),
+      duesOffset: data.offset,
+      duesLimit: 250,
+      duesTotal: dues.length,
       source: "DBS TREASURY",
     };
   });
