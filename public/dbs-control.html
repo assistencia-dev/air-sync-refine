@@ -2537,7 +2537,7 @@
   .dbs-dispatch-header h3 { margin:0; color:#173858; font-size:17px; }
   .dbs-dispatch-header p { margin:5px 0 0; color:#71839a; font-size:11px; line-height:1.45; }
   .dbs-filter-summary { flex:0 0 auto; padding:7px 10px; border:1px solid #dbeafe; border-radius:999px; color:#1d4ed8; background:#eff6ff; font-size:10px; font-weight:900; white-space:nowrap; }
-  .dbs-dispatch-filters { display:grid; grid-template-columns:minmax(220px,2fr) repeat(3,minmax(150px,1fr)) auto; gap:10px; align-items:end; margin-bottom:18px; padding:13px; border:1px solid #e2ebf4; border-radius:14px; background:#f8fbff; }
+  .dbs-dispatch-filters { display:grid; grid-template-columns:minmax(220px,2fr) repeat(4,minmax(150px,1fr)) auto; gap:10px; align-items:end; margin-bottom:18px; padding:13px; border:1px solid #e2ebf4; border-radius:14px; background:#f8fbff; }
   .dbs-dispatch-filters label { display:grid; gap:5px; min-width:0; }
   .dbs-dispatch-filters label > span { color:#5f748c; font-size:9px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; }
   .dbs-dispatch-filters input,.dbs-dispatch-filters select { width:100%; min-height:40px; border:1px solid #cfdeeb; border-radius:9px; padding:0 10px; color:#173858; background:#fff; font:600 12px/1 Inter,Roboto,system-ui,sans-serif; }
@@ -4077,6 +4077,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 </div>
                 <div class="dbs-dispatch-filters" aria-label="Filtros do despacho">
                     <label class="dbs-filter-search"><span>Buscar</span><input id="dispatch-filter-search" type="search" oninput="renderizarKanban()" placeholder="OS, cliente, equipamento ou descrição"></label>
+                    <label><span>Tipo de OS</span><select id="dispatch-filter-tipo" onchange="renderizarKanban()"><option value="">Todos os tipos</option></select></label>
                     <label><span>Responsável</span><select id="dispatch-filter-tecnico" onchange="renderizarKanban()"><option value="">Todos</option></select></label>
                     <label><span>Status</span><select id="dispatch-filter-status" onchange="renderizarKanban()"><option value="ABERTAS">Abertas</option><option value="TODOS">Todas</option><option value="Em Atendimento">Em atendimento</option><option value="Pendente">Pendentes</option><option value="Aguardando peça">Aguardando peça</option><option value="Concluída">Concluídas</option><option value="Cancelada">Canceladas</option></select></label>
                     <label><span>Classificação</span><select id="dispatch-filter-classificacao" onchange="renderizarKanban()"><option value="">Todas</option><option value="URGENTE">Urgentes</option><option value="ATRASADA">Atrasadas</option><option value="SEM_TECNICO">Sem técnico</option><option value="PENDENCIA_EXECUCAO">Pendência de execução</option></select></label>
@@ -4099,6 +4100,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                             <option value="Concluída">Concluída</option>
                             <option value="Arquivadas">Arquivadas</option>
                         </select>
+                        <select id="os-filter-tipo" aria-label="Filtrar por tipo de OS" onchange="aplicarFiltrosOS()"><option value="">Todos os tipos de OS</option></select>
                         <select id="os-filter-classificacao" aria-label="Classificação operacional" onchange="aplicarFiltrosOS()">
                             <option value="">Todas as classificações</option>
                             <option value="URGENTE">Urgentes</option>
@@ -6970,6 +6972,59 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         function normalizarTextoOperacional(value) {
             return String(value ?? '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
         }
+        const ROTULOS_TIPO_FILTRO_OS = {
+            CORRETIVA: 'Corretiva',
+            PREVENTIVA: 'Preventiva / PMOC',
+            VISITA: 'Visita técnica',
+            INSTALACAO: 'Instalação',
+            DESINSTALACAO: 'Desinstalação / retirada',
+            RETORNO: 'Retorno',
+            GARANTIA: 'Garantia',
+            ORCAMENTO: 'Orçamento',
+            SEM_TIPO: 'Sem tipo informado'
+        };
+        function chaveFiltroTipoOS(value) {
+            const raw = String(value ?? '').trim();
+            const normalized = normalizarTextoOperacional(raw).replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+            if (!normalized) return 'SEM_TIPO';
+            if (/corretiv/.test(normalized)) return 'CORRETIVA';
+            if (/preventiv|prevenc|\bpmoc\b/.test(normalized)) return 'PREVENTIVA';
+            if (/visita/.test(normalized)) return 'VISITA';
+            if (/desinstal|retirada|desmont/.test(normalized)) return 'DESINSTALACAO';
+            if (/instal/.test(normalized)) return 'INSTALACAO';
+            if (/retorno|revisita/.test(normalized)) return 'RETORNO';
+            if (/garantia|\brma\b/.test(normalized)) return 'GARANTIA';
+            if (/orcament/.test(normalized)) return 'ORCAMENTO';
+            return 'OUTRO:' + normalized;
+        }
+        function obterOpcoesTipoFiltroOS() {
+            const orders = Array.isArray(ERP_STATE?.ordens) ? ERP_STATE.ordens : [];
+            const counts = new Map();
+            const labels = new Map();
+            orders.forEach(order => {
+                if (!order || order.excluidaEm || order.deleted_at || order.deletedAt) return;
+                const raw = String(order.tipo ?? order.type ?? order.tipoOS ?? '').trim();
+                const key = chaveFiltroTipoOS(raw);
+                counts.set(key, (counts.get(key) || 0) + 1);
+                if (key.startsWith('OUTRO:') && !labels.has(key)) labels.set(key, raw || 'Outro tipo');
+            });
+            const known = Object.entries(ROTULOS_TIPO_FILTRO_OS)
+                .filter(([key]) => counts.has(key))
+                .map(([key, label]) => ({ key, label, count: counts.get(key) || 0 }));
+            const custom = [...labels.entries()]
+                .map(([key, label]) => ({ key, label, count: counts.get(key) || 0 }))
+                .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
+            return known.concat(custom);
+        }
+        function popularSelectTipoFiltroOS(select, allLabel) {
+            if (!select) return;
+            const previous = select.value;
+            const options = obterOpcoesTipoFiltroOS();
+            select.innerHTML = '<option value="">' + escDbsControl(allLabel || 'Todos os tipos') + '</option>'
+                + options.map(option => '<option value="' + escDbsControl(option.key) + '">' +
+                    escDbsControl(option.label) + ' (' + option.count.toLocaleString('pt-BR') + ')</option>').join('');
+            select.value = options.some(option => option.key === previous) ? previous : '';
+        }
         function dataHojeOperacional() {
             const now = new Date();
             return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
@@ -7022,7 +7077,8 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         function popularFiltrosOS() {
             const clientEl = document.getElementById('os-filter-cliente');
             const techEl = document.getElementById('os-filter-tecnico');
-            if (!clientEl && !techEl) return;
+            const typeEl = document.getElementById('os-filter-tipo');
+            if (!clientEl && !techEl && !typeEl) return;
             const clientValue = clientEl?.value || '';
             const techValue = techEl?.value || '';
             const clients = (Array.isArray(ERP_STATE?.clientes) ? ERP_STATE.clientes : []).slice().sort((a,b) => String(a?.nome || '').localeCompare(String(b?.nome || ''), 'pt-BR'));
@@ -7035,6 +7091,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 techEl.innerHTML = '<option value="">Todos os técnicos</option>' + technicians.map(t => `<option value="${escDbsControl(t.id)}">${escDbsControl(t.nome || 'Técnico sem nome')}</option>`).join('');
                 techEl.value = technicians.some(t => String(t.id) === String(techValue)) ? techValue : '';
             }
+            popularSelectTipoFiltroOS(typeEl, 'Todos os tipos de OS');
         }
         let filtroOsTimer = null;
         function agendarFiltrosOS() {
@@ -7055,6 +7112,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const clientFilter = document.getElementById('os-filter-cliente')?.value || '';
             const technicianFilter = document.getElementById('os-filter-tecnico')?.value || '';
             const priorityFilter = document.getElementById('os-filter-prioridade')?.value || '';
+            const typeFilter = document.getElementById('os-filter-tipo')?.value || '';
             const from = document.getElementById('os-filter-from')?.value || '';
             const to = document.getElementById('os-filter-to')?.value || '';
             const rows = document.querySelectorAll('#os-table-body tr');
@@ -7067,6 +7125,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const client = row.getAttribute('data-client') || '';
                 const technician = row.getAttribute('data-technician') || '';
                 const priority = row.getAttribute('data-priority') || '';
+                const osType = row.getAttribute('data-type-filter') || '';
                 const classifications = (row.getAttribute('data-classifications') || '').split('|').filter(Boolean);
                 const searchable = (row.getAttribute('data-search') || row.innerText || '').toLocaleLowerCase('pt-BR');
                 const matchSearch = !search || searchable.includes(search);
@@ -7077,17 +7136,22 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const matchClient = !clientFilter || client === String(clientFilter);
                 const matchTechnician = !technicianFilter || technician === String(technicianFilter);
                 const matchPriority = !priorityFilter || priority === priorityFilter;
+                const matchType = !typeFilter || osType === typeFilter;
                 const matchFrom = !from || (date && date >= from);
                 const matchTo = !to || (date && date <= to);
-                const matches = matchSearch && matchStatus && matchClassification && matchClient && matchTechnician && matchPriority && matchFrom && matchTo;
+                const matches = matchSearch && matchStatus && matchClassification && matchClient && matchTechnician && matchPriority && matchType && matchFrom && matchTo;
                 row.style.display = matches ? '' : 'none';
                 if (matches) visible += 1;
             });
             const summary = document.getElementById('os-filter-summary');
-            if (summary) summary.textContent = `${visible.toLocaleString('pt-BR')} de ${rows.length.toLocaleString('pt-BR')} OS exibidas${classificationFilter ? ' · ' + (ROTULOS_CLASSIFICACAO_OS[classificationFilter] || classificationFilter) : ''}.`;
+            if (summary) {
+                const selectedType = document.getElementById('os-filter-tipo')?.selectedOptions?.[0]?.textContent || '';
+                const typeSummary = typeFilter ? ' · Tipo: ' + selectedType.replace(/\s+\([\d.]+\)$/, '') : '';
+                summary.textContent = `${visible.toLocaleString('pt-BR')} de ${rows.length.toLocaleString('pt-BR')} OS exibidas${classificationFilter ? ' · ' + (ROTULOS_CLASSIFICACAO_OS[classificationFilter] || classificationFilter) : ''}${typeSummary}.`;
+            }
         }
         function limparFiltrosOS() {
-            ['os-search-input','os-filter-from','os-filter-to','os-filter-classificacao','os-filter-cliente','os-filter-tecnico','os-filter-prioridade'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+            ['os-search-input','os-filter-from','os-filter-to','os-filter-classificacao','os-filter-cliente','os-filter-tecnico','os-filter-prioridade','os-filter-tipo'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
             const status=document.getElementById('os-filter-status'); if(status) status.value='ATIVAS';
             aplicarFiltrosOS();
         }
@@ -7697,7 +7761,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const searchText = [o.id,o.data,o.status,o.tipo,o.desc,o.diagnostico,o.trabalhoExecutado,o.observacao,o.observacaoTecnico,o.observacaoComplementarTecnico,o.localAtendimento,o.prioridade,o.sla,classificationLabels.join(' '),cli.nome,cli.cnpj,cli.endereco,eq.tag,eq.tipo,eq.modelo,eq.ambiente,tec.nome,o.tecnicoNome].join(' ').replace(/"/g,'&quot;');
                 const classificationHtml = classificationLabels.map((label, index) => `<span class="os-classification-chip ${classeVisualClassificacao(classificationCodes[index])}">${escDbsControl(label)}</span>`).join('');
                 return `
-                    <tr data-status="${escDbsControl(o.status)}" data-archived="${archived ? 'true' : 'false'}" data-date="${normalizarDataFiltroOS(o.data)}" data-client="${escDbsControl(o.clienteId || '')}" data-technician="${escDbsControl(technicianId)}" data-priority="${escDbsControl(priority)}" data-classifications="${escDbsControl(classificationCodes.join('|'))}" data-search="${escDbsControl(searchText)}" data-sort-protocol="${escDbsControl(o.protocolo || o.id || '')}" data-sort-client="${escDbsControl(cli.nome || '')}" data-sort-equipment="${escDbsControl([eq.tag,eq.tipo,eq.modelo].filter(Boolean).join(' '))}" data-sort-technician="${escDbsControl(tec.nome || o.tecnicoNome || '')}" data-sort-type="${escDbsControl(o.tipo || '')}" data-sort-value="${Number(o.valor || 0)}" data-sort-status="${escDbsControl(statusLabel)}">
+                    <tr data-status="${escDbsControl(o.status)}" data-archived="${archived ? 'true' : 'false'}" data-date="${normalizarDataFiltroOS(o.data)}" data-client="${escDbsControl(o.clienteId || '')}" data-technician="${escDbsControl(technicianId)}" data-priority="${escDbsControl(priority)}" data-type-filter="${escDbsControl(chaveFiltroTipoOS(o.tipo ?? o.type ?? o.tipoOS))}" data-classifications="${escDbsControl(classificationCodes.join('|'))}" data-search="${escDbsControl(searchText)}" data-sort-protocol="${escDbsControl(o.protocolo || o.id || '')}" data-sort-client="${escDbsControl(cli.nome || '')}" data-sort-equipment="${escDbsControl([eq.tag,eq.tipo,eq.modelo].filter(Boolean).join(' '))}" data-sort-technician="${escDbsControl(tec.nome || o.tecnicoNome || '')}" data-sort-type="${escDbsControl(o.tipo || '')}" data-sort-value="${Number(o.valor || 0)}" data-sort-status="${escDbsControl(statusLabel)}">
                         <td><input type="checkbox" class="chk-os-item" value="${escDbsControl(o.id)}" onchange="atualizarSelecaoOS()" ${archived ? 'disabled' : ''}></td>
                         <td><button type="button" class="os-id-link" style="all:unset;cursor:pointer;font-weight:800;color:#0369a1;text-decoration:underline" onclick="abrirVisualizacaoOS('${o.id}')">${escDbsControl(o.id)}</button>${archived ? '<small style="display:block;color:#64748b">Arquivada</small>' : ''}</td>
                         <td>${escDbsControl(o.data || '—')}</td>
@@ -9041,10 +9105,11 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const technicians = Array.isArray(ERP_STATE.tecnicos) ? ERP_STATE.tecnicos.slice().sort((a,b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR')) : [];
             select.innerHTML = '<option value="">Todos os responsáveis</option>' + technicians.map(tec => `<option value="${escDbsControl(tec.id)}">${escDbsControl(tec.nome || 'Responsável sem nome')}</option>`).join('');
             select.value = technicians.some(tec => String(tec.id) === previous) ? previous : '';
+            popularSelectTipoFiltroOS(document.getElementById('dispatch-filter-tipo'), 'Todos os tipos');
         }
 
         function limparFiltrosDespacho() {
-            ['dispatch-filter-search','dispatch-filter-tecnico','dispatch-filter-classificacao'].forEach(id => { const element = document.getElementById(id); if (element) element.value = ''; });
+            ['dispatch-filter-search','dispatch-filter-tecnico','dispatch-filter-classificacao','dispatch-filter-tipo'].forEach(id => { const element = document.getElementById(id); if (element) element.value = ''; });
             const status = document.getElementById('dispatch-filter-status');
             if (status) status.value = 'ABERTAS';
             renderizarKanban();
@@ -9058,6 +9123,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const technicianFilter = String(document.getElementById('dispatch-filter-tecnico')?.value || '');
             const statusFilter = String(document.getElementById('dispatch-filter-status')?.value || 'ABERTAS');
             const classificationFilter = String(document.getElementById('dispatch-filter-classificacao')?.value || '');
+            const typeFilter = String(document.getElementById('dispatch-filter-tipo')?.value || '');
             const allOrders = Array.isArray(ERP_STATE.ordens) ? ERP_STATE.ordens : [];
             const visibleOrders = allOrders.filter(order => {
                 if (order.excluidaEm || order.deleted_at || order.deletedAt || order.arquivadaEm) return false;
@@ -9079,6 +9145,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 return statusMatch
                     && (!technicianFilter || technicianId === technicianFilter)
                     && (!classificationFilter || classificacoesOS(order).includes(classificationFilter))
+                    && (!typeFilter || chaveFiltroTipoOS(order.tipo ?? order.type ?? order.tipoOS) === typeFilter)
                     && (!search || searchText.includes(search));
             });
             const technicianGroups = (Array.isArray(ERP_STATE.tecnicos) ? ERP_STATE.tecnicos : []).map(tec => ({ id: String(tec.id), name: tec.nome || 'Responsável sem nome', orders: visibleOrders.filter(order => String(order.tecnicoId || order.employeeId || order.assigned_employee_id || '') === String(tec.id)) })).filter(group => group.orders.length || technicianFilter === group.id);

@@ -467,6 +467,29 @@ assert.match(html, /id=["']os-filter-classificacao["']/, "A gestão de OS deve p
 assert.match(html, /id=["']os-filter-cliente["']/, "A gestão de OS deve permitir filtrar por cliente.");
 assert.match(html, /id=["']os-filter-tecnico["']/, "A gestão de OS deve permitir filtrar por técnico.");
 assert.match(html, /id=["']os-filter-prioridade["']/, "A gestão de OS deve permitir filtrar por prioridade.");
+
+assert.match(html, /id=["']os-filter-tipo["']/, "A gestão de OS deve permitir filtrar por tipo de serviço.");
+assert.match(html, /id=["']dispatch-filter-tipo["']/, "O despacho deve permitir filtrar por tipo de serviço.");
+assert.match(html, /function chaveFiltroTipoOS\s*\(/, "Os tipos de OS devem ser agrupados usando uma classificação canônica.");
+assert.match(html, /data-type-filter=/, "Cada linha da listagem deve carregar a categoria de tipo da OS.");
+assert.match(html, /matchType = !typeFilter \|\| osType === typeFilter/, "A listagem deve combinar o tipo com os demais filtros.");
+assert.match(html, /chaveFiltroTipoOS\(order\.tipo \?\? order\.type \?\? order\.tipoOS\) === typeFilter/, "O despacho deve aplicar o mesmo filtro de tipo da listagem.");
+assert.match(html, /popularSelectTipoFiltroOS\(document\.getElementById\('dispatch-filter-tipo'\)/, "As opções do despacho devem acompanhar os tipos existentes nas OS.");
+
+const typeFilterHelperMatch = html.match(/function chaveFiltroTipoOS\(value\) \{[\s\S]*?\n        \}/);
+assert.ok(typeFilterHelperMatch, "O agrupador de tipos deve estar disponível para validação isolada.");
+const typeFilterContext = {
+  normalizarTextoOperacional: value => String(value ?? '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
+};
+vm.runInNewContext(typeFilterHelperMatch[0] + "\nglobalThis.classifyOsType = chaveFiltroTipoOS;", typeFilterContext);
+assert.equal(typeFilterContext.classifyOsType("Manutenção Corretiva"), "CORRETIVA");
+assert.equal(typeFilterContext.classifyOsType("PMOC Preventiva · Mensal"), "PREVENTIVA");
+assert.equal(typeFilterContext.classifyOsType("Preventiva Trimestral"), "PREVENTIVA");
+assert.equal(typeFilterContext.classifyOsType("Visita Técnica"), "VISITA");
+assert.equal(typeFilterContext.classifyOsType("Instalação"), "INSTALACAO");
+assert.equal(typeFilterContext.classifyOsType("Desinstalação"), "DESINSTALACAO");
+assert.equal(typeFilterContext.classifyOsType("Atendimento Especial"), "OUTRO:atendimento especial");
+assert.equal(typeFilterContext.classifyOsType(""), "SEM_TIPO");
 assert.match(html, /id=["']os-filter-summary["']/, "A gestão de OS deve informar quantos registros estão visíveis após os filtros.");
 assert.match(html, /function classificacoesOS\s*\(/, "A classificação deve ser calculada a partir dos campos já registrados na OS.");
 assert.match(html, /PENDENCIA_EXECUCAO/, "A classificação deve sinalizar pendência de execução.");
