@@ -4634,6 +4634,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         <button type="button" class="btn btn-secondary btn-sm" onclick="adicionarLojasVisiveisPMOC()">+ Adicionar lojas visíveis</button>
                     </div>
                     <div id="pmoc-route-audit" class="pmoc-route-audit" aria-live="polite">A auditoria ainda não foi executada. Nenhuma OS será criada nesta etapa.</div>
+                    <div id="pmoc-route-map-status" class="pmoc-route-map-status" role="status" aria-live="polite">O mapa será carregado ao abrir esta área. A análise localiza os endereços sem alterar o cadastro.</div>
                     <div id="pmoc-route-map" class="pmoc-route-map" role="region" aria-label="Mapa das lojas e atendimentos"></div>
                     <div id="pmoc-route-maps-links" class="pmoc-route-legs" aria-label="Etapas do Google Maps"></div>
                     <div class="pmoc-route-columns">
@@ -4653,7 +4654,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     .pmoc-route-head h4{margin:0;color:#173b60;font-size:16px}.pmoc-route-head p{margin:4px 0 0;color:#64748b;font-size:12px}
                     .pmoc-route-toolbar{margin:14px 0}.pmoc-route-origin{display:flex;align-items:center;gap:7px;font-size:12px;color:#475569}.pmoc-route-toolbar input[type=search]{min-height:38px;min-width:220px;padding:8px 11px;border:1px solid #cbd5e1;border-radius:9px}
                     .pmoc-route-audit{margin:10px 0;padding:10px 12px;border-radius:10px;background:#eff6ff;color:#1e3a5f;font-size:12px;line-height:1.5}
-                    .pmoc-route-map{height:320px;min-height:260px;border:1px solid #d7e2ee;border-radius:13px;background:#edf2f7;overflow:hidden}
+                    .pmoc-route-map-status{margin:8px 0;padding:7px 10px;border-radius:8px;background:#f1f5f9;color:#475569;font-size:11px;line-height:1.45}
+                    .pmoc-route-map{height:360px;min-height:280px;border:1px solid #d7e2ee;border-radius:13px;background:#edf2f7;overflow:hidden;isolation:isolate}
+                    .pmoc-route-map .leaflet-container{height:100%;width:100%;font-family:inherit;z-index:1}
+                    @media(max-width:640px){.pmoc-route-map{height:300px;min-height:260px}}
                     .pmoc-route-columns{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(240px,.8fr);gap:14px;margin-top:14px}
                     .pmoc-route-subhead{margin-bottom:8px;color:#24435f;font-size:12px}.pmoc-route-subhead span{color:#64748b;font-weight:600}
                     .pmoc-route-list,.pmoc-route-available{display:grid;gap:7px;margin:0;padding:0;list-style:none;max-height:320px;overflow:auto}
@@ -4707,7 +4711,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 
     <script src="/dbs-control-employee-days.js?v=20261118-1"></script>
     <script src="/dbs-control-route-planner.js?v=20261125-4"></script>
-    <script src="/dbs-control-pmoc-route.js?v=20261124-1"></script>
+    <script src="/dbs-control-pmoc-route.js?v=20261201-2"></script>
     <script>
         // O DBS CONTROL entra em produção sem dados fictícios do HTML de referência.
         // Clientes, equipamentos, OS, técnicos, peças, serviços e compras serão cadastrados
@@ -6627,6 +6631,8 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     break;
                 case 'tab-pmoc':
                     safe(renderizarControlePMOC);
+                    // O mapa-base aparece mesmo antes da primeira análise de endereços.
+                    void desenharMapaRotaPMOC();
                     break;
                 case 'tab-equipamentos':
                     safe(renderizarEquipamentos);
@@ -8376,38 +8382,100 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         function carregarLeafletPMOC() {
             return new Promise((resolve, reject) => {
                 if (window.L) return resolve(window.L);
-                if (!document.getElementById('dbs-leaflet-css')) {
-                    const css = document.createElement('link'); css.id = 'dbs-leaflet-css'; css.rel = 'stylesheet';
-                    css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
-                }
-                let script = document.getElementById('dbs-leaflet-js');
-                if (script) {
-                    script.addEventListener('load', () => resolve(window.L), { once: true });
-                    script.addEventListener('error', reject, { once: true });
-                    if (window.L) resolve(window.L);
-                    return;
-                }
-                script = document.createElement('script'); script.id = 'dbs-leaflet-js';
-                script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-                script.onload = () => resolve(window.L); script.onerror = reject; document.head.appendChild(script);
+                const cssUrls = [
+                    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+                    'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css'
+                ];
+                cssUrls.forEach((url, index) => {
+                    const id = 'dbs-leaflet-css-' + index;
+                    if (!document.getElementById(id)) {
+                        const css = document.createElement('link');
+                        css.id = id; css.rel = 'stylesheet'; css.href = url;
+                        document.head.appendChild(css);
+                    }
+                });
+                const scriptUrls = [
+                    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+                    'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js'
+                ];
+                const load = index => {
+                    if (window.L) return resolve(window.L);
+                    if (index >= scriptUrls.length) return reject(new Error('Não foi possível carregar o componente do mapa. Verifique a conexão e bloqueadores de conteúdo.'));
+                    const id = 'dbs-leaflet-js-' + index;
+                    let script = document.getElementById(id);
+                    if (script && script.dataset.loadState === 'failed') {
+                        script.remove();
+                        script = null;
+                    }
+                    if (script) {
+                        script.addEventListener('load', () => window.L ? resolve(window.L) : load(index + 1), { once: true });
+                        script.addEventListener('error', () => load(index + 1), { once: true });
+                        if (window.L) resolve(window.L);
+                        return;
+                    }
+                    script = document.createElement('script');
+                    script.id = id;
+                    script.dataset.loadState = 'loading';
+                    script.src = scriptUrls[index];
+                    script.onload = () => {
+                        script.dataset.loadState = window.L ? 'loaded' : 'failed';
+                        window.L ? resolve(window.L) : load(index + 1);
+                    };
+                    script.onerror = () => {
+                        script.dataset.loadState = 'failed';
+                        load(index + 1);
+                    };
+                    document.head.appendChild(script);
+                };
+                load(0);
             });
         }
 
-        async function geocodificarLojaPMOC(address) {
-            const query = /(brasil|brazil)/i.test(address) ? address : address + ', Brasil';
-            const url = 'https://photon.komoot.io/api/?limit=1&lang=pt&q=' + encodeURIComponent(query);
-            const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
-            if (!response.ok) throw new Error('Geocodificação indisponível (' + response.status + ').');
-            const data = await response.json();
-            const feature = Array.isArray(data.features) ? data.features[0] : null;
-            const properties = feature?.properties || {};
-            if (properties.country && !/brasil|brazil/i.test(String(properties.country))) throw new Error('O resultado encontrado não pertence ao Brasil.');
-            if (!properties.country || !(properties.city || properties.county || properties.state)) throw new Error('O resultado não confirmou cidade/região; revise o endereço cadastrado.');
-            const coordinates = feature?.geometry?.coordinates;
-            if (!Array.isArray(coordinates) || !Number.isFinite(Number(coordinates[0])) || !Number.isFinite(Number(coordinates[1]))) {
-                throw new Error('Endereço não localizado com confiança.');
+        function geocodificarLojaPMOC(address) {
+            const normalizedAddress = String(address || '').trim();
+            if (window.parent === window) {
+                const query = /(brasil|brazil)/i.test(normalizedAddress) ? normalizedAddress : normalizedAddress + ', Brasil';
+                return fetch('https://photon.komoot.io/api/?limit=1&lang=pt&q=' + encodeURIComponent(query), { headers: { 'Accept': 'application/json' } })
+                    .then(response => { if (!response.ok) throw new Error('Geocodificação indisponível (' + response.status + ').'); return response.json(); })
+                    .then(data => {
+                        const feature = Array.isArray(data.features) ? data.features.find(item => /brasil|brazil/i.test(String(item?.properties?.country || ''))) : null;
+                        const coordinates = feature?.geometry?.coordinates;
+                        if (!feature || !Array.isArray(coordinates) || !Number.isFinite(Number(coordinates[0])) || !Number.isFinite(Number(coordinates[1]))) {
+                            throw new Error('O endereço não foi localizado com segurança. Confira o endereço cadastrado.');
+                        }
+                        return { lng: Number(coordinates[0]), lat: Number(coordinates[1]), label: feature.properties?.name || normalizedAddress };
+                    });
             }
-            return { lng: Number(coordinates[0]), lat: Number(coordinates[1]), label: feature.properties?.name || address };
+            return new Promise((resolve, reject) => {
+                const requestId = 'pmoc-geocode-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+                let finished = false;
+                const finish = value => {
+                    if (finished) return;
+                    finished = true;
+                    window.removeEventListener('message', onMessage);
+                    clearTimeout(timer);
+                    if (value?.ok && Number.isFinite(Number(value.latitude)) && Number.isFinite(Number(value.longitude))) {
+                        resolve({ lat: Number(value.latitude), lng: Number(value.longitude), label: normalizedAddress });
+                        return;
+                    }
+                    reject(new Error(value?.message || 'O serviço de geocodificação não respondeu. O endereço foi preservado.'));
+                };
+                const onMessage = event => {
+                    if (event.source !== window.parent || event.data?.type !== 'DBS_CONTROL_SITE_ADDRESS_GEOCODE_RESULT'
+                        || String(event.data.requestId || '') !== requestId) return;
+                    finish(event.data);
+                };
+                const timer = setTimeout(() => finish({
+                    ok: false,
+                    message: 'A consulta de endereço não respondeu no prazo. O endereço foi mantido e continua disponível para abrir no Google Maps.'
+                }), 15000);
+                window.addEventListener('message', onMessage);
+                window.parent.postMessage({
+                    type: 'DBS_CONTROL_GEOCODE_SITE_ADDRESS',
+                    requestId,
+                    address: normalizedAddress
+                }, window.location.origin);
+            });
         }
 
         function obterOrigemRotaPMOC() {
@@ -8426,11 +8494,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const competence = DBS_PMOC_ROUTE_COMPETENCE();
             try {
                 const state = ERP_STATE || {};
-                const sourceSites = state.locais || state.sites || state.unidades || [];
+                const planner = window.DbsPmocRoutePlanner;
+                const sourceSites = planner?.mergeSiteSources
+                    ? planner.mergeSiteSources(state.locais, state.sites, state.unidades)
+                    : [].concat(Array.isArray(state.locais) ? state.locais : [], Array.isArray(state.sites) ? state.sites : [], Array.isArray(state.unidades) ? state.unidades : []);
                 const serviceType = document.getElementById("pmoc-route-service-type")?.value || "PMOC Preventiva · Mensal";
                 DBS_PMOC_ROUTE.serviceType = serviceType;
                 DBS_PMOC_ROUTE.cause = String(document.getElementById("pmoc-route-cause")?.value || "").trim();
-                const audit = window.DbsPmocRoutePlanner?.buildCandidates(sourceSites, state.clientes || [], state.ordens || [], competence, serviceType);
+                const audit = planner?.buildCandidates(sourceSites, state.clientes || [], state.ordens || [], competence, serviceType);
                 if (!audit) throw new Error('O planejador PMOC não foi carregado. Atualize a tela.');
                 const isPmocRoute = /pmoc/i.test(serviceType);
                 const monthlyExcluded = isPmocRoute ? audit.candidates.filter(item => !clienteIncluidoPMOC(item.clientId, competence)) : [];
@@ -8440,39 +8511,59 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 audit.review.push(...nonCanonical.map(item => ({ id: item.id, name: item.name, address: item.address, reason: 'Loja/cliente ainda não possui ID relacional canônico; sincronize o cadastro antes de emitir OS.' })));
                 DBS_PMOC_ROUTE.candidates = audit.candidates.filter(item => (!isPmocRoute || clienteIncluidoPMOC(item.clientId, competence)) && canonicalUuid.test(String(item.id)) && canonicalUuid.test(String(item.clientId)));
                 DBS_PMOC_ROUTE.selected = [];
-                DBS_PMOC_ROUTE.geocoded = 0;
-                DBS_PMOC_ROUTE.analyzed = false;
+                DBS_PMOC_ROUTE.geocoded = DBS_PMOC_ROUTE.candidates.filter(candidate => window.DbsPmocRoutePlanner.hasCoordinates(candidate)).length;
+                DBS_PMOC_ROUTE.analyzed = true;
                 DBS_PMOC_ROUTE.review = audit.review.slice();
                 DBS_PMOC_ROUTE.origin = await obterOrigemRotaPMOC();
-                if (!audit.candidates.length) {
-                    renderizarRotaPMOC();
-                    throw new Error('Nenhuma loja elegível foi encontrada. Confira os cadastros e a competência selecionada.');
+
+                if (!DBS_PMOC_ROUTE.candidates.length) {
+                    await renderizarRotaPMOC();
+                    const auditBox = document.getElementById('pmoc-route-audit');
+                    if (auditBox) auditBox.textContent = 'Nenhuma loja elegível com endereço foi encontrada. A lista de revisão mostra o que precisa ser corrigido; nenhum cadastro ou OS foi alterado.';
+                    return;
                 }
-                for (let index = 0; index < DBS_PMOC_ROUTE.candidates.length; index += 1) {
-                    const candidate = DBS_PMOC_ROUTE.candidates[index];
-                    try {
-                        const point = await geocodificarLojaPMOC(candidate.address);
-                        Object.assign(candidate, point);
-                        DBS_PMOC_ROUTE.geocoded += 1;
-                    } catch (error) {
-                        candidate.geocodeFailed = true;
-                        DBS_PMOC_ROUTE.review.push({ id: candidate.id, name: candidate.name, address: candidate.address, reason: 'Não foi possível localizar no mapa: ' + (error?.message || 'endereço não reconhecido') });
+
+                // Coordenadas já gravadas no cadastro são reutilizadas; só consultamos as lojas sem pino.
+                const pendingGeocoding = DBS_PMOC_ROUTE.candidates.filter(candidate => !window.DbsPmocRoutePlanner.hasCoordinates(candidate));
+                let geocodingCursor = 0;
+                let geocodingCompleted = 0;
+                const geocodeWorker = async () => {
+                    while (geocodingCursor < pendingGeocoding.length) {
+                        const index = geocodingCursor++;
+                        const candidate = pendingGeocoding[index];
+                        try {
+                            const point = await geocodificarLojaPMOC(candidate.address);
+                            Object.assign(candidate, point);
+                            DBS_PMOC_ROUTE.geocoded += 1;
+                        } catch (error) {
+                            candidate.geocodeFailed = true;
+                            DBS_PMOC_ROUTE.review.push({
+                                id: candidate.id, name: candidate.name, address: candidate.address,
+                                reason: 'Endereço cadastrado, mas não foi possível confirmar o pino: ' + (error?.message || 'endereço não reconhecido') + ' A loja continua disponível pela lista e pelo Google Maps.'
+                            });
+                        }
+                        geocodingCompleted += 1;
+                        if (button) button.textContent = 'Localizando ' + geocodingCompleted + '/' + pendingGeocoding.length + '…';
+                        if (geocodingCursor < pendingGeocoding.length) await DBS_PMOC_ROUTE_WAIT(350);
                     }
-                    if (index < DBS_PMOC_ROUTE.candidates.length - 1) await DBS_PMOC_ROUTE_WAIT(700);
-                    if (button) button.textContent = 'Localizando ' + (index + 1) + '/' + DBS_PMOC_ROUTE.candidates.length + '…';
-                }
-                const located = DBS_PMOC_ROUTE.candidates.filter(item => Number.isFinite(item.lat) && Number.isFinite(item.lng));
+                };
+                // Lotes pequenos evitam dezenas de consultas simultâneas ao provedor público.
+                await Promise.all(Array.from({ length: Math.min(3, pendingGeocoding.length) }, () => geocodeWorker()));
+
+                const located = DBS_PMOC_ROUTE.candidates.filter(item => window.DbsPmocRoutePlanner.hasCoordinates(item));
+                const withoutPin = DBS_PMOC_ROUTE.candidates.filter(item => !window.DbsPmocRoutePlanner.hasCoordinates(item));
                 const optimized = window.DbsPmocRoutePlanner.optimize(located, DBS_PMOC_ROUTE.origin);
-                DBS_PMOC_ROUTE.selected = optimized.stops;
-                DBS_PMOC_ROUTE.analyzed = true;
+                // Um endereço válido continua roteável mesmo sem coordenada/pino.
+                DBS_PMOC_ROUTE.selected = optimized.stops.concat(withoutPin);
                 await renderizarRotaPMOC();
                 if (DBS_PMOC_ROUTE.review.length) {
                     const auditBox = document.getElementById('pmoc-route-audit');
-                    if (auditBox) auditBox.textContent += ' ' + DBS_PMOC_ROUTE.review.length + ' registros precisam de revisão e não foram incluídos automaticamente.';
+                    if (auditBox) auditBox.textContent += ' ' + DBS_PMOC_ROUTE.review.length + ' registros precisam de revisão. Endereços sem pino continuam disponíveis para navegação por endereço.';
                 }
             } catch (error) {
                 const auditBox = document.getElementById('pmoc-route-audit');
                 if (auditBox) auditBox.textContent = error?.message || 'Falha ao analisar a rota.';
+                void desenharMapaRotaPMOC();
             } finally {
                 if (button) { button.disabled = false; button.textContent = 'Reanalisar rota'; }
             }
@@ -8496,16 +8587,17 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             if (DBS_PMOC_ROUTE.markers) DBS_PMOC_ROUTE.markers.forEach(marker => marker.remove());
             DBS_PMOC_ROUTE.markers = [];
             if (DBS_PMOC_ROUTE.polyline) { DBS_PMOC_ROUTE.polyline.remove(); DBS_PMOC_ROUTE.polyline = null; }
+            void desenharMapaRotaPMOC();
         }
 
         function filtrarLojasRotaPMOC() {
             const query = String(document.getElementById('pmoc-route-search')?.value || '').trim().toLocaleLowerCase('pt-BR');
-            const available = DBS_PMOC_ROUTE.candidates.filter(item => Number.isFinite(item.lat) && Number.isFinite(item.lng) && !DBS_PMOC_ROUTE.selected.some(selected => selected.id === item.id)
+            const available = DBS_PMOC_ROUTE.candidates.filter(item => Boolean(String(item.address || '').trim()) && !DBS_PMOC_ROUTE.selected.some(selected => selected.id === item.id)
                 && (!query || [item.name,item.clientName,item.address].join(' ').toLocaleLowerCase('pt-BR').includes(query)));
             const target = document.getElementById('pmoc-route-available');
             if (!target) return;
             target.innerHTML = available.length ? available.map(item =>
-                '<div class="pmoc-route-option"><div class="pmoc-route-item-main"><strong>' + escDbsControl(item.name) + '</strong><small>' + escDbsControl(item.clientName + ' · ' + item.address) + '</small></div><button type="button" class="pmoc-route-add" aria-label="Adicionar ' + escDbsControl(item.name) + '" onclick="adicionarLojaRotaPMOC(\'' + String(item.id).replace(/'/g,"\\'") + '\')">+</button></div>'
+                '<div class="pmoc-route-option"><div class="pmoc-route-item-main"><strong>' + escDbsControl(item.name) + '</strong><small>' + escDbsControl(item.clientName + ' · ' + item.address) + (window.DbsPmocRoutePlanner.hasCoordinates(item) ? ' · Pino no mapa' : ' · Endereço para navegação') + '</small></div><button type="button" class="pmoc-route-add" aria-label="Adicionar ' + escDbsControl(item.name) + '" onclick="adicionarLojaRotaPMOC(\'' + String(item.id).replace(/'/g,"\\'") + '\')">+</button></div>'
             ).join('') : '<p class="pmoc-route-empty">Nenhuma outra loja disponível com esse filtro.</p>';
             const count = document.getElementById('pmoc-route-available-count');
             if (count) count.textContent = String(available.length);
@@ -8513,14 +8605,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 
         function adicionarLojaRotaPMOC(siteId) {
             const item = DBS_PMOC_ROUTE.candidates.find(candidate => String(candidate.id) === String(siteId));
-            if (!item || !Number.isFinite(item.lat) || !Number.isFinite(item.lng) || DBS_PMOC_ROUTE.selected.some(candidate => candidate.id === item.id)) return;
+            if (!item || !String(item.address || '').trim() || DBS_PMOC_ROUTE.selected.some(candidate => candidate.id === item.id)) return;
             DBS_PMOC_ROUTE.selected.push(item);
             ordenarRotaPMOC();
         }
 
         function adicionarLojasVisiveisPMOC() {
             const query = String(document.getElementById('pmoc-route-search')?.value || '').trim().toLocaleLowerCase('pt-BR');
-            DBS_PMOC_ROUTE.candidates.filter(item => Number.isFinite(item.lat) && Number.isFinite(item.lng) && !DBS_PMOC_ROUTE.selected.some(selected => selected.id === item.id)
+            DBS_PMOC_ROUTE.candidates.filter(item => Boolean(String(item.address || '').trim()) && !DBS_PMOC_ROUTE.selected.some(selected => selected.id === item.id)
                 && (!query || [item.name,item.clientName,item.address].join(' ').toLocaleLowerCase('pt-BR').includes(query)))
                 .forEach(item => DBS_PMOC_ROUTE.selected.push(item));
             ordenarRotaPMOC();
@@ -8567,38 +8659,75 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 
         async function desenharMapaRotaPMOC() {
             const element = document.getElementById('pmoc-route-map');
-            if (!element || !DBS_PMOC_ROUTE.analyzed) return;
+            const status = document.getElementById('pmoc-route-map-status');
+            if (!element) return;
+            const selected = DBS_PMOC_ROUTE.selected.filter(item => item && String(item.address || '').trim());
+            // Os links por endereço não dependem do Leaflet/CDN: permanecem disponíveis mesmo se o mapa visual falhar.
+            const maps = document.getElementById('pmoc-route-maps-links');
+            const legs = window.DbsControlRoutePlanner?.buildRouteLegs(selected);
+            if (maps) maps.innerHTML = (legs || []).map(leg => leg.url
+                ? '<div class="dbs-route-leg"><div><b>Google Maps · etapa ' + leg.index + '</b><small>Paradas ' + leg.firstStop + '–' + leg.lastStop + '</small></div><button type="button" class="dbs-route-open" data-dbs-maps-url="' + escDbsControl(leg.url) + '">Abrir etapa no Google Maps →</button></div>'
+                : '<p class="pmoc-route-empty">Etapa muito longa para um único link do Google Maps.</p>').join('');
             try {
                 const L = await carregarLeafletPMOC();
                 if (!DBS_PMOC_ROUTE.map) {
-                    DBS_PMOC_ROUTE.map = L.map(element, { scrollWheelZoom: false }).setView([-22.9,-43.2], 10);
-                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(DBS_PMOC_ROUTE.map);
+                    DBS_PMOC_ROUTE.map = L.map(element, { scrollWheelZoom: false }).setView([-14.2,-51.9], 4);
+                    const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+                    }).addTo(DBS_PMOC_ROUTE.map);
+                    tiles.on('tileerror', () => {
+                        if (status) status.textContent = 'O componente do mapa carregou, mas as imagens do mapa-base estão bloqueadas ou indisponíveis nesta conexão.';
+                    });
                 }
                 DBS_PMOC_ROUTE.markers.forEach(marker => marker.remove());
                 DBS_PMOC_ROUTE.markers = [];
-                if (DBS_PMOC_ROUTE.polyline) DBS_PMOC_ROUTE.polyline.remove();
-                const points = DBS_PMOC_ROUTE.selected.filter(item => Number.isFinite(item.lat) && Number.isFinite(item.lng));
-                points.forEach((item,index) => {
-                    const marker = L.marker([item.lat,item.lng]).addTo(DBS_PMOC_ROUTE.map);
-                    marker.bindPopup('<strong>' + escDbsControl(index+1 + '. ' + item.name) + '</strong><br>' + escDbsControl(item.address));
+                if (DBS_PMOC_ROUTE.polyline) { DBS_PMOC_ROUTE.polyline.remove(); DBS_PMOC_ROUTE.polyline = null; }
+
+                const points = selected.filter(item => window.DbsPmocRoutePlanner.hasCoordinates(item));
+                points.forEach(item => {
+                    const routeIndex = selected.indexOf(item);
+                    const marker = L.marker([Number(item.lat ?? item.latitude), Number(item.lng ?? item.longitude)]).addTo(DBS_PMOC_ROUTE.map);
+                    marker.bindPopup('<strong>' + escDbsControl((routeIndex + 1) + '. ' + item.name) + '</strong><br>' + escDbsControl(item.address));
                     DBS_PMOC_ROUTE.markers.push(marker);
                 });
-                if (points.length > 1) DBS_PMOC_ROUTE.polyline = L.polyline(points.map(item => [item.lat,item.lng]), { color:'#1769d1', weight:4, opacity:.8 }).addTo(DBS_PMOC_ROUTE.map);
-                if (points.length) DBS_PMOC_ROUTE.map.fitBounds(L.latLngBounds(points.map(item => [item.lat,item.lng])).pad(.18));
-                setTimeout(() => DBS_PMOC_ROUTE.map?.invalidateSize(), 80);
+                if (points.length > 1) {
+                    DBS_PMOC_ROUTE.polyline = L.polyline(points.map(item => [Number(item.lat ?? item.latitude), Number(item.lng ?? item.longitude)]), { color:'#1769d1', weight:4, opacity:.8 }).addTo(DBS_PMOC_ROUTE.map);
+                    DBS_PMOC_ROUTE.map.fitBounds(L.latLngBounds(points.map(item => [Number(item.lat ?? item.latitude), Number(item.lng ?? item.longitude)])).pad(.18));
+                } else if (points.length === 1) {
+                    DBS_PMOC_ROUTE.map.setView([Number(points[0].lat ?? points[0].latitude), Number(points[0].lng ?? points[0].longitude)], 14);
+                } else if (DBS_PMOC_ROUTE.origin && window.DbsPmocRoutePlanner.hasCoordinates(DBS_PMOC_ROUTE.origin)) {
+                    DBS_PMOC_ROUTE.map.setView([Number(DBS_PMOC_ROUTE.origin.lat), Number(DBS_PMOC_ROUTE.origin.lng)], 12);
+                } else {
+                    DBS_PMOC_ROUTE.map.setView([-14.2,-51.9], 4);
+                }
+                setTimeout(() => DBS_PMOC_ROUTE.map?.invalidateSize(), 120);
+
                 const distance = document.getElementById('pmoc-route-distance');
                 let estimate = 0;
-                let previous = DBS_PMOC_ROUTE.origin;
-                points.forEach(point => { if (previous) estimate += window.DbsPmocRoutePlanner.distanceKm(previous, point); previous = point; });
-                if (distance) distance.textContent = 'Estimativa em linha reta: ' + estimate.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' km · ' + points.length + ' lojas. A distância real por vias será calculada pelo Google Maps.';
-                const maps = document.getElementById('pmoc-route-maps-links');
-                const legs = window.DbsControlRoutePlanner?.buildRouteLegs(points);
-                if (maps) maps.innerHTML = (legs || []).map(leg => leg.url
-                    ? '<div class="dbs-route-leg"><div><b>Google Maps · etapa ' + leg.index + '</b><small>Paradas ' + leg.firstStop + '–' + leg.lastStop + '</small></div><button type="button" class="dbs-route-open" data-dbs-maps-url="' + escDbsControl(leg.url) + '">Abrir etapa no Google Maps →</button></div>'
-                    : '<p class="pmoc-route-empty">Etapa muito longa para um único link do Google Maps.</p>').join('');
+                let previous = window.DbsPmocRoutePlanner.hasCoordinates(DBS_PMOC_ROUTE.origin) ? DBS_PMOC_ROUTE.origin : null;
+                points.forEach(point => {
+                    if (previous) estimate += window.DbsPmocRoutePlanner.distanceKm(
+                        { lat: Number(previous.lat ?? previous.latitude), lng: Number(previous.lng ?? previous.longitude) },
+                        { lat: Number(point.lat ?? point.latitude), lng: Number(point.lng ?? point.longitude) }
+                    );
+                    previous = point;
+                });
+                if (distance) {
+                    const unlocatedCount = selected.length - points.length;
+                    distance.textContent = (points.length
+                        ? 'Estimativa em linha reta: ' + estimate.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' km · '
+                        : 'Mapa-base disponível · ')
+                        + points.length + ' pinos e ' + unlocatedCount + ' endereços sem pino. A navegação por endereço continua disponível.';
+                }
+                if (status && !status.textContent.includes('imagens do mapa-base')) {
+                    status.textContent = selected.length
+                        ? 'Mapa ativo · ' + points.length + ' lojas posicionadas e ' + (selected.length - points.length) + ' disponíveis pelo endereço.'
+                        : 'Mapa ativo · execute a análise para posicionar as lojas da competência.';
+                }
             } catch (error) {
+                if (status) status.textContent = 'Não foi possível carregar o mapa visual: ' + (error?.message || 'serviço indisponível') + ' A lista e os links por endereço continuam disponíveis após a análise.';
                 const distance = document.getElementById('pmoc-route-distance');
-                if (distance) distance.textContent = 'Mapa indisponível neste navegador. A lista de lojas continua editável; confira as etapas no Google Maps após a aprovação.';
+                if (distance) distance.textContent = 'Mapa visual indisponível. Você ainda pode utilizar os endereços e abrir as etapas no Google Maps.';
             }
         }
 

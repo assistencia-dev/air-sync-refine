@@ -197,6 +197,27 @@ vm.runInNewContext(pmocHelper, { window: pmocWindow, Math, String, Array, Object
 const pmoc = pmocWindow.DbsPmocRoutePlanner;
 assert.ok(pmoc, 'O planejador PMOC deve ser exposto no DBS Control.');
 assert.equal(pmoc.addressFrom({ address_json: { logradouro: 'Rua A', numero: '10', bairro: 'Centro', cidade: 'Niterói', uf: 'RJ' } }), 'Rua A, 10, Centro, Niterói, RJ');
+assert.equal(
+  pmoc.addressFrom({ address_json: '{"street_name":"Rua das Palmeiras","street_number":"45","district":"Centro","municipio":"Niterói","state":"RJ","zip_code":"24000-000"}' }),
+  'Rua das Palmeiras, 45, Centro, Niterói, RJ, 24000-000',
+  'O PMOC deve interpretar address_json serializado e aliases de endereço legados.'
+);
+assert.equal(
+  pmoc.addressFrom({ address: { street: 'Avenida Central', number: '120', neighborhood: 'Icaraí', city: 'Niterói', state: 'RJ' } }),
+  'Avenida Central, 120, Icaraí, Niterói, RJ',
+  'Endereço aninhado deve ser interpretado sem virar [object Object].'
+);
+assert.equal(pmoc.looksLikePostalAddress('R. José de Alvarenga 378'), true, 'Abreviações de logradouro e número devem ser reconhecidas como endereço.');
+assert.equal(pmoc.looksLikePostalAddress('FILIAL 20'), false, 'Código da filial não deve ser tratado como endereço.');
+assert.equal(pmoc.looksLikePostalAddress('Maracanã'), false, 'Nome de bairro isolado não deve virar endereço completo.');
+
+const mergedSiteSources = pmoc.mergeSiteSources(
+  [],
+  [{ id: 'same-site', nome: 'Filial 20', endereco: 'Rua A, 10, Centro, Rio de Janeiro, RJ' }],
+  [{ id: 'same-site', nome: 'Filial 20', endereco: '' }, { id: 'other-site', nome: 'Filial 21' }]
+);
+assert.equal(mergedSiteSources.length, 2, 'Fontes duplicadas de lojas devem ser consolidadas por ID.');
+assert.equal(mergedSiteSources[0].endereco, 'Rua A, 10, Centro, Rio de Janeiro, RJ', 'Registro vazio de uma fonte não pode apagar o endereço preenchido em outra.');
 
 const pmocAudit = pmoc.buildCandidates(
   [
@@ -223,6 +244,47 @@ assert.ok(pmocAudit.review.some(row => row.id === 'site-no-address'), 'Loja sem 
 assert.ok(pmocAudit.review.some(row => row.id === 'client-f'), 'Cliente sem loja vinculada deve aparecer na auditoria.');
 assert.equal(pmocAudit.candidates[0].status, 'pendente');
 
+const nameAddressAudit = pmoc.buildCandidates(
+  [{ id: 'name-address-site', clienteId: 'name-address-client', name: 'R. José de Alvarenga 378, Centro, Rio de Janeiro, RJ', status: 'ativo' }],
+  [{ id: 'name-address-client', nome: 'Cliente endereço no nome' }],
+  [],
+  '2026-11'
+);
+assert.equal(nameAddressAudit.candidates[0].address, 'R. José de Alvarenga 378, Centro, Rio de Janeiro, RJ', 'Endereço postal importado no nome da filial deve ser recuperado.');
+assert.equal(nameAddressAudit.candidates[0].addressSource, 'site_name');
+
+const singleSiteFallback = pmoc.buildCandidates(
+  [{ id: 'single-site', clienteId: 'single-client', nome: 'Unidade única', endereco: '', status: 'ativo' }],
+  [{ id: 'single-client', nome: 'Cliente único', endereco: 'Rua do Comércio, 55, Centro, Niterói, RJ' }],
+  [],
+  '2026-11'
+);
+assert.equal(singleSiteFallback.candidates[0].address, 'Rua do Comércio, 55, Centro, Niterói, RJ', 'Endereço geral do cliente pode preencher a rota quando há uma única loja ativa.');
+assert.equal(singleSiteFallback.candidates[0].addressSource, 'client_single_site');
+
+const ambiguousClientFallback = pmoc.buildCandidates(
+  [
+    { id: 'multi-site-a', clienteId: 'multi-client', nome: 'Filial A', endereco: '', status: 'ativo' },
+    { id: 'multi-site-b', clienteId: 'multi-client', nome: 'Filial B', endereco: '', status: 'ativo' }
+  ],
+  [{ id: 'multi-client', nome: 'Cliente com várias filiais', endereco: 'Rua geral, 1, Centro, Rio de Janeiro, RJ' }],
+  [],
+  '2026-11'
+);
+assert.equal(ambiguousClientFallback.candidates.length, 0, 'Não replicar endereço geral de cliente em várias filiais.');
+assert.ok(ambiguousClientFallback.review.every(row => /várias lojas ativas/.test(row.reason)), 'Filiais ambíguas devem pedir endereço individual em vez de usar endereço geral.');
+assert.equal(pmoc.hasCoordinates({ lat: null, lng: -43.2 }), false, 'Latitude nula não pode ser interpretada como coordenada 0.');
+assert.equal(pmoc.hasCoordinates({ lat: '', lng: '' }), false, 'Campos de coordenadas vazios não podem criar o pino 0,0.');
+assert.equal(pmoc.hasCoordinates({ latitude: 0, longitude: -43.2 }), true, 'Coordenada zero informada de verdade continua válida.');
+const cachedCoordinateAudit = pmoc.buildCandidates(
+  [{ id: 'cached-site', clienteId: 'cached-client', nome: 'Filial com pino', endereco: 'Rua A, 10, Centro, Rio de Janeiro, RJ', latitude: -22.9, longitude: -43.2, status: 'ativo' }],
+  [{ id: 'cached-client', nome: 'Cliente com pino' }],
+  [],
+  '2026-11'
+);
+assert.equal(cachedCoordinateAudit.candidates[0].lat, -22.9, 'Coordenadas persistidas precisam chegar ao planejador PMOC.');
+assert.equal(cachedCoordinateAudit.candidates[0].lng, -43.2);
+
 const optimized = pmoc.optimize([
   { id: 'far', lat: 0, lng: 2 }, { id: 'near', lat: 0, lng: 1 }, { id: 'middle', lat: 0, lng: 1.5 }
 ], { lat: 0, lng: 0 });
@@ -247,8 +309,20 @@ const plannerScriptEnd = html.indexOf('</script>', plannerScriptStart);
 assert.ok(plannerFunctionIndex >= 0 && plannerScriptStart >= 0 && plannerScriptEnd > plannerScriptStart, 'O script do planejador PMOC deve estar presente no HTML.');
 new vm.Script(html.slice(plannerScriptStart + '<script>'.length, plannerScriptEnd), { filename: 'dbs-control-pmoc-inline.js' });
 
-assert.match(html, /dbs-control-pmoc-route\.js\?v=20261124-1/, 'O planejador PMOC deve entrar com cache busting.');
+assert.ok(html.includes('dbs-control-pmoc-route.js?v=20261201-2'), 'O planejador PMOC deve entrar com cache busting.');
 assert.match(html, /id="pmoc-route-map"/, 'A interface deve exibir o mapa dentro do DBS.');
+assert.match(html, /id="pmoc-route-map-status"/, 'A interface deve informar estado e falha do mapa.');
+assert.match(html, /type: 'DBS_CONTROL_GEOCODE_SITE_ADDRESS'/, 'PMOC deve usar a geocodificação administrativa já validada no shell.');
+assert.match(html, /DBS_PMOC_ROUTE\.candidates\.filter\(candidate => !window\.DbsPmocRoutePlanner\.hasCoordinates\(candidate\)\)/, 'Coordenadas já salvas devem ser reutilizadas sem geocodificar novamente.');
+assert.match(html, /buildRouteLegs\(selected\)/, 'Lojas sem pino devem continuar nas etapas do Google Maps pelo endereço.');
+const pmocMapRenderStart = html.indexOf('async function desenharMapaRotaPMOC');
+const pmocMapLinkBuild = html.indexOf('buildRouteLegs(selected)', pmocMapRenderStart);
+const pmocLeafletLoad = html.indexOf('await carregarLeafletPMOC()', pmocMapRenderStart);
+assert.ok(pmocMapLinkBuild >= pmocMapRenderStart && pmocMapLinkBuild < pmocLeafletLoad, 'Links por endereço devem ser montados antes do CDN do mapa para não depender do Leaflet.');
+assert.match(html, /void desenharMapaRotaPMOC\(\)/, 'O mapa-base deve ser carregado ao abrir a aba e após redefinir a análise.');
+assert.match(html, /cdnjs\.cloudflare\.com\/ajax\/libs\/leaflet/, 'A biblioteca de mapa deve ter um segundo CDN de contingência.');
+assert.match(html, /Boolean\(String\(item\.address \|\| ''\)\.trim\(\)\)/, 'Lojas com endereço e sem coordenadas devem continuar selecionáveis.');
+assert.match(dbsControlFunctions, /address_json: row\.address_json \?\? null/, 'A hidratação deve preservar o JSON original do endereço para o planejador PMOC.');
 assert.match(html, /onclick="analisarRotaPMOC\(\)"/, 'A análise da rota deve ser acionada pelo usuário.');
 assert.match(html, /onclick="aprovarRotaPMOC\(\)"/, 'A emissão só pode ocorrer no botão de aprovação.');
 assert.match(html, /removerLojaRotaPMOC/, 'A rota deve permitir remover lojas individualmente.');

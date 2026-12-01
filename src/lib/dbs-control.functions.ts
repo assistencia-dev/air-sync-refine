@@ -756,15 +756,18 @@ async function hydrateDbsControlStateFromCanonicalDb(
     id: String(row.id),
     clienteId: String(row.client_id),
     nome: row.name || "Local",
+    // Preserve the original JSON address payload for route planners. The display
+    // string below remains backward-compatible with existing forms and exports.
+    address_json: row.address_json ?? null,
     endereco: row.address_json && typeof row.address_json === "object"
       ? String(row.address_json.texto || row.address_json.endereco || row.address_json.address || [
-          row.address_json.logradouro,
-          row.address_json.numero,
-          row.address_json.complemento,
-          row.address_json.bairro,
-          row.address_json.cidade,
-          row.address_json.uf,
-          row.address_json.cep,
+          row.address_json.logradouro || row.address_json.rua || row.address_json.street || row.address_json.street_name,
+          row.address_json.numero || row.address_json.number || row.address_json.street_number,
+          row.address_json.complemento || row.address_json.complement,
+          row.address_json.bairro || row.address_json.neighborhood || row.address_json.district,
+          row.address_json.cidade || row.address_json.city || row.address_json.municipio,
+          row.address_json.uf || row.address_json.state || row.address_json.province,
+          row.address_json.cep || row.address_json.postal_code || row.address_json.zip,
         ].filter(Boolean).join(", ")).trim()
       : String(row.address_json || ""),
     latitude: row.map_latitude == null ? null : Number(row.map_latitude),
