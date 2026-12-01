@@ -8,6 +8,7 @@ import { MobileAdminNavigation } from "@/components/MobileAdminNavigation";
 import { DbsInventoryPage } from "./dbs-inventory";
 import { DbsFinanceMaterialRequestsPage } from "@/components/DbsFinanceMaterialRequestsPage";
 import { DbsWarrantyManagementPage } from "@/components/DbsWarrantyManagementPage";
+import { DbsTreasuryExecutiveOverviewPage } from "@/components/DbsTreasuryExecutiveOverviewPage";
 
 
 export const Route = createFileRoute("/_authenticated/treasury")({
@@ -73,7 +74,9 @@ function TreasuryPage() {
   const [iframeReloadKey, setIframeReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [cloudError, setCloudError] = useState<string | null>(null);
-  const [financeWorkspace, setFinanceWorkspace] = useState<"treasury" | "inventory" | "requests" | "warranties">("treasury");
+  const [financeWorkspace, setFinanceWorkspace] = useState<"overview" | "treasury" | "inventory" | "requests" | "warranties">("overview");
+  const [financeInventorySection, setFinanceInventorySection] = useState<"parts" | "purchases">("parts");
+  const [pendingTreasuryModule, setPendingTreasuryModule] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,7 +95,10 @@ function TreasuryPage() {
         if (!cancelled) navigate({ to: "/portal", replace: true });
         return;
       }
-      if (!cancelled) setProfile(user);
+      if (!cancelled) {
+        setProfile(user);
+        setFinanceWorkspace(user.role_key === "FINANCEIRO_LEITURA" ? "treasury" : "overview");
+      }
     };
     void loadProfile();
     return () => { cancelled = true; };
@@ -116,6 +122,15 @@ function TreasuryPage() {
       window.location.origin,
     );
   }, [profile?.role_key]);
+
+  useEffect(() => {
+    if (financeWorkspace !== "treasury" || !pendingTreasuryModule || loading) return;
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: "DBS_TREASURY_OPEN_MODULE", moduleId: pendingTreasuryModule },
+      window.location.origin,
+    );
+    setPendingTreasuryModule(null);
+  }, [financeWorkspace, pendingTreasuryModule, loading, iframeReloadKey]);
 
   useLayoutEffect(() => {
     let treasuryCloudLoadInFlight = false;
@@ -319,14 +334,20 @@ function TreasuryPage() {
         <div className="flex items-center gap-3">{cloudError ? <span className="hidden max-w-[420px] truncate rounded-full bg-rose-50 px-3 py-1.5 text-[10px] font-bold text-rose-700 sm:inline-flex" title={cloudError}>Erro de sincronização</span> : <span className="hidden items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 sm:inline-flex"><Shield className="h-3.5 w-3.5" /> Financeiro protegido</span>}<button onClick={() => navigate({ to: profile?.role_key === "FINANCEIRO_LEITURA" ? "/financeiro-acompanhamento" : profile?.role_key === "FINANCEIRO_OPERADOR" ? "/portal" : "/admin" })} className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold font-bold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"><ArrowLeft className="h-4 w-4" /> Voltar</button></div>
       </header>
       {(profile?.role_key === "SUPER_ADMIN" || profile?.role_key === "FINANCEIRO_OPERADOR") && <nav aria-label="Áreas do Financeiro" className="flex shrink-0 gap-2 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 sm:px-6">
-        <button type="button" onClick={() => setFinanceWorkspace("treasury")} aria-pressed={financeWorkspace === "treasury"} className={financeWorkspace === "treasury" ? "rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white" : "rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"}>DBS TREASURY</button>
-        <button type="button" onClick={() => setFinanceWorkspace("inventory")} aria-pressed={financeWorkspace === "inventory"} className={financeWorkspace === "inventory" ? "rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white" : "rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"}>Peças, estoque e compras</button>
+        <button type="button" onClick={() => { setPendingTreasuryModule(null); setFinanceWorkspace("overview"); }} aria-pressed={financeWorkspace === "overview"} className={financeWorkspace === "overview" ? "rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white" : "rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"}>Visão geral</button>
+        <button type="button" onClick={() => { setPendingTreasuryModule(null); setFinanceWorkspace("treasury"); }} aria-pressed={financeWorkspace === "treasury"} className={financeWorkspace === "treasury" ? "rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white" : "rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"}>DBS TREASURY</button>
+        <button type="button" onClick={() => { setFinanceInventorySection("parts"); setFinanceWorkspace("inventory"); }} aria-pressed={financeWorkspace === "inventory"} className={financeWorkspace === "inventory" ? "rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white" : "rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"}>Peças, estoque e compras</button>
         <button type="button" onClick={() => setFinanceWorkspace("requests")} aria-pressed={financeWorkspace === "requests"} className={financeWorkspace === "requests" ? "rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white" : "rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"}>Solicitações do DBS Control</button>
         <button type="button" onClick={() => setFinanceWorkspace("warranties")} aria-pressed={financeWorkspace === "warranties"} className={financeWorkspace === "warranties" ? "rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white" : "rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"}>Garantias</button>
       </nav>}
       <main className="relative flex-1 w-full bg-[#f5f7fb]" style={{ minHeight: "calc(100dvh - 64px)" }}>
-        {financeWorkspace === "inventory" && (profile?.role_key === "SUPER_ADMIN" || profile?.role_key === "FINANCEIRO_OPERADOR") ? (
-          <div className="h-full min-h-0 overflow-y-auto"><DbsInventoryPage embedded initialSection="parts" /></div>
+        {financeWorkspace === "overview" && (profile?.role_key === "SUPER_ADMIN" || profile?.role_key === "FINANCEIRO_OPERADOR") ? (
+          <DbsTreasuryExecutiveOverviewPage
+            onOpenPurchases={() => { setFinanceInventorySection("purchases"); setFinanceWorkspace("inventory"); }}
+            onOpenAgreements={() => { setPendingTreasuryModule("mod-passivos"); setFinanceWorkspace("treasury"); }}
+          />
+        ) : financeWorkspace === "inventory" && (profile?.role_key === "SUPER_ADMIN" || profile?.role_key === "FINANCEIRO_OPERADOR") ? (
+          <div className="h-full min-h-0 overflow-y-auto"><DbsInventoryPage embedded initialSection={financeInventorySection} /></div>
         ) : financeWorkspace === "requests" && (profile?.role_key === "SUPER_ADMIN" || profile?.role_key === "FINANCEIRO_OPERADOR") ? (
           <div className="h-full min-h-0 overflow-y-auto"><DbsFinanceMaterialRequestsPage /></div>
         ) : financeWorkspace === "warranties" && (profile?.role_key === "SUPER_ADMIN" || profile?.role_key === "FINANCEIRO_OPERADOR") ? (

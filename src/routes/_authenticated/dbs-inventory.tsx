@@ -8,7 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { supabase } from "@/integrations/supabase/client";
 import { decideDbsPurchaseApprovalFromTreasury } from "@/lib/treasury.functions";
 import {
-  createDbsPurchase, createDbsSupplier, createDbsMeasureUnit, createDbsUnitConversion,
+  createDbsPurchase, settleDbsPurchase, createDbsSupplier, createDbsMeasureUnit, createDbsUnitConversion, ensureDbsStandardMeasureUnits,
   createDbsOperationalStock, setDbsOperationalStockStatus, transferDbsOperationalStock, reserveDbsOperationalStockForWorkOrder, releaseDbsOperationalStockReservation,
   getDbsPhase2InventoryOverview, getDbsQuotePurchaseItems, releaseDbsWorkOrderReservation,
   setDbsWorkOrderCostCenter, receiveDbsPurchaseItems,
@@ -77,7 +77,7 @@ export function DbsInventoryPage({
   });
   const [moduleSection, setModuleSection] = useState<DbsInventorySection>(initialSection);
   type PartsView = "catalog" | "stock" | "reservations" | "settings";
-  type PurchasesView = "new" | "approval" | "orders";
+  type PurchasesView = "new" | "approval" | "orders" | "history";
   type SettingsView = "suppliers" | "cost-centers" | "units" | "conversions" | "pricing";
   type InventoryDrawer = "new-part" | "new-purchase" | "transfer" | "reservation" | "supplier" | "cost-center" | "unit" | "conversion" | "link-cost-center" | "gas-cylinder" | "operational-stock" | null;
   const [partsView, setPartsView] = useState<PartsView>("catalog");
@@ -92,7 +92,6 @@ export function DbsInventoryPage({
   useEffect(() => {
     setModuleSection(initialSection);
   }, [initialSection]);
-
 
   useEffect(() => {
     const openFromHeader = (event: Event) => {
@@ -137,8 +136,28 @@ export function DbsInventoryPage({
   const [busy, setBusy] = useState(false);
   const [purchaseApprovalBusyId, setPurchaseApprovalBusyId] = useState<string | null>(null);
   const [purchaseRejectionReasons, setPurchaseRejectionReasons] = useState<Record<string, string>>({});
+  const [purchasePaymentAmounts, setPurchasePaymentAmounts] = useState<Record<string, string>>({});
+  const [purchasePaymentMethods, setPurchasePaymentMethods] = useState<Record<string, "cash" | "pix" | "bank_transfer" | "card" | "other">>({});
 
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    const prepareStandardUnits = async () => {
+      try {
+        await ensureDbsStandardMeasureUnits();
+        if (!cancelled) await overview.refetch();
+      } catch (error) {
+        if (!cancelled) {
+          setMessage(error instanceof Error
+            ? "Não foi possível disponibilizar as unidades usuais: " + error.message
+            : "Não foi possível disponibilizar as unidades usuais.");
+        }
+      }
+    };
+    void prepareStandardUnits();
+    return () => { cancelled = true; };
+  }, [overview.refetch]);
   const [supplierId, setSupplierId] = useState("");
   const [catalogPartId, setCatalogPartId] = useState("");
   const [catalogPartName, setCatalogPartName] = useState("");
@@ -176,6 +195,7 @@ export function DbsInventoryPage({
   const [newUnitCode, setNewUnitCode] = useState("");
   const [newUnitName, setNewUnitName] = useState("");
   const [newUnitSymbol, setNewUnitSymbol] = useState("");
+  const [newUnitDimension, setNewUnitDimension] = useState<"count"|"length"|"area"|"volume"|"mass">("count");
   const [conversionFrom, setConversionFrom] = useState("");
   const [conversionTo, setConversionTo] = useState("");
   const [conversionFactor, setConversionFactor] = useState("1");
@@ -230,10 +250,72 @@ export function DbsInventoryPage({
   const suppliers = data?.suppliers ?? [];
   const measureUnits = data?.measureUnits ?? [];
   const unitConversions = data?.unitConversions ?? [];
+  const activeMeasureUnits = measureUnits.filter((unit: any) => String(unit.status ?? "active") === "active");
+  const unitForPart = (part: any) => measureUnits.find((unit: any) => String(unit.id) === String(part?.measure_unit_id));
+  const measureDimensionLabels: Record<string, string> = {
+    count: "Unidades e embalagens",
+    length: "Comprimento",
+    area: "Área",
+    volume: "Volume",
+    mass: "Massa e peso",
+  };
+  const measureDimensionOrder = ["count", "length", "area", "volume", "mass"];
+  const measureUnitGroups = [
+    ...measureDimensionOrder.map((dimension) => ({
+      dimension,
+      label: measureDimensionLabels[dimension],
+      units: activeMeasureUnits
+        .filter((unit: any) => String(unit.metadata?.dimension ?? "") === dimension)
+        .sort((a: any, b: any) => String(a.name ?? a.code).localeCompare(String(b.name ?? b.code), "pt-BR")),
+    })),
+    {
+      dimension: "legacy",
+      label: "Unidade antiga vinculada a esta peça (preservada)",
+      units: activeMeasureUnits.filter((unit: any) =>
+        !measureDimensionOrder.includes(String(unit.metadata?.dimension ?? "")) &&
+        String(unit.id) === catalogPartUnitId
+      ),
+    },
+  ].filter((group) => group.units.length > 0);
+  const purchaseUnitsForPart = (part: any) => {
+    const baseUnit = unitForPart(part);
+    const dimension = String(baseUnit?.metadata?.dimension ?? "");
+    if (!baseUnit || !dimension) return baseUnit ? [baseUnit] : [];
+    return activeMeasureUnits.filter((unit: any) => String(unit.metadata?.dimension ?? "") === dimension);
+  };
+  const defaultPurchaseUnitForPart = (part: any) => {
+    const baseId = String(part?.measure_unit_id ?? "");
+    const configuredId = String(part?.purchase_measure_unit_id ?? baseId);
+    const baseUnit = unitForPart(part);
+    const configuredUnit = measureUnits.find((unit: any) => String(unit.id) === configuredId);
+    if (!configuredUnit || !baseUnit ||
+        String(configuredUnit.metadata?.dimension ?? "") !== String(baseUnit.metadata?.dimension ?? "")) {
+      return baseId;
+    }
+    return configuredId;
+  };
+  const catalogBaseUnit = measureUnits.find((unit: any) => String(unit.id) === String(catalogPartUnitId));
+  const catalogPurchaseUnits = catalogBaseUnit
+    ? (() => {
+        const dimension = String(catalogBaseUnit.metadata?.dimension ?? "");
+        return dimension
+          ? activeMeasureUnits.filter((unit: any) => String(unit.metadata?.dimension ?? "") === dimension)
+          : [catalogBaseUnit];
+      })()
+    : [];
+  const formatUnitQuantity = (unit: any, value: unknown) => {
+    const amount = Number(value ?? 0);
+    const configuredDecimals = Number(unit?.decimal_places);
+    const decimals = Number.isInteger(configuredDecimals) ? Math.max(0, Math.min(4, configuredDecimals)) : 3;
+    const formatted = (Number.isFinite(amount) ? amount : 0).toLocaleString("pt-BR", { maximumFractionDigits: decimals });
+    return unit
+      ? formatted + " " + String(unit.symbol || unit.code)
+      : formatted + " · unidade não definida";
+  };
+  const formatPartQuantity = (part: any, value: unknown) => formatUnitQuantity(unitForPart(part), value);
   const costCenters = data?.costCenters ?? [];
   const activeParts = parts.filter((part: any) => String(part.status ?? "ativo").toLowerCase() !== "inativo");
   const activeSuppliers = suppliers.filter((supplier: any) => String(supplier.status ?? "active") === "active");
-  const activeMeasureUnits = measureUnits.filter((unit: any) => String(unit.status ?? "active") === "active");
   const activeCostCenters = costCenters.filter((center: any) => String(center.status ?? "active") === "active");
   const gasCylinders = data?.gasCylinders ?? [];
   const carStock = data?.carStock ?? [];
@@ -286,7 +368,7 @@ export function DbsInventoryPage({
     if (!quotePurchase.data || !parts.length) return;
     const lines = quotePurchase.data.items.map((item: any) => {
       const part = parts.find((entry: any) => String(entry.id) === String(item.part_id));
-      const purchaseUnitId=String(part?.purchase_measure_unit_id || part?.measure_unit_id || "");
+      const purchaseUnitId=defaultPurchaseUnitForPart(part);
       return {
         partId: String(item.part_id),
         description: String(item.description || part?.name || ""),
@@ -397,6 +479,31 @@ export function DbsInventoryPage({
     }
   }
 
+  async function submitPurchasePayment(purchase: any) {
+    const purchaseId = String(purchase?.id ?? "");
+    const rawAmount = String(purchasePaymentAmounts[purchaseId] ?? "").trim().replace(",", ".");
+    const amount = Number(rawAmount);
+    const amountCents = Math.round(amount * 100);
+    const outstandingCents = Math.max(0, Number(purchase?.total_cents ?? 0) - Number(purchase?.paid_cents ?? 0));
+    if (!purchaseId || !Number.isSafeInteger(amountCents) || amountCents <= 0 || amountCents > outstandingCents) {
+      setMessage("Informe um pagamento válido, maior que zero e até o saldo em aberto.");
+      return;
+    }
+    const method = purchasePaymentMethods[purchaseId] ?? "pix";
+    const fingerprint = JSON.stringify({ purchaseId, amountCents, method });
+    const operation = await getPersistentPurchaseIdempotencyKey("purchase-payment", fingerprint);
+    const saved = await runAction(() => settleDbsPurchase({ data: {
+      purchaseId,
+      amountCents,
+      paymentMethod: method,
+      idempotencyKey: "purchase-payment:" + operation.key,
+    } }), "Pagamento registrado no Ledger. O saldo a pagar da compra foi atualizado.");
+    if (saved) {
+      clearPersistentPurchaseIdempotencyKey(operation.storageKey);
+      setPurchasePaymentAmounts((current) => ({ ...current, [purchaseId]: "" }));
+    }
+  }
+
   function updatePurchaseLine(index: number, patch: Partial<(typeof purchaseLines)[number]>) {
     setPurchaseLines((current) => current.map((line, i) => i === index ? { ...line, ...patch } : line));
   }
@@ -493,7 +600,7 @@ export function DbsInventoryPage({
     setCatalogPartDescription(String(part.description ?? ""));
     setCatalogPartSupplierId(String(part.supplier_id ?? ""));
     setCatalogPartUnitId(String(part.measure_unit_id ?? ""));
-    setCatalogPartPurchaseUnitId(String(part.purchase_measure_unit_id ?? ""));
+    setCatalogPartPurchaseUnitId(defaultPurchaseUnitForPart(part));
     setCatalogPartCost((Number(part.cost_cents ?? 0) / 100).toFixed(2));
   }
 
@@ -570,7 +677,7 @@ export function DbsInventoryPage({
     } else if (settingsView === "cost-centers") {
       setNewCostCenterCode(""); setNewCostCenterName(""); setActiveDrawer("cost-center");
     } else if (settingsView === "units") {
-      setNewUnitCode(""); setNewUnitName(""); setNewUnitSymbol(""); setActiveDrawer("unit");
+      setNewUnitCode(""); setNewUnitName(""); setNewUnitSymbol(""); setNewUnitDimension("count"); setActiveDrawer("unit");
     } else {
       setConversionFrom(""); setConversionTo(""); setConversionFactor("1"); setActiveDrawer("conversion");
     }
@@ -587,7 +694,7 @@ export function DbsInventoryPage({
     } else if (entity === "cost_center") {
       setNewCostCenterCode(String(record.code ?? "")); setNewCostCenterName(String(record.name ?? "")); setActiveDrawer("cost-center");
     } else if (entity === "measure_unit") {
-      setNewUnitCode(String(record.code ?? "")); setNewUnitName(String(record.name ?? "")); setNewUnitSymbol(String(record.symbol ?? record.code ?? "")); setActiveDrawer("unit");
+      setNewUnitCode(String(record.code ?? "")); setNewUnitName(String(record.name ?? "")); setNewUnitSymbol(String(record.symbol ?? record.code ?? "")); setNewUnitDimension((record.metadata?.dimension || "count") as "count"|"length"|"area"|"volume"|"mass"); setActiveDrawer("unit");
     } else {
       setConversionFrom(String(record.from_unit_id ?? "")); setConversionTo(String(record.to_unit_id ?? "")); setConversionFactor(String(record.factor ?? "1")); setActiveDrawer("conversion");
     }
@@ -694,16 +801,16 @@ export function DbsInventoryPage({
     event.preventDefault();
     if (masterRecordId) {
       const selected = measureUnits.find((unit: any) => String(unit.id) === masterRecordId);
-      const saved = await runAction(() => updateDbsInventoryMasterData({ data: { entity: "measure_unit", id: masterRecordId, code: newUnitCode, name: newUnitName, symbol: newUnitSymbol || newUnitCode, decimalPlaces: Number(selected?.decimal_places ?? 3) } }), "Unidade de medida atualizada.");
-      if (saved) { setNewUnitCode(""); setNewUnitName(""); setNewUnitSymbol(""); setMasterRecordId(""); setActiveDrawer(null); }
+      const saved = await runAction(() => updateDbsInventoryMasterData({ data: { entity: "measure_unit", id: masterRecordId, code: newUnitCode, name: newUnitName, symbol: newUnitSymbol || newUnitCode, decimalPlaces: Number(selected?.decimal_places ?? 3), dimension: newUnitDimension } }), "Unidade de medida atualizada. As conversões passam a respeitar a grandeza cadastrada.");
+      if (saved) { setNewUnitCode(""); setNewUnitName(""); setNewUnitSymbol(""); setNewUnitDimension("count"); setMasterRecordId(""); setActiveDrawer(null); }
       return;
     }
     let createdId = "";
     const saved = await runAction(async () => {
-      const created: any = await createDbsMeasureUnit({ data: { code:newUnitCode, name:newUnitName, symbol:newUnitSymbol||newUnitCode } });
+      const created: any = await createDbsMeasureUnit({ data: { code:newUnitCode, name:newUnitName, symbol:newUnitSymbol||newUnitCode, dimension:newUnitDimension } });
       createdId = String(created?.id ?? "");
     }, "Unidade de medida cadastrada e disponível como unidade-base.");
-    if (saved) { setNewUnitCode(""); setNewUnitName(""); setNewUnitSymbol(""); setActiveDrawer(null); if (createdId) setCatalogPartUnitId((current) => current || createdId); }
+    if (saved) { setNewUnitCode(""); setNewUnitName(""); setNewUnitSymbol(""); setNewUnitDimension("count"); setActiveDrawer(null); if (createdId) setCatalogPartUnitId((current) => current || createdId); }
   }
   async function addUnitConversion(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -843,15 +950,21 @@ export function DbsInventoryPage({
                     {suppliers.map((supplier:any)=><option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
                   </select>
                 </label>
-                <label className="text-xs font-bold text-slate-600">Unidade de controle / consumo *
-                  <select required value={catalogPartUnitId} onChange={e=>setCatalogPartUnitId(e.target.value)} className="mt-1 min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm">
-                    <option value="">Selecione unidade de estoque</option>{activeMeasureUnits.map((unit:any)=><option key={unit.id} value={unit.id}>{unit.code} · {unit.name}</option>)}
+                <label className="text-xs font-bold text-slate-600">Unidade do estoque / consumo *
+                  <select required value={catalogPartUnitId} onChange={e=>{setCatalogPartUnitId(e.target.value);setCatalogPartPurchaseUnitId("");}} className="mt-1 min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm">
+                    <option value="">Selecione como o saldo será medido</option>
+                    {measureUnitGroups.map((group) => <optgroup key={group.dimension} label={group.label}>
+                      {group.units.map((unit:any)=><option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol || unit.code})</option>)}
+                    </optgroup>)}
                   </select>
+                  <span className="mt-1 block text-[11px] font-normal text-slate-500">Ex.: unidade, metro, m², m³, litro, grama, quilo ou libra. O saldo sempre será mostrado nessa medida.</span>
                 </label>
-                <label className="text-xs font-bold text-slate-600">Unidade de compra / entrada (opcional)
-                  <select value={catalogPartPurchaseUnitId} onChange={e=>setCatalogPartPurchaseUnitId(e.target.value)} className="mt-1 min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm">
-                    <option value="">Igual à unidade de controle</option>{activeMeasureUnits.map((unit:any)=><option key={unit.id} value={unit.id}>{unit.code} · {unit.name}</option>)}
+                <label className="text-xs font-bold text-slate-600">Unidade usada na compra (opcional)
+                  <select value={catalogPartPurchaseUnitId} onChange={e=>setCatalogPartPurchaseUnitId(e.target.value)} disabled={!catalogBaseUnit} className="mt-1 min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm disabled:bg-slate-50">
+                    <option value="">Igual à unidade do estoque</option>
+                    {catalogPurchaseUnits.map((unit:any)=><option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol || unit.code})</option>)}
                   </select>
+                  <span className="mt-1 block text-[11px] font-normal text-slate-500">Só mostra unidades da mesma grandeza. Conversões entre embalagem e estoque são configuradas separadamente.</span>
                 </label>
                 <label className="text-xs font-bold text-slate-600">Custo de referência (R$)
                   <input type="number" min="0" step="0.01" value={catalogPartCost} onChange={e=>setCatalogPartCost(e.target.value)} className="mt-1 min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"/>
@@ -887,7 +1000,10 @@ export function DbsInventoryPage({
             <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
                 <div>{(!suppliers.length||!measureUnits.length||!costCenters.length)&&<p className="text-xs text-amber-700">Complete os cadastros básicos para liberar o fluxo de compras.</p>}</div>
-                {settingsView !== "pricing" && <button type="button" onClick={openNewMasterRecord} className="min-h-10 rounded-lg bg-[#1557a0] px-4 text-sm font-semibold text-white">+ Adicionar</button>}
+                <div className="flex flex-wrap items-center gap-2">
+                  {settingsView === "units" && <button type="button" disabled={busy} onClick={() => void runAction(() => ensureDbsStandardMeasureUnits(), "Unidades padrão adicionadas sem alterar as unidades e vínculos já existentes.")} className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Carregar unidades usuais</button>}
+                  {settingsView !== "pricing" && <button type="button" onClick={openNewMasterRecord} className="min-h-10 rounded-lg bg-[#1557a0] px-4 text-sm font-semibold text-white">+ Adicionar</button>}
+                </div>
               </div>
               {settingsView==="suppliers"&&<div className="divide-y divide-slate-100">{suppliers.map((supplier:any)=><div key={supplier.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><div className="min-w-0"><p className="text-sm font-medium text-slate-900">{supplier.name}</p><p className="text-xs text-slate-500">{supplier.cnpj||"Sem CNPJ/CPF"} {supplier.phone?"· "+supplier.phone:""}</p></div>{inventoryRecordActions("supplier",supplier,supplier.name)}</div>)}{!suppliers.length&&<p className="px-5 py-8 text-center text-sm text-slate-500">Nenhum fornecedor cadastrado.</p>}</div>}
               {settingsView==="cost-centers"&&<div className="divide-y divide-slate-100">{costCenters.map((center:any)=><div key={center.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><div className="min-w-0"><p className="text-sm font-medium text-slate-900">{center.name}</p><p className="text-xs text-slate-500">{center.code}</p></div>{inventoryRecordActions("cost_center",center,center.name)}</div>)}{!costCenters.length&&<p className="px-5 py-8 text-center text-sm text-slate-500">Nenhum centro de custo cadastrado.</p>}</div>}
@@ -936,6 +1052,12 @@ export function DbsInventoryPage({
                 <input required value={newUnitSymbol} onChange={e=>setNewUnitSymbol(e.target.value)} placeholder="Símbolo" className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"/>
               </div>
               <input required value={newUnitName} onChange={e=>setNewUnitName(e.target.value)} placeholder="Nome da unidade" className="mt-2 min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"/>
+              <label className="mt-2 block text-xs font-semibold text-slate-600">Grandeza da unidade
+                <select value={newUnitDimension} onChange={e=>setNewUnitDimension(e.target.value as "count"|"length"|"area"|"volume"|"mass")} className="mt-1 min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm">
+                  <option value="count">Quantidade / embalagem</option><option value="length">Comprimento</option><option value="area">Área</option><option value="volume">Volume</option><option value="mass">Massa / peso</option>
+                </select>
+              </label>
+              <p className="text-xs text-slate-500">A grandeza evita conversões inválidas, como quilo para litro. Para caixa, pacote e unidade, use quantidade / embalagem e informe o fator real.</p>
               <button disabled={busy} className="mt-3 min-h-10 w-full rounded-lg bg-sky-700 px-3 text-sm font-bold text-white">{masterRecordId ? "Salvar unidade" : "Cadastrar unidade"}</button>
             </form></SheetContent></Sheet>
             <Sheet open={activeDrawer==="conversion"} onOpenChange={(open)=>setActiveDrawer(open?"conversion":null)}><SheetContent side="right" className="dbs-operations-drawer w-[96vw] max-w-[480px] overflow-y-auto bg-white p-5 sm:p-7"><SheetHeader className="mb-6 border-b border-slate-100 pb-4"><SheetTitle>{masterRecordId ? "Editar conversão" : "Nova conversão"}</SheetTitle></SheetHeader><form onSubmit={addUnitConversion} className="space-y-3">
@@ -968,7 +1090,7 @@ export function DbsInventoryPage({
                       <td className="p-3">{supplier?.name||<span className="font-semibold text-amber-700">Vincular</span>}</td>
                       <td className="p-3">{unit?.symbol||unit?.code||<span className="font-semibold text-amber-700">Definir</span>}</td>
                       <td className="p-3">{money(part.cost_cents)}</td>
-                      <td className="p-3 font-bold">{Number(part.stock_quantity||0).toLocaleString("pt-BR")} {unit?.symbol||""}</td>
+                      <td className="p-3 font-bold">{formatPartQuantity(part, part.stock_quantity)}</td>
                       <td className="p-3 text-right">{inventoryRecordActions("part",part,part.name||part.sku||"Peça")}</td>
                     </tr>;
                   })}</tbody>
@@ -987,7 +1109,7 @@ export function DbsInventoryPage({
                         <span>Fornecedor: <strong>{supplier?.name||"Vincular"}</strong></span>
                         <span>Unidade: <strong>{unit?.symbol||unit?.code||"Definir"}</strong></span>
                         <span>Custo: <strong>{money(part.cost_cents)}</strong></span>
-                        <span>Saldo: <strong>{Number(part.stock_quantity||0).toLocaleString("pt-BR")}</strong></span>
+                        <span>Saldo: <strong>{formatPartQuantity(part, part.stock_quantity)}</strong></span>
                       </span>
                     </button>
                     <div className="mt-3 border-t border-slate-100 pt-3">{inventoryRecordActions("part",part,part.name||part.sku||"Peça")}</div>
@@ -1024,9 +1146,9 @@ export function DbsInventoryPage({
                     const physical=Number(part.stock_quantity||0),reserved=Number(part.reserved_quantity||0);
                     return <tr key={part.id} className="border-t border-slate-100">
                       <td className="p-3"><strong>{part.name||part.description||"Peça"}</strong><span className="block text-xs text-slate-500">{part.sku||"Sem SKU"}</span></td>
-                      <td className="p-3">{physical.toLocaleString("pt-BR")} {unit?.symbol||""}</td>
-                      <td className="p-3">{reserved.toLocaleString("pt-BR")}</td>
-                      <td className="p-3 font-bold">{Math.max(0,physical-reserved).toLocaleString("pt-BR")}</td>
+                      <td className="p-3">{formatPartQuantity(part, physical)}</td>
+                      <td className="p-3">{formatPartQuantity(part, reserved)}</td>
+                      <td className="p-3 font-bold">{formatPartQuantity(part, Math.max(0,physical-reserved))}</td>
                       <td className="p-3">{money(part.cost_cents)}</td>
                       <td className="p-3 text-right"><button type="button" disabled={Math.max(0,physical-reserved)<=0} onClick={()=>{setTransferPartId(String(part.id));setActiveDrawer("transfer");}} className="min-h-8 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-sky-50 disabled:opacity-40">Transferir</button></td>
                     </tr>;
@@ -1040,11 +1162,11 @@ export function DbsInventoryPage({
                   return <article key={part.id} className="rounded-xl border border-slate-200 bg-white p-3">
                     <div className="flex items-start justify-between gap-3">
                       <div><p className="font-bold text-slate-900">{part.name||part.description||"Peça"}</p><p className="text-xs text-slate-500">{part.sku||"Sem SKU"}</p></div>
-                      <p className="text-right text-sm font-black text-sky-800">{Math.max(0,physical-reserved).toLocaleString("pt-BR")} <span className="text-xs font-medium">{unit?.symbol||""} livres</span></p>
+                      <p className="text-right text-sm font-black text-sky-800">{formatPartQuantity(part, Math.max(0,physical-reserved))} <span className="text-xs font-medium">disponíveis</span></p>
                     </div>
                     <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-2 text-xs">
-                      <div><p className="text-slate-500">Físico</p><p className="font-bold">{physical.toLocaleString("pt-BR")}</p></div>
-                      <div><p className="text-slate-500">Reservado</p><p className="font-bold">{reserved.toLocaleString("pt-BR")}</p></div>
+                      <div><p className="text-slate-500">Físico</p><p className="font-bold">{formatPartQuantity(part, physical)}</p></div>
+                      <div><p className="text-slate-500">Reservado</p><p className="font-bold">{formatPartQuantity(part, reserved)}</p></div>
                       <div><p className="text-slate-500">Custo médio</p><p className="font-bold">{money(part.cost_cents)}</p></div>
                     </div>
                     <button type="button" disabled={Math.max(0,physical-reserved)<=0} onClick={()=>{setTransferPartId(String(part.id));setActiveDrawer("transfer");}} className="mt-3 min-h-9 w-full rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-sky-50 disabled:opacity-40">Transferir</button>
@@ -1072,7 +1194,7 @@ export function DbsInventoryPage({
                   <tbody>{operationalStocks.flatMap((stock:any)=>{
                     const cc=costCenters.find((x:any)=>x.id===stock.cost_center_id);
                     const rows=operationalBalances.filter((b:any)=>b.stock_id===stock.id);
-                    return rows.length?rows.map((balance:any,index:number)=>{const part=parts.find((p:any)=>p.id===balance.part_id);const unit=measureUnits.find((u:any)=>u.id===part?.measure_unit_id);return <tr key={balance.id} className="border-t border-slate-100"><td className="p-3 font-semibold">{stock.name}<span className={stock.status==="active"?"ml-2 rounded-full bg-emerald-50 px-2 py-1 text-[10px] text-emerald-800":"ml-2 rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-600"}>{stock.status==="active"?"Ativo":"Arquivado"}</span>{index===0&&<button type="button" disabled={busy} onClick={()=>void toggleOperationalStockStatus(stock)} className="mt-1 block text-[10px] font-bold text-sky-700 underline">{stock.status==="active"?"Arquivar":"Reativar"}</button>}</td><td className="p-3">{cc?.code} · {cc?.name}</td><td className="p-3">{part?.sku} · {part?.name}</td><td className="p-3">{Number(balance.quantity).toLocaleString("pt-BR")} {unit?.symbol||""}</td><td className="p-3">{Number(balance.reserved_quantity).toLocaleString("pt-BR")}</td><td className="p-3 font-black">{Math.max(0,Number(balance.quantity)-Number(balance.reserved_quantity)).toLocaleString("pt-BR")}</td></tr>;})
+                    return rows.length?rows.map((balance:any,index:number)=>{const part=parts.find((p:any)=>p.id===balance.part_id);const unit=measureUnits.find((u:any)=>u.id===part?.measure_unit_id);return <tr key={balance.id} className="border-t border-slate-100"><td className="p-3 font-semibold">{stock.name}<span className={stock.status==="active"?"ml-2 rounded-full bg-emerald-50 px-2 py-1 text-[10px] text-emerald-800":"ml-2 rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-600"}>{stock.status==="active"?"Ativo":"Arquivado"}</span>{index===0&&<button type="button" disabled={busy} onClick={()=>void toggleOperationalStockStatus(stock)} className="mt-1 block text-[10px] font-bold text-sky-700 underline">{stock.status==="active"?"Arquivar":"Reativar"}</button>}</td><td className="p-3">{cc?.code} · {cc?.name}</td><td className="p-3">{part?.sku} · {part?.name}</td><td className="p-3">{formatPartQuantity(part, balance.quantity)}</td><td className="p-3">{formatPartQuantity(part, balance.reserved_quantity)}</td><td className="p-3 font-black">{formatPartQuantity(part, Math.max(0,Number(balance.quantity)-Number(balance.reserved_quantity)))}</td></tr>;})
                     :[<tr key={stock.id} className="border-t border-slate-100"><td className="p-3 font-semibold">{stock.name}<span className={stock.status==="active"?"ml-2 rounded-full bg-emerald-50 px-2 py-1 text-[10px] text-emerald-800":"ml-2 rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-600"}>{stock.status==="active"?"Ativo":"Arquivado"}</span><button type="button" disabled={busy} onClick={()=>void toggleOperationalStockStatus(stock)} className="mt-1 block text-[10px] font-bold text-sky-700 underline">{stock.status==="active"?"Arquivar":"Reativar"}</button></td><td className="p-3">{cc?.code} · {cc?.name}</td><td colSpan={4} className="p-3 text-slate-400">Sem saldo movimentado</td></tr>];
                   })}</tbody>
                 </table>
@@ -1080,7 +1202,7 @@ export function DbsInventoryPage({
               </div>
               <div className="border-t border-slate-100 p-4">
                 <h4 className="mb-2 text-sm font-black">Histórico transacional operacional</h4>
-                <div className="space-y-2">{operationalMovements.slice(0,12).map((movement:any)=>{const part=parts.find((p:any)=>p.id===movement.part_id);const source=operationalStocks.find((s:any)=>s.id===movement.source_stock_id);const destination=operationalStocks.find((s:any)=>s.id===movement.destination_stock_id);const order=workOrders.find((o:any)=>String(o.id)===String(movement.work_order_id));const route=movement.movement_type==="ENTRADA"?"Compra → Estoque Central":movement.movement_type==="SAIDA_OS"?(source?.name||"Estoque Operacional")+" → OS "+(order?.protocol||String(movement.work_order_id||"").slice(0,8)):(source?.name||"Estoque Central")+" → "+(destination?.name||"Estoque Central");const purchaseLabel=movement.movement_type==="ENTRADA"&&movement.purchase_id?" · Compra "+String(movement.purchase_id).slice(0,8):"";return <div key={movement.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-slate-50 p-3 text-xs"><div><strong>{movement.movement_type}</strong><span className="ml-2 text-slate-600">{part?.sku} · {part?.name}</span><p className="mt-1 text-slate-500">{route}{purchaseLabel} {(movement.reference?"· "+movement.reference:"")}<span className="block text-slate-500">Responsável: {movementUsers.find((u:any)=>String(u.id)===String(movement.created_by))?.full_name||movementUsers.find((u:any)=>String(u.id)===String(movement.created_by))?.username||"Usuário do sistema"}</span></p></div><div className="text-right"><strong>{Number(movement.quantity).toLocaleString("pt-BR")}</strong><p className="text-slate-500">{new Date(movement.created_at).toLocaleString("pt-BR")}</p></div></div>;})}
+                <div className="space-y-2">{operationalMovements.slice(0,12).map((movement:any)=>{const part=parts.find((p:any)=>p.id===movement.part_id);const source=operationalStocks.find((s:any)=>s.id===movement.source_stock_id);const destination=operationalStocks.find((s:any)=>s.id===movement.destination_stock_id);const order=workOrders.find((o:any)=>String(o.id)===String(movement.work_order_id));const route=movement.movement_type==="ENTRADA"?"Compra → Estoque Central":movement.movement_type==="SAIDA_OS"?(source?.name||"Estoque Operacional")+" → OS "+(order?.protocol||String(movement.work_order_id||"").slice(0,8)):(source?.name||"Estoque Central")+" → "+(destination?.name||"Estoque Central");const purchaseLabel=movement.movement_type==="ENTRADA"&&movement.purchase_id?" · Compra "+String(movement.purchase_id).slice(0,8):"";return <div key={movement.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-slate-50 p-3 text-xs"><div><strong>{movement.movement_type}</strong><span className="ml-2 text-slate-600">{part?.sku} · {part?.name}</span><p className="mt-1 text-slate-500">{route}{purchaseLabel} {(movement.reference?"· "+movement.reference:"")}<span className="block text-slate-500">Responsável: {movementUsers.find((u:any)=>String(u.id)===String(movement.created_by))?.full_name||movementUsers.find((u:any)=>String(u.id)===String(movement.created_by))?.username||"Usuário do sistema"}</span></p></div><div className="text-right"><strong>{formatPartQuantity(part, movement.quantity)}</strong><p className="text-slate-500">{new Date(movement.created_at).toLocaleString("pt-BR")}</p></div></div>;})}
                   {!operationalMovements.length&&<p className="text-xs text-slate-500">O histórico será preenchido pelas transferências e entradas operacionais.</p>}
                 </div>
               </div>
@@ -1093,10 +1215,9 @@ export function DbsInventoryPage({
                 <tbody>{carStock.map((row:any)=>{
                   const employee=employees.find((entry:any)=>String(entry.id)===String(row.employee_id));
                   const part=parts.find((entry:any)=>String(entry.id)===String(row.part_id));
-                  const unit=measureUnits.find((entry:any)=>String(entry.id)===String(part?.measure_unit_id));
                   return <tr key={row.id} className="border-t border-slate-100">
                     <td className="p-3 font-semibold">{employee?.full_name||"Técnico"}</td><td className="p-3">{row.vehicle_label||"Veículo"}</td>
-                    <td className="p-3">{part?.name||part?.sku||"Peça"}</td><td className="p-3 font-bold">{Number(row.quantity||0).toLocaleString("pt-BR")} {unit?.symbol||""}</td><td className="p-3">{money(row.unit_cost_cents)}</td>
+                    <td className="p-3">{part?.name||part?.sku||"Peça"}</td><td className="p-3 font-bold">{formatPartQuantity(part, row.quantity)}</td><td className="p-3">{money(row.unit_cost_cents)}</td>
                   </tr>;
                 })}</tbody>
               </table>
@@ -1105,9 +1226,8 @@ export function DbsInventoryPage({
                 {carStock.map((row:any)=>{
                   const employee=employees.find((entry:any)=>String(entry.id)===String(row.employee_id));
                   const part=parts.find((entry:any)=>String(entry.id)===String(row.part_id));
-                  const unit=measureUnits.find((entry:any)=>String(entry.id)===String(part?.measure_unit_id));
                   return <article key={row.id} className="rounded-xl border border-slate-200 bg-white p-3">
-                    <div className="flex items-start justify-between gap-2"><div><p className="font-bold">{part?.name||part?.sku||"Peça"}</p><p className="text-xs text-slate-500">{employee?.full_name||"Técnico"} · {row.vehicle_label||"Veículo"}</p></div><p className="text-sm font-black">{Number(row.quantity||0).toLocaleString("pt-BR")} {unit?.symbol||""}</p></div>
+                    <div className="flex items-start justify-between gap-2"><div><p className="font-bold">{part?.name||part?.sku||"Peça"}</p><p className="text-xs text-slate-500">{employee?.full_name||"Técnico"} · {row.vehicle_label||"Veículo"}</p></div><p className="text-sm font-black">{formatPartQuantity(part, row.quantity)}</p></div>
                     <p className="mt-2 text-xs text-slate-500">Custo unitário: {money(row.unit_cost_cents)}</p>
                   </article>;
                 })}
@@ -1157,10 +1277,10 @@ export function DbsInventoryPage({
                 </label>
                 <label className="block text-xs font-bold text-slate-600">Peça / insumo *
                   <select required value={transferPartId} onChange={e=>setTransferPartId(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm">
-                    <option value="">Selecione material</option>{activeParts.map((part:any)=>{const b=operationalBalances.find((x:any)=>x.stock_id===transferSourceStockId&&x.part_id===part.id);const free=transferSourceStockId==="central"?Math.max(0,Number(part.stock_quantity||0)-Number(part.reserved_quantity||0)):Math.max(0,Number(b?.quantity||0)-Number(b?.reserved_quantity||0));return <option key={part.id} value={part.id}>{part.sku||part.name} · disponível {free.toLocaleString("pt-BR")}</option>;})}
+                    <option value="">Selecione material</option>{activeParts.map((part:any)=>{const b=operationalBalances.find((x:any)=>x.stock_id===transferSourceStockId&&x.part_id===part.id);const free=transferSourceStockId==="central"?Math.max(0,Number(part.stock_quantity||0)-Number(part.reserved_quantity||0)):Math.max(0,Number(b?.quantity||0)-Number(b?.reserved_quantity||0));return <option key={part.id} value={part.id}>{part.sku||part.name} · disponível {formatPartQuantity(part, free)}</option>;})}
                   </select>
                 </label>
-                <label className="block text-xs font-bold text-slate-600">Quantidade *
+                <label className="block text-xs font-bold text-slate-600">Quantidade * {transferPartId && <span className="font-normal text-slate-500">({formatPartQuantity(activeParts.find((part:any)=>String(part.id)===String(transferPartId)), 0).replace(/^[-\d., ]+/, "")})</span>}
                   <input required type="number" min="0.001" step="0.001" value={transferQuantity} onChange={e=>setTransferQuantity(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm"/>
                 </label>
                 <label className="block text-xs font-bold text-slate-600">Referência / documento
@@ -1232,7 +1352,12 @@ export function DbsInventoryPage({
             <button type="button" role="tab" aria-selected={purchasesView==="new"} onClick={()=>setPurchasesView("new")} className={purchasesView==="new"?"dbs-op-tab is-active":"dbs-op-tab"}>Pedidos em aberto</button>
             <button type="button" role="tab" aria-selected={purchasesView==="approval"} onClick={()=>setPurchasesView("approval")} className={purchasesView==="approval"?"dbs-op-tab is-active":"dbs-op-tab"}>Aprovações <span className="dbs-op-count">{pendingPurchases.length}</span></button>
             <button type="button" role="tab" aria-selected={purchasesView==="orders"} onClick={()=>setPurchasesView("orders")} className={purchasesView==="orders"?"dbs-op-tab is-active":"dbs-op-tab"}>Recebimento físico <span className="dbs-op-count">{purchasesAwaitingReceipt.length}</span></button>
+            <button type="button" role="tab" aria-selected={purchasesView==="history"} onClick={()=>setPurchasesView("history")} className={purchasesView==="history"?"dbs-op-tab is-active":"dbs-op-tab"}>Histórico <span className="dbs-op-count">{(data?.purchases ?? []).length}</span></button>
           </nav>
+          {embedded && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <div><h2 className="text-sm font-semibold text-slate-900">Compras e pagamentos</h2><p className="mt-1 text-xs text-slate-500">Registre pedidos, confira o recebimento e acompanhe o saldo dos fornecedores.</p></div>
+            <button type="button" onClick={() => { setPurchasesView("new"); setActiveDrawer("new-purchase"); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800">+ Nova compra</button>
+          </div>}
           {purchasesView === "approval" && <>
           <section aria-label="Fila de aprovação financeira de compras" className="mb-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
@@ -1263,7 +1388,7 @@ export function DbsInventoryPage({
                               const unit = measureUnits.find((entry: any) => String(entry.id) === String(line.purchase_unit_id));
                               return <div key={line.id} className="rounded-lg bg-slate-50 p-2 text-xs">
                                 <p className="font-semibold text-slate-800">{part?.sku ? String(part.sku) + " · " : ""}{part?.name || part?.description || "Peça sem nome"}</p>
-                                <p className="mt-1 text-slate-600">{Number(line.purchase_quantity ?? 0).toLocaleString("pt-BR")} {unit?.symbol || unit?.code || "un."} × {money(line.purchase_unit_cost_cents)} = <strong>{money(line.total_cents)}</strong></p>
+                                <p className="mt-1 text-slate-600">{formatUnitQuantity(unit, line.purchase_quantity)} × {money(line.purchase_unit_cost_cents)} = <strong>{money(line.total_cents)}</strong></p>
                               </div>;
                             })}
                             {!lines.length && <p className="text-xs text-rose-700">Itens não carregados. Não aprove até atualizar e conferir o pedido.</p>}
@@ -1305,7 +1430,7 @@ export function DbsInventoryPage({
                         const unit = measureUnits.find((entry: any) => String(entry.id) === String(line.purchase_unit_id));
                         return <div key={line.id} className="rounded-lg border border-slate-200 bg-white p-2 text-xs">
                           <p className="font-semibold text-slate-800">{part?.sku ? String(part.sku) + " · " : ""}{part?.name || part?.description || "Peça sem nome"}</p>
-                          <p className="mt-1 text-slate-600">{Number(line.purchase_quantity ?? 0).toLocaleString("pt-BR")} {unit?.symbol || unit?.code || "un."} × {money(line.purchase_unit_cost_cents)} = <strong>{money(line.total_cents)}</strong></p>
+                          <p className="mt-1 text-slate-600">{formatUnitQuantity(unit, line.purchase_quantity)} × {money(line.purchase_unit_cost_cents)} = <strong>{money(line.total_cents)}</strong></p>
                         </div>;
                       })}
                       {!lines.length && <p className="text-xs text-rose-700">Itens não carregados. Não aprove até atualizar e conferir o pedido.</p>}
@@ -1358,11 +1483,12 @@ export function DbsInventoryPage({
                     {suppliers.map((supplier:any)=><option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
                   </select>
                 </label>
-                <label className="text-xs font-bold text-slate-600">Centro de custo *
+                <label className="text-xs font-bold text-slate-600">Centro de custo da compra *
                   <select required value={costCenterId} onChange={e=>setCostCenterId(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100">
                     <option value="">Selecione o centro de custo</option>
                     {costCenters.map((center:any)=><option key={center.id} value={center.id}>{center.code} · {center.name}</option>)}
                   </select>
+                  <span className="mt-1 block text-[11px] font-normal leading-4 text-slate-500">Define a atribuição financeira da compra. Após o recebimento, a peça entra no Estoque Central; transfira para o depósito operacional quando necessário.</span>
                 </label>
                 <label className="text-xs font-bold text-slate-600">Nº da cotação / documento
                   <input maxLength={100} value={purchaseDocument} onChange={e => setPurchaseDocument(e.target.value)} placeholder="Referência do fornecedor" className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100" />
@@ -1384,8 +1510,7 @@ export function DbsInventoryPage({
                       <td className="p-2">
                         <select value={line.partId} onChange={e => {
                           const selected = parts.find((entry: any) => String(entry.id) === e.target.value);
-                          const baseUnitId=String(selected?.measure_unit_id||"");
-                          const purchaseUnitId=String(selected?.purchase_measure_unit_id||baseUnitId);
+                          const purchaseUnitId=defaultPurchaseUnitForPart(selected);
                           updatePurchaseLine(index,{partId:e.target.value,description:String(selected?.name||selected?.description||""),purchaseUnitId,conversionFactor:purchaseUnitId?conversionFor(String(selected?.id||""),purchaseUnitId):0});
                         }} className="min-h-10 w-full rounded-lg border border-slate-200 px-2 text-sm">
                           <option value="">Selecione a peça cadastrada</option>
@@ -1396,8 +1521,8 @@ export function DbsInventoryPage({
                       </td>
                       <td className="p-2">
                         <select value={line.purchaseUnitId} disabled={!part} onChange={e=>updatePurchaseLine(index,{purchaseUnitId:e.target.value,conversionFactor:conversionFor(line.partId,e.target.value)})} className="min-h-10 w-full rounded-lg border border-slate-200 px-2 text-sm">
-                          <option value="">Unidade</option>
-                          {measureUnits.map((u:any)=><option key={u.id} value={u.id}>{u.code} · {u.name}</option>)}
+                          <option value="">Selecione unidade</option>
+                          {purchaseUnitsForPart(part).map((u:any)=><option key={u.id} value={u.id}>{u.name} ({u.symbol || u.code})</option>)}
                         </select>
                       </td>
                       <td className="p-2"><input aria-label="Quantidade na unidade de compra" type="number" min="0.001" step="0.001" value={line.quantity} onChange={e=>updatePurchaseLine(index,{quantity:e.target.value})} className="min-h-10 w-24 rounded-lg border border-slate-200 px-2"/></td>
@@ -1424,8 +1549,7 @@ export function DbsInventoryPage({
                     <label className="block text-xs font-bold text-slate-600">Peça cadastrada *
                       <select value={line.partId} onChange={e=>{
                         const selected=parts.find((entry:any)=>String(entry.id)===e.target.value);
-                        const baseUnitId=String(selected?.measure_unit_id||"");
-                        const purchaseUnitId=String(selected?.purchase_measure_unit_id||baseUnitId);
+                        const purchaseUnitId=defaultPurchaseUnitForPart(selected);
                         updatePurchaseLine(index,{partId:e.target.value,description:String(selected?.name||selected?.description||""),purchaseUnitId,conversionFactor:purchaseUnitId?conversionFor(String(selected?.id||""),purchaseUnitId):0});
                       }} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100">
                         <option value="">Selecione a peça cadastrada</option>
@@ -1436,7 +1560,7 @@ export function DbsInventoryPage({
                     <div className="mt-3 grid grid-cols-2 gap-2">
                       <label className="text-xs font-bold text-slate-600">Unidade da compra *
                         <select value={line.purchaseUnitId} disabled={!part} onChange={e=>updatePurchaseLine(index,{purchaseUnitId:e.target.value,conversionFactor:conversionFor(line.partId,e.target.value)})} className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 px-2 text-sm">
-                          <option value="">Unidade</option>{measureUnits.map((u:any)=><option key={u.id} value={u.id}>{u.code} · {u.name}</option>)}
+                          <option value="">Selecione unidade</option>{purchaseUnitsForPart(part).map((u:any)=><option key={u.id} value={u.id}>{u.name} ({u.symbol || u.code})</option>)}
                         </select>
                       </label>
                       <label className="text-xs font-bold text-slate-600">Quantidade *
@@ -1528,10 +1652,9 @@ export function DbsInventoryPage({
                               const factor=Math.max(Number(item.conversion_factor??1),0.000001);
                               const remainingPurchase=remaining/factor;
                               const purchaseUnit=measureUnits.find((u:any)=>String(u.id)===String(item.purchase_unit_id));
-                              const baseUnit=measureUnits.find((u:any)=>String(u.id)===String(part?.measure_unit_id));
                               return <div key={item.id} className="block text-xs font-semibold text-slate-700"><label className="block">
                                 <span className="block">{part?.sku ? part.sku + " · " : ""}{part?.name || part?.description || "Peça"}</span>
-                                <span className="mt-1 block font-normal text-slate-500">Pedido: {Number(item.purchase_quantity??(Number(item.quantity)/factor)).toLocaleString("pt-BR")} {purchaseUnit?.code||""} = {Number(item.quantity).toLocaleString("pt-BR")} {baseUnit?.code||""} · Recebido: {Number(item.quantity_received??0).toLocaleString("pt-BR")} {baseUnit?.code||""} · Falta: {remaining.toLocaleString("pt-BR")} {baseUnit?.code||""}</span>
+                                <span className="mt-1 block font-normal text-slate-500">Pedido: {formatUnitQuantity(purchaseUnit, item.purchase_quantity??(Number(item.quantity)/factor))} = {formatPartQuantity(part, item.quantity)} · Recebido: {formatPartQuantity(part, item.quantity_received??0)} · Falta: {formatPartQuantity(part, remaining)}</span>
                                 <input aria-label={"Quantidade recebida em "+(purchaseUnit?.code||"unidade de compra")+" de "+(part?.name||part?.sku||item.id)} type="number" min="0.001" max={remainingPurchase} step="0.001" value={purchaseReceiptQuantities[item.id] ?? ""} onChange={e => setPurchaseReceiptQuantities(prev => ({ ...prev, [item.id]: e.target.value }))} placeholder={"Conferido agora em "+(purchaseUnit?.code||"unidade de compra")+" (máx. "+remainingPurchase.toLocaleString("pt-BR")+")"} className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"/>
                               </label>
                               {renderPurchaseReceiptWarrantyFields(String(item.id))}
@@ -1580,10 +1703,9 @@ export function DbsInventoryPage({
                               const factor=Math.max(Number(item.conversion_factor??1),0.000001);
                               const remainingPurchase=remaining/factor;
                               const purchaseUnit=measureUnits.find((u:any)=>String(u.id)===String(item.purchase_unit_id));
-                              const baseUnit=measureUnits.find((u:any)=>String(u.id)===String(part?.measure_unit_id));
                               return <div key={item.id} className="block text-xs font-semibold text-slate-700"><label className="block">
                                 <span className="block">{part?.sku?part.sku+" · ":""}{part?.name||part?.description||"Peça"}</span>
-                                <span className="mt-1 block font-normal text-slate-500">Pedido: {Number(item.purchase_quantity??(Number(item.quantity)/factor)).toLocaleString("pt-BR")} {purchaseUnit?.code||""} = {Number(item.quantity).toLocaleString("pt-BR")} {baseUnit?.code||""} · Recebido: {Number(item.quantity_received??0).toLocaleString("pt-BR")} {baseUnit?.code||""} · Falta: {remaining.toLocaleString("pt-BR")} {baseUnit?.code||""}</span>
+                                <span className="mt-1 block font-normal text-slate-500">Pedido: {formatUnitQuantity(purchaseUnit, item.purchase_quantity??(Number(item.quantity)/factor))} = {formatPartQuantity(part, item.quantity)} · Recebido: {formatPartQuantity(part, item.quantity_received??0)} · Falta: {formatPartQuantity(part, remaining)}</span>
                                 <input aria-label={"Quantidade recebida em "+(purchaseUnit?.code||"unidade de compra")+" de "+(part?.name||part?.sku||item.id)} type="number" min="0.001" max={remainingPurchase} step="0.001" value={purchaseReceiptQuantities[item.id]??""} onChange={e=>setPurchaseReceiptQuantities(prev=>({...prev,[item.id]:e.target.value}))} placeholder={"Conferido agora em "+(purchaseUnit?.code||"unidade de compra")+" (máx. "+remainingPurchase.toLocaleString("pt-BR")+")"} className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"/>
                               </label>
                               {renderPurchaseReceiptWarrantyFields(String(item.id))}
@@ -1601,6 +1723,55 @@ export function DbsInventoryPage({
               {!purchasesAwaitingReceipt.length&&<p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Nenhum pedido aprovado aguardando recebimento físico.</p>}
             </div>
           </section>
+          </>}
+          {purchasesView === "history" && <>
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <div className="border-b border-slate-100 px-5 py-4">
+                <h2 className="text-base font-semibold text-slate-900">Histórico de compras e pagamentos</h2>
+                <p className="mt-1 text-xs text-slate-500">Consulte aprovação, entrada física, total pago e saldo restante de cada fornecedor.</p>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {(data?.purchases ?? []).map((purchase: any) => {
+                  const id = String(purchase.id);
+                  const center = costCenters.find((item: any) => String(item.id) === String(purchase.cost_center_id));
+                  const total = Number(purchase.total_cents ?? 0);
+                  const paid = Number(purchase.paid_cents ?? 0);
+                  const outstanding = Math.max(0, total - paid);
+                  const canPay = outstanding > 0 && ["approved", "legacy_received"].includes(String(purchase.approval_status)) && purchase.status !== "cancelled";
+                  const method = purchasePaymentMethods[id] ?? "pix";
+                  return <article key={id} className="grid gap-3 px-5 py-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(170px,0.7fr)_minmax(240px,0.9fr)] lg:items-center">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-900">{purchase.supplier_name || "Fornecedor não informado"}</p>
+                      <p className="mt-1 text-xs text-slate-500">{purchase.document_number || "Sem documento"} · {purchase.purchase_date ? new Date(String(purchase.purchase_date) + "T12:00:00").toLocaleDateString("pt-BR") : "Data não informada"}</p>
+                      <p className="mt-1 text-xs text-slate-500">{center?.code ? String(center.code) + " · " : ""}{center?.name || "Centro não informado"}</p>
+                    </div>
+                    <div className="space-y-1 text-xs text-slate-600">
+                      <p>Pedido: <strong className="text-slate-900">{purchase.approval_status === "approved" ? "Aprovado" : purchase.approval_status === "pending" ? "Aguardando aprovação" : purchase.approval_status === "rejected" ? "Rejeitado" : "Registro anterior"}</strong></p>
+                      <p>Estoque: <strong className="text-slate-900">{purchase.status === "received" ? "Recebido" : purchase.status === "partially_received" ? "Recebimento parcial" : purchase.status === "cancelled" ? "Cancelado" : "Aguardando recebimento"}</strong></p>
+                      <p>Pagamento: <strong className={outstanding === 0 ? "text-emerald-700" : "text-amber-700"}>{outstanding === 0 ? "Quitado" : paid > 0 ? "Parcial" : "Em aberto"}</strong></p>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-3">
+                      <div className="flex justify-between gap-3 text-xs"><span className="text-slate-500">Total</span><strong className="text-slate-900">{money(total)}</strong></div>
+                      <div className="mt-1 flex justify-between gap-3 text-xs"><span className="text-slate-500">Pago</span><strong className="text-emerald-700">{money(paid)}</strong></div>
+                      <div className="mt-1 flex justify-between gap-3 text-xs"><span className="text-slate-500">Saldo a pagar</span><strong className="text-slate-900">{money(outstanding)}</strong></div>
+                      {canPay && <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_110px_auto] lg:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_110px_auto]">
+                        <label className="text-[11px] font-semibold text-slate-600">Valor do pagamento (R$)
+                          <input inputMode="decimal" value={purchasePaymentAmounts[id] ?? ""} onChange={(event) => setPurchasePaymentAmounts((current) => ({ ...current, [id]: event.target.value }))} placeholder={(outstanding / 100).toFixed(2)} className="mt-1 min-h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs"/>
+                        </label>
+                        <label className="text-[11px] font-semibold text-slate-600">Meio
+                          <select value={method} onChange={(event) => setPurchasePaymentMethods((current) => ({ ...current, [id]: event.target.value as "cash" | "pix" | "bank_transfer" | "card" | "other" }))} className="mt-1 min-h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs">
+                            <option value="pix">PIX</option><option value="bank_transfer">Transferência</option><option value="cash">Dinheiro</option><option value="card">Cartão</option><option value="other">Outro</option>
+                          </select>
+                        </label>
+                        <button type="button" disabled={busy} onClick={() => void submitPurchasePayment(purchase)} className="mt-1 min-h-9 self-end rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-40">Registrar pagamento</button>
+                      </div>}
+                      {!canPay && outstanding > 0 && <p className="mt-2 text-[11px] text-slate-500">A baixa fica disponível após a aprovação financeira.</p>}
+                    </div>
+                  </article>;
+                })}
+                {!(data?.purchases ?? []).length && <p className="px-5 py-8 text-center text-sm text-slate-500">Nenhuma compra registrada neste cadastro.</p>}
+              </div>
+            </section>
           </>}
           </>}
           {moduleSection === "parts" && partsView === "stock" && <>
@@ -1626,8 +1797,8 @@ export function DbsInventoryPage({
                     <td className="p-3 whitespace-nowrap">{movement.created_at ? new Date(movement.created_at).toLocaleString("pt-BR") : "—"}</td>
                     <td className="p-3 font-semibold">{part?.name ?? part?.sku ?? movement.part_id}</td>
                     <td className="p-3">{movement.movement_type === "reversal" ? "Estorno" : movement.movement_type}</td>
-                    <td className="p-3">{Number(movement.quantity_delta).toLocaleString("pt-BR")}</td>
-                    <td className="p-3">{Number(movement.balance_after).toLocaleString("pt-BR")}</td>
+                    <td className="p-3">{formatPartQuantity(part, movement.quantity_delta)}</td>
+                    <td className="p-3">{formatPartQuantity(part, movement.balance_after)}</td>
                     <td className="p-3">
                       {movement.reversal_of_movement_id ? <span className="text-xs font-bold text-emerald-700">Estorno rastreado</span> :
                         alreadyReversed ? <span className="text-xs font-bold text-slate-500">Já estornado</span> :
@@ -1655,7 +1826,7 @@ export function DbsInventoryPage({
                 const reason=String(movementReversalReasons[movement.id]??"");
                 return <article key={movement.id} className="rounded-xl border border-slate-200 bg-white p-3">
                   <div className="flex items-start justify-between gap-3"><div><p className="font-bold">{part?.name??part?.sku??movement.part_id}</p><p className="text-xs text-slate-500">{movement.created_at?new Date(movement.created_at).toLocaleString("pt-BR"):"—"}</p></div><span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold">{movement.movement_type==="reversal"?"Estorno":movement.movement_type}</span></div>
-                  <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2 text-xs"><div><p className="text-slate-500">Quantidade</p><p className="font-bold">{Number(movement.quantity_delta).toLocaleString("pt-BR")}</p></div><div><p className="text-slate-500">Saldo após</p><p className="font-bold">{Number(movement.balance_after).toLocaleString("pt-BR")}</p></div></div>
+                  <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2 text-xs"><div><p className="text-slate-500">Quantidade</p><p className="font-bold">{formatPartQuantity(part, movement.quantity_delta)}</p></div><div><p className="text-slate-500">Saldo após</p><p className="font-bold">{formatPartQuantity(part, movement.balance_after)}</p></div></div>
                   <div className="mt-3">
                     {movement.reversal_of_movement_id?<span className="text-xs font-bold text-emerald-700">Estorno rastreado</span>:
                       alreadyReversed?<span className="text-xs font-bold text-slate-500">Já estornado</span>:
@@ -1712,10 +1883,10 @@ export function DbsInventoryPage({
               <label className="mt-3 block text-xs font-bold text-slate-600">Peça</label>
               <input list="dbs-reservation-parts" required value={reservationPartSearch} onChange={e=>{const value=e.target.value;setReservationPartSearch(value);const match=activeParts.find((part:any)=>{const base=(String(part.sku||"")+" · "+String(part.name||part.description||part.id)).trim();return value===base;});setPartId(match?String(match.id):"");}} placeholder="Digite código/SKU ou nome da peça" className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm"/>
               <datalist id="dbs-reservation-parts">
-                {activeParts.map((part:any)=>{const unit=measureUnits.find((u:any)=>String(u.id)===String(part.measure_unit_id));const bal=operationalBalances.find((b:any)=>String(b.stock_id)===String(selectedOperationalStock?.id)&&String(b.part_id)===String(part.id));const opFree=Math.max(0,Number(bal?.quantity??0)-Number(bal?.reserved_quantity??0));const centralFree=Math.max(0,Number(part.stock_quantity??0)-Number(part.reserved_quantity??0));const label=(String(part.sku||"")+" · "+String(part.name||part.description||part.id)).trim();return <option key={part.id} value={label}>{unit?.symbol||unit?.code||"un"} · operacional {opFree.toLocaleString("pt-BR")} · central {centralFree.toLocaleString("pt-BR")}</option>;})}
+                {activeParts.map((part:any)=>{const bal=operationalBalances.find((b:any)=>String(b.stock_id)===String(selectedOperationalStock?.id)&&String(b.part_id)===String(part.id));const opFree=Math.max(0,Number(bal?.quantity??0)-Number(bal?.reserved_quantity??0));const centralFree=Math.max(0,Number(part.stock_quantity??0)-Number(part.reserved_quantity??0));const label=(String(part.sku||"")+" · "+String(part.name||part.description||part.id)).trim();return <option key={part.id} value={label}>operacional {formatPartQuantity(part,opFree)} · central {formatPartQuantity(part,centralFree)}</option>;})}
               </datalist>
-              <label className="mt-3 block text-xs font-bold text-slate-600">Quantidade<input type="number" min="0.001" step="0.001" required value={quantity} onChange={e => setQuantity(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100" /></label>
-              {partId && <div className="rounded-xl border border-slate-200 p-3 text-xs"><p>Saldo no estoque operacional: <strong>{Math.max(0,Number(selectedOperationalBalance?.quantity??0)-Number(selectedOperationalBalance?.reserved_quantity??0)).toLocaleString("pt-BR")}</strong></p><p className="mt-1">Saldo livre no Estoque Central: <strong>{selectedCentralAvailable.toLocaleString("pt-BR")}</strong></p>{!selectedOperationalStock&&<p className="mt-2 font-bold text-rose-700">Este centro de custo ainda não possui Estoque Operacional. Cadastre-o antes de reservar.</p>}{selectedOperationalStock&&selectedCentralAvailable>0&&Number(selectedOperationalBalance?.quantity??0)===0&&<p className="mt-2 text-sky-800">O estoque operacional está zerado. Há saldo central; use + Transferir para abastecer este centro de custo.</p>}{selectedOperationalStock&&Number(quantity)>Math.max(0,Number(selectedOperationalBalance?.quantity??0)-Number(selectedOperationalBalance?.reserved_quantity??0))&&<p className="mt-2 font-bold text-rose-700">Saldo operacional insuficiente. A reserva não será abatida do Estoque Central.</p>}</div>}
+              <label className="mt-3 block text-xs font-bold text-slate-600">Quantidade {partId && <span className="font-normal text-slate-500">({unitForPart(selectedPart)?.symbol || unitForPart(selectedPart)?.code || "unidade não definida"})</span>}<input type="number" min="0.001" step="0.001" required value={quantity} onChange={e => setQuantity(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100" /></label>
+              {partId && <div className="rounded-xl border border-slate-200 p-3 text-xs"><p>Saldo no estoque operacional: <strong>{formatPartQuantity(selectedPart, Math.max(0,Number(selectedOperationalBalance?.quantity??0)-Number(selectedOperationalBalance?.reserved_quantity??0)))}</strong></p><p className="mt-1">Saldo livre no Estoque Central: <strong>{formatPartQuantity(selectedPart, selectedCentralAvailable)}</strong></p>{!selectedOperationalStock&&<p className="mt-2 font-bold text-rose-700">Este centro de custo ainda não possui Estoque Operacional. Cadastre-o antes de reservar.</p>}{selectedOperationalStock&&selectedCentralAvailable>0&&Number(selectedOperationalBalance?.quantity??0)===0&&<p className="mt-2 text-sky-800">O estoque operacional está zerado. Há saldo central; use + Transferir para abastecer este centro de custo.</p>}{selectedOperationalStock&&Number(quantity)>Math.max(0,Number(selectedOperationalBalance?.quantity??0)-Number(selectedOperationalBalance?.reserved_quantity??0))&&<p className="mt-2 font-bold text-rose-700">Saldo operacional insuficiente. A reserva não será abatida do Estoque Central.</p>}</div>}
               <button disabled={busy || !selectedOperationalStock || !reservationFiltersApplied || !workOrderId || !partId || Number(quantity)<=0 || Number(quantity)>Math.max(0,Number(selectedOperationalBalance?.quantity??0)-Number(selectedOperationalBalance?.reserved_quantity??0))} className="mt-5 min-h-11 w-full rounded-xl bg-sky-700 px-4 py-2 text-sm font-black text-white disabled:opacity-50">{busy ? "Processando..." : "Reservar estoque"}</button>
               <p className="mt-3 text-xs text-slate-500">A reserva bloqueia a disponibilidade, mas não baixa o estoque físico. A baixa ocorre ao concluir a OS.</p>
             </form>
@@ -1726,14 +1897,14 @@ export function DbsInventoryPage({
               <div className="hidden overflow-x-auto md:block"><table className="w-full min-w-[620px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="p-3">Reserva</th><th className="p-3">OS / finalidade</th><th className="p-3">Peça / estoque</th><th className="p-3">Quantidade</th><th className="p-3">Custo capturado</th><th className="p-3">Status</th><th className="p-3">Ação</th></tr></thead>
                 <tbody>{reservations.map((reservation: any) => <tr key={reservation.id} className="border-t border-slate-100">
-                  <td className="p-3 font-mono text-xs">{String(reservation.id).slice(0, 8)}</td><td className="p-3 font-mono text-xs">{String(workOrders.find((o:any)=>o.id===reservation.work_order_id)?.protocol||reservation.work_order_id).slice(0, 18)}<span className="ml-2 rounded-full bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-800">{reservation.purpose==="ATIVO_EQUIPAMENTO"?"Ativo / Equipamento":reservation.purpose==="TROCA_PECA"?"Troca de Peça":"Legada"}</span><span className="mt-1 block text-[10px] text-slate-500">{clients.find((cl:any)=>cl.id===workOrders.find((o:any)=>o.id===reservation.work_order_id)?.client_id)?.trade_name||clients.find((cl:any)=>cl.id===workOrders.find((o:any)=>o.id===reservation.work_order_id)?.client_id)?.legal_name||"Cliente"}</span></td><td className="p-3">{parts.find((p:any)=>p.id===reservation.part_id)?.sku} · {parts.find((p:any)=>p.id===reservation.part_id)?.name}<span className="block text-[10px] text-slate-500">{reservation.is_operational?operationalStocks.find((s:any)=>s.id===reservation.stock_id)?.name:"Estoque legado"}</span></td><td className="p-3">{reservation.quantity}</td><td className="p-3">{money(Number(reservation.quantity) * Number(reservation.unit_cost_cents))}</td><td className="p-3">{reservation.status}</td>
+                  <td className="p-3 font-mono text-xs">{String(reservation.id).slice(0, 8)}</td><td className="p-3 font-mono text-xs">{String(workOrders.find((o:any)=>o.id===reservation.work_order_id)?.protocol||reservation.work_order_id).slice(0, 18)}<span className="ml-2 rounded-full bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-800">{reservation.purpose==="ATIVO_EQUIPAMENTO"?"Ativo / Equipamento":reservation.purpose==="TROCA_PECA"?"Troca de Peça":"Legada"}</span><span className="mt-1 block text-[10px] text-slate-500">{clients.find((cl:any)=>cl.id===workOrders.find((o:any)=>o.id===reservation.work_order_id)?.client_id)?.trade_name||clients.find((cl:any)=>cl.id===workOrders.find((o:any)=>o.id===reservation.work_order_id)?.client_id)?.legal_name||"Cliente"}</span></td><td className="p-3">{parts.find((p:any)=>p.id===reservation.part_id)?.sku} · {parts.find((p:any)=>p.id===reservation.part_id)?.name}<span className="block text-[10px] text-slate-500">{reservation.is_operational?operationalStocks.find((s:any)=>s.id===reservation.stock_id)?.name:"Estoque legado"}</span></td><td className="p-3">{formatPartQuantity(parts.find((part:any)=>String(part.id)===String(reservation.part_id)), reservation.quantity)}</td><td className="p-3">{money(Number(reservation.quantity) * Number(reservation.unit_cost_cents))}</td><td className="p-3">{reservation.status}</td>
                   <td className="p-3">{reservation.status === "reserved" ? <button disabled={busy} onClick={() => void runAction(() => reservation.is_operational ? releaseDbsOperationalStockReservation({data:{reservationId:reservation.id,idempotencyKey:"op-release:"+crypto.randomUUID()}}) : releaseDbsWorkOrderReservation({ data: { reservationId: reservation.id, idempotencyKey: "release:" + crypto.randomUUID() } }), "Reserva liberada.")} className="rounded-lg border border-rose-200 px-3 py-1 text-xs font-bold text-rose-700">Liberar</button> : "—"}</td>
                 </tr>)}</tbody>
               </table></div>
               <div className="grid gap-2 p-3 md:hidden">
                 {reservations.map((reservation:any)=><article key={reservation.id} className="rounded-xl border border-slate-200 bg-white p-3">
                   <div className="flex items-start justify-between gap-3"><div><p className="font-mono text-xs font-bold">{String(reservation.id).slice(0,8)}</p><p className="mt-1 text-xs text-slate-500">OS {String(workOrders.find((o:any)=>o.id===reservation.work_order_id)?.protocol||reservation.work_order_id).slice(0,18)}</p><p className="text-xs text-slate-600">{parts.find((p:any)=>p.id===reservation.part_id)?.sku} · {parts.find((p:any)=>p.id===reservation.part_id)?.name}</p><span className="mt-1 inline-flex rounded-full bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-800">{reservation.purpose==="ATIVO_EQUIPAMENTO"?"Ativo / Equipamento":reservation.purpose==="TROCA_PECA"?"Troca de Peça":"Reserva legada"}</span></div><span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold">{reservation.status}</span></div>
-                  <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2 text-xs"><div><p className="text-slate-500">Quantidade</p><p className="font-bold">{reservation.quantity}</p></div><div><p className="text-slate-500">Custo capturado</p><p className="font-bold">{money(Number(reservation.quantity)*Number(reservation.unit_cost_cents))}</p></div></div>
+                  <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2 text-xs"><div><p className="text-slate-500">Quantidade</p><p className="font-bold">{formatPartQuantity(parts.find((part:any)=>String(part.id)===String(reservation.part_id)), reservation.quantity)}</p></div><div><p className="text-slate-500">Custo capturado</p><p className="font-bold">{money(Number(reservation.quantity)*Number(reservation.unit_cost_cents))}</p></div></div>
                   {reservation.status==="reserved"&&<button type="button" disabled={busy} onClick={()=>void runAction(()=>reservation.is_operational?releaseDbsOperationalStockReservation({data:{reservationId:reservation.id,idempotencyKey:"op-release:"+crypto.randomUUID()}}):releaseDbsWorkOrderReservation({data:{reservationId:reservation.id,idempotencyKey:"release:"+crypto.randomUUID()}}),"Reserva liberada.")} className="mt-3 min-h-10 w-full rounded-lg border border-rose-200 text-xs font-bold text-rose-700">Liberar reserva</button>}
                 </article>)}
                 {!reservations.length&&<p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Nenhuma reserva registrada ainda.</p>}
