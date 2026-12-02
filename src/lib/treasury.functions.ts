@@ -561,6 +561,16 @@ export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
 
     const operationalStockValueCents = [...stockByCenter.values()]
       .reduce((sum, row) => sum + row.value_cents, 0);
+    const stockPartsWithPhysicalBalance = new Set<string>(
+      parts.filter((part: any) => Number(part.stock_quantity) > 0).map((part: any) => part.id),
+    );
+    for (const balance of operationalBalancesResult.data ?? []) {
+      if (Number(balance.quantity ?? 0) > 0 && partsById.has(String(balance.part_id))) {
+        stockPartsWithPhysicalBalance.add(String(balance.part_id));
+      }
+    }
+    const stockValuationIncompleteCount = [...stockPartsWithPhysicalBalance]
+      .filter((partId) => Number(partsById.get(partId)?.cost_cents ?? 0) <= 0).length;
     const totalStockValueCents = centralStockValueCents + operationalStockValueCents;
     const postedFinancialRows = (workOrderFinancialsResult.data ?? []).filter((row: any) => row.status === "posted");
     const agreements = (treasury.state?.passivos ?? []).map((agreement: any) => {
@@ -624,6 +634,7 @@ export const getTreasuryExecutiveOverview = createServerFn({ method: "GET" })
       central_stock_value_cents: centralStockValueCents,
       operational_stock_value_cents: operationalStockValueCents,
       stock_catalog_item_count: parts.length,
+      stock_valuation_incomplete_count: stockValuationIncompleteCount,
       ledger_report: treasury.ledger_report,
       purchase_commitments: treasury.purchase_commitments,
       pending_purchase_approvals: treasury.pending_purchase_approvals,

@@ -172,8 +172,8 @@ export function DbsFinanceMaterialRequestsPage() {
       <div className="mx-auto max-w-6xl space-y-4">
         <header className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="flex items-center gap-2 text-lg font-bold"><ClipboardList className="h-5 w-5 text-blue-700" /> Solicitações operacionais</h2>
-            <p className="mt-1 text-sm text-slate-600">Analise a necessidade, utilize o saldo central ou vincule uma compra existente e transfira ao estoque operacional.</p>
+            <h2 className="flex items-center gap-2 text-lg font-bold"><ClipboardList className="h-5 w-5 text-blue-700" /> Abastecimento da operação</h2>
+            <p className="mt-1 text-sm text-slate-600">Necessidades originadas no DBS Control. Relacione cada pedido ao SKU correto, aproveite o saldo disponível ou vincule uma compra e acompanhe o recebimento e a transferência.</p>
           </div>
           <button type="button" onClick={() => void queue.refetch()} disabled={queue.isFetching} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
             <RefreshCw className={`h-4 w-4 ${queue.isFetching ? "animate-spin" : ""}`} /> Atualizar fila

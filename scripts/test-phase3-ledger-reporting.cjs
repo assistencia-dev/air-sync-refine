@@ -53,8 +53,8 @@ assert.match(treasuryFns, /reversed_entry_id/, "Ledger report entries must inclu
 assert.match(treasuryRoute, /ledgerReport: cloud\?\.ledger_report \?\? null/, "scoped Ledger reports must reach the Finance iframe");
 assert.match(treasuryHtml, /LEDGER_REPORT = msg\.ledgerReport/, "Finance iframe must receive the Ledger report");
 assert.match(treasuryHtml, /renderLedgerDre\(\)/, "Finance DRE must render the Ledger report");
-assert.match(treasuryHtml, /ledger-cash-in/);
-assert.match(treasuryHtml, /ledger-cash-out/);
+assert.match(treasuryHtml, /ledger-cash-net/, "cash movement must show the net effect across bank accounts");
+assert.doesNotMatch(treasuryHtml, /ledger-cash-in|ledger-cash-out/, "gross bank entries/exits must not present internal transfers as cash inflow/outflow");
 assert.match(treasuryHtml, /installment_payment.*installment_reversal|installment_reversal.*installment_payment/s, "debt principal payments must remain outside operating expenses");
 assert.ok(treasuryFns.includes("reversed_entry_id"), "Ledger report entries must include reversal references");
 assert.match(migration, /opening_balance_cents/i);
@@ -89,9 +89,15 @@ const sandbox = {
     entries: [
       { status: "posted", entryType: "service_revenue", competenceDate: "2026-11-10", displayDate: "2026-11-10", lines: [
         { account: { accountType: "revenue", code: "revenue:service" }, debitCents: 0, creditCents: 10000 },
+        { account: { accountType: "asset", code: "bank:account-1" }, debitCents: 10000, creditCents: 0 },
       ] },
       { status: "posted", entryType: "operating_expense", competenceDate: "2026-11-11", displayDate: "2026-11-11", lines: [
         { account: { accountType: "expense", code: "expense:rent" }, debitCents: 2500, creditCents: 0 },
+        { account: { accountType: "asset", code: "bank:account-1" }, debitCents: 0, creditCents: 2500 },
+      ] },
+      { status: "posted", entryType: "bank_transfer", competenceDate: "2026-11-11", displayDate: "2026-11-11", lines: [
+        { account: { accountType: "asset", code: "bank:account-2" }, debitCents: 5000, creditCents: 0 },
+        { account: { accountType: "asset", code: "bank:account-1" }, debitCents: 0, creditCents: 5000 },
       ] },
       { status: "posted", entryType: "installment_payment", competenceDate: "2026-11-12", displayDate: "2026-11-12", lines: [
         { account: { accountType: "expense", code: "expense:passivo" }, debitCents: 3000, creditCents: 0 },
@@ -118,8 +124,7 @@ sandbox.renderLedgerDre();
 assert.equal(nodes.get("ledger-dre-revenue").textContent, "R$ 100,00");
 assert.equal(nodes.get("ledger-dre-expenses").textContent, "R$ 25,00");
 assert.equal(nodes.get("ledger-dre-result").textContent, "R$ 75,00");
-assert.equal(nodes.get("ledger-cash-in").textContent, "R$ 30,00");
-assert.equal(nodes.get("ledger-cash-out").textContent, "R$ 30,00");
+assert.equal(nodes.get("ledger-cash-net").textContent, "R$ 75,00", "cash result must include bank inflows/outflows and cancel internal transfers");
 assert.equal(nodes.get("ledger-dre-empty").style.display, "none");
 
 console.log("Phase 3 Ledger reporting: DRE by competence, cash flow by document date, security_invoker and read-only source invariants verified.");

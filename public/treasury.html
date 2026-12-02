@@ -734,59 +734,24 @@ table.mobile-card-table td:last-child{border-bottom:0!important}table.mobile-car
 
         <!-- DRE -->
         <section id="mod-dre" class="module-section">
-            <div class="filter-bar no-print">
-                <div class="filter-group">
-                    <label>Faturamento Bruto Digitado Manualmente (R$)</label>
-                    <input type="number" id="dre-input-receita" value="0.00" oninput="renderDRE()">
-                </div>
-                <div class="filter-group">
-                    <label>Impostos & Taxas das Vendas (%)</label>
-                    <input type="number" id="dre-input-impostos" value="12.0" step="0.5" oninput="renderDRE()">
-                </div>
-                <div class="filter-group">
-                    <label>Custos Diretos Operacionais (R$)</label>
-                    <input type="number" id="dre-input-custos" value="15000.00" oninput="renderDRE()">
-                </div>
-                <button class="btn btn-dark" onclick="window.print()"><i class="fa-solid fa-file-pdf"></i> Imprimir Relatório</button>
-            </div>
-
-            <div class="panel">
+            <div class="panel" style="margin-bottom:14px;">
                 <div class="panel-header">
-                    <div class="panel-title"><i class="fa-solid fa-wallet" style="color:var(--emerald);"></i> Demonstrativo Gerencial de Resultados (DRE)</div>
+                    <div class="panel-title"><i class="fa-solid fa-scale-balanced" style="color:var(--brand-primary);"></i> Resultado e movimentação de caixa</div>
+                    <span class="badge badge-pending">Fonte única: Ledger</span>
                 </div>
-                
-                <table class="dre-table">
-                    <tbody>
-                        <tr class="dre-row-header"><td colspan="2">1. ENTRADAS & RECEITAS OPERACIONAIS</td></tr>
-                        <tr><td class="dre-indent">Recebimentos Cadastrados no Sistema</td><td class="dre-val-pos" id="dre-val-rec-cadastrada">R$ 0,00</td></tr>
-                        <tr><td class="dre-indent">Vendas Adicionais / Faturamento Digitado</td><td class="dre-val-pos" id="dre-val-recbruta">R$ 0,00</td></tr>
-                        <tr><td class="dre-indent">(-) Impostos e Descontos sobre Vendas Digitadas</td><td class="dre-val-neg" id="dre-val-impostos">R$ 0,00</td></tr>
-                        <tr class="dre-row-subtotal"><td>(=) RECEITA LÍQUIDA OPERACIONAL</td><td id="dre-val-recliquida">R$ 0,00</td></tr>
-
-                        <tr class="dre-row-header"><td colspan="2">2. CUSTOS E DESPESAS OPERACIONAIS</td></tr>
-                        <tr><td class="dre-indent">(-) Custos Diretos Operacionais</td><td class="dre-val-neg" id="dre-val-custos">R$ 0,00</td></tr>
-                        <tr><td class="dre-indent">(-) Contas Fixas Mensais (Sistemas, Aluguel, etc.)</td><td class="dre-val-neg" id="dre-val-recorrencias">R$ 0,00</td></tr>
-                        <tr><td class="dre-indent">(-) Contas a Pagar Lançadas no Mês</td><td class="dre-val-neg" id="dre-val-pagar-mes">R$ 0,00</td></tr>
-                        <tr class="dre-row-subtotal"><td>(=) RESULTADO OPERACIONAL (EBITDA)</td><td id="dre-val-ebitda">R$ 0,00</td></tr>
-
-                        <tr class="dre-row-header"><td colspan="2">3. SERVIÇO DA DÍVIDA & ACORDOS</td></tr>
-                        <tr><td class="dre-indent">(-) Pagamento de Parcelamentos / Empréstimos</td><td class="dre-val-neg" id="dre-val-passivos">R$ 0,00</td></tr>
-                        <tr class="dre-row-total"><td>(=) SOBRA FINAL NO CAIXA DA EMPRESA</td><td id="dre-val-liquido">R$ 0,00</td></tr>
-                    </tbody>
-                </table>
+                <p style="font-size:11px;color:var(--text-muted);margin:0;">Este demonstrativo usa somente lançamentos postados. Resultado por competência e variação líquida de caixa são indicadores diferentes. Não há faturamento, imposto ou custo presumido nesta tela.</p>
             </div>
-            <div class="panel" id="ledger-dre-panel">
+<div class="panel" id="ledger-dre-panel">
                 <div class="panel-header">
                     <div class="panel-title"><i class="fa-solid fa-scale-balanced" style="color:var(--brand-primary);"></i> DRE e Fluxo de Caixa — Ledger</div>
                     <span class="badge badge-pending">Dados contabilizados</span>
                 </div>
-                <p style="font-size:11px;color:var(--text-muted);margin-bottom:14px;">Apuração baseada exclusivamente em lançamentos postados no Ledger. DRE por competência; caixa pela data documental. Principal de parcelamentos aparece no fluxo de caixa, não como despesa operacional.</p>
+                <p style="font-size:11px;color:var(--text-muted);margin-bottom:14px;">Apuração baseada exclusivamente em lançamentos postados no Ledger. Resultado por competência; variação de caixa pela data documental. Transferências entre contas se compensam no valor líquido. Principal de parcelamentos não é despesa operacional.</p>
                 <div class="projection-grid">
                     <div class="proj-card"><div class="proj-title">Receitas do mês</div><div class="proj-val" id="ledger-dre-revenue">R$ 0,00</div></div>
                     <div class="proj-card"><div class="proj-title">Despesas operacionais</div><div class="proj-val" id="ledger-dre-expenses">R$ 0,00</div></div>
                     <div class="proj-card"><div class="proj-title">Resultado do mês</div><div class="proj-val" id="ledger-dre-result">R$ 0,00</div></div>
-                    <div class="proj-card"><div class="proj-title">Entradas de caixa</div><div class="proj-val" id="ledger-cash-in">R$ 0,00</div></div>
-                    <div class="proj-card"><div class="proj-title">Saídas de caixa</div><div class="proj-val" id="ledger-cash-out">R$ 0,00</div></div>
+                    <div class="proj-card"><div class="proj-title">Variação líquida de caixa</div><div class="proj-val" id="ledger-cash-net">R$ 0,00</div></div>
                 </div>
                 <div id="ledger-dre-empty" style="padding:10px 0;color:var(--text-muted);font-size:12px;display:none;">Nenhum lançamento postado encontrado para o período selecionado.</div>
             </div>
@@ -2908,64 +2873,8 @@ function showToast(msg) {
     }
 
     function renderDRE() {
-        const selectedPeriod = document.getElementById('global-period-filter').value;
-        let [selY, selM] = selectedPeriod.split('-');
-
-        let recCadastrada = 0;
-        STATE.recebimentos.forEach(r => {
-            let [y, m] = r.data.split('-');
-            if (y === selY && m === selM && String(r.status || 'Pendente').toLowerCase() === 'recebido') recCadastrada += r.valor;
-        });
-
-        let contasPagarMes = 0;
-        STATE.contasPagar.forEach(p => {
-            let [y, m] = p.vencimento.split('-');
-            if (y === selY && m === selM && String(p.status || 'Pendente').toLowerCase() === 'pago') contasPagarMes += p.valor;
-        });
-
-        const recBrutaManual = parseFloat(document.getElementById('dre-input-receita').value) || 0;
-        const pctImp = parseFloat(document.getElementById('dre-input-impostos').value) || 0;
-        const custosDir = parseFloat(document.getElementById('dre-input-custos').value) || 0;
-
-        const impostosManual = recBrutaManual * (pctImp / 100);
-        const recTotalLiquida = (recCadastrada + recBrutaManual) - impostosManual;
-
-        let totalRecorrencias = 0;
-        STATE.recorrencias.filter(r => !r.arquivado).forEach(r => {
-            if (r.frequencia === 'Mensal') totalRecorrencias += r.valor;
-            else if (r.frequencia === 'Trimestral') totalRecorrencias += (r.valor / 3);
-            else if (r.frequencia === 'Anual') totalRecorrencias += (r.valor / 12);
-        });
-
-        const ebitda = recTotalLiquida - custosDir - totalRecorrencias - contasPagarMes;
-
-        let totalPassivosMes = 0;
-        STATE.passivos.forEach(pass => {
-            pass.parcelas.forEach(p => {
-                let [y, m] = p.vencimento.split('-');
-                if (y === selY && m === selM && String(p.status || 'Pendente').toLowerCase() === 'pago') totalPassivosMes += p.valor;
-            });
-        });
-
-        const liquido = ebitda - totalPassivosMes;
-
-        document.getElementById('dre-val-rec-cadastrada').innerText = `R$ ${recCadastrada.toLocaleString('pt-BR', {minimumFractionDigits:2})}`;
-        document.getElementById('dre-val-recbruta').innerText = `R$ ${recBrutaManual.toLocaleString('pt-BR', {minimumFractionDigits:2})}`;
-        document.getElementById('dre-val-impostos').innerText = `R$ ${impostosManual.toLocaleString('pt-BR', {minimumFractionDigits:2})}`;
-        document.getElementById('dre-val-recliquida').innerText = `R$ ${recTotalLiquida.toLocaleString('pt-BR', {minimumFractionDigits:2})}`;
-        document.getElementById('dre-val-custos').innerText = `R$ ${custosDir.toLocaleString('pt-BR', {minimumFractionDigits:2})}`;
-        document.getElementById('dre-val-recorrencias').innerText = `R$ ${totalRecorrencias.toLocaleString('pt-BR', {minimumFractionDigits:2})}`;
-        document.getElementById('dre-val-pagar-mes').innerText = `R$ ${contasPagarMes.toLocaleString('pt-BR', {minimumFractionDigits:2})}`;
-        
-        const ebitdaEl = document.getElementById('dre-val-ebitda');
-        ebitdaEl.innerText = `R$ ${ebitda.toLocaleString('pt-BR', {minimumFractionDigits:2})}`;
-        ebitdaEl.className = ebitda >= 0 ? 'dre-val-pos' : 'dre-val-neg';
-
-        document.getElementById('dre-val-passivos').innerText = `R$ ${totalPassivosMes.toLocaleString('pt-BR', {minimumFractionDigits:2})}`;
-        
-        const liqEl = document.getElementById('dre-val-liquido');
-        liqEl.innerText = `R$ ${liquido.toLocaleString('pt-BR', {minimumFractionDigits:2})}`;
-        liqEl.className = liquido >= 0 ? 'dre-val-pos' : 'dre-val-neg';
+        // Compatibilidade com chamadas legadas de renderização: o demonstrativo
+        // oficial é sempre derivado dos lançamentos postados no Ledger.
         renderLedgerDre();
     }
 
@@ -2975,8 +2884,7 @@ function showToast(msg) {
         const selectedPeriod = document.getElementById('global-period-filter')?.value || '';
         let revenueCents = 0;
         let expenseCents = 0;
-        let cashInCents = 0;
-        let cashOutCents = 0;
+        let cashNetCents = 0;
         let hasPeriodEntry = false;
 
         const money = (centsValue) => 'R$ ' + (Number(centsValue || 0) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -2999,8 +2907,7 @@ function showToast(msg) {
                 }
                 const cashAccount = account.accountType === 'asset' && (/^bank:/.test(String(account.code || '')) || /^1\.1\.01(?:\.|$)/.test(String(account.code || '')));
                 if (cashMonth === selectedPeriod && cashAccount) {
-                    cashInCents += debit;
-                    cashOutCents += credit;
+                    cashNetCents += debit - credit;
                 }
             }
         }
@@ -3009,8 +2916,7 @@ function showToast(msg) {
             'ledger-dre-revenue': revenueCents,
             'ledger-dre-expenses': expenseCents,
             'ledger-dre-result': revenueCents - expenseCents,
-            'ledger-cash-in': cashInCents,
-            'ledger-cash-out': cashOutCents,
+            'ledger-cash-net': cashNetCents,
         };
         Object.entries(values).forEach(([id, value]) => {
             const element = document.getElementById(id);
