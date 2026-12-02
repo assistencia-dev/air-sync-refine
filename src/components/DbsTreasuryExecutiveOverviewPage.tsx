@@ -50,31 +50,48 @@ export function DbsTreasuryExecutiveOverviewPage({ onOpenPurchases, onOpenAgreem
     const totals = {
       revenue: 0,
       expenses: 0,
+      cashNet: 0,
       revenueEntryCount: 0,
       expenseEntryCount: 0,
+      cashEntryCount: 0,
     };
     const entries = data?.ledger_report?.entries ?? [];
     for (const entry of entries) {
-      if (entry?.status !== "posted" || String(entry?.competenceDate ?? "").slice(0, 7) !== period) continue;
+      if (entry?.status !== "posted") continue;
+      const competenceMonth = String(entry?.competenceDate ?? "").slice(0, 7);
+      const cashMonth = String(entry?.displayDate ?? entry?.documentDate ?? entry?.competenceDate ?? "").slice(0, 7);
       const entryType = String(entry?.entryType ?? "");
       for (const line of entry?.lines ?? []) {
-        const accountType = String(line?.account?.accountType ?? "");
+        const account = line?.account;
+        if (!account) continue;
+        const accountType = String(account.accountType ?? "");
         const debit = Number(line?.debitCents) || 0;
         const credit = Number(line?.creditCents) || 0;
-        if (accountType === "revenue") {
-          totals.revenue += credit - debit;
-          if (credit !== debit) totals.revenueEntryCount += 1;
-        } else if (accountType === "expense" && !["installment_payment", "installment_reversal"].includes(entryType)) {
-          totals.expenses += debit - credit;
-          if (debit !== credit) totals.expenseEntryCount += 1;
+        if (competenceMonth === period) {
+          if (accountType === "revenue") {
+            totals.revenue += credit - debit;
+            if (credit !== debit) totals.revenueEntryCount += 1;
+          } else if (accountType === "expense" && !["installment_payment", "installment_reversal"].includes(entryType)) {
+            totals.expenses += debit - credit;
+            if (debit !== credit) totals.expenseEntryCount += 1;
+          }
+        }
+        const accountCode = String(account.code ?? "");
+        const isCashAccount = accountType === "asset"
+          && (/^bank:/.test(accountCode) || /^1\.1\.01(?:\.|$)/.test(accountCode));
+        if (cashMonth === period && isCashAccount) {
+          totals.cashNet += debit - credit;
+          if (debit !== credit) totals.cashEntryCount += 1;
         }
       }
     }
     return {
       revenue: totals.revenue,
       expenses: totals.expenses,
+      cashNet: totals.cashNet,
       result: totals.revenue - totals.expenses,
       determined: totals.revenueEntryCount + totals.expenseEntryCount > 0,
+      cashDetermined: totals.cashEntryCount > 0,
     };
   }, [data?.ledger_report?.entries, period]);
 
@@ -114,17 +131,19 @@ export function DbsTreasuryExecutiveOverviewPage({ onOpenPurchases, onOpenAgreem
           <div className="flex items-center gap-2"><CalendarClock className="h-4 w-4 text-slate-400"/><input aria-label="Mês do balanço financeiro" type="month" value={period} onChange={(event) => setPeriod(event.target.value)} className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm"/></div>
         </section>
 
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Valor físico do estoque</span><Package className="h-4 w-4 text-blue-600"/></div><p className="mt-3 text-2xl font-semibold tabular-nums text-slate-950">{brl(data?.stock_catalog_value_cents)}</p><p className="mt-1 text-xs text-slate-500">Central {brl(data?.central_stock_value_cents)} · Depósitos {brl(data?.operational_stock_value_cents)} · custo médio atual</p></article>
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Valor conhecido do estoque</span><Package className="h-4 w-4 text-blue-600"/></div><p className="mt-3 text-2xl font-semibold tabular-nums text-slate-950">{brl(data?.stock_catalog_value_cents)}</p><p className="mt-1 text-xs text-slate-500">Central {brl(data?.central_stock_value_cents)} · Operacional {brl(data?.operational_stock_value_cents)} · custo médio registrado</p></article>
           <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Compras no período</span><ShoppingCart className="h-4 w-4 text-blue-600"/></div><p className="mt-3 text-2xl font-semibold tabular-nums text-slate-950">{brl(monthPurchaseCents)}</p><p className="mt-1 text-xs text-slate-500">Pedidos registrados em {period}</p></article>
           <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Compras a pagar</span><Wallet className="h-4 w-4 text-amber-600"/></div><p className="mt-3 text-2xl font-semibold tabular-nums text-slate-950">{brl(purchaseDebtCents)}</p><p className="mt-1 text-xs text-slate-500">Compras aprovadas, descontados os pagamentos</p></article>
           <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Saldo de acordos</span><CalendarClock className="h-4 w-4 text-amber-600"/></div><p className="mt-3 text-2xl font-semibold tabular-nums text-slate-950">{brl(agreementDebtCents)}</p><p className="mt-1 text-xs text-slate-500">{agreements.filter((item: any) => !item.archived).length} acordos ativos</p></article>
+          <article className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 shadow-sm"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wide text-amber-800">Itens sem custo cadastrado</span><CircleAlert className="h-4 w-4 text-amber-700"/></div><p className="mt-3 text-2xl font-semibold tabular-nums text-slate-950">{Number(data?.stock_valuation_incomplete_count ?? 0)}</p><p className="mt-1 text-xs text-amber-800">Com saldo físico e sem custo médio confiável. Não entram no valor conhecido.</p></article>
         </section>
 
-        <section className="grid gap-3 md:grid-cols-3">
-          <article className="rounded-2xl border border-slate-200 bg-white p-4"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Receitas contabilizadas</div><div className="mt-2 text-xl font-semibold tabular-nums text-emerald-700">{brl(finance.revenue)}</div></article>
-          <article className="rounded-2xl border border-slate-200 bg-white p-4"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Despesas operacionais</div><div className="mt-2 text-xl font-semibold tabular-nums text-rose-700">{brl(finance.expenses)}</div><p className="mt-1 text-xs text-slate-500">Não inclui principal de empréstimos nem compra recebida para estoque.</p></article>
-          <article className="rounded-2xl border border-slate-200 bg-white p-4"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{Number(data?.work_order_financials_pending_count ?? 0) > 0 ? "Resultado parcial" : "Resultado operacional"}</div>{finance.determined ? <div className={"mt-2 text-xl font-semibold tabular-nums " + (finance.result >= 0 ? "text-emerald-700" : "text-rose-700")}>{brl(finance.result)}</div> : <div className="mt-2 text-base font-semibold text-slate-700">Aguardando apuração</div>}<p className="mt-1 text-xs text-slate-500">{Number(data?.work_order_financials_pending_count ?? 0) > 0 ? "Há OS pendentes de conciliação; o valor exibido ainda não representa o fechamento final." : finance.determined ? "Receita menos despesas postadas no Ledger." : "Ainda não há receita/despesa operacional contabilizada para este mês; não é um lucro estimado."}</p></article>
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <article className="rounded-2xl border border-slate-200 bg-white p-4"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Receitas por competência</div><div className="mt-2 text-xl font-semibold tabular-nums text-emerald-700">{brl(finance.revenue)}</div></article>
+          <article className="rounded-2xl border border-slate-200 bg-white p-4"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Despesas por competência</div><div className="mt-2 text-xl font-semibold tabular-nums text-rose-700">{brl(finance.expenses)}</div><p className="mt-1 text-xs text-slate-500">Não inclui principal de empréstimos nem compra recebida para estoque.</p></article>
+          <article className="rounded-2xl border border-slate-200 bg-white p-4"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Variação líquida de caixa</div><div className="mt-2 text-xl font-semibold tabular-nums text-slate-950">{finance.cashDetermined ? brl(finance.cashNet) : "Sem movimentos"}</div><p className="mt-1 text-xs text-slate-500">Movimentação líquida nas contas bancárias pela data documental; não é saldo disponível.</p></article>
+          <article className="rounded-2xl border border-slate-200 bg-white p-4"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{Number(data?.work_order_financials_pending_count ?? 0) > 0 ? "Resultado parcial" : "Resultado por competência"}</div>{finance.determined ? <div className={"mt-2 text-xl font-semibold tabular-nums " + (finance.result >= 0 ? "text-emerald-700" : "text-rose-700")}>{brl(finance.result)}</div> : <div className="mt-2 text-base font-semibold text-slate-700">Aguardando apuração</div>}<p className="mt-1 text-xs text-slate-500">{Number(data?.work_order_financials_pending_count ?? 0) > 0 ? "Há OS pendentes de conciliação; o valor exibido ainda não representa o fechamento final." : finance.determined ? "Receitas menos despesas postadas no Ledger. Não é saldo bancário nem lucro fiscal." : "Ainda não há receitas/despesas classificadas e postadas no Ledger para este mês."}</p></article>
         </section>
 
         {Number(data?.work_order_financials_pending_count ?? 0) > 0 && <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0"/><p>Há {Number(data?.work_order_financials_pending_count)} registros de OS aguardando conciliação financeira. O resultado fica sinalizado como parcial até a apuração dessas OS.</p></div>}

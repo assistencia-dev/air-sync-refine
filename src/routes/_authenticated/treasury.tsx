@@ -74,8 +74,8 @@ function TreasuryPage() {
   const [iframeReloadKey, setIframeReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [cloudError, setCloudError] = useState<string | null>(null);
-  const [financeWorkspace, setFinanceWorkspace] = useState<"overview" | "treasury" | "inventory" | "requests" | "warranties">("overview");
-  const [financeInventorySection, setFinanceInventorySection] = useState<"parts" | "purchases">("parts");
+  const [financeWorkspace, setFinanceWorkspace] = useState<"overview" | "treasury" | "inventory" | "warranties">("overview");
+  const [financeInventorySection, setFinanceInventorySection] = useState<"parts" | "purchases" | "requests">("parts");
   const [pendingTreasuryModule, setPendingTreasuryModule] = useState<string | null>(null);
 
   useEffect(() => {
@@ -336,8 +336,7 @@ function TreasuryPage() {
       {(profile?.role_key === "SUPER_ADMIN" || profile?.role_key === "FINANCEIRO_OPERADOR") && <nav aria-label="Áreas do Financeiro" className="flex shrink-0 gap-2 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 sm:px-6">
         <button type="button" onClick={() => { setPendingTreasuryModule(null); setFinanceWorkspace("overview"); }} aria-pressed={financeWorkspace === "overview"} className={financeWorkspace === "overview" ? "rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white" : "rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"}>Visão geral</button>
         <button type="button" onClick={() => { setPendingTreasuryModule(null); setFinanceWorkspace("treasury"); }} aria-pressed={financeWorkspace === "treasury"} className={financeWorkspace === "treasury" ? "rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white" : "rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"}>DBS TREASURY</button>
-        <button type="button" onClick={() => { setFinanceInventorySection("parts"); setFinanceWorkspace("inventory"); }} aria-pressed={financeWorkspace === "inventory"} className={financeWorkspace === "inventory" ? "rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white" : "rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"}>Peças, estoque e compras</button>
-        <button type="button" onClick={() => setFinanceWorkspace("requests")} aria-pressed={financeWorkspace === "requests"} className={financeWorkspace === "requests" ? "rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white" : "rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"}>Solicitações do DBS Control</button>
+        <button type="button" onClick={() => { setFinanceInventorySection("parts"); setFinanceWorkspace("inventory"); }} aria-pressed={financeWorkspace === "inventory"} className={financeWorkspace === "inventory" ? "rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white" : "rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"}>Estoque e abastecimento</button>
         <button type="button" onClick={() => setFinanceWorkspace("warranties")} aria-pressed={financeWorkspace === "warranties"} className={financeWorkspace === "warranties" ? "rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white" : "rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"}>Garantias</button>
       </nav>}
       <main className="relative flex-1 w-full bg-[#f5f7fb]" style={{ minHeight: "calc(100dvh - 64px)" }}>
@@ -347,9 +346,16 @@ function TreasuryPage() {
             onOpenAgreements={() => { setPendingTreasuryModule("mod-passivos"); setFinanceWorkspace("treasury"); }}
           />
         ) : financeWorkspace === "inventory" && (profile?.role_key === "SUPER_ADMIN" || profile?.role_key === "FINANCEIRO_OPERADOR") ? (
-          <div className="h-full min-h-0 overflow-y-auto"><DbsInventoryPage embedded initialSection={financeInventorySection} /></div>
-        ) : financeWorkspace === "requests" && (profile?.role_key === "SUPER_ADMIN" || profile?.role_key === "FINANCEIRO_OPERADOR") ? (
-          <div className="h-full min-h-0 overflow-y-auto"><DbsFinanceMaterialRequestsPage /></div>
+          <div className="h-full min-h-0 overflow-y-auto">
+            <div aria-label="Estoque, compras e abastecimento" className="sticky top-0 z-10 flex gap-2 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2 sm:px-5">
+              <button type="button" onClick={() => setFinanceInventorySection("parts")} aria-pressed={financeInventorySection === "parts"} className={financeInventorySection === "parts" ? "min-h-9 shrink-0 rounded-lg bg-blue-700 px-3 text-xs font-bold text-white" : "min-h-9 shrink-0 rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-700"}>Catálogo e estoque</button>
+              <button type="button" onClick={() => setFinanceInventorySection("purchases")} aria-pressed={financeInventorySection === "purchases"} className={financeInventorySection === "purchases" ? "min-h-9 shrink-0 rounded-lg bg-blue-700 px-3 text-xs font-bold text-white" : "min-h-9 shrink-0 rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-700"}>Compras</button>
+              <button type="button" onClick={() => setFinanceInventorySection("requests")} aria-pressed={financeInventorySection === "requests"} className={financeInventorySection === "requests" ? "min-h-9 shrink-0 rounded-lg bg-blue-700 px-3 text-xs font-bold text-white" : "min-h-9 shrink-0 rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-700"}>Abastecimento da operação</button>
+            </div>
+            {financeInventorySection === "requests"
+              ? <DbsFinanceMaterialRequestsPage />
+              : <DbsInventoryPage embedded initialSection={financeInventorySection} />}
+          </div>
         ) : financeWorkspace === "warranties" && (profile?.role_key === "SUPER_ADMIN" || profile?.role_key === "FINANCEIRO_OPERADOR") ? (
           <div className="h-full min-h-0 overflow-y-auto"><DbsWarrantyManagementPage /></div>
         ) : <>
