@@ -53,8 +53,8 @@ assert.match(treasuryFns, /reversed_entry_id/, "Ledger report entries must inclu
 assert.match(treasuryRoute, /ledgerReport: cloud\?\.ledger_report \?\? null/, "scoped Ledger reports must reach the Finance iframe");
 assert.match(treasuryHtml, /LEDGER_REPORT = msg\.ledgerReport/, "Finance iframe must receive the Ledger report");
 assert.match(treasuryHtml, /renderLedgerDre\(\)/, "Finance DRE must render the Ledger report");
-assert.match(treasuryHtml, /ledger-cash-in/);
-assert.match(treasuryHtml, /ledger-cash-out/);
+assert.match(treasuryHtml, /ledger-cash-net/, "cash movement must show the net effect across bank accounts");
+assert.doesNotMatch(treasuryHtml, /ledger-cash-in|ledger-cash-out/, "gross bank entries/exits must not present internal transfers as cash inflow/outflow");
 assert.match(treasuryHtml, /installment_payment.*installment_reversal|installment_reversal.*installment_payment/s, "debt principal payments must remain outside operating expenses");
 assert.ok(treasuryFns.includes("reversed_entry_id"), "Ledger report entries must include reversal references");
 assert.match(migration, /opening_balance_cents/i);
