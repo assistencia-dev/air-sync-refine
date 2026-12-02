@@ -8,7 +8,7 @@ const treasuryFunctions = fs.readFileSync("src/lib/treasury.functions.ts", "utf8
 const treasuryHtml = fs.readFileSync("public/treasury.html", "utf8");
 
 assert.match(treasuryRoute, /Estoque e abastecimento/);
-assert.match(treasuryRoute, /treasury\\.html\\?v=20261202-finance-ledger-coherence-1/);
+assert.ok(treasuryRoute.includes("/treasury.html?v=20261202-finance-ledger-coherence-1"));
 assert.match(treasuryRoute, /Catálogo e estoque/);
 assert.match(treasuryRoute, /Abastecimento da operação/);
 assert.match(treasuryRoute, /financeInventorySection === "requests"/);
