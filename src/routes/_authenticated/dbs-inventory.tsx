@@ -471,7 +471,7 @@ export function DbsInventoryPage({
       sourceQuoteId,
       idempotencyKey: "purchase-register:" + operation.key,
       items,
-    } }), "Pedido registrado para análise financeira. O estoque só será atualizado após aprovação e conferência do recebimento físico.");
+    } }), "Compra registrada e aprovada no Financeiro. O estoque só será atualizado após a conferência do recebimento físico.");
     if (saved) {
       clearPersistentPurchaseIdempotencyKey(operation.storageKey);
       setPurchaseDocument("");
@@ -1465,7 +1465,7 @@ export function DbsInventoryPage({
             </section>}
                       <Sheet open={activeDrawer==="new-purchase"} onOpenChange={(open)=>setActiveDrawer(open?"new-purchase":null)}>
             <SheetContent side="right" className="dbs-operations-drawer w-[98vw] max-w-[820px] overflow-y-auto border-l border-slate-200 bg-white p-5 sm:p-7">
-              <SheetHeader className="mb-6 border-b border-slate-100 pb-4"><SheetTitle className="text-xl font-semibold tracking-tight text-slate-900">Nova compra</SheetTitle><SheetDescription>Fornecedor, centro de custo, cotação e itens do pedido.</SheetDescription></SheetHeader>
+              <SheetHeader className="mb-6 border-b border-slate-100 pb-4"><SheetTitle className="text-xl font-semibold tracking-tight text-slate-900">Nova compra</SheetTitle><SheetDescription>Compras lançadas pelo Financeiro já são aprovadas no próprio registro. O estoque só muda após a conferência do recebimento físico.</SheetDescription></SheetHeader>
               <section className="space-y-4">
             <div className="border-b border-slate-100 pb-3">
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -1583,7 +1583,7 @@ export function DbsInventoryPage({
               <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
                 <button type="button" onClick={() => setPurchaseLines(current => [...current, { partId:"", description:"", quantity:"1", unitCost:"", purchaseUnitId:"", conversionFactor:0 }])} className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800">+ Adicionar peça</button>
                 <div className="text-right"><p className="text-xs font-bold text-slate-500">Total estimado da compra</p><p className="mt-1 text-2xl font-black tracking-tight text-slate-950">{money(Math.round(purchaseLines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitCost || 0), 0) * 100))}</p></div>
-                <button disabled={busy || !parts.length} className="min-h-12 rounded-xl bg-[#0f4f91] px-6 py-2 text-sm font-black text-white shadow-sm transition hover:bg-[#0a3e75] disabled:opacity-50">{busy ? "Registrando..." : "Enviar pedido para aprovação financeira"}</button>
+                <button disabled={busy || !parts.length} className="min-h-12 rounded-xl bg-[#0f4f91] px-6 py-2 text-sm font-black text-white shadow-sm transition hover:bg-[#0a3e75] disabled:opacity-50">{busy ? "Registrando..." : "Registrar compra"}</button>
               </div>
             </form>
           </section>

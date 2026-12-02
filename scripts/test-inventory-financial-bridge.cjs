@@ -51,7 +51,16 @@ assert.match(phase2Ui, /moduleSection === "parts"/);
 assert.match(phase2Ui, /moduleSection === "purchases"/);
 assert.match(phase2Ui, /embedded\?: boolean/);
 
-assert.match(phase2Ui, /Enviar pedido para aprovação financeira/);
+assert.match(phase2Ui, /Registrar compra/);
+assert.match(phase2Ui, /Compras lançadas pelo Financeiro já são aprovadas no próprio registro/);
+assert.doesNotMatch(phase2Ui, /Enviar pedido para aprovação financeira/);
+const purchaseRegisterStart = functions.indexOf("export const createDbsPurchase =");
+const purchaseRegisterEnd = functions.indexOf("export const reconcileDbsWorkOrderFinancials", purchaseRegisterStart);
+const purchaseRegisterHandler = functions.slice(purchaseRegisterStart, purchaseRegisterEnd);
+assert.ok(purchaseRegisterHandler.length > 0, "Purchase registration handler must be present.");
+assert.match(purchaseRegisterHandler, /approvalStatus === "pending"/);
+assert.match(purchaseRegisterHandler, /dbs_control_decide_purchase_approval/);
+assert.match(purchaseRegisterHandler, /p_decision: "approved"/);
 assert.match(phase2Ui, /getDbsQuotePurchaseItems/);
 assert.match(phase2Ui, /receiveDbsPurchaseItems/);
 

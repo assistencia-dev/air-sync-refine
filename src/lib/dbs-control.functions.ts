@@ -3899,7 +3899,52 @@ export const createDbsPurchase = createServerFn({ method: "POST" })
       },
     });
     if (error) throw new Error(error.message);
-    return result;
+
+    const purchaseId = String(result?.purchase_id ?? "");
+    if (!purchaseId) {
+      throw new Error("A compra foi registrada, mas o sistema não retornou o identificador do pedido.");
+    }
+    const { data: purchaseState, error: purchaseStateError } = await (supabaseAdmin as any)
+      .from("dbs_control_purchases")
+      .select("id,version,approval_status")
+      .eq("id", purchaseId)
+      .eq("scope_key", scopeKey)
+      .maybeSingle();
+    if (purchaseStateError) {
+      throw new Error("A compra foi registrada, mas não foi possível confirmar a aprovação financeira: " + purchaseStateError.message);
+    }
+    if (!purchaseState) {
+      throw new Error("A compra foi registrada, mas não foi localizada no escopo financeiro. Atualize a tela antes de tentar novamente.");
+    }
+
+    const approvalStatus = String(purchaseState.approval_status ?? "");
+    if (approvalStatus === "rejected") {
+      throw new Error("Este pedido já consta como rejeitado. Ajuste os dados da compra para registrar um novo pedido.");
+    }
+    if (approvalStatus === "pending") {
+      const expectedVersion = Number(purchaseState.version);
+      if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) {
+        throw new Error("A compra foi registrada, mas sua versão não pôde ser confirmada para aprovação. O pedido permanece preservado na fila.");
+      }
+      const { data: approvalResult, error: approvalError } = await (supabaseAdmin as any).rpc("dbs_control_decide_purchase_approval", {
+        p_purchase_id: purchaseId,
+        p_actor_user_id: user.id,
+        p_decision: "approved",
+        p_reason: null,
+        p_expected_version: expectedVersion,
+      });
+      if (approvalError) {
+        throw new Error("A compra foi registrada, mas a aprovação financeira não foi concluída. O pedido foi preservado na fila de aprovações, sem duplicar a compra. Atualize a tela e tente novamente. Detalhe: " + approvalError.message);
+      }
+      if (String(approvalResult?.approval_status ?? "") !== "approved") {
+        throw new Error("A compra foi registrada, mas o Financeiro não confirmou a aprovação. O pedido permanece preservado para conferência.");
+      }
+      return { ...result, approval_status: "approved", approval_result: approvalResult };
+    }
+    if (approvalStatus !== "approved") {
+      throw new Error("A compra foi registrada, mas está com situação financeira inesperada. O pedido foi preservado; atualize a tela antes de continuar.");
+    }
+    return { ...result, approval_status: "approved", approval_replayed: true };
   });
 
 export const reconcileDbsWorkOrderFinancials = createServerFn({ method: "POST" })
