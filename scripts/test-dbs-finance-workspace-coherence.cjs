@@ -8,6 +8,7 @@ const treasuryFunctions = fs.readFileSync("src/lib/treasury.functions.ts", "utf8
 const treasuryHtml = fs.readFileSync("public/treasury.html", "utf8");
 
 assert.match(treasuryRoute, /Estoque e abastecimento/);
+assert.match(treasuryRoute, /treasury\\.html\\?v=20261202-finance-ledger-coherence-1/);
 assert.match(treasuryRoute, /Catálogo e estoque/);
 assert.match(treasuryRoute, /Abastecimento da operação/);
 assert.match(treasuryRoute, /financeInventorySection === "requests"/);
@@ -23,7 +24,7 @@ assert.match(executive, /Variação líquida de caixa/);
 assert.match(executive, /cashNet/);
 assert.match(executive, /Resultado por competência/);
 assert.match(executive, /stock_valuation_incomplete_count/);
-assert.match(executive, /Itens sem custo cadastrado/);
+assert.match(executive, /Itens com custo zero ou ausente/);
 assert.doesNotMatch(executive, /Resultado operacional/);
 
 assert.match(treasuryFunctions, /stock_valuation_incomplete_count: stockValuationIncompleteCount/);

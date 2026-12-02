@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/treasury")({
 
 // HTML completo do DBS TREASURY V10 fornecido pelo usuário
 // Os links de CDN foram removidos das crases acidentais no original
-const TREASURY_URL = "/treasury.html?v=20261130-handshake-recovery-1";
+const TREASURY_URL = "/treasury.html?v=20261202-finance-ledger-coherence-1";
 
 function treasuryErrorStatus(error: unknown) {
   const candidate = error as any;
