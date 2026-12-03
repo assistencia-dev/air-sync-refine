@@ -4001,12 +4001,12 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
                     <div>
                         <h3 style="margin-bottom:4px;">Atividades do Dia</h3>
-                        <p style="font-size:11px;color:var(--text-muted);">Painel de conferência operacional: o que está programado, quem está executando e o que já foi concluído.</p>
+                        <p style="font-size:11px;color:var(--text-muted);">Painel de conferência operacional: o que foi aberto, programado, atualizado ou concluído na data selecionada.</p>
                     </div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                         <button class="btn btn-primary btn-sm" type="button" onclick="abrirRotaAtividadesDia()" title="Abre as OS já atribuídas ao técnico na data selecionada">Abrir rota do técnico</button>
                         <button class="btn btn-secondary btn-sm" type="button" onclick="abrirPlanejamentoNovosAtendimentos()" title="Planeja novos atendimentos por endereço e permite abrir novas OS depois da revisão">Planejar novos atendimentos</button>
-                    <button class="btn btn-secondary btn-sm" type="button" onclick="renderizarAtividadesDia()">Atualizar conferência</button>
+                    <button class="btn btn-secondary btn-sm" type="button" onclick="atualizarAtividadeOperacionalDia()">Atualizar conferência</button>
                     </div>
                 </div>
                 <div class="day-toolbar">
@@ -4053,6 +4053,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             <details class="data-card dbs-history-drawer" style="padding:0;">
                 <summary class="dbs-history-summary"><span><strong>Histórico operacional</strong><small>Eventos e alterações de todas as OS, separados da agenda do dia.</small></span><b>Exibir histórico</b></summary>
                 <div class="dbs-history-body">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+                        <span style="font-size:11px;color:#64748b;">Fonte: eventos, revisões e anexos relacionais da base oficial.</span>
+                        <button class="btn btn-secondary btn-sm" type="button" onclick="solicitarHistoricoOperacional(true)">Atualizar histórico</button>
+                    </div>
                     <div class="history-filter-grid" style="margin-bottom:14px;">
                         <div class="form-group"><label>Cliente</label><select id="history-filter-cliente" onchange="renderizarHistoricoOperacional()"><option value="">Todos os clientes</option></select></div>
                         <div class="form-group"><label>Colaborador</label><select id="history-filter-tecnico" onchange="renderizarHistoricoOperacional()"><option value="">Todos os colaboradores</option></select></div>
@@ -4709,7 +4713,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         </nav>
     </main>
 
-    <script src="/dbs-control-employee-days.js?v=20261118-1"></script>
+    <script src="/dbs-control-employee-days.js?v=20261202-activity-dates-2"></script>
     <script src="/dbs-control-route-planner.js?v=20261125-4"></script>
     <script src="/dbs-control-pmoc-route.js?v=20261201-2"></script>
     <script>
@@ -4773,6 +4777,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         // ERP_STATE/localStorage como fallback online evita divergência entre PC
         // e celular enquanto a hidratação do estado completo ainda acontece.
         let DBS_CONTROL_DASHBOARD_SUMMARY_STATUS = window.parent === window ? 'loaded' : 'loading';
+        let DBS_CONTROL_OPERATIONAL_HISTORY = [];
+        let DBS_CONTROL_OPERATIONAL_HISTORY_STATUS = 'idle';
+        let DBS_CONTROL_OPERATIONAL_HISTORY_REQUEST_ID = '';
+        let DBS_CONTROL_OPERATIONAL_HISTORY_LOADED_AT = 0;
 
 
         function criarSnapshotHistoricoOS(ordens) {
@@ -6011,6 +6019,21 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 DBS_CONTROL_DASHBOARD_SUMMARY_STATUS = 'error';
                 atualizarMetricas();
                 renderizarAbaAtiva(document.querySelector('.tab-view.active')?.id || 'tab-dashboard');
+                return;
+            }
+            if (msg.type === 'DBS_CONTROL_OPERATIONAL_HISTORY_RESULT') {
+                const requestId = String(msg.requestId || '');
+                if (!requestId || requestId !== DBS_CONTROL_OPERATIONAL_HISTORY_REQUEST_ID) return;
+                DBS_CONTROL_OPERATIONAL_HISTORY_REQUEST_ID = '';
+                if (msg.ok && Array.isArray(msg.result?.items)) {
+                    DBS_CONTROL_OPERATIONAL_HISTORY = msg.result.items;
+                    DBS_CONTROL_OPERATIONAL_HISTORY_STATUS = 'loaded';
+                    DBS_CONTROL_OPERATIONAL_HISTORY_LOADED_AT = Date.now();
+                } else {
+                    DBS_CONTROL_OPERATIONAL_HISTORY_STATUS = 'error';
+                    console.error('DBS Control: falha no histórico operacional oficial.', msg.error || '');
+                }
+                renderizarHistoricoOperacional();
                 return;
             }
             if (msg.type === 'DBS_CONTROL_OS_AUDIT_RESULT') {
@@ -7325,7 +7348,13 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const status = document.getElementById('day-filter-status')?.value || 'TODOS';
             const search = String(document.getElementById('day-filter-search')?.value || '').trim().toLowerCase();
 
-            const all = (ERP_STATE.ordens || []).filter(o => dataOSParaISO(o.data) === date);
+            const all = (ERP_STATE.ordens || []).filter(o => {
+                const activityDates = [
+                    o.scheduledAt, o.scheduled_at, o.createdAt, o.dataCriacao, o.data,
+                    o.completedAt, o.completed_at, o.updatedAt, o.updated_at,
+                ].map(dataOSParaISO).filter(Boolean);
+                return activityDates.includes(date);
+            });
             const filtered = all.filter(o => {
                 const cli = nomeClienteOS(o);
                 const tec = nomeTecnicoOS(o);
@@ -7342,7 +7371,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const withExecution = filtered.filter(o => String(o.diagnostico || '').trim() && String(o.trabalhoExecutado || '').trim()).length;
             const missingSignature = filtered.filter(o => isOSConcluida(o) && !String(o.assinatura || '').trim()).length;
             kpis.innerHTML = [
-                ['Programadas', filtered.length],
+                ['OS com atividade no dia', filtered.length],
                 ['Em atendimento', inProgress],
                 ['Concluídas', completed],
                 ['Pendências de conferência', missingSignature + filtered.filter(o => !isOSConcluida(o) && (!String(o.diagnostico || '').trim() || !String(o.trabalhoExecutado || '').trim() || (Array.isArray(o.checklist) && o.checklist.length && !checklistConcluido(o)))).length]
@@ -7373,7 +7402,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     <td><strong>${escDbsControl(o.id)}</strong></td>
                     <td>${escDbsControl(cli)}</td>
                     <td>${escDbsControl(tec)}</td>
-                    <td>${escDbsControl(o.data || '—')}</td>
+                    <td>${escDbsControl(formatarDataHoraHistorico((dataOSParaISO(o.completedAt || o.completed_at) === date ? (o.completedAt || o.completed_at) : dataOSParaISO(o.updatedAt || o.updated_at) === date ? (o.updatedAt || o.updated_at) : dataOSParaISO(o.createdAt || o.dataCriacao) === date ? (o.createdAt || o.dataCriacao) : (o.scheduledAt || o.scheduled_at || o.data)) || '—'))}</td>
                     <td><span class="day-status ${statusClass}">${escDbsControl(o.status || 'Sem status')}</span></td>
                     <td>${checkHtml}</td>
                     <td>${conclusion}</td>
@@ -7610,40 +7639,76 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             modal.querySelector('.dbs-route-close')?.focus();
         }
 
+        function solicitarHistoricoOperacional(force) {
+            const now = Date.now();
+            if (!force && DBS_CONTROL_OPERATIONAL_HISTORY_STATUS === 'loaded'
+                && now - DBS_CONTROL_OPERATIONAL_HISTORY_LOADED_AT < 60000) return;
+            if (DBS_CONTROL_OPERATIONAL_HISTORY_STATUS === 'loading' && !force) return;
+            if (window.parent === window) {
+                DBS_CONTROL_OPERATIONAL_HISTORY_STATUS = 'error';
+                return;
+            }
+            const requestId = (window.crypto && typeof window.crypto.randomUUID === 'function')
+                ? window.crypto.randomUUID()
+                : 'history-' + now + '-' + Math.random().toString(36).slice(2, 8);
+            DBS_CONTROL_OPERATIONAL_HISTORY_REQUEST_ID = requestId;
+            DBS_CONTROL_OPERATIONAL_HISTORY_STATUS = 'loading';
+            window.parent.postMessage({ type: 'DBS_CONTROL_REQUEST_OPERATIONAL_HISTORY', requestId }, window.location.origin);
+        }
+
+        function atualizarAtividadeOperacionalDia() {
+            if (window.parent !== window) {
+                window.parent.postMessage({ type: 'DBS_CONTROL_REFRESH_OPERATIONAL_STATE' }, window.location.origin);
+            }
+            renderizarAtividadesDia();
+        }
+
         function renderizarHistoricoOperacional() {
             const tbody = document.getElementById('history-table-body');
             if (!tbody) return;
             popularFiltrosOperacionais();
+            solicitarHistoricoOperacional(false);
+            if (DBS_CONTROL_OPERATIONAL_HISTORY_STATUS === 'loading') {
+                tbody.innerHTML = '<tr><td colspan="7" style="padding:30px;text-align:center;color:#64748b;">Carregando histórico oficial da base...</td></tr>';
+                return;
+            }
+            if (DBS_CONTROL_OPERATIONAL_HISTORY_STATUS === 'error') {
+                tbody.innerHTML = '<tr><td colspan="7" style="padding:30px;text-align:center;color:#92400e;">Não foi possível carregar o histórico oficial. Use “Atualizar histórico” para tentar novamente.</td></tr>';
+                return;
+            }
             const cliId = document.getElementById('history-filter-cliente')?.value || '';
             const tecId = document.getElementById('history-filter-tecnico')?.value || '';
             const search = String(document.getElementById('history-filter-search')?.value || '').trim().toLowerCase();
-            const historico = (ERP_STATE.osHistorico || []).slice().sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+            const historico = Array.isArray(DBS_CONTROL_OPERATIONAL_HISTORY) ? DBS_CONTROL_OPERATIONAL_HISTORY : [];
             const filtered = historico.filter(h => {
                 const os = ERP_STATE.ordens.find(o => String(o.id) === String(h.osId)) || {};
-                const cli = nomeClienteOS({ clienteId: h.clienteId ?? os.clienteId });
-                const tec = nomeTecnicoOS({ tecnicoId: h.tecnicoId ?? os.tecnicoId });
-                const hay = [h.osId, h.evento, h.detalhe, cli, tec].join(' ').toLowerCase();
-                return (!cliId || String(h.clienteId ?? os.clienteId) === String(cliId))
-                    && (!tecId || String(h.tecnicoId ?? os.tecnicoId) === String(tecId))
+                const cliIdValue = h.clienteId ?? os.clienteId;
+                const tecIdValue = h.tecnicoId ?? os.tecnicoId;
+                const cli = nomeClienteOS({ clienteId: cliIdValue });
+                const tec = nomeTecnicoOS({ tecnicoId: tecIdValue });
+                const hay = [h.protocolo, h.osId, h.evento, h.detalhe, h.actorName, cli, tec].join(' ').toLowerCase();
+                return (!cliId || String(cliIdValue) === String(cliId))
+                    && (!tecId || String(tecIdValue) === String(tecId))
                     && (!search || hay.includes(search));
             });
             if (!filtered.length) {
-                tbody.innerHTML = '<tr><td colspan="7" style="padding:30px;text-align:center;color:#64748b;">Nenhum evento histórico encontrado.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="7" style="padding:30px;text-align:center;color:#64748b;">Nenhum evento oficial encontrado para os filtros selecionados.</td></tr>';
                 return;
             }
             tbody.innerHTML = filtered.slice(0, 300).map(h => {
                 const os = ERP_STATE.ordens.find(o => String(o.id) === String(h.osId)) || {};
                 const cli = nomeClienteOS({ clienteId: h.clienteId ?? os.clienteId });
                 const tec = nomeTecnicoOS({ tecnicoId: h.tecnicoId ?? os.tecnicoId });
-                return `<tr>
-                    <td style="white-space:nowrap;">${escDbsControl(formatarDataHoraHistorico(h.createdAt))}</td>
-                    <td><strong>${escDbsControl(h.osId)}</strong></td>
-                    <td>${escDbsControl(cli)}</td>
-                    <td>${escDbsControl(tec)}</td>
-                    <td><span class="history-event">${escDbsControl(h.evento)}</span></td>
-                    <td><div class="history-detail">${escDbsControl(h.detalhe)}</div></td>
-                    <td style="text-align:right;"><button class="btn btn-secondary btn-sm" onclick="abrirHistoricoOS('${String(h.osId).replace(/'/g,"\\'")}')">Abrir</button></td>
-                </tr>`;
+                const osLabel = h.protocolo || h.osId;
+                return '<tr>'
+                    + '<td style="white-space:nowrap;">' + escDbsControl(formatarDataHoraHistorico(h.createdAt)) + '</td>'
+                    + '<td><strong>' + escDbsControl(osLabel) + '</strong></td>'
+                    + '<td>' + escDbsControl(cli) + '</td>'
+                    + '<td>' + escDbsControl(tec) + '</td>'
+                    + '<td><span class="history-event">' + escDbsControl(h.evento) + '</span></td>'
+                    + '<td><div class="history-detail">' + escDbsControl(h.detalhe) + '</div></td>'
+                    + '<td style="text-align:right;"><button class="btn btn-secondary btn-sm" onclick="abrirHistoricoOS(' + JSON.stringify(String(h.osId)) + ')">Abrir</button></td>'
+                    + '</tr>';
             }).join('');
         }
 

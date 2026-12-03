@@ -62,12 +62,15 @@
     return capitalized;
   }
 
-  function orderDate(order) {
+  function orderDate(order, tab) {
     if (!order || typeof order !== "object") return "";
-    const candidates = [
-      order.data, order.scheduledAt, order.scheduled_at, order.dataHora,
-      order.scheduledDate, order.scheduled_date, order.date,
-    ];
+    const completedTab = tab === "concluidas";
+    const candidates = completedTab
+      ? [order.completedAt, order.completed_at, order.concluidoEm, order.dataConclusao,
+          order.scheduledAt, order.scheduled_at, order.data, order.dataHora,
+          order.scheduledDate, order.scheduled_date, order.date]
+      : [order.scheduledAt, order.scheduled_at, order.scheduledDate, order.scheduled_date,
+          order.data, order.dataHora, order.date, order.completedAt, order.completed_at];
     for (const value of candidates) {
       const normalized = normalizeOrderDate(value);
       if (normalized) return normalized;
@@ -75,12 +78,11 @@
     return "";
   }
 
-  // Retorna somente OS cuja data de agendamento corresponde ao dia escolhido.
-  // OS sem data não entram silenciosamente em nenhum dia.
-  function filterOrdersForDay(orders, selectedDate) {
+  // Agenda aberta usa a data programada; histórico concluído usa a conclusão real.
+  function filterOrdersForDay(orders, selectedDate, tab) {
     const day = normalizeOrderDate(selectedDate);
     if (!day) return [];
-    return (Array.isArray(orders) ? orders : []).filter((order) => orderDate(order) === day);
+    return (Array.isArray(orders) ? orders : []).filter((order) => orderDate(order, tab) === day);
   }
 
   function groupOrdersByDay(orders, tab, now) {
@@ -93,7 +95,7 @@
     const groups = new Map();
 
     (Array.isArray(orders) ? orders : []).forEach((order) => {
-      const date = orderDate(order);
+      const date = orderDate(order, completedTab ? "concluidas" : "abertas");
       const key = date || "sem-data";
       if (!groups.has(key)) {
         const kind = !date ? "undated"
@@ -129,5 +131,5 @@
     });
   }
 
-  return { normalizeOrderDate, localIsoDate, addDays, displayDate, filterOrdersForDay, groupOrdersByDay };
+  return { normalizeOrderDate, localIsoDate, addDays, displayDate, orderDate, filterOrdersForDay, groupOrdersByDay };
 });
