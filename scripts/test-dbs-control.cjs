@@ -865,5 +865,5 @@ assert.match(html, /employeeDayOrders\.map\(o/, "A lista deve renderizar somente
 assert.match(html, /data-agenda-step=["']-1["']/, "A agenda deve permitir voltar um dia.");
 assert.match(html, /employee-agenda-today/, "A agenda deve permitir retornar diretamente para hoje.");
 assert.doesNotMatch(html, /employeeOrderGroups\.map\(group/, "A tela do colaborador não deve misturar grupos de vários dias.");
-assert.match(route, /20261118-employee-single-day-agenda-1/, "A rota deve invalidar o cache antigo após a correção da agenda diária.");
+assert.match(route, /20261202-operational-history-employee-days-2/, "A rota deve invalidar o cache antigo após a correção da agenda diária.");
 console.log("DBS CONTROL colaborador: agenda diária, ordenação e preservação de OS verificadas.");
