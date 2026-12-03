@@ -1622,7 +1622,13 @@ export const getDbsControlWorkOrderAudit = createServerFn({ method: "GET" })
 
     for (const event of events) {
       const eventType = String(event.event_type ?? "");
+      const eventDetails = event.details && typeof event.details === "object"
+        ? event.details as Record<string, unknown> : {};
       if (eventType === "attachment_added") continue;
+      // Linhas vazias antigas permanecem no banco para auditoria, mas não são
+      // apresentadas como movimentações reais de peças.
+      if (eventType === "work_order_parts_delta"
+          && Array.isArray(eventDetails.parts) && eventDetails.parts.length === 0) continue;
       if (["work_order_created", "work_order_updated", "work_order_delta"].includes(eventType)
           && revisionTimes.has(String(event.created_at ?? ""))) continue;
       const description = describeDbsControlOsAuditEvent(event);
@@ -1776,7 +1782,13 @@ export const getDbsControlOperationalHistory = createServerFn({ method: "GET" })
     for (const event of events) {
       const workOrderId = String(event.work_order_id ?? "");
       const eventType = String(event.event_type ?? "");
+      const eventDetails = event.details && typeof event.details === "object"
+        ? event.details as Record<string, unknown> : {};
       if (eventType === "attachment_added") continue;
+      // Linhas vazias antigas permanecem no banco para auditoria, mas não são
+      // apresentadas como movimentações reais de peças.
+      if (eventType === "work_order_parts_delta"
+          && Array.isArray(eventDetails.parts) && eventDetails.parts.length === 0) continue;
       if (["work_order_created", "work_order_updated", "work_order_delta"].includes(eventType)
           && revisionTimes.has(workOrderId + ":" + String(event.created_at ?? ""))) continue;
       const description = describeDbsControlOsAuditEvent(event);
