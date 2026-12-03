@@ -12,14 +12,14 @@ language plpgsql
 set search_path = public, pg_temp
 as $function$
 begin
-  if lower(btrim(coalesce(new.status, ''))) in ('em_atendimento', 'em atendimento', 'andamento')
-     and new.started_at is null then
-    if tg_op = 'INSERT' then
-      new.started_at := clock_timestamp();
-    elsif old.started_at is not null then
-      -- Não permita apagar um início que já foi confirmado.
-      new.started_at := old.started_at;
-    elsif old.status is distinct from new.status then
+  if tg_op = 'UPDATE' and old.started_at is not null and new.started_at is null then
+    -- O horário confirmado é imutável, inclusive quando a OS é concluída.
+    new.started_at := old.started_at;
+  end if;
+
+  if new.started_at is null
+     and lower(btrim(coalesce(new.status, ''))) in ('em_atendimento', 'em atendimento', 'andamento') then
+    if tg_op = 'INSERT' or old.status is distinct from new.status then
       new.started_at := clock_timestamp();
     end if;
   end if;
