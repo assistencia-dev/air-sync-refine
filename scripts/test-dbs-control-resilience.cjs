@@ -170,6 +170,9 @@ assert.match(syncCursorFunction, /dbs_control_work_orders!inner/, "O cursor de e
 assert.match(syncCursorFunction, /dbs_control_work_orders\.assigned_employee_id/, "O cursor do colaborador deve respeitar simultaneamente a atribuição e a base ativa.");
 assert.match(operationalHistoryFunction, /\.range\(offset, offset \+ pageSize - 1\)/, "O histórico global precisa paginar todas as linhas sem depender do limite padrão do PostgREST.");
 assert.doesNotMatch(operationalHistoryFunction, /\.limit\(1000\)|items\.slice\(0,\s*300\)/, "O histórico global não pode cortar silenciosamente eventos antigos.");
+assert.match(operationalHistoryFunction, /eventType === "work_order_parts_delta"[\s\S]*eventDetails\.parts\.length === 0[\s\S]*continue;/, "Eventos de peças vazios antigos devem ser ocultados do histórico apresentado sem excluir linhas do banco.");
+assert.equal((functions.match(/eventType === "work_order_parts_delta"/g) || []).length, 2, "O filtro de eventos vazios deve existir no histórico individual e no global.");
+
 assert.match(syncHistoryIntegrityMigration, /before insert or update of status, started_at/i, "O banco deve carimbar o início das novas OS ao entrar em atendimento.");
 assert.match(syncHistoryIntegrityMigration, /create trigger aaa_dbs_control_stamp_work_order_started_at/i, "O carimbo do início deve ocorrer antes do gatilho que registra a revisão documental.");
 assert.match(syncHistoryIntegrityMigration, /tg_op = 'UPDATE' and old\.started_at is not null and new\.started_at is null[\s\S]*new\.started_at := old\.started_at/i, "O horário de início confirmado deve sobreviver também à conclusão da OS.");
