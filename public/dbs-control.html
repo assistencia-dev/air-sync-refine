@@ -4781,6 +4781,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         let DBS_CONTROL_OPERATIONAL_HISTORY_STATUS = 'idle';
         let DBS_CONTROL_OPERATIONAL_HISTORY_REQUEST_ID = '';
         let DBS_CONTROL_OPERATIONAL_HISTORY_LOADED_AT = 0;
+        // O histórico global é renderizado em blocos para evitar uma tabela
+        // gigantesca no navegador, sem descartar os eventos já carregados.
+        let DBS_CONTROL_OPERATIONAL_HISTORY_VISIBLE_LIMIT = 300;
+        let DBS_CONTROL_OPERATIONAL_HISTORY_FILTER_KEY = '';
 
 
         function criarSnapshotHistoricoOS(ordens) {
@@ -7679,6 +7683,11 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const cliId = document.getElementById('history-filter-cliente')?.value || '';
             const tecId = document.getElementById('history-filter-tecnico')?.value || '';
             const search = String(document.getElementById('history-filter-search')?.value || '').trim().toLowerCase();
+            const filterKey = JSON.stringify([cliId, tecId, search]);
+            if (filterKey !== DBS_CONTROL_OPERATIONAL_HISTORY_FILTER_KEY) {
+                DBS_CONTROL_OPERATIONAL_HISTORY_FILTER_KEY = filterKey;
+                DBS_CONTROL_OPERATIONAL_HISTORY_VISIBLE_LIMIT = 300;
+            }
             const historico = Array.isArray(DBS_CONTROL_OPERATIONAL_HISTORY) ? DBS_CONTROL_OPERATIONAL_HISTORY : [];
             const filtered = historico.filter(h => {
                 const os = ERP_STATE.ordens.find(o => String(o.id) === String(h.osId)) || {};
@@ -7695,7 +7704,8 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 tbody.innerHTML = '<tr><td colspan="7" style="padding:30px;text-align:center;color:#64748b;">Nenhum evento oficial encontrado para os filtros selecionados.</td></tr>';
                 return;
             }
-            tbody.innerHTML = filtered.slice(0, 300).map(h => {
+            const visible = filtered.slice(0, DBS_CONTROL_OPERATIONAL_HISTORY_VISIBLE_LIMIT);
+            tbody.innerHTML = visible.map(h => {
                 const os = ERP_STATE.ordens.find(o => String(o.id) === String(h.osId)) || {};
                 const cli = nomeClienteOS({ clienteId: h.clienteId ?? os.clienteId });
                 const tec = nomeTecnicoOS({ tecnicoId: h.tecnicoId ?? os.tecnicoId });
@@ -7710,6 +7720,18 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     + '<td style="text-align:right;"><button class="btn btn-secondary btn-sm" onclick="abrirHistoricoOS(' + JSON.stringify(String(h.osId)) + ')">Abrir</button></td>'
                     + '</tr>';
             }).join('');
+            if (filtered.length > visible.length) {
+                const nextLimit = Math.min(filtered.length, DBS_CONTROL_OPERATIONAL_HISTORY_VISIBLE_LIMIT + 300);
+                tbody.innerHTML += '<tr><td colspan="7" style="padding:14px;text-align:center;color:#64748b;">'
+                    + 'Exibindo ' + visible.length + ' de ' + filtered.length + ' eventos. '
+                    + '<button class="btn btn-secondary btn-sm" type="button" onclick="carregarMaisHistoricoOperacional()">Carregar mais ' + (nextLimit - visible.length) + '</button>'
+                    + '</td></tr>';
+            }
+        }
+
+        function carregarMaisHistoricoOperacional() {
+            DBS_CONTROL_OPERATIONAL_HISTORY_VISIBLE_LIMIT += 300;
+            renderizarHistoricoOperacional();
         }
 
         function renderHistoricoRelacionalOS(items) {

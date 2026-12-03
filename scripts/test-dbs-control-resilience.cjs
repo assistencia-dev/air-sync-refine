@@ -11,6 +11,7 @@ const iframe = fs.readFileSync("public/dbs-control.html", "utf8");
 const localSync = fs.readFileSync("src/lib/dbs-control.local-sync.ts", "utf8");
 const referenceMigration = fs.readFileSync("supabase/migrations/20261028191111_dbs_control_reference_validation.sql", "utf8");
 const syncConflictMigration = fs.readFileSync("supabase/migrations/20261105150000_dbs_control_sync_conflict_classification.sql", "utf8");
+const syncHistoryIntegrityMigration = fs.readFileSync("supabase/migrations/20261203085500_dbs_sync_history_integrity.sql", "utf8");
 const workOrderDefaultsMigration = fs.readFileSync("supabase/migrations/20261030041711_dbs_control_work_order_defaults.sql", "utf8");
 const fieldControl = fs.readFileSync("src/lib/fieldcontrol.functions.ts", "utf8");
 
@@ -77,7 +78,7 @@ assert.match(iframe, /DBS_CONTROL_DISMISS_CONFLICT/, "OS concluída não pode bl
 assert.match(iframe, /dbsControlIsCompletedOrder/, "O delta não pode reenviar OS concluídas por diferenças de hidratação.");
 assert.match(functions, /dbs_control_work_orders has no company_id column in the active/, "O cursor não pode filtrar por uma coluna ausente no schema operacional.");
 assert.doesNotMatch(functions, /query\.filter\("company_id", "eq"/, "O cursor não deve provocar HTTP 400 por coluna company_id inexistente.");
-assert.match(functions, /query\.in\("client_id", clientIds\)/, "O cursor do colaborador deve continuar restrito aos clientes vinculados à base.");
+assert.match(functions, /query\.in\("client_id", clientIds\)/, "O cursor de OS do colaborador deve continuar restrito aos clientes vinculados à base.");
 assert.match(functions, /resolveDbsControlWorkOrderLegacyMap/, "OS legadas precisam ser resolvidas pelo vínculo legado→UUID antes do upsert.");
 assert.match(functions, /DBS_OS_EMPLOYEE_NOT_FOUND/, "Uma referência de técnico inválida precisa virar rejeição operacional controlada, não HTTP 500.");
 assert.match(route, /DBS_OS_EMPLOYEE_NOT_FOUND/, "O painel precisa tratar a referência de técnico inválida como conflito permanente, sem retry infinito.");
@@ -156,6 +157,29 @@ while (status === "pending" && attempts < 8) {
 assert.equal(status, "published", "Retry temporário deve recuperar o evento sem perda.");
 assert.equal(attempts, 3);
 
+const operationalHistoryStart = functions.indexOf("export const getDbsControlOperationalHistory");
+const operationalHistoryEnd = functions.indexOf("\n\nexport const ", operationalHistoryStart + 1);
+const operationalHistoryFunction = functions.slice(operationalHistoryStart, operationalHistoryEnd);
+const syncCursorStart = functions.indexOf("export const getDbsControlSyncCursor");
+const syncCursorEnd = functions.indexOf("\n\ntype DbsControlSerializableState", syncCursorStart);
+const syncCursorFunction = functions.slice(syncCursorStart, syncCursorEnd);
+assert.match(syncCursorFunction, /dbs_control_work_order_events/, "O fallback de sincronização precisa perceber eventos mesmo quando updated_at da OS não muda.");
+assert.match(syncCursorFunction, /dbs_control_work_order_revisions/, "O cursor precisa perceber revisões de OS perdidas pelo Realtime.");
+assert.match(syncCursorFunction, /dbs_control_work_order_attachments/, "O cursor precisa perceber anexos mesmo quando a OS não é atualizada.");
+assert.match(syncCursorFunction, /dbs_control_work_orders!inner/, "O cursor de eventos do colaborador precisa respeitar o escopo da OS vinculada.");
+assert.match(syncCursorFunction, /dbs_control_work_orders\.assigned_employee_id/, "O cursor do colaborador deve respeitar simultaneamente a atribuição e a base ativa.");
+assert.match(operationalHistoryFunction, /\.range\(offset, offset \+ pageSize - 1\)/, "O histórico global precisa paginar todas as linhas sem depender do limite padrão do PostgREST.");
+assert.doesNotMatch(operationalHistoryFunction, /\.limit\(1000\)|items\.slice\(0,\s*300\)/, "O histórico global não pode cortar silenciosamente eventos antigos.");
+assert.match(operationalHistoryFunction, /eventType === "work_order_parts_delta"[\s\S]*eventDetails\.parts\.length === 0[\s\S]*continue;/, "Eventos de peças vazios antigos devem ser ocultados do histórico apresentado sem excluir linhas do banco.");
+assert.equal((functions.match(/eventType === "work_order_parts_delta"/g) || []).length, 2, "O filtro de eventos vazios deve existir no histórico individual e no global.");
+
+assert.match(syncHistoryIntegrityMigration, /before insert or update of status, started_at/i, "O banco deve carimbar o início das novas OS ao entrar em atendimento.");
+assert.match(syncHistoryIntegrityMigration, /create trigger aaa_dbs_control_stamp_work_order_started_at/i, "O carimbo do início deve ocorrer antes do gatilho que registra a revisão documental.");
+assert.match(syncHistoryIntegrityMigration, /tg_op = 'UPDATE' and old\.started_at is not null and new\.started_at is null[\s\S]*new\.started_at := old\.started_at/i, "O horário de início confirmado deve sobreviver também à conclusão da OS.");
+assert.match(syncHistoryIntegrityMigration, /work_order_parts_delta[\s\S]*case[\s\S]*jsonb_typeof\(new\.details->'parts'\) = 'array'[\s\S]*jsonb_array_length\(new\.details->'parts'\) = 0[\s\S]*else false[\s\S]*return null/i, "Eventos de peças vazios devem ser ignorados com verificação segura do tipo JSON.");
+assert.match(syncHistoryIntegrityMigration, /idx_dbs_control_work_order_events_global_cursor/i, "O cursor global de eventos precisa de índice ordenado.");
+assert.match(syncHistoryIntegrityMigration, /idx_dbs_control_work_order_revisions_global_cursor/i, "A paginação de revisões precisa de índice ordenado.");
+assert.match(syncHistoryIntegrityMigration, /idx_dbs_control_work_order_attachments_global_cursor/i, "A paginação de anexos precisa de índice ordenado.");
 assert.match(functions, /export const getDbsControlWorkOrderAudit/, "O histórico aberto na OS precisa ser consultado na base relacional oficial.");
 assert.match(functions, /export const getDbsControlOperationalHistory/, "O histórico global deve consultar tabelas relacionais.");
 assert.match(functions, /created_by_user_id = user\.id/, "Novas OS devem registrar o usuário emissor autenticado.");
@@ -173,5 +197,8 @@ assert.match(iframe, /cópia local deste dispositivo, ainda não confirmada/, "F
 assert.match(iframe, /A assinatura foi capturada, mas o armazenamento seguro ainda não confirmou o arquivo/, "A conclusão deve ser bloqueada enquanto a assinatura capturada não estiver confirmada no Storage.");
 
 assert.match(iframe, /DBS_CONTROL_REFRESH_OPERATIONAL_STATE/, "A atividade diária deve solicitar reconciliação canônica.");
+assert.match(iframe, /function carregarMaisHistoricoOperacional\(\)/, "O histórico global deve permitir abrir o próximo bloco sem perder registros antigos.");
+assert.match(iframe, /DBS_CONTROL_OPERATIONAL_HISTORY_VISIBLE_LIMIT \+=\s*300/, "A paginação visual deve avançar em blocos de 300 registros.");
+assert.doesNotMatch(iframe, /filtered\.slice\(0,\s*300\)/, "O histórico global não pode manter o corte fixo de 300 eventos.");
 assert.match(iframe, /o\.completedAt[\s\S]*o\.updatedAt/, "A atividade do dia deve considerar conclusão e atualização além da abertura.");
 console.log("DBS CONTROL resilience: contratos de concorrência, retry, locks, worker, histórico global e atividade diária aprovados.");
