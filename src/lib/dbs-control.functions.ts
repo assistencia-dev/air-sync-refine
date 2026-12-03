@@ -1879,7 +1879,8 @@ export const getDbsControlSyncCursor = createServerFn({ method: "GET" })
           : (collaboratorScope.clientIds ?? []).map(String).filter(Boolean);
         scopedClientIds = clientIds;
         if (!clientIds.length) return { cursor: null, updated_at: null, version: null };
-        query = query.in("client_id", clientIds);
+        query = query.in("client_id", clientIds)
+          .eq("assigned_employee_id", String(collaboratorEmployee.id));
       } else {
         query = query.eq("assigned_employee_id", String(collaboratorEmployee.id));
       }
@@ -1899,7 +1900,9 @@ export const getDbsControlSyncCursor = createServerFn({ method: "GET" })
       // alterações de ordens atribuídas ou pertencentes à sua base ativa.
       if (collaboratorEmployee) {
         if (scopedClientIds) {
-          latestQuery = latestQuery.in("dbs_control_work_orders.client_id", scopedClientIds);
+          latestQuery = latestQuery
+            .in("dbs_control_work_orders.client_id", scopedClientIds)
+            .eq("dbs_control_work_orders.assigned_employee_id", String(collaboratorEmployee.id));
         } else {
           latestQuery = latestQuery.eq(
             "dbs_control_work_orders.assigned_employee_id",
