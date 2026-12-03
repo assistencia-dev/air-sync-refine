@@ -419,7 +419,7 @@ async function fetchAllDbsControlWorkOrders(scope: DbsControlHydrationScope = {}
   for (;;) {
     let query = supabaseAdmin
       .from("dbs_control_work_orders")
-      .select("id,protocol,protocolo,client_id,site_id,assigned_employee_id,service_id,type,priority,status,scheduled_at,started_at,completed_at,sla_deadline,description,technical_opinion,diagnostico,observation,servico_executado,latitude,longitude,signature_name,signature_data,assinatura_path,signature_path,execution_checklist,completion_status_code,geolocation_captured_at,total_cents,version,idempotency_key,deleted_at,created_at,updated_at")
+      .select("id,protocol,protocolo,client_id,site_id,assigned_employee_id,created_by_user_id,service_id,type,priority,status,scheduled_at,started_at,completed_at,sla_deadline,description,technical_opinion,diagnostico,observation,servico_executado,latitude,longitude,signature_name,signature_data,assinatura_path,signature_path,execution_checklist,completion_status_code,geolocation_captured_at,total_cents,version,idempotency_key,deleted_at,created_at,updated_at")
       .order("id", { ascending: true })
       .limit(pageSize);
 
@@ -936,6 +936,10 @@ async function hydrateDbsControlStateFromCanonicalDb(
       protocolo: row.protocolo || row.protocol || "",
       data: row.created_at ? new Date(row.created_at).toLocaleDateString("pt-BR") : "",
       dataCriacao: row.created_at || "",
+      createdAt: row.created_at || null,
+      updatedAt: row.updated_at || null,
+      createdByUserId: row.created_by_user_id || null,
+      created_by_user_id: row.created_by_user_id || null,
       clienteId: String(row.client_id),
       siteId: row.site_id ? String(row.site_id) : null,
       localId: row.site_id ? String(row.site_id) : null,
@@ -1667,6 +1671,139 @@ export const getDbsControlWorkOrderAudit = createServerFn({ method: "GET" })
       items,
       source: "relational_audit",
     };
+  });
+
+
+export const getDbsControlOperationalHistory = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const user = await requireDbsControlUser(context);
+    const employee = user.role_key === "COLABORADOR" ? await getCollaboratorEmployee(user.id) : null;
+    if (user.role_key === "COLABORADOR" && !employee) {
+      throw new Error("Funcionário sem acesso ativo ao DBS CONTROL.");
+    }
+    const collaboratorScope = employee ? await getCollaboratorBaseScope(employee) : null;
+    const ordersResult = await fetchAllDbsControlWorkOrders(employee ? {
+      employeeId: String(employee.id),
+      baseId: collaboratorScope?.baseId ?? null,
+      baseActive: collaboratorScope?.baseActive,
+      clientIds: collaboratorScope?.clientIds ?? [],
+    } : {});
+    if (ordersResult.error) throw new Error(ordersResult.error.message);
+
+    const orders = (ordersResult.data ?? []) as any[];
+    const ordersById = new Map(orders.map((order) => [String(order.id), order]));
+    const orderIds = [...ordersById.keys()];
+    if (!orderIds.length) return { items: [], source: "relational_audit" };
+
+    const loadRows = async (table: string, select: string, timestampColumn: string) => {
+      const rows: any[] = [];
+      if (!employee) {
+        const result = await (supabaseAdmin as any).from(table)
+          .select(select).order(timestampColumn, { ascending: false }).limit(1000);
+        if (result.error) throw new Error(result.error.message);
+        return result.data ?? [];
+      }
+      // Collaborator reads only events for OS already scoped by employee and active base.
+      for (let offset = 0; offset < orderIds.length; offset += 100) {
+        const ids = orderIds.slice(offset, offset + 100);
+        const result = await (supabaseAdmin as any).from(table)
+          .select(select).in("work_order_id", ids)
+          .order(timestampColumn, { ascending: false }).limit(1000);
+        if (result.error) throw new Error(result.error.message);
+        rows.push(...(result.data ?? []));
+      }
+      return rows;
+    };
+
+    const [events, revisions, attachments] = await Promise.all([
+      loadRows("dbs_control_work_order_events", "id,work_order_id,actor_user_id,event_type,old_status,new_status,details,created_at", "created_at"),
+      loadRows("dbs_control_work_order_revisions", "id,work_order_id,actor_user_id,action,before_data,after_data,recorded_at", "recorded_at"),
+      loadRows("dbs_control_work_order_attachments", "id,work_order_id,uploaded_by_user_id,file_name,file_type,attachment_type,created_at", "created_at"),
+    ]);
+
+    const revisionTimes = new Set(revisions.map((item: any) =>
+      String(item.work_order_id) + ":" + String(item.recorded_at ?? ""),
+    ));
+    const actorIds = [...new Set([
+      ...events.map((item: any) => item.actor_user_id),
+      ...revisions.map((item: any) => item.actor_user_id),
+      ...attachments.map((item: any) => item.uploaded_by_user_id),
+    ].map((value) => String(value ?? "").trim()).filter(Boolean))];
+    const actorsById = new Map<string, string>();
+    for (let offset = 0; offset < actorIds.length; offset += 200) {
+      const result = await supabaseAdmin.from("users").select("id,full_name,username")
+        .in("id", actorIds.slice(offset, offset + 200));
+      if (result.error) throw new Error(result.error.message);
+      for (const actor of result.data ?? []) {
+        const name = String(actor.full_name ?? actor.username ?? "").trim();
+        actorsById.set(String(actor.id), name || "Usuário cadastrado");
+      }
+    }
+    const actorName = (value: unknown) => actorsById.get(String(value ?? "")) || "Usuário não identificado";
+    const items: Array<{
+      id: string; createdAt: string; osId: string; protocolo: string;
+      clienteId: string; tecnicoId: string; evento: string; detalhe: string; actorName: string;
+    }> = [];
+    const pushItem = (workOrderId: unknown, id: string, createdAt: unknown, actorId: unknown, title: string, detail: string) => {
+      const order = ordersById.get(String(workOrderId ?? ""));
+      if (!order) return;
+      const actor = actorName(actorId);
+      items.push({
+        id, createdAt: String(createdAt ?? ""), osId: String(order.id),
+        protocolo: String(order.protocol ?? order.protocolo ?? order.id),
+        clienteId: String(order.client_id ?? ""), tecnicoId: String(order.assigned_employee_id ?? ""),
+        evento: title, detalhe: [detail, "Responsável pela ação: " + actor].filter(Boolean).join(" "),
+        actorName: actor,
+      });
+    };
+
+    for (const event of events) {
+      const workOrderId = String(event.work_order_id ?? "");
+      const eventType = String(event.event_type ?? "");
+      if (eventType === "attachment_added") continue;
+      if (["work_order_created", "work_order_updated", "work_order_delta"].includes(eventType)
+          && revisionTimes.has(workOrderId + ":" + String(event.created_at ?? ""))) continue;
+      const description = describeDbsControlOsAuditEvent(event);
+      const statusDetail = event.old_status || event.new_status
+        ? "Status: " + String(event.old_status ?? "—") + " → " + String(event.new_status ?? "—") + "."
+        : "";
+      pushItem(workOrderId, "event:" + String(event.id), event.created_at, event.actor_user_id,
+        description.title, [description.detail, statusDetail].filter(Boolean).join(" "));
+    }
+
+    for (const revision of revisions) {
+      const before = revision.before_data && typeof revision.before_data === "object"
+        ? revision.before_data as Record<string, unknown> : {};
+      const after = revision.after_data && typeof revision.after_data === "object"
+        ? revision.after_data as Record<string, unknown> : {};
+      const changes: string[] = [];
+      for (const [field, label] of Object.entries(DBS_CONTROL_OS_AUDIT_FIELD_LABELS)) {
+        if (before[field] === undefined && after[field] === undefined) continue;
+        if (JSON.stringify(before[field] ?? null) === JSON.stringify(after[field] ?? null)) continue;
+        changes.push(label + ": " + formatDbsControlOsAuditValue(field, before[field])
+          + " → " + formatDbsControlOsAuditValue(field, after[field]));
+      }
+      const action = String(revision.action ?? "").toUpperCase();
+      pushItem(revision.work_order_id, "revision:" + String(revision.id), revision.recorded_at,
+        revision.actor_user_id, action === "INSERT" ? "OS criada" : "Dados da OS alterados",
+        changes.length ? changes.slice(0, 8).join("; ") : "Revisão documental registrada.");
+    }
+
+    const attachmentLabels: Record<string, string> = {
+      assinatura: "Assinatura do cliente", foto_antes: "Foto antes", foto_depois: "Foto depois",
+    };
+    for (const attachment of attachments) {
+      const type = String(attachment.attachment_type ?? "");
+      pushItem(attachment.work_order_id, "attachment:" + String(attachment.id), attachment.created_at,
+        attachment.uploaded_by_user_id, (attachmentLabels[type] ?? "Anexo da OS") + " registrado",
+        String(attachment.file_name ?? "Arquivo anexado"));
+    }
+    items.sort((a, b) => {
+      const time = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      return time || b.id.localeCompare(a.id);
+    });
+    return { items: items.slice(0, 300), source: "relational_audit" };
   });
 
 export const getDbsControlDashboardSummary = createServerFn({ method: "GET" })
@@ -2694,6 +2831,11 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
         }
       }
       const fullPatch = buildDbsControlWorkOrderPatch(orderForPatch, maps, validEmployeeIds);
+      // New drafts retain the authenticated creator; existing canonical OS keep their original creator.
+      // The collaborator issuance RPC independently enforces and writes the same authenticated actor.
+      if (!mappedCanonical && !isDbsControlUuid(order?.id)) {
+        (fullPatch as any).created_by_user_id = user.id;
+      }
       const patch = user.role_key === "COLABORADOR"
         ? Object.fromEntries([
             "status", "started_at", "completed_at", "technical_opinion", "diagnostico",
