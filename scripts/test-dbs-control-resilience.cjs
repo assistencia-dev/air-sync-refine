@@ -170,6 +170,7 @@ assert.match(syncCursorFunction, /dbs_control_work_orders!inner/, "O cursor de e
 assert.match(operationalHistoryFunction, /\.range\(offset, offset \+ pageSize - 1\)/, "O histórico global precisa paginar todas as linhas sem depender do limite padrão do PostgREST.");
 assert.doesNotMatch(operationalHistoryFunction, /\.limit\(1000\)|items\.slice\(0,\s*300\)/, "O histórico global não pode cortar silenciosamente eventos antigos.");
 assert.match(syncHistoryIntegrityMigration, /before insert or update of status, started_at/i, "O banco deve carimbar o início das novas OS ao entrar em atendimento.");
+assert.match(syncHistoryIntegrityMigration, /create trigger aaa_dbs_control_stamp_work_order_started_at/i, "O carimbo do início deve ocorrer antes do gatilho que registra a revisão documental.");
 assert.match(syncHistoryIntegrityMigration, /old\.started_at is not null[\s\S]*old\.started_at/i, "O horário de início confirmado não pode ser apagado por uma gravação posterior.");
 assert.match(syncHistoryIntegrityMigration, /work_order_parts_delta[\s\S]*jsonb_array_length\(new\.details->'parts'\) = 0[\s\S]*return null/i, "Eventos de peças vazios devem ser ignorados sem apagar o histórico antigo.");
 assert.match(syncHistoryIntegrityMigration, /idx_dbs_control_work_order_events_global_cursor/i, "O cursor global de eventos precisa de índice ordenado.");
