@@ -1916,7 +1916,12 @@ export const getDbsControlSyncCursor = createServerFn({ method: "GET" })
     const [ordersResult, eventRow, revisionRow, attachmentRow] = await Promise.all([
       query,
       readLatest("dbs_control_work_order_events", "created_at"),
-      readLatest("dbs_control_work_order_revisions", "recorded_at"),
+      // Revisões são criadas pelo gatilho da própria OS; no colaborador,
+      // updated_at da OS já é o watermark dessa revisão. A tabela de revisões
+      // não possui FK para PostgREST fazer join seguro por escopo.
+      collaboratorEmployee
+        ? Promise.resolve(undefined)
+        : readLatest("dbs_control_work_order_revisions", "recorded_at"),
       readLatest("dbs_control_work_order_attachments", "created_at"),
     ]);
     if (ordersResult.error) throw new Error(ordersResult.error.message);
