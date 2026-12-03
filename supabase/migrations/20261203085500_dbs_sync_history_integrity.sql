@@ -27,9 +27,9 @@ begin
 end;
 $function$;
 
-drop trigger if exists trg_dbs_control_stamp_work_order_started_at
+drop trigger if exists aaa_dbs_control_stamp_work_order_started_at
   on public.dbs_control_work_orders;
-create trigger trg_dbs_control_stamp_work_order_started_at
+create trigger aaa_dbs_control_stamp_work_order_started_at
 before insert or update of status, started_at
 on public.dbs_control_work_orders
 for each row
