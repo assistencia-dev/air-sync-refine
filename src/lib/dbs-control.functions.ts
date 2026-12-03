@@ -2829,11 +2829,20 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
         if (collaboratorEmployee?.id) {
           orderForPatch = { ...orderForPatch, employeeId: String(collaboratorEmployee.id) };
         }
+      } else if (!mappedCanonical && isDbsControlUuid(order?.id)) {
+        // A UUID may be either a fresh local draft or an already-persisted OS.
+        // Resolve it before setting the creator so edits never reassign authorship.
+        const existingOrder = await supabaseAdmin.from("dbs_control_work_orders")
+          .select("id,created_by_user_id")
+          .eq("id", String(order.id))
+          .maybeSingle();
+        if (existingOrder.error) throw new Error("Falha ao verificar a autoria da OS: " + existingOrder.error.message);
+        currentCanonicalOrder = existingOrder.data;
       }
       const fullPatch = buildDbsControlWorkOrderPatch(orderForPatch, maps, validEmployeeIds);
-      // New drafts retain the authenticated creator; existing canonical OS keep their original creator.
+      // Persist authenticated authorship only for actual creates. Existing canonical OS keep their original creator.
       // The collaborator issuance RPC independently enforces and writes the same authenticated actor.
-      if (!mappedCanonical && !isDbsControlUuid(order?.id)) {
+      if (!mappedCanonical && !currentCanonicalOrder) {
         (fullPatch as any).created_by_user_id = user.id;
       }
       const patch = user.role_key === "COLABORADOR"
