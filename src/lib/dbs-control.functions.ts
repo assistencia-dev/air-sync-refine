@@ -1697,21 +1697,36 @@ export const getDbsControlOperationalHistory = createServerFn({ method: "GET" })
     if (!orderIds.length) return { items: [], source: "relational_audit" };
 
     const loadRows = async (table: string, select: string, timestampColumn: string) => {
-      const rows: any[] = [];
+      const pageSize = 500;
+      const loadPages = async (makeQuery: () => any) => {
+        const pagedRows: any[] = [];
+        for (let offset = 0; ; offset += pageSize) {
+          const result = await makeQuery()
+            .order(timestampColumn, { ascending: false })
+            .order("id", { ascending: false })
+            .range(offset, offset + pageSize - 1);
+          if (result.error) throw new Error(result.error.message);
+          const page = result.data ?? [];
+          pagedRows.push(...page);
+          if (page.length < pageSize) break;
+        }
+        return pagedRows;
+      };
+
       if (!employee) {
-        const result = await (supabaseAdmin as any).from(table)
-          .select(select).order(timestampColumn, { ascending: false }).limit(1000);
-        if (result.error) throw new Error(result.error.message);
-        return result.data ?? [];
+        // Administrador: pagina toda a trilha; o limite padrão do PostgREST
+        // não pode transformar um histórico antigo em uma lista incompleta.
+        return loadPages(() => (supabaseAdmin as any).from(table).select(select));
       }
-      // Collaborator reads only events for OS already scoped by employee and active base.
+
+      // Colaborador: preserva o escopo das OS e pagina cada lote de IDs.
+      const rows: any[] = [];
       for (let offset = 0; offset < orderIds.length; offset += 100) {
         const ids = orderIds.slice(offset, offset + 100);
-        const result = await (supabaseAdmin as any).from(table)
-          .select(select).in("work_order_id", ids)
-          .order(timestampColumn, { ascending: false }).limit(1000);
-        if (result.error) throw new Error(result.error.message);
-        rows.push(...(result.data ?? []));
+        const batchRows = await loadPages(() =>
+          (supabaseAdmin as any).from(table).select(select).in("work_order_id", ids),
+        );
+        rows.push(...batchRows);
       }
       return rows;
     };
@@ -1803,7 +1818,7 @@ export const getDbsControlOperationalHistory = createServerFn({ method: "GET" })
       const time = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       return time || b.id.localeCompare(a.id);
     });
-    return { items: items.slice(0, 300), source: "relational_audit" };
+    return { items, source: "relational_audit" };
   });
 
 export const getDbsControlDashboardSummary = createServerFn({ method: "GET" })
@@ -1846,13 +1861,9 @@ export const getDbsControlSyncCursor = createServerFn({ method: "GET" })
     const collaboratorEmployee = user.role_key === "COLABORADOR" ? await getCollaboratorEmployee(user.id) : null;
     const collaboratorScope = collaboratorEmployee ? await getCollaboratorBaseScope(collaboratorEmployee) : null;
 
-    // dbs_control_work_orders has no company_id column in the active
-    // production schema. Admin cursor polling therefore uses the global
-    // monotonic work-order cursor; every new OS update advances it and causes
-    // the caller to rehydrate its own already-scoped canonical state. Applying
-    // a company_id filter here returns Postgres 42703 / HTTP 400 and breaks
-    // synchronization. Collaborators are still narrowed below by their base
-    // client IDs (or assigned employee when no base is configured).
+    // dbs_control_work_orders has no company_id column in the active production schema.
+    // The cursor is a metadata-only watermark across OS, events, revisions and
+    // attachments; it never returns operational content from another scope.
     let query = supabaseAdmin
       .from("dbs_control_work_orders")
       .select("id,updated_at,version")
@@ -1860,11 +1871,13 @@ export const getDbsControlSyncCursor = createServerFn({ method: "GET" })
       .order("id", { ascending: false })
       .limit(1);
 
+    let scopedClientIds: string[] | null = null;
     if (collaboratorEmployee) {
       if (collaboratorScope?.baseId) {
         const clientIds = collaboratorScope.baseActive === false
           ? []
           : (collaboratorScope.clientIds ?? []).map(String).filter(Boolean);
+        scopedClientIds = clientIds;
         if (!clientIds.length) return { cursor: null, updated_at: null, version: null };
         query = query.in("client_id", clientIds);
       } else {
@@ -1872,14 +1885,57 @@ export const getDbsControlSyncCursor = createServerFn({ method: "GET" })
       }
     }
 
-    const result = await query;
-    if (result.error) throw new Error(result.error.message);
-    const row = (result.data ?? [])[0] as { id?: string; updated_at?: string | null; version?: number | null } | undefined;
-    if (!row) return { cursor: null, updated_at: null, version: null };
-    const updatedAt = row.updated_at ?? null;
-    const version = Number(row.version ?? 0);
+    const readLatest = async (table: string, timestampColumn: string) => {
+      const select = collaboratorEmployee
+        ? `id,work_order_id,${timestampColumn},dbs_control_work_orders!inner(assigned_employee_id,client_id)`
+        : `id,work_order_id,${timestampColumn}`;
+      let latestQuery = (supabaseAdmin as any).from(table)
+        .select(select)
+        .order(timestampColumn, { ascending: false, nullsFirst: false })
+        .order("id", { ascending: false })
+        .limit(1);
+
+      // O filtro é feito na relação com a OS: o colaborador só compara
+      // alterações de ordens atribuídas ou pertencentes à sua base ativa.
+      if (collaboratorEmployee) {
+        if (scopedClientIds) {
+          latestQuery = latestQuery.in("dbs_control_work_orders.client_id", scopedClientIds);
+        } else {
+          latestQuery = latestQuery.eq(
+            "dbs_control_work_orders.assigned_employee_id",
+            String(collaboratorEmployee.id),
+          );
+        }
+      }
+
+      const result = await latestQuery;
+      if (result.error) throw new Error(result.error.message);
+      return (result.data ?? [])[0] as { id?: string; [key: string]: unknown } | undefined;
+    };
+
+    const [ordersResult, eventRow, revisionRow, attachmentRow] = await Promise.all([
+      query,
+      readLatest("dbs_control_work_order_events", "created_at"),
+      readLatest("dbs_control_work_order_revisions", "recorded_at"),
+      readLatest("dbs_control_work_order_attachments", "created_at"),
+    ]);
+    if (ordersResult.error) throw new Error(ordersResult.error.message);
+
+    const order = (ordersResult.data ?? [])[0] as {
+      id?: string; updated_at?: string | null; version?: number | null;
+    } | undefined;
+    const updatedAt = order?.updated_at ?? null;
+    const version = Number(order?.version ?? 0);
+    const cursorParts = [
+      `orders:${String(updatedAt ?? "")}:${version}:${String(order?.id ?? "")}`,
+      `events:${String(eventRow?.created_at ?? "")}:${String(eventRow?.id ?? "")}`,
+      `revisions:${String(revisionRow?.recorded_at ?? "")}:${String(revisionRow?.id ?? "")}`,
+      `attachments:${String(attachmentRow?.created_at ?? "")}:${String(attachmentRow?.id ?? "")}`,
+    ];
+    const hasAnyCursor = Boolean(order?.id || eventRow?.id || revisionRow?.id || attachmentRow?.id);
+
     return {
-      cursor: `${String(updatedAt ?? "")}:${version}:${String(row.id ?? "")}`,
+      cursor: hasAnyCursor ? cursorParts.join("|") : null,
       updated_at: updatedAt,
       version,
     };
