@@ -44,11 +44,13 @@ set search_path = public, pg_temp
 as $function$
 begin
   if new.event_type = 'work_order_parts_delta'
-     and case
-       when jsonb_typeof(new.details->'parts') = 'array'
-         then jsonb_array_length(new.details->'parts') = 0
-       else false
-     end then
+     and (
+       case
+         when jsonb_typeof(new.details->'parts') = 'array'
+           then jsonb_array_length(new.details->'parts') = 0
+         else false
+       end
+     ) then
     return null;
   end if;
   return new;
