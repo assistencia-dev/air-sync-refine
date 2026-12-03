@@ -195,7 +195,7 @@ assert.match(iframe, /A assinatura foi capturada, mas o armazenamento seguro ain
 
 assert.match(iframe, /DBS_CONTROL_REFRESH_OPERATIONAL_STATE/, "A atividade diária deve solicitar reconciliação canônica.");
 assert.match(iframe, /function carregarMaisHistoricoOperacional\(\)/, "O histórico global deve permitir abrir o próximo bloco sem perder registros antigos.");
-assert.match(iframe, /DBS_CONTROL_OPERATIONAL_HISTORY_VISIBLE_LIMIT \+\+\s*300/, "A paginação visual deve avançar em blocos de 300 registros.");
+assert.match(iframe, /DBS_CONTROL_OPERATIONAL_HISTORY_VISIBLE_LIMIT \+=\s*300/, "A paginação visual deve avançar em blocos de 300 registros.");
 assert.doesNotMatch(iframe, /filtered\.slice\(0,\s*300\)/, "O histórico global não pode manter o corte fixo de 300 eventos.");
 assert.match(iframe, /o\.completedAt[\s\S]*o\.updatedAt/, "A atividade do dia deve considerar conclusão e atualização além da abertura.");
 console.log("DBS CONTROL resilience: contratos de concorrência, retry, locks, worker, histórico global e atividade diária aprovados.");
