@@ -4001,7 +4001,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
                     <div>
                         <h3 style="margin-bottom:4px;">Atividades do Dia</h3>
-                        <p style="font-size:11px;color:var(--text-muted);">Painel de conferência operacional: o que está programado, quem está executando e o que já foi concluído.</p>
+                        <p style="font-size:11px;color:var(--text-muted);">Painel de conferência operacional: o que foi aberto, programado, atualizado ou concluído na data selecionada.</p>
                     </div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                         <button class="btn btn-primary btn-sm" type="button" onclick="abrirRotaAtividadesDia()" title="Abre as OS já atribuídas ao técnico na data selecionada">Abrir rota do técnico</button>
@@ -7402,7 +7402,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     <td><strong>${escDbsControl(o.id)}</strong></td>
                     <td>${escDbsControl(cli)}</td>
                     <td>${escDbsControl(tec)}</td>
-                    <td>${escDbsControl(formatarDataHoraHistorico((dataOSParaISO(o.completedAt || o.completed_at) === date ? (o.completedAt || o.completed_at) : dataOSParaISO(o.updatedAt || o.updated_at) === date ? (o.updatedAt || o.updated_at) : (o.createdAt || o.dataCriacao || o.scheduledAt || o.data)) || '—'))}</td>
+                    <td>${escDbsControl(formatarDataHoraHistorico((dataOSParaISO(o.completedAt || o.completed_at) === date ? (o.completedAt || o.completed_at) : dataOSParaISO(o.updatedAt || o.updated_at) === date ? (o.updatedAt || o.updated_at) : dataOSParaISO(o.createdAt || o.dataCriacao) === date ? (o.createdAt || o.dataCriacao) : (o.scheduledAt || o.scheduled_at || o.data)) || '—'))}</td>
                     <td><span class="day-status ${statusClass}">${escDbsControl(o.status || 'Sem status')}</span></td>
                     <td>${checkHtml}</td>
                     <td>${conclusion}</td>
