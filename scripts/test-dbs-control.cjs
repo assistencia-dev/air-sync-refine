@@ -176,11 +176,15 @@ const partsInventoryMigration = fs.readFileSync("supabase/migrations/20261026130
 const legacyBackfillMigration = fs.readFileSync("supabase/migrations/20261026140453_dbs_control_legacy_relational_backfill.sql", "utf8");
 const legacyHistoryRepairMigration = fs.readFileSync("supabase/migrations/20261026141455_dbs_control_legacy_history_repair.sql", "utf8");
 const deletedAtMigration = fs.readFileSync("supabase/migrations/20261026141618_dbs_control_deleted_at_backfill.sql", "utf8");
+const creatorAttributionMigration = fs.readFileSync("supabase/migrations/20261202190000_dbs_control_work_order_creator_backfill.sql", "utf8");
 const protocolMigration = fs.readFileSync("supabase/migrations/20261026151710_dbs_control_autogenerate_protocol.sql", "utf8");
 const protocolLookupFixMigration = fs.readFileSync("supabase/migrations/20261026151749_dbs_control_delta_empty_protocol_fix.sql", "utf8");
 const timestampMigration = fs.readFileSync("supabase/migrations/20261026153546_dbs_control_normalize_empty_timestamps.sql", "utf8");
 const collaboratorIndependentAccessMigration = fs.readFileSync("supabase/migrations/20261026160914_dbs_control_collaborator_independent_access.sql", "utf8");
 const collaboratorPrivateScopeMigration = fs.readFileSync("supabase/migrations/20261026161106_dbs_control_private_employee_scope.sql", "utf8");
+assert.match(creatorAttributionMigration, /o\.created_at = e\.created_at/, "O backfill de autoria só usa evento no timestamp exato de criação.");
+assert.match(creatorAttributionMigration, /having count\(distinct e\.actor_user_id\) = 1/i, "O backfill só aceita um autor inequívoco.");
+assert.match(creatorAttributionMigration, /o\.created_by_user_id is null/i, "O backfill nunca substitui autoria já registrada.");
 assert.match(cloudFunctions, /export const applyDbsControlDelta/, "A gravação do DBS CONTROL deve usar a API de deltas relacionais.");
 assert.match(cloudFunctions, /resolveDbsControlWorkOrderLegacyMap\(scope\.scopeKey, changes\.ordens \?\? \[\]\)/, "A sincronização deve resolver IDs locais de OS pelo mapa legado.");
 assert.match(cloudFunctions, /version: mappedCanonical\.version/, "Uma OS já vinculada deve usar sempre a versão canônica mais recente.");
@@ -846,13 +850,16 @@ assert.deepEqual(Array.from(employeeSchedule.filterOrdersForDay(scheduleOrders, 
 assert.deepEqual(Array.from(employeeSchedule.filterOrdersForDay([{ id: "fallback-date", data: "", scheduled_at: "2026-11-17T12:00:00" }], "2026-11-17")).map((order) => order.id),
   ["fallback-date"],
   "O filtro deve reconhecer o agendamento canônico quando o campo legado estiver vazio.");
+assert.equal(employeeSchedule.orderDate({ data: "15/11/2026", scheduledAt: "2026-11-17T12:00:00" }, "abertas"), "2026-11-17", "A agenda aberta deve priorizar a data programada, não a data de criação.");
+assert.equal(employeeSchedule.orderDate({ data: "15/11/2026", completedAt: "2026-11-16T16:33:00" }, "concluidas"), "2026-11-16", "O histórico concluído deve agrupar pela data real da conclusão.");
+assert.deepEqual(Array.from(employeeSchedule.filterOrdersForDay([{ id: "closed-today", data: "15/11/2026", completedAt: "2026-11-16T16:33:00" }], "2026-11-16", "concluidas")).map((order) => order.id), ["closed-today"], "OS concluída hoje deve aparecer no dia da conclusão mesmo quando criada antes.");
 assert.equal(employeeSchedule.localIsoDate(scheduleReference), "2026-11-16", "A data padrão deve usar o dia local, não UTC.");
 const completedDayGroups = Array.from(employeeSchedule.groupOrdersByDay(scheduleOrders, "concluidas", scheduleReference));
 assert.deepEqual(completedDayGroups.map((group) => group.key), [
   "2026-11-18", "2026-11-17", "2026-11-16", "2026-11-15", "sem-data",
 ], "O histórico concluído deve mostrar os dias mais recentes primeiro.");
 assert.equal(employeeSchedule.normalizeOrderDate("31/02/2026"), "", "Datas inválidas devem ficar sem data, não em um dia incorreto.");
-assert.match(html, /dbs-control-employee-days\.js\?v=20261118-1/, "O filtro diário atualizado deve ser carregado na tela de operações.");
+assert.match(html, /dbs-control-employee-days\.js\?v=20261202-activity-dates-2/, "O filtro diário atualizado deve ser carregado na tela de operações.");
 assert.match(html, /id=["']employee-agenda-date["']/, "A agenda deve permitir escolher uma data específica.");
 assert.match(html, /employeeDayOrders\.map\(o/, "A lista deve renderizar somente as OS do dia selecionado.");
 assert.match(html, /data-agenda-step=["']-1["']/, "A agenda deve permitir voltar um dia.");
