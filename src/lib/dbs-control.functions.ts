@@ -1392,6 +1392,22 @@ export const uploadDbsControlOsAttachment = createServerFn({ method: "POST" })
     if (!bytes.byteLength || bytes.byteLength > DBS_CONTROL_ATTACHMENT_MAX_BYTES) throw new Error("O arquivo está vazio ou excede o limite de 10 MB.");
     const extension = DBS_CONTROL_ATTACHMENT_TYPES[data.contentType];
     const path = `${data.orderId.replace(/[^a-zA-Z0-9_-]/g, "_")}/${data.attachmentType}/${data.requestId}.${extension}`;
+    // Check ownership before an idempotent upsert. A repeated request may reuse
+    // its own object, but it must never overwrite an attachment already owned
+    // by another user or linked to another OS.
+    const existingAttachmentBeforeUpload = await supabaseAdmin.from("dbs_control_work_order_attachments")
+      .select("id,work_order_id,uploaded_by_user_id")
+      .eq("storage_path", path)
+      .maybeSingle();
+    if (existingAttachmentBeforeUpload.error) {
+      throw new Error("Não foi possível verificar a propriedade do anexo antes do envio: " + existingAttachmentBeforeUpload.error.message);
+    }
+    if (existingAttachmentBeforeUpload.data && (
+      String(existingAttachmentBeforeUpload.data.uploaded_by_user_id) !== String(user.id)
+      || (canonicalOrderId && String(existingAttachmentBeforeUpload.data.work_order_id) !== String(canonicalOrderId))
+    )) {
+      throw new Error("O identificador deste anexo já está vinculado a outro registro; nenhum arquivo foi sobrescrito.");
+    }
     // Reusing the same requestId after a dropped response reuses the same object
     // path. This makes a queued offline upload safe to retry without creating a
     // second physical file for the same captured evidence.
