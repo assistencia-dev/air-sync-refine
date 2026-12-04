@@ -5285,18 +5285,37 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             if (DBS_ACTIVE_ISSUE_DRAFT_ID) {
                 DBS_PENDING_ISSUE_DRAFT_REQUESTS.set(requestId, String(DBS_ACTIVE_ISSUE_DRAFT_ID));
             }
-            const queueLocally = (reason) => {
+            const queueLocally = (reason) => new Promise((resolve, reject) => {
                 const indicator = document.getElementById('dbs-sync-indicator');
                 if (indicator) {
-                    indicator.textContent = 'Salvo no dispositivo · aguardando sincronização';
-                    indicator.title = reason || 'A intenção foi preservada localmente e será reenviada automaticamente.';
+                    indicator.textContent = 'Guardando no dispositivo…';
+                    indicator.title = reason || 'Aguardando confirmação da gravação durável no aparelho.';
                     indicator.style.color = '#92400e';
                     indicator.style.background = '#fffbeb';
                     indicator.style.borderColor = '#fde68a';
                 }
+                let settled = false;
+                const finish = (error, value) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timeout);
+                    window.removeEventListener('message', onMessage);
+                    if (error) reject(error); else resolve(value);
+                };
+                const onMessage = event => {
+                    if (event.source !== window.parent) return;
+                    const msg = event.data || {};
+                    if (msg.type !== 'DBS_CONTROL_SAVE_ACK' || msg.requestId !== requestId) return;
+                    if (msg.queuedLocally) finish(null, { ...msg, ok: true, queuedLocally: true, requestId });
+                    else if (msg.ok) finish(null, { ...msg, requestId });
+                    else finish(new Error(msg.error || 'O dispositivo não confirmou a gravação offline da OS.'));
+                };
+                const timeout = setTimeout(() => finish(
+                    new Error('Não foi possível confirmar a gravação offline neste aparelho. A OS permanece como rascunho; não feche o aplicativo até reconectar e tentar novamente.'),
+                ), 20000);
+                window.addEventListener('message', onMessage);
                 window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', changes, requestId }, '*');
-                return { ok: true, queuedLocally: true, requestId, error: reason || undefined };
-            };
+            });
             if (!DBS_CONTROL_CLOUD_READY || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
                 return queueLocally('A conexão com a nuvem está temporariamente indisponível.');
             }
@@ -5317,12 +5336,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     else if (msg.queuedLocally) finish(null, { ...msg, ok: true, queuedLocally: true });
                     else finish(new Error(msg.error || 'A nuvem recusou a gravação da OS.'));
                 };
-                const timeout = setTimeout(() => finish(null, {
-                    ok: true,
-                    queuedLocally: true,
-                    requestId,
-                    error: 'A nuvem demorou para responder. A intenção foi preservada localmente e será reenviada automaticamente.',
-                }), 15000);
+                const timeout = setTimeout(() => finish(
+                    new Error('A nuvem não confirmou a gravação e a fila local também não confirmou o recebimento. A OS permanece como rascunho neste aparelho; reconecte e tente novamente.'),
+                ), 20000);
                 window.addEventListener('message', onMessage);
                 window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', changes, requestId }, '*');
             });
@@ -5735,6 +5751,27 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             if (msg.type === 'DBS_CONTROL_SAVE_ACK') {
                 const requestId = String(msg.requestId || '');
                 const pendingChanges = DBS_CONTROL_PENDING_SAVE_REQUESTS.get(requestId);
+                // A durable local-queue acknowledgement is not a cloud commit.
+                // Keep the intent and its execution draft until the server later
+                // confirms the relational transaction with a normal ACK.
+                if (msg.queuedLocally) {
+                    DBS_CONTROL_HAS_PENDING_SAVE = true;
+                    const pendingIndicator = document.getElementById('dbs-sync-pending-count');
+                    if (pendingIndicator) {
+                        const count = Math.max(1, Number(msg.pendingCount || 0));
+                        pendingIndicator.textContent = String(count);
+                        pendingIndicator.hidden = false;
+                    }
+                    const indicator = document.getElementById('dbs-sync-indicator');
+                    if (indicator) {
+                        indicator.textContent = 'Salvo no dispositivo · aguardando sincronização';
+                        indicator.style.color = '#92400e';
+                        indicator.style.background = '#fffbeb';
+                        indicator.style.borderColor = '#fde68a';
+                    }
+                    persistDbsControlLocalStateOnly();
+                    return;
+                }
                 // A critical save has a dedicated promise listener as well; the
                 // global handler remains the single owner of the optimistic base.
                 if (msg.ok) {
