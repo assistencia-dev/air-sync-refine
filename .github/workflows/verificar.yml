@@ -14,6 +14,7 @@ jobs:
       - run: node scripts/test-dbs-control.cjs
       - run: node scripts/test-dbs-control-resilience.cjs
       - run: node scripts/test-dbs-control-offline.cjs
+      - run: node scripts/test-dbs-control-offline-package.cjs
       - run: node scripts/test-dbs-control-base-scope.cjs
       - run: node scripts/test-rh-point-integrity.cjs
       - run: node scripts/test-dbs-control-pdf.cjs

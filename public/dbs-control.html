@@ -4737,6 +4737,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         (function preserveLegacyEmbeddedCaches() {
             try {
                 if (window.parent === window) return;
+                if (new URLSearchParams(window.location.search).get('offline') === '1') return;
                 const raw = localStorage.getItem('DBS_AIR_ERP_STATE');
                 if (!raw) return;
                 const parsed = JSON.parse(raw);
@@ -4973,6 +4974,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         }
 
         function persistDbsControlLocalSnapshot(state, key = 'DBS_AIR_ERP_STATE') {
+            // No modo offline, as intenções e evidências são armazenadas em fila
+            // criptografada no wrapper; não gravar OS ou dados pessoais em localStorage.
+            if (new URLSearchParams(window.location.search).get('offline') === '1') return true;
             const compactState = dbsControlCompactLocalState(state);
             try {
                 localStorage.setItem(key, JSON.stringify({
@@ -5359,6 +5363,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         }
 
         function loadState() {
+            const offlineSession = new URLSearchParams(window.location.search).get('offline') === '1';
+            // Um lançamento offline nunca deve reaproveitar o cache compartilhado
+            // do navegador, que pode pertencer a outro usuário/escopo.
+            if (offlineSession) return JSON.parse(JSON.stringify(INITIAL_STATE));
             // Lê cache local também no iframe para recuperação somente leitura.
             // A autorização para gravar só é liberada após confirmação de snapshot válido da nuvem.
             // Escolhe a cópia local com mais registros entre principal e backups, sem alterar nenhum.
@@ -6211,6 +6219,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 if (typeof persistDbsControlLocalSnapshot === 'function') persistDbsControlLocalSnapshot(getPersistableState());
                 if (typeof renderizarDbsControlCurrentMode === 'function') renderizarDbsControlCurrentMode();
                 else renderizarTudo();
+                if (new URLSearchParams(window.location.search).get('offline') === '1' && window.parent !== window) {
+                    window.parent.postMessage({ type: 'DBS_CONTROL_OFFLINE_READY' }, window.location.origin);
+                }
                 if (cloudReturnedFewerRecords && !collaboratorSession) {
                     // Segurança de integridade: nunca transforme uma diferença
                     // de contagem em escrita automática. O estado local já foi
@@ -9441,6 +9452,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         }
 
         function readExecutionDraft(osId) {
+            if (new URLSearchParams(window.location.search).get('offline') === '1') return null;
             try {
                 const raw = localStorage.getItem(executionDraftStorageKey(osId));
                 if (!raw) return null;
@@ -9452,6 +9464,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         }
 
         function saveExecutionDraft(osId) {
+            if (new URLSearchParams(window.location.search).get('offline') === '1') return false;
             const key = String(osId || '').trim();
             if (!key) return false;
             const read = id => document.getElementById(id);
@@ -12029,4 +12042,5 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 </script>
 
 <script src="/dbs-control-technician-route.js?v=20261125-11"></script>
-<script src="/dbs-control-offline-evidence.js?v=20261204-offline-evidence-1"></script>
+<script src="/dbs-control-offline-secure.js?v=20261204-offline-package-1"></script>
+<script src="/dbs-control-offline-evidence.js?v=20261204-offline-evidence-2"></script>

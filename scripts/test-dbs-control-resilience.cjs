@@ -11,6 +11,11 @@ const runner = fs.readFileSync("scripts/run-dbs-control-outbox-worker.mjs", "utf
 const iframe = fs.readFileSync("public/dbs-control.html", "utf8");
 const localSync = fs.readFileSync("src/lib/dbs-control.local-sync.ts", "utf8");
 const offlineEvidence = fs.readFileSync("public/dbs-control-offline-evidence.js", "utf8");
+const offlineSecure = fs.readFileSync("public/dbs-control-offline-secure.js", "utf8");
+const offlineLauncher = fs.readFileSync("public/dbs-control-offline-launcher.js", "utf8");
+const offlineEntry = fs.readFileSync("public/dbs-control-offline.html", "utf8");
+const offlinePackage = fs.readFileSync("src/lib/dbs-control-offline-package.ts", "utf8");
+const offlinePreparation = fs.readFileSync("src/components/DbsControlOfflinePreparation.tsx", "utf8");
 const pwaWorker = fs.readFileSync("public/sw.js", "utf8");
 const referenceMigration = fs.readFileSync("supabase/migrations/20261028191111_dbs_control_reference_validation.sql", "utf8");
 const syncConflictMigration = fs.readFileSync("supabase/migrations/20261105150000_dbs_control_sync_conflict_classification.sql", "utf8");
@@ -229,3 +234,29 @@ assert.match(iframe, /DBS_CONTROL_OPERATIONAL_HISTORY_VISIBLE_LIMIT \+=\s*300/, 
 assert.doesNotMatch(iframe, /filtered\.slice\(0,\s*300\)/, "O histórico global não pode manter o corte fixo de 300 eventos.");
 assert.match(iframe, /o\.completedAt[\s\S]*o\.updatedAt/, "A atividade do dia deve considerar conclusão e atualização além da abertura.");
 console.log("DBS CONTROL resilience: contratos de concorrência, retry, locks, worker, histórico global e atividade diária aprovados.");
+
+
+assert.match(offlineSecure, /PBKDF2/, "O PIN do pacote offline precisa derivar a chave criptográfica por PBKDF2.");
+assert.match(offlineSecure, /AES-GCM/, "O pacote, fila de OS e evidências offline precisam usar AES-GCM autenticado.");
+assert.match(offlineSecure, /iterations: ITERATIONS/, "A derivação da chave precisa usar o custo PBKDF2 configurado.");
+assert.match(offlineSecure, /async function pendingCommands\(key\)/, "O modo offline precisa recuperar a fila criptografada antes de reapresentar as OS.");
+assert.match(offlineLauncher, /storeCommand\(offlineBatchId, requestId, message\.changes, key\)/, "Autosaves da mesma sessão offline devem ser agrupados em um lote estável.");
+assert.match(offlineLauncher, /keys\.length !== 1 \|\| keys\[0\] !== "ordens"/, "O shell offline só pode aceitar deltas de ordens de serviço.");
+assert.match(offlineLauncher, /DBS_CONTROL_OFFLINE_READY/, "A tela offline só deve aparecer depois que o pacote autorizado for hidratado.");
+assert.match(offlineLauncher, /stateHydrated/, "O estado offline não pode ser reaplicado sobre edições feitas depois do primeiro carregamento.");
+assert.match(offlineEntry, /offline-pin/, "O lançamento offline precisa exigir PIN local.");
+assert.match(offlinePackage, /importDbsControlOfflineQueue/, "A fila criptografada precisa ser importada para a fila normal somente após desbloqueio autenticado.");
+assert.match(offlinePreparation, /72 \* 60 \* 60 \* 1000/, "O pacote offline precisa ter validade limitada de 72 horas.");
+assert.match(iframe, /getElementById\('offline'\)|get\('offline'\) === '1'/, "O shell offline deve ignorar snapshots legados em localStorage.");
+assert.match(iframe, /offlineSession\) return JSON\.parse/, "O lançamento offline não pode reaproveitar localStorage de outro usuário.");
+assert.match(iframe, /get\('offline'\) === '1'\) return true/, "O modo offline não pode persistir dados pessoais em localStorage.");
+assert.match(offlineEvidence, /storeEvidence\(item, offlinePackageKey\)/, "Fotos e assinaturas offline precisam ser criptografadas antes de persistir.");
+assert.match(pwaWorker, /request\.mode === "navigate"/, "O PWA deve abrir a tela PIN-gated quando a navegação falhar sem internet.");
+assert.match(pwaWorker, /if \(technicianShell\) \{[\s\S]*cachedShell = await cache\.match\(request, \{ ignoreSearch: true \}\)/, "O iframe do DBS Control deve recuperar o HTML estático próprio, sem cair na tela de desbloqueio recursiva.");
+assert.match(pwaWorker, /cache\.match\(request, \{ ignoreSearch: technicianShell \|\| STATIC_ASSET\.test\(url\.pathname\) \}\)/, "O PWA deve recuperar o shell e os assets versionados de cache sem armazenar rotas autenticadas.");
+assert.doesNotThrow(() => new vm.Script(offlineSecure), "O módulo criptográfico offline precisa ter sintaxe JavaScript válida.");
+assert.doesNotThrow(() => new vm.Script(offlineLauncher), "O lançador offline precisa ter sintaxe JavaScript válida.");
+
+
+assert.ok(offlineSecure.includes("\\d{8,12}"), "O PIN local deve ter no mínimo 8 dígitos para dificultar tentativa por força bruta.");
+assert.ok(offlinePreparation.includes("ensureOfflineShellCached"), "O sistema não pode ativar o pacote antes de verificar que a tela e os recursos essenciais estão em cache.");

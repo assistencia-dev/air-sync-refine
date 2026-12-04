@@ -12,7 +12,21 @@
   const DB_VERSION = 1;
   const STORE = "attachments";
   const MAX_BYTES = 10 * 1024 * 1024;
+  const OFFLINE_SHELL = new URLSearchParams(window.location.search).get("offline") === "1";
+  let offlinePackageKey = null;
   let syncing = false;
+
+  window.addEventListener("message", event => {
+    if (event.source !== window.parent || event.origin !== window.location.origin) return;
+    const message = event.data || {};
+    if (message.type === "DBS_CONTROL_OFFLINE_UNLOCK" && message.key) {
+      offlinePackageKey = message.key;
+      void renderQueueStatus();
+    }
+    if (message.type === "DBS_CONTROL_OFFLINE_QUEUE_IMPORTED") {
+      void syncQueue();
+    }
+  });
   let retryTimer = null;
 
   const makeId = () => (window.crypto && typeof window.crypto.randomUUID === "function")
@@ -104,7 +118,9 @@
 
   async function renderQueueStatus(message) {
     try {
-      const items = await getAll();
+      const items = OFFLINE_SHELL && window.DbsControlOfflineSecure
+        ? await window.DbsControlOfflineSecure.all("evidence")
+        : await getAll();
       const banner = ensureBanner();
       const label = document.getElementById("dbs-offline-evidence-message");
       const retry = banner.querySelector("button");
@@ -113,9 +129,11 @@
         return;
       }
       banner.style.display = "flex";
-      if (label) label.textContent = message || (navigator.onLine
-        ? items.length + " evidência(s) aguardando envio seguro."
-        : items.length + " evidência(s) guardada(s) neste aparelho; aguardando internet.");
+      if (label) label.textContent = message || (OFFLINE_SHELL
+        ? items.length + " evidência(s) criptografada(s) neste aparelho; sincronize após entrar online."
+        : navigator.onLine
+          ? items.length + " evidência(s) aguardando envio seguro."
+          : items.length + " evidência(s) guardada(s) neste aparelho; aguardando internet.");
       if (retry) retry.hidden = !navigator.onLine || syncing;
     } catch (error) {
       console.warn("DBS Control: não foi possível mostrar o estado da fila offline.", error);
@@ -137,7 +155,14 @@
       lastError: null,
     };
     try {
-      await put(item);
+      if (OFFLINE_SHELL) {
+        if (!offlinePackageKey || !window.DbsControlOfflineSecure) {
+          throw new Error("Desbloqueie o pacote offline antes de guardar fotos ou assinatura.");
+        }
+        await window.DbsControlOfflineSecure.storeEvidence(item, offlinePackageKey);
+      } else {
+        await put(item);
+      }
     } catch (error) {
       console.error("DBS Control: falha ao persistir evidência offline.", error);
       throw new Error("Não foi possível guardar a evidência neste aparelho. Libere espaço e tente novamente; a OS não será concluída sem preservar o arquivo.");
@@ -147,6 +172,10 @@
   }
 
   async function syncQueue() {
+    if (OFFLINE_SHELL) {
+      await renderQueueStatus("Evidências criptografadas neste aparelho. Entre normalmente no DBS Air quando a internet voltar para sincronizar.");
+      return;
+    }
     if (syncing || navigator.onLine === false) {
       await renderQueueStatus();
       return;
@@ -206,7 +235,7 @@
 
   window.uploadOsAttachmentToCloud = async function(orderId, attachmentType, dataUrl, fileName, timeoutMs, stableRequestId) {
     const requestId = stableRequestId || makeId();
-    if (navigator.onLine === false) return queueEvidence(orderId, attachmentType, dataUrl, fileName, requestId);
+    if (OFFLINE_SHELL || navigator.onLine === false) return queueEvidence(orderId, attachmentType, dataUrl, fileName, requestId);
     try {
       return await originalUpload(orderId, attachmentType, dataUrl, fileName, timeoutMs, requestId);
     } catch (error) {

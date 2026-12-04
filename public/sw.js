@@ -1,9 +1,32 @@
 /* DBS AIR PWA: cache public static assets and only the static technician iframe shell. Never cache authenticated app routes or API data. */
-const CACHE_NAME = "dbs-air-static-v6-technician-offline";
+const CACHE_NAME = "dbs-air-static-v7-encrypted-technician-offline";
 const STATIC_ASSET = /\.(?:js|css|svg|png|jpe?g|webp|woff2?|ttf|ico)$/i;
 
-self.addEventListener("install", () => {
+self.addEventListener("install", (event) => {
   self.skipWaiting();
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const assets = [
+      "/dbs-control-offline.html",
+      "/dbs-control-offline-launcher.js",
+      "/dbs-control-offline-secure.js",
+      "/dbs-control.html",
+      "/dbs-control-theme.css?v=20261201-visual-refine-1",
+      "/dbs-design-system.css?v=20261123-brand-header-cleanup-1",
+      "/dbs-control-employee-days.js?v=20261202-activity-dates-2",
+      "/dbs-control-route-planner.js?v=20261125-4",
+      "/dbs-control-pmoc-route.js?v=20261201-2",
+      "/dbs-control-employee-nav.js?v=20261029-ops-workspace-1",
+      "/dbs-control-os-viewer.js?v=20261111-phase3-car-gas-1&recovery=20261117",
+      "/dbs-control-ux.js?v=20261114-erp-clean-ui-2",
+      "/dbs-control-observations.js?v=20261011-main-1",
+      "/dbs-control-technician-route.js?v=20261125-11",
+      "/dbs-control-offline-evidence.js?v=20261204-offline-evidence-2",
+      "/dbs-control-pdf.js?v=20261201-client-filename-1",
+      "/vendor/jspdf.umd.min.js"
+    ];
+    await Promise.all(assets.map((url) => cache.add(url).catch(() => null)));
+  })());
 });
 
 self.addEventListener("activate", (event) => {
@@ -18,13 +41,35 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
+
+  const technicianShell = url.pathname === "/dbs-control.html";
+
+  // Network-first navigation keeps authenticated pages server-validated.
+  // A request for the static iframe shell gets its own cached shell; all other
+  // failed navigations receive only the PIN-gated offline entry page.
+  if (request.mode === "navigate" && url.origin === self.location.origin) {
+    event.respondWith((async () => {
+      try {
+        return await fetch(request);
+      } catch (_) {
+        const cache = await caches.open(CACHE_NAME);
+        if (technicianShell) {
+          const cachedShell = await cache.match(request, { ignoreSearch: true });
+          if (cachedShell) return cachedShell;
+        }
+        const offlineEntry = await cache.match("/dbs-control-offline.html");
+        if (offlineEntry) return offlineEntry;
+        throw new Error("O modo offline ainda não foi preparado neste aparelho.");
+      }
+    })());
+    return;
+  }
   // Vite serves its live module graph here. Mixing it with a PWA cache can
   // combine imports from different dependency installations in the preview.
   if (/^\/(?:node_modules|src|@[^/]*)(?:\/|$)/.test(url.pathname)) return;
   // Cache the public static technician shell as a resource only. This does
   // not provide an offline login or guarantee a cold offline app launch; the
   // authenticated parent route and its API data are deliberately not cached.
-  const technicianShell = url.pathname === "/dbs-control.html";
   if (url.origin !== self.location.origin || (!STATIC_ASSET.test(url.pathname) && !technicianShell)) return;
   if (url.pathname.startsWith("/api/") || url.pathname.includes("supabase")) return;
 
@@ -39,7 +84,7 @@ self.addEventListener("fetch", (event) => {
       }
       return response;
     } catch (error) {
-      const cached = cache && await cache.match(request);
+      const cached = cache && await cache.match(request, { ignoreSearch: technicianShell || STATIC_ASSET.test(url.pathname) });
       if (cached) return cached;
       throw error;
     }
