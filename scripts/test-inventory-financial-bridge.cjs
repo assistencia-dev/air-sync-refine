@@ -25,6 +25,7 @@ const purchaseOutboxFix = fs.readFileSync('supabase/migrations/20261105130217_fi
 const purchaseApproval = fs.readFileSync('supabase/migrations/20261111134918_dbs_control_purchase_mandatory_approval.sql', 'utf8');
 const frontendIntegrations = fs.readFileSync('supabase/migrations/20261112125903_dbs_control_frontend_inventory_cost_center_integrations.sql', 'utf8');
 const quoteDraftFix = fs.readFileSync('supabase/migrations/20261204170000_dbs_control_quote_draft_cost_center_optional.sql', 'utf8');
+const quoteAuthIdentityFix = fs.readFileSync('supabase/migrations/20261204201000_dbs_control_quote_auth_identity_fix.sql', 'utf8');
 const operationalStocksMigration = fs.readFileSync('supabase/migrations/20261116190000_dbs_control_operational_stocks.sql', 'utf8');
 const operationalConsumptionMigration = fs.readFileSync('supabase/migrations/20261116193000_dbs_control_operational_stock_os_consumption.sql', 'utf8');
 const multipleOperationalStocksMigration = fs.readFileSync('supabase/migrations/20261116200000_dbs_control_multiple_operational_stocks_per_center.sql', 'utf8');
@@ -479,6 +480,13 @@ assert.ok(quoteDraftFix.includes("approved") && quoteDraftFix.includes("converte
 assert.ok(quoteDraftFix.includes("NEW.cost_center_id IS NULL"));
 assert.ok(quoteDraftFix.includes("v_cost_center_id IS NOT NULL AND NOT EXISTS"));
 assert.ok(!quoteDraftFix.includes("v_client IS NULL OR v_cost_center_id IS NULL"));
+assert.match(quoteAuthIdentityFix, /WHERE auth_id=v_actor AND status='ativo'/i);
+assert.match(quoteAuthIdentityFix, /dbs_control_is_admin_actor\(v_user\.id\)/);
+assert.doesNotMatch(quoteAuthIdentityFix, /dbs_control_is_admin_actor\(v_actor\)/);
+assert.match(quoteAuthIdentityFix, /created_by_user_id[\s\S]*?v_user\.id/i);
+assert.match(quoteAuthIdentityFix, /approved_by=v_user\.id/i);
+assert.match(quoteAuthIdentityFix, /'actor_user_id',v_user\.id/);
+assert.doesNotMatch(quoteAuthIdentityFix, /auth_id=v_actor[\s\S]{0,500}OR\s+u\.id=v_actor/i);
 assert.match(frontendIntegrations, /IF v_quote\.cost_center_id IS NULL THEN RAISE EXCEPTION 'DBS_QUOTE_COST_CENTER_REQUIRED'/);
 assert.match(quoteBuilder, /quote\.relationalQuoteId \|\| quote\.id/);
 assert.match(quoteBuilder, /oq-product-supplier/);

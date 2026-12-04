@@ -2368,7 +2368,15 @@ function DbsControlPage() {
             type: "DBS_CONTROL_QUOTE_SAVED",
             requestId,
             ok: false,
-            error: err instanceof Error ? err.message : "Não foi possível salvar a proposta relacional.",
+            error: err instanceof Error
+            ? err.message
+            : err && typeof err === "object" && typeof (err as { message?: unknown }).message === "string"
+              ? [
+                  (err as { message: string }).message,
+                  typeof (err as { details?: unknown }).details === "string" ? (err as { details: string }).details : "",
+                  typeof (err as { hint?: unknown }).hint === "string" ? (err as { hint: string }).hint : "",
+                ].filter(Boolean).join(" · ")
+              : "Não foi possível salvar a proposta relacional.",
           }, "*");
         }
         return;
