@@ -204,6 +204,14 @@ assert.ok(iframe.includes("item.result && !item.result.pendingLocal"), "Evidênc
 assert.ok(offlineEvidence.includes('createObjectStore(STORE, { keyPath: "id" })'), "Evidências offline precisam ser persistidas em IndexedDB, não apenas em memória.");
 assert.ok(offlineEvidence.includes('window.addEventListener("online"'), "A fila de evidências deve ser retomada automaticamente ao recuperar conexão.");
 assert.ok(offlineEvidence.includes("pendingLocal: true"), "O técnico deve receber o estado de evidência salva localmente e pendente de envio.");
+assert.match(localSync, /export async function putDbsControlLocalSyncCommandDurably/, "A fila crítica deve oferecer gravação estritamente durável no IndexedDB.");
+assert.match(route, /putDbsControlLocalSyncCommandDurably\(command\)/, "O shell deve usar a gravação estritamente durável para a fila crítica da OS.");
+assert.match(route, /queued\.durable === true/, "O shell só pode confirmar a OS offline depois de comprovar a gravação durável.");
+assert.match(route, /!cloudReadyRef\.current \|\| \(typeof navigator !== "undefined" && navigator\.onLine === false\)/, "A fila pendente deve evitar chamadas de rede quando não há conexão.");
+assert.ok(iframe.indexOf("if (msg.queuedLocally)") < iframe.indexOf("if (msg.ok)"), "O ACK offline precisa ser tratado antes do ACK de commit e não pode avançar a base canônica.");
+assert.ok(iframe.includes("Não foi possível confirmar a gravação offline neste aparelho"), "Falha na gravação local deve ser apresentada como não confirmada, nunca como sucesso offline.");
+assert.ok(functions.indexOf("existingAttachmentBeforeUpload") < functions.indexOf(".upload(path, bytes"), "A propriedade do anexo deve ser verificada antes de um upsert idempotente.");
+assert.ok(functions.includes("uploaded_by_user_id") && functions.includes("work_order_id"), "A repetição de anexo deve respeitar proprietário e OS de destino.");
 assert.ok(offlineEvidence.includes("DBS_CONTROL_REFRESH_OPERATIONAL_STATE"), "Após enviar evidências pendentes, o shell deve atualizar a OS com os anexos relacionais.");
 assert.ok(functions.includes("${data.requestId}.${extension}"), "O armazenamento do anexo deve reutilizar o identificador estável entre tentativas.");
 assert.ok(functions.includes("upsert: true"), "A gravação do objeto precisa tolerar repetição com o mesmo identificador.");
