@@ -21,10 +21,9 @@ self.addEventListener("fetch", (event) => {
   // Vite serves its live module graph here. Mixing it with a PWA cache can
   // combine imports from different dependency installations in the preview.
   if (/^\/(?:node_modules|src|@[^/]*)(?:\/|$)/.test(url.pathname)) return;
-  // The technician iframe is a public static shell. Cache it after a successful
-  // online visit so a still-authenticated DBS Control session can recover the
-  // iframe when mobile reception drops. Authenticated app routes and API data
-  // are deliberately never cached by this worker.
+  // Cache the public static technician shell as a resource only. This does
+  // not provide an offline login or guarantee a cold offline app launch; the
+  // authenticated parent route and its API data are deliberately not cached.
   const technicianShell = url.pathname === "/dbs-control.html";
   if (url.origin !== self.location.origin || (!STATIC_ASSET.test(url.pathname) && !technicianShell)) return;
   if (url.pathname.startsWith("/api/") || url.pathname.includes("supabase")) return;
