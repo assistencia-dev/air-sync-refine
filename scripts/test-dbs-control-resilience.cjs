@@ -252,6 +252,7 @@ assert.match(iframe, /offlineSession\) return JSON\.parse/, "O lançamento offli
 assert.match(iframe, /get\('offline'\) === '1'\) return true/, "O modo offline não pode persistir dados pessoais em localStorage.");
 assert.match(offlineEvidence, /storeEvidence\(item, offlinePackageKey\)/, "Fotos e assinaturas offline precisam ser criptografadas antes de persistir.");
 assert.match(pwaWorker, /request\.mode === "navigate"/, "O PWA deve abrir a tela PIN-gated quando a navegação falhar sem internet.");
+assert.match(pwaWorker, /request\.mode === "navigate" && url\.origin === self\.location\.origin && \(technicianShell \|\| offlineEntry\)/, "O fallback offline não pode interceptar navegações administrativas ou de clientes.");
 assert.match(pwaWorker, /if \(technicianShell\) \{[\s\S]*cachedShell = await cache\.match\(request, \{ ignoreSearch: true \}\)/, "O iframe do DBS Control deve recuperar o HTML estático próprio, sem cair na tela de desbloqueio recursiva.");
 assert.match(pwaWorker, /cache\.match\(request, \{ ignoreSearch: technicianShell \|\| STATIC_ASSET\.test\(url\.pathname\) \}\)/, "O PWA deve recuperar o shell e os assets versionados de cache sem armazenar rotas autenticadas.");
 assert.doesNotThrow(() => new vm.Script(offlineSecure), "O módulo criptográfico offline precisa ter sintaxe JavaScript válida.");

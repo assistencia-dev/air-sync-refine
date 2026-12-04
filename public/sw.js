@@ -47,7 +47,8 @@ self.addEventListener("fetch", (event) => {
   // Network-first navigation keeps authenticated pages server-validated.
   // A request for the static iframe shell gets its own cached shell; all other
   // failed navigations receive only the PIN-gated offline entry page.
-  if (request.mode === "navigate" && url.origin === self.location.origin) {
+  const offlineEntry = url.pathname === "/login" || url.pathname === "/dbs-control-offline.html";
+  if (request.mode === "navigate" && url.origin === self.location.origin && (technicianShell || offlineEntry)) {
     event.respondWith((async () => {
       try {
         return await fetch(request);
