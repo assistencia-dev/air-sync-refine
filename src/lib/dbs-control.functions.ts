@@ -1313,6 +1313,7 @@ export const uploadDbsControlOsAttachment = createServerFn({ method: "POST" })
     fileName: string; contentType: string; dataBase64: string; requestId: string;
   }) => {
     if (!input?.orderId || !input?.dataBase64 || !input?.requestId) throw new Error("OS, arquivo e identificador da solicitação são obrigatórios.");
+    if (!/^[a-zA-Z0-9_-]{1,160}$/.test(input.requestId)) throw new Error("Identificador idempotente do anexo inválido.");
     if (!["foto_antes", "foto_depois", "assinatura"].includes(input.attachmentType)) throw new Error("Tipo de anexo inválido.");
     if (!DBS_CONTROL_ATTACHMENT_TYPES[input.contentType]) throw new Error("Formato inválido. Use JPEG, PNG ou WebP.");
     if (input.dataBase64.length > Math.ceil(DBS_CONTROL_ATTACHMENT_MAX_BYTES * 4 / 3) + 32) throw new Error("O arquivo excede o limite de 10 MB.");
@@ -1390,9 +1391,12 @@ export const uploadDbsControlOsAttachment = createServerFn({ method: "POST" })
     catch { throw new Error("O conteúdo do arquivo está inválido."); }
     if (!bytes.byteLength || bytes.byteLength > DBS_CONTROL_ATTACHMENT_MAX_BYTES) throw new Error("O arquivo está vazio ou excede o limite de 10 MB.");
     const extension = DBS_CONTROL_ATTACHMENT_TYPES[data.contentType];
-    const path = `${data.orderId.replace(/[^a-zA-Z0-9_-]/g, "_")}/${data.attachmentType}/${crypto.randomUUID()}.${extension}`;
+    const path = `${data.orderId.replace(/[^a-zA-Z0-9_-]/g, "_")}/${data.attachmentType}/${data.requestId}.${extension}`;
+    // Reusing the same requestId after a dropped response reuses the same object
+    // path. This makes a queued offline upload safe to retry without creating a
+    // second physical file for the same captured evidence.
     const { error: uploadError } = await supabaseAdmin.storage.from(DBS_CONTROL_ATTACHMENT_BUCKET)
-      .upload(path, bytes, { contentType: data.contentType, cacheControl: "3600", upsert: false });
+      .upload(path, bytes, { contentType: data.contentType, cacheControl: "3600", upsert: true });
     if (uploadError) throw new Error(`Falha no upload do anexo: ${uploadError.message}`);
     const { data: signed, error: signedError } = await supabaseAdmin.storage.from(DBS_CONTROL_ATTACHMENT_BUCKET).createSignedUrl(path, 300);
     if (signedError || !signed?.signedUrl) {
@@ -1417,17 +1421,29 @@ export const uploadDbsControlOsAttachment = createServerFn({ method: "POST" })
       }
     }
     if (canonicalOrder) {
-      const { error: attachmentError } = await supabaseAdmin.from("dbs_control_work_order_attachments").insert({
-        work_order_id: canonicalOrder.id,
-        uploaded_by_user_id: user.id,
-        storage_path: path,
-        file_name: data.fileName.slice(0, 180),
-        file_type: data.contentType,
-        attachment_type: data.attachmentType,
-      });
-      if (attachmentError) {
-        await supabaseAdmin.storage.from(DBS_CONTROL_ATTACHMENT_BUCKET).remove([path]);
-        throw new Error("Falha ao registrar o anexo da OS: " + attachmentError.message);
+      const existingAttachment = await supabaseAdmin.from("dbs_control_work_order_attachments")
+        .select("id,work_order_id,uploaded_by_user_id")
+        .eq("storage_path", path)
+        .maybeSingle();
+      if (existingAttachment.error) throw new Error("O arquivo foi enviado, mas a idempotência do anexo não pôde ser verificada: " + existingAttachment.error.message);
+      if (existingAttachment.data) {
+        if (String(existingAttachment.data.work_order_id) !== String(canonicalOrder.id)
+            || String(existingAttachment.data.uploaded_by_user_id) !== String(user.id)) {
+          throw new Error("O identificador deste anexo já está vinculado a outro registro; nenhum dado foi sobrescrito.");
+        }
+      } else {
+        const { error: attachmentError } = await supabaseAdmin.from("dbs_control_work_order_attachments").insert({
+          work_order_id: canonicalOrder.id,
+          uploaded_by_user_id: user.id,
+          storage_path: path,
+          file_name: data.fileName.slice(0, 180),
+          file_type: data.contentType,
+          attachment_type: data.attachmentType,
+        });
+        if (attachmentError) {
+          await supabaseAdmin.storage.from(DBS_CONTROL_ATTACHMENT_BUCKET).remove([path]);
+          throw new Error("Falha ao registrar o anexo da OS: " + attachmentError.message);
+        }
       }
       invalidateDbsControlHydrationCache();
     }
