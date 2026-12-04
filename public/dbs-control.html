@@ -4737,6 +4737,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         (function preserveLegacyEmbeddedCaches() {
             try {
                 if (window.parent === window) return;
+                if (new URLSearchParams(window.location.search).get('offline') === '1') return;
                 const raw = localStorage.getItem('DBS_AIR_ERP_STATE');
                 if (!raw) return;
                 const parsed = JSON.parse(raw);
@@ -4973,6 +4974,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         }
 
         function persistDbsControlLocalSnapshot(state, key = 'DBS_AIR_ERP_STATE') {
+            // No modo offline, as intenções e evidências são armazenadas em fila
+            // criptografada no wrapper; não gravar OS ou dados pessoais em localStorage.
+            if (new URLSearchParams(window.location.search).get('offline') === '1') return true;
             const compactState = dbsControlCompactLocalState(state);
             try {
                 localStorage.setItem(key, JSON.stringify({
@@ -5285,18 +5289,37 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             if (DBS_ACTIVE_ISSUE_DRAFT_ID) {
                 DBS_PENDING_ISSUE_DRAFT_REQUESTS.set(requestId, String(DBS_ACTIVE_ISSUE_DRAFT_ID));
             }
-            const queueLocally = (reason) => {
+            const queueLocally = (reason) => new Promise((resolve, reject) => {
                 const indicator = document.getElementById('dbs-sync-indicator');
                 if (indicator) {
-                    indicator.textContent = 'Salvo no dispositivo · aguardando sincronização';
-                    indicator.title = reason || 'A intenção foi preservada localmente e será reenviada automaticamente.';
+                    indicator.textContent = 'Guardando no dispositivo…';
+                    indicator.title = reason || 'Aguardando confirmação da gravação durável no aparelho.';
                     indicator.style.color = '#92400e';
                     indicator.style.background = '#fffbeb';
                     indicator.style.borderColor = '#fde68a';
                 }
+                let settled = false;
+                const finish = (error, value) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timeout);
+                    window.removeEventListener('message', onMessage);
+                    if (error) reject(error); else resolve(value);
+                };
+                const onMessage = event => {
+                    if (event.source !== window.parent) return;
+                    const msg = event.data || {};
+                    if (msg.type !== 'DBS_CONTROL_SAVE_ACK' || msg.requestId !== requestId) return;
+                    if (msg.queuedLocally) finish(null, { ...msg, ok: true, queuedLocally: true, requestId });
+                    else if (msg.ok) finish(null, { ...msg, requestId });
+                    else finish(new Error(msg.error || 'O dispositivo não confirmou a gravação offline da OS.'));
+                };
+                const timeout = setTimeout(() => finish(
+                    new Error('Não foi possível confirmar a gravação offline neste aparelho. A OS permanece como rascunho; não feche o aplicativo até reconectar e tentar novamente.'),
+                ), 20000);
+                window.addEventListener('message', onMessage);
                 window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', changes, requestId }, '*');
-                return { ok: true, queuedLocally: true, requestId, error: reason || undefined };
-            };
+            });
             if (!DBS_CONTROL_CLOUD_READY || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
                 return queueLocally('A conexão com a nuvem está temporariamente indisponível.');
             }
@@ -5317,12 +5340,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     else if (msg.queuedLocally) finish(null, { ...msg, ok: true, queuedLocally: true });
                     else finish(new Error(msg.error || 'A nuvem recusou a gravação da OS.'));
                 };
-                const timeout = setTimeout(() => finish(null, {
-                    ok: true,
-                    queuedLocally: true,
-                    requestId,
-                    error: 'A nuvem demorou para responder. A intenção foi preservada localmente e será reenviada automaticamente.',
-                }), 15000);
+                const timeout = setTimeout(() => finish(
+                    new Error('A nuvem não confirmou a gravação e a fila local também não confirmou o recebimento. A OS permanece como rascunho neste aparelho; reconecte e tente novamente.'),
+                ), 20000);
                 window.addEventListener('message', onMessage);
                 window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', changes, requestId }, '*');
             });
@@ -5343,6 +5363,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         }
 
         function loadState() {
+            const offlineSession = new URLSearchParams(window.location.search).get('offline') === '1';
+            // Um lançamento offline nunca deve reaproveitar o cache compartilhado
+            // do navegador, que pode pertencer a outro usuário/escopo.
+            if (offlineSession) return JSON.parse(JSON.stringify(INITIAL_STATE));
             // Lê cache local também no iframe para recuperação somente leitura.
             // A autorização para gravar só é liberada após confirmação de snapshot válido da nuvem.
             // Escolhe a cópia local com mais registros entre principal e backups, sem alterar nenhum.
@@ -5735,6 +5759,27 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             if (msg.type === 'DBS_CONTROL_SAVE_ACK') {
                 const requestId = String(msg.requestId || '');
                 const pendingChanges = DBS_CONTROL_PENDING_SAVE_REQUESTS.get(requestId);
+                // A durable local-queue acknowledgement is not a cloud commit.
+                // Keep the intent and its execution draft until the server later
+                // confirms the relational transaction with a normal ACK.
+                if (msg.queuedLocally) {
+                    DBS_CONTROL_HAS_PENDING_SAVE = true;
+                    const pendingIndicator = document.getElementById('dbs-sync-pending-count');
+                    if (pendingIndicator) {
+                        const count = Math.max(1, Number(msg.pendingCount || 0));
+                        pendingIndicator.textContent = String(count);
+                        pendingIndicator.hidden = false;
+                    }
+                    const indicator = document.getElementById('dbs-sync-indicator');
+                    if (indicator) {
+                        indicator.textContent = 'Salvo no dispositivo · aguardando sincronização';
+                        indicator.style.color = '#92400e';
+                        indicator.style.background = '#fffbeb';
+                        indicator.style.borderColor = '#fde68a';
+                    }
+                    persistDbsControlLocalStateOnly();
+                    return;
+                }
                 // A critical save has a dedicated promise listener as well; the
                 // global handler remains the single owner of the optimistic base.
                 if (msg.ok) {
@@ -6174,6 +6219,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 if (typeof persistDbsControlLocalSnapshot === 'function') persistDbsControlLocalSnapshot(getPersistableState());
                 if (typeof renderizarDbsControlCurrentMode === 'function') renderizarDbsControlCurrentMode();
                 else renderizarTudo();
+                if (new URLSearchParams(window.location.search).get('offline') === '1' && window.parent !== window) {
+                    window.parent.postMessage({ type: 'DBS_CONTROL_OFFLINE_READY' }, window.location.origin);
+                }
                 if (cloudReturnedFewerRecords && !collaboratorSession) {
                     // Segurança de integridade: nunca transforme uma diferença
                     // de contagem em escrita automática. O estado local já foi
@@ -9404,6 +9452,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         }
 
         function readExecutionDraft(osId) {
+            if (new URLSearchParams(window.location.search).get('offline') === '1') return null;
             try {
                 const raw = localStorage.getItem(executionDraftStorageKey(osId));
                 if (!raw) return null;
@@ -9415,6 +9464,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         }
 
         function saveExecutionDraft(osId) {
+            if (new URLSearchParams(window.location.search).get('offline') === '1') return false;
             const key = String(osId || '').trim();
             if (!key) return false;
             const read = id => document.getElementById(id);
@@ -10008,13 +10058,13 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             });
         }
 
-        function uploadOsAttachmentToCloud(osId, attachmentType, dataUrl, fileName, timeoutMs = 8000) {
+        function uploadOsAttachmentToCloud(osId, attachmentType, dataUrl, fileName, timeoutMs = 8000, stableRequestId = null) {
             if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return Promise.reject(new Error('Arquivo de evidência inválido.'));
             const comma = dataUrl.indexOf(',');
             if (comma < 0) return Promise.reject(new Error('Conteúdo do arquivo inválido.'));
             const contentType = (dataUrl.slice(5, dataUrl.indexOf(';')) || '').toLowerCase();
             const dataBase64 = dataUrl.slice(comma + 1);
-            const requestId = (window.crypto && typeof window.crypto.randomUUID === 'function') ? window.crypto.randomUUID() : 'upload-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+            const requestId = stableRequestId || ((window.crypto && typeof window.crypto.randomUUID === 'function') ? window.crypto.randomUUID() : 'upload-' + Date.now() + '-' + Math.random().toString(36).slice(2));
             return new Promise((resolve, reject) => {
                 let settled = false;
                 const finish = (error, value) => {
@@ -10199,10 +10249,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     .catch(error => ({ field: 'assinatura', pathField: 'assinaturaStoragePath', error })));
                 setProgress('Enviando evidências...');
                 const uploadedAttachments = await Promise.all(uploadJobs);
-                const attachmentWarnings = photoReadWarnings.concat(uploadedAttachments.filter(item => item.error).map(item => item.field === 'assinatura' ? 'assinatura não enviada' : `${item.field === 'fotoAntes' ? 'foto antes' : 'foto depois'} não enviada`));
-                const attachmentFailed = field => uploadedAttachments.some(item => item.field === field && item.error);
+                const attachmentWarnings = photoReadWarnings.concat(uploadedAttachments.filter(item => item.error || item.result?.pendingLocal).map(item => { const label = item.field === 'assinatura' ? 'assinatura' : (item.field === 'fotoAntes' ? 'foto antes' : 'foto depois'); return item.result?.pendingLocal ? `${label} salva no aparelho; envio pendente` : `${label} não enviada`; }));
+                const attachmentFailed = field => uploadedAttachments.some(item => item.field === field && (item.error || item.result?.pendingLocal));
                 const signatureUpload = uploadedAttachments.find(item => item.field === 'assinatura');
-                if (signature && (!signatureUpload || signatureUpload.error || !signatureUpload.result?.storagePath || !signatureUpload.result?.signedUrl)) {
+                if (signature && (!signatureUpload || signatureUpload.error || (!signatureUpload.result?.pendingLocal && (!signatureUpload.result?.storagePath || !signatureUpload.result?.signedUrl)))) {
                     throw new Error('A assinatura foi capturada, mas o armazenamento seguro ainda não confirmou o arquivo. A OS NÃO será concluída. A assinatura e o relato permanecem salvos neste dispositivo; verifique a conexão e tente novamente.');
                 }
                 if (atendimentoStatus !== 'concluida' && pendingReason) {
@@ -10226,7 +10276,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     os.geolocationCapturedAt = location.capturedAt;
                 }
                 os.completionStatusCode = atendimentoStatus;
-                uploadedAttachments.filter(item => !item.error && item.result).forEach(item => {
+                uploadedAttachments.filter(item => !item.error && item.result && !item.result.pendingLocal).forEach(item => {
                     os[item.pathField] = item.result.storagePath;
                     os[item.field] = item.result.signedUrl;
                 });
@@ -11992,3 +12042,5 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 </script>
 
 <script src="/dbs-control-technician-route.js?v=20261125-11"></script>
+<script src="/dbs-control-offline-secure.js?v=20261204-offline-package-1"></script>
+<script src="/dbs-control-offline-evidence.js?v=20261204-offline-evidence-2"></script>

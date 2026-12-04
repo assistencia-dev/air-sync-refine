@@ -1,0 +1,260 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  importDbsControlOfflineQueue,
+  type DbsControlOfflineIdentity,
+} from "@/lib/dbs-control-offline-package";
+
+interface DbsControlOfflineSecureApi {
+  createPackage: (payload: Record<string, unknown>, pin: string) => Promise<{ key: CryptoKey; expiresAt: number }>;
+  openPackage: (pin: string, options?: { allowExpired?: boolean }) => Promise<{ payload: any; key: CryptoKey; expiresAt: number }>;
+  metadata: () => Promise<{ exists: boolean; expiresAt?: number; createdAt?: number }>;
+}
+declare global {
+  interface Window {
+    DbsControlOfflineSecure?: DbsControlOfflineSecureApi;
+  }
+}
+
+interface Props {
+  state: Record<string, unknown> | null;
+  identity: DbsControlOfflineIdentity;
+  onQueueImported?: () => void;
+}
+
+
+async function ensureOfflineShellCached() {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+    throw new Error("Este navegador não oferece suporte ao aplicativo offline. Use o DBS Air instalado ou um navegador atualizado.");
+  }
+  if (navigator.onLine === false) {
+    throw new Error("Conecte o aparelho à internet antes de preparar o modo offline.");
+  }
+  await navigator.serviceWorker.ready;
+  const cacheNames = await caches.keys();
+  const matchingCaches = cacheNames.filter((name) => name.startsWith("dbs-air-static-")).sort();
+  const cacheName = matchingCaches[matchingCaches.length - 1];
+  if (!cacheName) throw new Error("O armazenamento PWA ainda não foi instalado. Atualize a página conectado à internet e tente novamente.");
+  const cache = await caches.open(cacheName);
+  const required = [
+    "/dbs-control-offline.html",
+    "/dbs-control-offline-launcher.js",
+    "/dbs-control-offline-secure.js",
+    "/dbs-control.html",
+    "/dbs-control-offline-evidence.js",
+    "/dbs-control-theme.css",
+    "/dbs-design-system.css",
+    "/dbs-control-pdf.js",
+    "/dbs-control-technician-route.js",
+    "/dbs-control-route-planner.js",
+    "/dbs-control-employee-days.js",
+    "/dbs-control-employee-nav.js",
+    "/dbs-control-pmoc-route.js",
+    "/dbs-control-os-viewer.js",
+    "/dbs-control-ux.js",
+    "/dbs-control-observations.js",
+    "/vendor/jspdf.umd.min.js",
+  ];
+  for (const asset of required) {
+    const response = await cache.match(asset, { ignoreSearch: true });
+    if (!response) {
+      throw new Error("O recurso offline " + asset + " ainda não foi armazenado. Mantenha a internet ativa, recarregue o DBS CONTROL e tente preparar novamente.");
+    }
+  }
+}
+
+function loadSecureApi() {
+  if (typeof window === "undefined") return Promise.reject(new Error("O navegador não está disponível."));
+  if (window.DbsControlOfflineSecure) return Promise.resolve(window.DbsControlOfflineSecure);
+  return new Promise<DbsControlOfflineSecureApi>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "/dbs-control-offline-secure.js?v=20261204-offline-package-1";
+    script.async = true;
+    script.onload = () => window.DbsControlOfflineSecure
+      ? resolve(window.DbsControlOfflineSecure)
+      : reject(new Error("Não foi possível carregar a proteção do pacote offline."));
+    script.onerror = () => reject(new Error("Não foi possível carregar o módulo offline. Verifique a conexão."));
+    document.head.appendChild(script);
+  });
+}
+
+export function DbsControlOfflinePreparation({ state, identity, onQueueImported }: Props) {
+  const [open, setOpen] = useState(false);
+  const [pin, setPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [expiresAt, setExpiresAt] = useState<number | null>(null);
+  const [hasPackage, setHasPackage] = useState(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    void loadSecureApi()
+      .then((api) => api.metadata())
+      .then((metadata) => {
+        if (!mountedRef.current) return;
+        setHasPackage(metadata.exists);
+        setExpiresAt(metadata.expiresAt ?? null);
+      })
+      .catch(() => {
+        // The preparation panel remains usable; the durable operation reports the real error.
+      });
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setError("Conecte o aparelho à internet para atualizar o pacote offline e validar as permissões atuais.");
+      return;
+    }
+    if (!state || !Array.isArray(state.ordens) || state.ordens.length === 0) {
+      setError("Não há OS autorizada carregada para preparar neste aparelho. Aguarde a atribuição de uma OS e sincronize online.");
+      return;
+    }
+    if (!identity.employeeId) {
+      setError("Não foi possível confirmar o vínculo do colaborador. O pacote não foi criado.");
+      return;
+    }
+    if (!/^\d{8,12}$/.test(pin) || /^(\d)\1+$/.test(pin)) {
+      setError("Use um PIN de 6 a 12 números, sem repetir o mesmo dígito.");
+      return;
+    }
+    if (pin !== confirmPin) {
+      setError("Os PINs não conferem.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await ensureOfflineShellCached();
+      const api = await loadSecureApi();
+      let imported = { commandsImported: 0, evidenceImported: 0 };
+      const metadata = await api.metadata();
+      if (metadata.exists) {
+        // An expired package may still be opened with the correct PIN to
+        // recover its encrypted queue before a fresh 72-hour package is made.
+        const previous = await api.openPackage(pin, { allowExpired: true });
+        imported = await importDbsControlOfflineQueue(previous.key);
+        if (imported.commandsImported || imported.evidenceImported) {
+          onQueueImported?.();
+          const frame = document.querySelector<HTMLIFrameElement>('iframe[title="DBS CONTROL"]');
+          frame?.contentWindow?.postMessage({ type: "DBS_CONTROL_OFFLINE_QUEUE_IMPORTED" }, window.location.origin);
+        }
+      }
+
+      const now = Date.now();
+      const payload = {
+        version: 1,
+        issuedAt: now,
+        expiresAt: now + 72 * 60 * 60 * 1000,
+        identity: {
+          employeeId: identity.employeeId,
+          employeeName: identity.employeeName,
+          employeeEmail: identity.employeeEmail ?? null,
+          baseActive: Boolean(identity.baseActive),
+          baseName: identity.baseName ?? null,
+          canIssueWorkOrders: false,
+        },
+        // This is the server-filtered view for this employee's RH link.
+        state,
+      };
+      const created = await api.createPackage(payload, pin);
+      setHasPackage(true);
+      setExpiresAt(created.expiresAt);
+      setPin("");
+      setConfirmPin("");
+      setNotice(
+        "Pacote atualizado por 72 horas. " +
+        imported.commandsImported + " alteração(ões) e " +
+        imported.evidenceImported + " evidência(s) pendente(s) foram preparadas para sincronização.",
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Não foi possível preparar o modo offline.");
+    } finally {
+      if (mountedRef.current) setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="absolute bottom-3 right-3 z-20">
+        <button
+          type="button"
+          onClick={() => { setError(""); setNotice(""); setOpen(true); }}
+          className="rounded-full border border-slate-200 bg-white/95 px-4 py-2.5 text-xs font-bold text-slate-700 shadow-lg backdrop-blur hover:bg-white"
+          title="Preparar as ordens autorizadas para trabalhar sem internet"
+        >
+          <span aria-hidden="true">⇩</span> {hasPackage ? "Desbloquear e sincronizar offline" : "Preparar modo offline"}
+        </button>
+      </div>
+      {open && (
+        <div className="absolute inset-0 z-40 flex items-end justify-center bg-slate-950/35 p-3 sm:items-center">
+          <section role="dialog" aria-modal="true" aria-labelledby="dbs-offline-title" className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[.14em] text-sky-700">Atendimento sem internet</p>
+                <h2 id="dbs-offline-title" className="mt-1 text-lg font-black text-slate-900">{hasPackage ? "Atualizar acesso offline" : "Preparar este aparelho"}</h2>
+              </div>
+              <button type="button" onClick={() => { setPin(""); setConfirmPin(""); setOpen(false); }} aria-label="Fechar" className="rounded-lg px-2 py-1 text-lg text-slate-500 hover:bg-slate-100">×</button>
+            </div>
+            <p className="mt-3 text-sm leading-6 text-slate-600">
+              As OS já atribuídas a este colaborador serão guardadas criptografadas neste aparelho. O acesso offline vale por até 72 horas e não permite abrir novas OS. Ao voltar a internet, entre normalmente e use este mesmo PIN para liberar a sincronização.
+            </p>
+            <p className="mt-2 text-xs text-slate-500">
+              {expiresAt && expiresAt > Date.now()
+                ? "Pacote atual válido até " + new Date(expiresAt).toLocaleString("pt-BR") + "."
+                : hasPackage
+                  ? "O pacote atual precisa ser renovado."
+                  : "Prepare o pacote enquanto estiver conectado à internet."}
+            </p>
+            <form className="mt-4 space-y-3" onSubmit={submit}>
+              <label className="block text-xs font-bold text-slate-700">
+                PIN numérico (8 a 12 dígitos)
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  pattern="[0-9]{8,12}"
+                  maxLength={12}
+                  value={pin}
+                  onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 12))}
+                  className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3 text-base tracking-[.25em] outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
+                  required
+                />
+              </label>
+              <label className="block text-xs font-bold text-slate-700">
+                Confirmar PIN
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  pattern="[0-9]{8,12}"
+                  maxLength={12}
+                  value={confirmPin}
+                  onChange={(event) => setConfirmPin(event.target.value.replace(/\D/g, "").slice(0, 12))}
+                  className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3 text-base tracking-[.25em] outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
+                  required
+                />
+              </label>
+              {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+              {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{notice}</p>}
+              <div className="flex gap-2 pt-1">
+                <button type="button" onClick={() => { setPin(""); setConfirmPin(""); setOpen(false); }} className="min-h-11 flex-1 rounded-xl border border-slate-200 px-3 text-sm font-bold text-slate-600">Fechar</button>
+                <button type="submit" disabled={busy || !state} className="min-h-11 flex-1 rounded-xl bg-sky-700 px-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
+                  {busy ? "Preparando…" : hasPackage ? "Desbloquear e sincronizar" : "Preparar aparelho"}
+                </button>
+              </div>
+            </form>
+            <p className="mt-3 text-[10px] leading-5 text-slate-400">
+              O PIN não é enviado ao servidor. Ao voltar a internet, será necessário entrar normalmente no DBS Air para sincronizar as alterações.
+            </p>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}

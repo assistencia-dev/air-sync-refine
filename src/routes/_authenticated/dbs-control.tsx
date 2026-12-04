@@ -7,12 +7,14 @@ import { hasMyDbsControlAccess, listRhEmployeeRegistry, listRhCollaboratorUsers,
 import { getMyProfile } from "@/lib/admin-profile.functions";
 import { MobileAdminNavigation } from "@/components/MobileAdminNavigation";
 import { DbsOperationalInventoryPage } from "@/components/DbsOperationalInventoryPage";
+import { DbsControlOfflinePreparation } from "@/components/DbsControlOfflinePreparation";
 import { supabase } from "@/integrations/supabase/client";
 import { applyDbsControlDelta, deleteDbsControlWorkOrder, getDbsControlCloudState, getDbsControlSyncCursor, getDbsControlDashboardSummary, auditDbsControlDatabase, uploadDbsControlOsAttachment, getDbsControlWorkOrderAudit, getDbsControlOperationalHistory, getDbsControlCatalogMasterData, saveDbsControlSiteMapCoordinates, geocodeDbsControlSiteAddress } from "@/lib/dbs-control.functions";
 import {
   deleteDbsControlLocalSyncCommand,
   getDbsControlLocalSyncSummary,
   putDbsControlLocalSyncCommand,
+  putDbsControlLocalSyncCommandDurably,
   recoverExpiredDbsControlLocalSyncCommands,
   updateDbsControlLocalSyncCommand,
   withDbsControlLocalSyncLock,
@@ -594,6 +596,7 @@ function DbsControlPage() {
   const employeeFrameDocumentRef = useRef<Document | null>(null);
   const readyHydrationInFlightRef = useRef(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
+  const [employeeOfflineState, setEmployeeOfflineState] = useState<Record<string, unknown> | null>(null);
   const [mapsLaunchUrl, setMapsLaunchUrl] = useState<string | null>(null);
   // Cada menu mantém sua própria raiz React e seu próprio estado dentro
   // da aba correspondente do iframe. Alternar de tela não troca a rota.
@@ -787,13 +790,18 @@ function DbsControlPage() {
         lastError,
         conflicts: conflicts ?? existing?.conflicts,
       };
-      localSyncCommandsRef.current.set(id, command);
+      let durable = false;
       try {
-        await putDbsControlLocalSyncCommand(command);
+        await putDbsControlLocalSyncCommandDurably(command);
+        durable = true;
       } catch (error) {
-        console.warn("DBS CONTROL: não foi possível persistir a intenção local.", error);
+        // Preserve the in-memory intent for a possible online retry, but never
+        // acknowledge it as an offline-safe save unless IndexedDB committed it.
+        console.warn("DBS CONTROL: fila durável indisponível; intenção mantida somente na sessão.", error);
+        await putDbsControlLocalSyncCommand(command);
       }
-      return command;
+      localSyncCommandsRef.current.set(id, command);
+      return { ...command, durable };
     };
 
     const findNextRetryableLocalCommand = (force = false) => {
@@ -946,24 +954,39 @@ function DbsControlPage() {
       });
 
       try {
-        if (!cloudReadyRef.current) {
+        if (!cloudReadyRef.current || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+          const offline = typeof navigator !== "undefined" && navigator.onLine === false;
           const delay = DBS_CONTROL_SYNC_RETRY_DELAYS_MS[Math.min(retryAttemptRef.current, DBS_CONTROL_SYNC_RETRY_DELAYS_MS.length - 1)];
-          retryAttemptRef.current += 1;
-          await persistLocalSyncCommand({
+          if (!offline) retryAttemptRef.current += 1;
+          const queued = await persistLocalSyncCommand({
             id: batchId,
             changes,
             requestIds,
             status: "pending",
             attempts: attempt,
             nextAttemptAt: Date.now() + delay,
-            lastError: "A conexão com a nuvem ainda não está pronta.",
+            lastError: offline
+              ? "Sem conexão; intenção gravada no dispositivo e aguardando sincronização."
+              : "A conexão com a nuvem ainda não está pronta.",
           });
           await postLocalSyncStatus("pending");
-          if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
-          retryTimerRef.current = setTimeout(() => {
-            retryTimerRef.current = null;
-            retryPendingSaveRef.current?.();
-          }, delay);
+          requestIds.forEach((id) => iframeRef.current?.contentWindow?.postMessage({
+            type: "DBS_CONTROL_SAVE_ACK",
+            requestId: id,
+            ok: queued.durable === true,
+            queuedLocally: queued.durable === true,
+            pendingCount: 1,
+            error: queued.durable
+              ? undefined
+              : "Não foi possível gravar esta OS de forma durável no aparelho. Mantenha a tela aberta, libere espaço ou tente novamente com conexão.",
+          }, "*"));
+          if (!offline) {
+            if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+            retryTimerRef.current = setTimeout(() => {
+              retryTimerRef.current = null;
+              retryPendingSaveRef.current?.();
+            }, delay);
+          }
           return;
         }
 
@@ -1225,7 +1248,7 @@ function DbsControlPage() {
         const transient = !explicitPermanent || isDbsControlTransientError(err) || /Outra aba está sincronizando/i.test(message);
         const retryDelay = DBS_CONTROL_SYNC_RETRY_DELAYS_MS[Math.min(retryAttemptRef.current, DBS_CONTROL_SYNC_RETRY_DELAYS_MS.length - 1)];
         if (transient) retryAttemptRef.current += 1;
-        await persistLocalSyncCommand({
+        const queued = await persistLocalSyncCommand({
           id: batchId,
           changes,
           requestIds,
@@ -1234,15 +1257,18 @@ function DbsControlPage() {
           nextAttemptAt: transient ? Date.now() + retryDelay : Number.MAX_SAFE_INTEGER,
           lastError: message,
         });
-        logSyncEvent("save_error", { message, attempt, transient, localQueue: true });
+        const queuedLocally = transient && queued.durable === true;
+        logSyncEvent("save_error", { message, attempt, transient, durableQueue: queued.durable === true, localQueue: true });
         setCloudError(dbsControlUserFacingSyncMessage(err));
-        await postLocalSyncStatus(transient ? "pending" : "error");
+        await postLocalSyncStatus(transient && queued.durable ? "pending" : "error");
         requestIds.forEach((id) => iframeRef.current?.contentWindow?.postMessage({
           type: "DBS_CONTROL_SAVE_ACK",
           requestId: id,
           ok: false,
-          error: message,
-          queuedLocally: transient,
+          error: queuedLocally
+            ? message
+            : (transient ? "A falha de conexão ocorreu, mas a fila local não foi gravada de forma durável. Não feche o aplicativo; reconecte ou tente novamente." : message),
+          queuedLocally,
           retryAt: transient ? Date.now() + retryDelay : undefined,
         }, "*"));
         if (transient) {
@@ -1863,6 +1889,7 @@ function DbsControlPage() {
 
           const localHasData = dbsControlStateHasData(localState);
           localRecoveryStateRef.current = localState;
+          if (employeeModeRef.current && cloudState) setEmployeeOfflineState(cloudState);
           // Um cache local com dados nunca pode ser promovido a estado compartilhado
           // quando a leitura canônica retorna nula. Isso evita que uma falha de
           // gateway pareça uma base vazia e gere regravações indevidas.
@@ -2729,14 +2756,24 @@ function DbsControlPage() {
           queuedChangesRef.current = mergeDbsControlChanges(queuedChangesRef.current, incomingChanges);
           if (requestId && !queuedRequestIdsRef.current.includes(requestId)) queuedRequestIdsRef.current.push(requestId);
           if (queuedBatchIdRef.current && queuedChangesRef.current) {
-            await persistLocalSyncCommand({
+            const queued = await persistLocalSyncCommand({
               id: queuedBatchIdRef.current,
               changes: queuedChangesRef.current,
               requestIds: queuedRequestIdsRef.current,
               status: "pending",
             });
+            await postLocalSyncStatus("pending");
+            iframeRef.current?.contentWindow?.postMessage({
+              type: "DBS_CONTROL_SAVE_ACK",
+              requestId,
+              ok: queued.durable === true,
+              queuedLocally: queued.durable === true,
+              pendingCount: 1,
+              error: queued.durable
+                ? undefined
+                : "Não foi possível guardar a segunda alteração de forma durável. Mantenha o aplicativo aberto e reconecte.",
+            }, "*");
           }
-          await postLocalSyncStatus("pending");
           return;
         }
         if (!pendingBatchIdRef.current) pendingBatchIdRef.current = requestId;
@@ -2791,6 +2828,7 @@ function DbsControlPage() {
         // A leitura remota é canônica em todos os modos: uma resposta menor é
         // diagnosticada, mas nunca completada com cache local nem regravada.
         const latestCloudState = latest.state as Record<string, unknown>;
+        if (employeeModeRef.current) setEmployeeOfflineState(latestCloudState);
         const reconciledLatestState = latestCloudState;
         if (!employeeModeRef.current && dbsControlStateIsSmallerThan(localRecoveryStateRef.current, latestCloudState)) {
           console.warn("DBS Control: snapshot remoto menor durante o realtime; cópia local preservada somente para auditoria.");
@@ -2902,6 +2940,22 @@ function DbsControlPage() {
         void refreshLatestCloudState();
       }
     };
+    const handleOfflineQueueImported = () => {
+      // Wait for an earlier hydration to finish before refreshing IndexedDB;
+      // this prevents two queue readers from racing over the command map.
+      const previousHydration = localSyncHydrationRef.current ?? Promise.resolve();
+      void previousHydration.catch(() => {}).then(() => {
+        if (disposed) return;
+        localSyncHydrationRef.current = null;
+        return hydrateLocalSyncQueue();
+      }).then(() => {
+        if (disposed) return;
+        retryPendingSaveRef.current?.(true);
+        void postLocalSyncStatus("pending");
+      });
+    };
+    window.addEventListener("dbs:offline-package-unlocked", handleOfflineQueueImported);
+
     const handleOnline = () => {
       logSyncEvent("network_online");
       retryPendingSaveRef.current?.(true);
@@ -2919,6 +2973,7 @@ function DbsControlPage() {
       disposed = true;
       window.removeEventListener("message", handler);
       window.removeEventListener("online", handleOnline);
+      window.removeEventListener("dbs:offline-package-unlocked", handleOfflineQueueImported);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("focus", handleVisibilityChange);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
@@ -2996,6 +3051,17 @@ function DbsControlPage() {
           </section>
         )}
         <iframe ref={iframeRef} title="DBS CONTROL" src={src} onLoad={handleEmployeeFrameLoad} className="min-h-0 w-full flex-1 border-0" allow="camera; geolocation" />
+        <DbsControlOfflinePreparation
+          state={employeeOfflineState}
+          identity={{
+            employeeId: access.data.employee?.id ?? "",
+            employeeName,
+            employeeEmail: access.data.employee?.email ?? null,
+            baseActive: access.data.employee?.base_active ?? false,
+            baseName: access.data.employee?.base_name ?? null,
+          }}
+          onQueueImported={() => window.dispatchEvent(new Event("dbs:offline-package-unlocked"))}
+        />
         {employeeMaterialRequestOpen && (
           <section role="dialog" aria-modal="true" aria-label="Solicitação de materiais" className="absolute inset-0 z-30 flex min-h-0 flex-col bg-[#f4f8fc]">
             <header className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 py-3 shadow-sm">

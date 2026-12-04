@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
+const vm = require("node:vm");
 
 const route = fs.readFileSync("src/routes/_authenticated/dbs-control.tsx", "utf8");
 const functions = fs.readFileSync("src/lib/dbs-control.functions.ts", "utf8");
@@ -9,6 +10,13 @@ const workflow = fs.readFileSync(".github/workflows/dbs-control-outbox-worker.ym
 const runner = fs.readFileSync("scripts/run-dbs-control-outbox-worker.mjs", "utf8");
 const iframe = fs.readFileSync("public/dbs-control.html", "utf8");
 const localSync = fs.readFileSync("src/lib/dbs-control.local-sync.ts", "utf8");
+const offlineEvidence = fs.readFileSync("public/dbs-control-offline-evidence.js", "utf8");
+const offlineSecure = fs.readFileSync("public/dbs-control-offline-secure.js", "utf8");
+const offlineLauncher = fs.readFileSync("public/dbs-control-offline-launcher.js", "utf8");
+const offlineEntry = fs.readFileSync("public/dbs-control-offline.html", "utf8");
+const offlinePackage = fs.readFileSync("src/lib/dbs-control-offline-package.ts", "utf8");
+const offlinePreparation = fs.readFileSync("src/components/DbsControlOfflinePreparation.tsx", "utf8");
+const pwaWorker = fs.readFileSync("public/sw.js", "utf8");
 const referenceMigration = fs.readFileSync("supabase/migrations/20261028191111_dbs_control_reference_validation.sql", "utf8");
 const syncConflictMigration = fs.readFileSync("supabase/migrations/20261105150000_dbs_control_sync_conflict_classification.sql", "utf8");
 const syncHistoryIntegrityMigration = fs.readFileSync("supabase/migrations/20261203085500_dbs_sync_history_integrity.sql", "utf8");
@@ -194,7 +202,31 @@ assert.match(route, /DBS_CONTROL_OS_AUDIT_RESULT/, "A resposta do histórico pre
 assert.match(iframe, /DBS_CONTROL_OS_AUDIT_RESULT/, "O modal de OS precisa renderizar a resposta do histórico oficial.");
 assert.match(iframe, /Responsável:<\/strong>/, "Cada evento oficial deve mostrar quem executou a ação.");
 assert.match(iframe, /cópia local deste dispositivo, ainda não confirmada/, "Falha de consulta não pode rotular histórico local como histórico oficial.");
-assert.match(iframe, /A assinatura foi capturada, mas o armazenamento seguro ainda não confirmou o arquivo/, "A conclusão deve ser bloqueada enquanto a assinatura capturada não estiver confirmada no Storage.");
+assert.match(iframe, /A assinatura foi capturada, mas o armazenamento seguro ainda não confirmou o arquivo/, "A conclusão deve continuar protegida quando um upload online falhar sem poder ser guardado localmente.");
+assert.ok(iframe.includes("!signatureUpload.result?.pendingLocal && (!signatureUpload.result?.storagePath"), "Assinatura pode ficar pendente somente quando foi preservada na fila offline; caso contrário exige Storage confirmado.");
+assert.ok(iframe.includes("stableRequestId = null"), "O upload de evidência precisa aceitar uma chave estável para retentativas idempotentes.");
+assert.ok(iframe.includes("item.result && !item.result.pendingLocal"), "Evidências pendentes locais não podem gravar Data URLs temporárias no registro da OS.");
+assert.ok(offlineEvidence.includes('createObjectStore(STORE, { keyPath: "id" })'), "Evidências offline precisam ser persistidas em IndexedDB, não apenas em memória.");
+assert.ok(offlineEvidence.includes('window.addEventListener("online"'), "A fila de evidências deve ser retomada automaticamente ao recuperar conexão.");
+assert.ok(offlineEvidence.includes("pendingLocal: true"), "O técnico deve receber o estado de evidência salva localmente e pendente de envio.");
+assert.match(localSync, /export async function putDbsControlLocalSyncCommandDurably/, "A fila crítica deve oferecer gravação estritamente durável no IndexedDB.");
+assert.match(route, /putDbsControlLocalSyncCommandDurably\(command\)/, "O shell deve usar a gravação estritamente durável para a fila crítica da OS.");
+assert.match(route, /queued\.durable === true/, "O shell só pode confirmar a OS offline depois de comprovar a gravação durável.");
+assert.match(route, /!cloudReadyRef\.current \|\| \(typeof navigator !== "undefined" && navigator\.onLine === false\)/, "A fila pendente deve evitar chamadas de rede quando não há conexão.");
+assert.ok(iframe.indexOf("if (msg.queuedLocally)") < iframe.indexOf("if (msg.ok)"), "O ACK offline precisa ser tratado antes do ACK de commit e não pode avançar a base canônica.");
+assert.ok(iframe.includes("Não foi possível confirmar a gravação offline neste aparelho"), "Falha na gravação local deve ser apresentada como não confirmada, nunca como sucesso offline.");
+assert.ok(functions.indexOf("existingAttachmentBeforeUpload") < functions.indexOf(".upload(path, bytes"), "A propriedade do anexo deve ser verificada antes de um upsert idempotente.");
+assert.ok(functions.includes("uploaded_by_user_id") && functions.includes("work_order_id"), "A repetição de anexo deve respeitar proprietário e OS de destino.");
+assert.ok(functions.includes("expectedAttachmentOrderId"), "A verificação de propriedade precisa cobrir também OS legadas já ligadas a uma OS UUID canônica.");
+assert.ok(offlineEvidence.includes("DBS_CONTROL_REFRESH_OPERATIONAL_STATE"), "Após enviar evidências pendentes, o shell deve atualizar a OS com os anexos relacionais.");
+assert.ok(functions.includes("${data.requestId}.${extension}"), "O armazenamento do anexo deve reutilizar o identificador estável entre tentativas.");
+assert.ok(functions.includes("upsert: true"), "A gravação do objeto precisa tolerar repetição com o mesmo identificador.");
+assert.ok(functions.includes('.eq("storage_path", path)'), "A tabela relacional de anexos deve evitar inserir duplicatas quando uma resposta de upload se perde.");
+assert.ok(functions.includes("storage_path") && functions.includes("maybeSingle()"), "A tabela relacional de anexos precisa conferir o caminho antes de inserir um registro repetido.");
+assert.ok(pwaWorker.includes('url.pathname === "/dbs-control.html"'), "O shell estático do técnico deve ter fallback offline sem armazenar rotas autenticadas.");
+assert.doesNotThrow(() => new vm.Script(offlineEvidence), "O módulo de fila offline de evidências precisa ter sintaxe JavaScript válida.");
+assert.doesNotThrow(() => new vm.Script(pwaWorker), "O service worker precisa ter sintaxe JavaScript válida.");
+assert.match(iframe, /stableRequestId = null/, "O upload de evidência precisa aceitar uma chave estável para retentativas idempotentes.");
 
 assert.match(iframe, /DBS_CONTROL_REFRESH_OPERATIONAL_STATE/, "A atividade diária deve solicitar reconciliação canônica.");
 assert.match(iframe, /function carregarMaisHistoricoOperacional\(\)/, "O histórico global deve permitir abrir o próximo bloco sem perder registros antigos.");
@@ -202,3 +234,30 @@ assert.match(iframe, /DBS_CONTROL_OPERATIONAL_HISTORY_VISIBLE_LIMIT \+=\s*300/, 
 assert.doesNotMatch(iframe, /filtered\.slice\(0,\s*300\)/, "O histórico global não pode manter o corte fixo de 300 eventos.");
 assert.match(iframe, /o\.completedAt[\s\S]*o\.updatedAt/, "A atividade do dia deve considerar conclusão e atualização além da abertura.");
 console.log("DBS CONTROL resilience: contratos de concorrência, retry, locks, worker, histórico global e atividade diária aprovados.");
+
+
+assert.match(offlineSecure, /PBKDF2/, "O PIN do pacote offline precisa derivar a chave criptográfica por PBKDF2.");
+assert.match(offlineSecure, /AES-GCM/, "O pacote, fila de OS e evidências offline precisam usar AES-GCM autenticado.");
+assert.match(offlineSecure, /iterations: ITERATIONS/, "A derivação da chave precisa usar o custo PBKDF2 configurado.");
+assert.match(offlineSecure, /async function pendingCommands\(key\)/, "O modo offline precisa recuperar a fila criptografada antes de reapresentar as OS.");
+assert.match(offlineLauncher, /storeCommand\(offlineBatchId, requestId, message\.changes, key\)/, "Autosaves da mesma sessão offline devem ser agrupados em um lote estável.");
+assert.match(offlineLauncher, /keys\.length !== 1 \|\| keys\[0\] !== "ordens"/, "O shell offline só pode aceitar deltas de ordens de serviço.");
+assert.match(offlineLauncher, /DBS_CONTROL_OFFLINE_READY/, "A tela offline só deve aparecer depois que o pacote autorizado for hidratado.");
+assert.match(offlineLauncher, /stateHydrated/, "O estado offline não pode ser reaplicado sobre edições feitas depois do primeiro carregamento.");
+assert.match(offlineEntry, /offline-pin/, "O lançamento offline precisa exigir PIN local.");
+assert.match(offlinePackage, /importDbsControlOfflineQueue/, "A fila criptografada precisa ser importada para a fila normal somente após desbloqueio autenticado.");
+assert.match(offlinePreparation, /72 \* 60 \* 60 \* 1000/, "O pacote offline precisa ter validade limitada de 72 horas.");
+assert.match(iframe, /getElementById\('offline'\)|get\('offline'\) === '1'/, "O shell offline deve ignorar snapshots legados em localStorage.");
+assert.match(iframe, /offlineSession\) return JSON\.parse/, "O lançamento offline não pode reaproveitar localStorage de outro usuário.");
+assert.match(iframe, /get\('offline'\) === '1'\) return true/, "O modo offline não pode persistir dados pessoais em localStorage.");
+assert.match(offlineEvidence, /storeEvidence\(item, offlinePackageKey\)/, "Fotos e assinaturas offline precisam ser criptografadas antes de persistir.");
+assert.match(pwaWorker, /request\.mode === "navigate"/, "O PWA deve abrir a tela PIN-gated quando a navegação falhar sem internet.");
+assert.match(pwaWorker, /request\.mode === "navigate" && url\.origin === self\.location\.origin && \(technicianShell \|\| offlineEntry\)/, "O fallback offline não pode interceptar navegações administrativas ou de clientes.");
+assert.match(pwaWorker, /if \(technicianShell\) \{[\s\S]*cachedShell = await cache\.match\(request, \{ ignoreSearch: true \}\)/, "O iframe do DBS Control deve recuperar o HTML estático próprio, sem cair na tela de desbloqueio recursiva.");
+assert.match(pwaWorker, /cache\.match\(request, \{ ignoreSearch: technicianShell \|\| STATIC_ASSET\.test\(url\.pathname\) \}\)/, "O PWA deve recuperar o shell e os assets versionados de cache sem armazenar rotas autenticadas.");
+assert.doesNotThrow(() => new vm.Script(offlineSecure), "O módulo criptográfico offline precisa ter sintaxe JavaScript válida.");
+assert.doesNotThrow(() => new vm.Script(offlineLauncher), "O lançador offline precisa ter sintaxe JavaScript válida.");
+
+
+assert.ok(offlineSecure.includes("\\d{8,12}"), "O PIN local deve ter no mínimo 8 dígitos para dificultar tentativa por força bruta.");
+assert.ok(offlinePreparation.includes("ensureOfflineShellCached"), "O sistema não pode ativar o pacote antes de verificar que a tela e os recursos essenciais estão em cache.");

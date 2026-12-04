@@ -143,6 +143,19 @@ export async function getDbsControlLocalSyncSummary(): Promise<DbsControlLocalSy
   );
 }
 
+/**
+ * Critical offline acknowledgement must be backed by IndexedDB, not the
+ * in-memory compatibility fallback. Callers may still use the legacy function
+ * for best-effort online recovery, but must not tell a technician that an
+ * offline OS is safely queued unless this write has completed.
+ */
+export async function putDbsControlLocalSyncCommandDurably(command: DbsControlLocalSyncCommand) {
+  const safeCommand = clone(command);
+  await idbWrite((store) => store.put(safeCommand));
+  memoryFallback.delete(safeCommand.id);
+  return safeCommand;
+}
+
 export async function putDbsControlLocalSyncCommand(command: DbsControlLocalSyncCommand) {
   const safeCommand = clone(command);
   try {
