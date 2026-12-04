@@ -472,6 +472,9 @@ assert.match(quoteBuilder, /Centro de custo <span class="oq-help">\(opcional no 
 assert.doesNotMatch(quoteBuilder, /if\s*\(!costCenterId\)/, "A criação de rascunho não pode ser bloqueada pela ausência de centro de custo.");
 assert.match(quoteBuilder, /costCenterId:\s*costCenterId\s*\|\|\s*null/);
 assert.match(quoteDraftFix, /DROP TRIGGER IF EXISTS trg_dbs_quote_cost_center ON public\.dbs_control_quotes/i);
+assert.match(quoteDraftFix, /CREATE TRIGGER trg_dbs_quote_cost_center[\\s\\S]*?BEFORE INSERT OR UPDATE OF cost_center_id,status/i);
+assert.match(quoteDraftFix, /NEW\.status IN \\('approved','converted'\\)/i);
+assert.match(quoteDraftFix, /NEW\.cost_center_id IS NULL/);
 assert.match(quoteDraftFix, /v_cost_center_id IS NOT NULL AND NOT EXISTS/i);
 assert.doesNotMatch(quoteDraftFix, /v_client IS NULL OR v_cost_center_id IS NULL/i);
 assert.match(frontendIntegrations, /IF v_quote\.cost_center_id IS NULL THEN RAISE EXCEPTION 'DBS_QUOTE_COST_CENTER_REQUIRED'/);
