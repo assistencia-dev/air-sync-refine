@@ -8,6 +8,7 @@ const checks = [
   "scripts/test-dbs-control.cjs",
   "scripts/test-performance-contracts.cjs",
   "scripts/test-dbs-control-resilience.cjs",
+  "scripts/test-dbs-control-offline.cjs",
   "scripts/test-dbs-control-50-sessions.cjs",
   "scripts/test-rh-point-integrity.cjs",
   "scripts/test-rh-benefits.cjs",
