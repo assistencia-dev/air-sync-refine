@@ -10008,13 +10008,13 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             });
         }
 
-        function uploadOsAttachmentToCloud(osId, attachmentType, dataUrl, fileName, timeoutMs = 8000) {
+        function uploadOsAttachmentToCloud(osId, attachmentType, dataUrl, fileName, timeoutMs = 8000, stableRequestId = null) {
             if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return Promise.reject(new Error('Arquivo de evidência inválido.'));
             const comma = dataUrl.indexOf(',');
             if (comma < 0) return Promise.reject(new Error('Conteúdo do arquivo inválido.'));
             const contentType = (dataUrl.slice(5, dataUrl.indexOf(';')) || '').toLowerCase();
             const dataBase64 = dataUrl.slice(comma + 1);
-            const requestId = (window.crypto && typeof window.crypto.randomUUID === 'function') ? window.crypto.randomUUID() : 'upload-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+            const requestId = stableRequestId || ((window.crypto && typeof window.crypto.randomUUID === 'function') ? window.crypto.randomUUID() : 'upload-' + Date.now() + '-' + Math.random().toString(36).slice(2));
             return new Promise((resolve, reject) => {
                 let settled = false;
                 const finish = (error, value) => {
@@ -10199,10 +10199,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     .catch(error => ({ field: 'assinatura', pathField: 'assinaturaStoragePath', error })));
                 setProgress('Enviando evidências...');
                 const uploadedAttachments = await Promise.all(uploadJobs);
-                const attachmentWarnings = photoReadWarnings.concat(uploadedAttachments.filter(item => item.error).map(item => item.field === 'assinatura' ? 'assinatura não enviada' : `${item.field === 'fotoAntes' ? 'foto antes' : 'foto depois'} não enviada`));
-                const attachmentFailed = field => uploadedAttachments.some(item => item.field === field && item.error);
+                const attachmentWarnings = photoReadWarnings.concat(uploadedAttachments.filter(item => item.error || item.result?.pendingLocal).map(item => { const label = item.field === 'assinatura' ? 'assinatura' : (item.field === 'fotoAntes' ? 'foto antes' : 'foto depois'); return item.result?.pendingLocal ? `${label} salva no aparelho; envio pendente` : `${label} não enviada`; }));
+                const attachmentFailed = field => uploadedAttachments.some(item => item.field === field && (item.error || item.result?.pendingLocal));
                 const signatureUpload = uploadedAttachments.find(item => item.field === 'assinatura');
-                if (signature && (!signatureUpload || signatureUpload.error || !signatureUpload.result?.storagePath || !signatureUpload.result?.signedUrl)) {
+                if (signature && (!signatureUpload || signatureUpload.error || (!signatureUpload.result?.pendingLocal && (!signatureUpload.result?.storagePath || !signatureUpload.result?.signedUrl)))) {
                     throw new Error('A assinatura foi capturada, mas o armazenamento seguro ainda não confirmou o arquivo. A OS NÃO será concluída. A assinatura e o relato permanecem salvos neste dispositivo; verifique a conexão e tente novamente.');
                 }
                 if (atendimentoStatus !== 'concluida' && pendingReason) {
@@ -10226,7 +10226,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     os.geolocationCapturedAt = location.capturedAt;
                 }
                 os.completionStatusCode = atendimentoStatus;
-                uploadedAttachments.filter(item => !item.error && item.result).forEach(item => {
+                uploadedAttachments.filter(item => !item.error && item.result && !item.result.pendingLocal).forEach(item => {
                     os[item.pathField] = item.result.storagePath;
                     os[item.field] = item.result.signedUrl;
                 });
@@ -11992,3 +11992,4 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 </script>
 
 <script src="/dbs-control-technician-route.js?v=20261125-11"></script>
+<script src="/dbs-control-offline-evidence.js?v=20261204-offline-evidence-1"></script>
