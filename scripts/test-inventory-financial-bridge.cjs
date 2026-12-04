@@ -24,6 +24,7 @@ const purchaseReceiptFix = fs.readFileSync('supabase/migrations/20261105125833_f
 const purchaseOutboxFix = fs.readFileSync('supabase/migrations/20261105130217_fix_dbs_purchase_outbox_aggregate_fk.sql', 'utf8');
 const purchaseApproval = fs.readFileSync('supabase/migrations/20261111134918_dbs_control_purchase_mandatory_approval.sql', 'utf8');
 const frontendIntegrations = fs.readFileSync('supabase/migrations/20261112125903_dbs_control_frontend_inventory_cost_center_integrations.sql', 'utf8');
+const quoteDraftFix = fs.readFileSync('supabase/migrations/20261204170000_dbs_control_quote_draft_cost_center_optional.sql', 'utf8');
 const operationalStocksMigration = fs.readFileSync('supabase/migrations/20261116190000_dbs_control_operational_stocks.sql', 'utf8');
 const operationalConsumptionMigration = fs.readFileSync('supabase/migrations/20261116193000_dbs_control_operational_stock_os_consumption.sql', 'utf8');
 const multipleOperationalStocksMigration = fs.readFileSync('supabase/migrations/20261116200000_dbs_control_multiple_operational_stocks_per_center.sql', 'utf8');
@@ -145,7 +146,7 @@ assert.match(quoteBuilder, /data-purchase=/);
 assert.match(quoteBuilder, /sendQuotePartsToPurchase/);
 assert.match(quoteBuilder, /window\.abrirModuloMateriais\("purchases"/);
 assert.doesNotMatch(quoteBuilder, /\/dbs-inventory|window\.open|dbs-smart-purchases-nav/);
-assert.match(mainHtml, /dbs-control-orcamentos-flex\.js\?v=20261111-relational-quotes-1/);
+assert.match(mainHtml, /dbs-control-orcamentos-flex\.js\?v=20261204-draft-save-2/);
 
 
 
@@ -467,6 +468,18 @@ assert.match(controlRoute, /DBS_CONTROL_REQUEST_CATALOG_MASTER_DATA/);
 assert.match(controlRoute, /dbs_control_register_gas_usage_weighted/);
 assert.match(controlRoute, /grossWeightBeforeKg/);
 assert.match(quoteBuilder, /id="oq-cost-center"/);
+assert.match(quoteBuilder, /Centro de custo <span class="oq-help">\(opcional no rascunho\)/);
+assert.doesNotMatch(quoteBuilder, /if\s*\(!costCenterId\)/, "A criação de rascunho não pode ser bloqueada pela ausência de centro de custo.");
+assert.match(quoteBuilder, /costCenterId:\s*costCenterId\s*\|\|\s*null/);
+assert.match(quoteDraftFix, /DROP TRIGGER IF EXISTS trg_dbs_quote_cost_center ON public\.dbs_control_quotes/i);
+assert.ok(quoteDraftFix.includes("CREATE TRIGGER trg_dbs_quote_cost_center"));
+assert.ok(quoteDraftFix.includes("BEFORE INSERT OR UPDATE OF cost_center_id,status"));
+assert.ok(quoteDraftFix.includes("NEW.status IN ("));
+assert.ok(quoteDraftFix.includes("approved") && quoteDraftFix.includes("converted"));
+assert.ok(quoteDraftFix.includes("NEW.cost_center_id IS NULL"));
+assert.ok(quoteDraftFix.includes("v_cost_center_id IS NOT NULL AND NOT EXISTS"));
+assert.ok(!quoteDraftFix.includes("v_client IS NULL OR v_cost_center_id IS NULL"));
+assert.match(frontendIntegrations, /IF v_quote\.cost_center_id IS NULL THEN RAISE EXCEPTION 'DBS_QUOTE_COST_CENTER_REQUIRED'/);
 assert.match(quoteBuilder, /quote\.relationalQuoteId \|\| quote\.id/);
 assert.match(quoteBuilder, /oq-product-supplier/);
 assert.match(quoteBuilder, /oq-product-unit/);

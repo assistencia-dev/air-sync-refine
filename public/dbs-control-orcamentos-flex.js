@@ -51,7 +51,7 @@
     if (!tab || tab.dataset.flexReady === "1") return;
     tab.dataset.flexReady = "1";
     tab.innerHTML = '<div class="data-card oq-shell"><div class="oq-heading"><div class="oq-brand-lockup"><img class="oq-logo" src="/__l5e/assets-v1/4588320a-68f8-4932-9a72-8f318ecd3268/logo-dbs-air.jpg" alt="Logo DBS Air"><div><h2>Proposta comercial</h2><p>DBS AIR REFRIGERACAO LTDA - ME · CNPJ 13.352.707/0001-09</p><p>assistencia@dbsair.com.br · (21) 99825-6991 · Rua Nabor do Rego, 481 (ou nº 2908), Ramos, Rio de Janeiro - RJ · CEP 21031-720</p><p>Use itens do estoque cadastrado, serviços ou cadastre um produto sem sair do orçamento. A proposta não movimenta o estoque.</p></div></div></div>' +
-      '<form id="oq-form"><div class="oq-grid"><label>Cliente<select id="oq-client" required></select></label><label>Centro de custo *<select id="oq-cost-center" required><option value="">Carregando centros de custo...</option></select></label><label>Validade (dias)<input id="oq-validity" type="number" min="1" value="10" required></label><label>Condição de pagamento<input id="oq-payment" value="A combinar" maxlength="180"></label><label>Desconto total (R$)<input id="oq-discount" type="number" min="0" step="0.01" value="0"></label></div><div id="oq-client-details" class="oq-client-details">Selecione um cliente para conferir os dados cadastrais.</div>' +
+      '<form id="oq-form"><div class="oq-grid"><label>Cliente<select id="oq-client" required></select></label><label>Centro de custo <span class="oq-help">(opcional no rascunho)</span><select id="oq-cost-center"><option value="">Sem vínculo agora · necessário para aprovar e gerar OS</option></select></label><label>Validade (dias)<input id="oq-validity" type="number" min="1" value="10" required></label><label>Condição de pagamento<input id="oq-payment" value="A combinar" maxlength="180"></label><label>Desconto total (R$)<input id="oq-discount" type="number" min="0" step="0.01" value="0"></label></div><div id="oq-client-details" class="oq-client-details">Selecione um cliente para conferir os dados cadastrais.</div>' +
       '<div class="oq-items-head"><div><h3>Itens da proposta</h3><p class="oq-help">Selecione uma peça do estoque para preencher descrição e preço automaticamente.</p></div><div class="oq-item-buttons"><button type="button" class="btn btn-secondary" id="oq-quick-product">+ Cadastrar produto rápido</button><button type="button" class="btn btn-secondary" id="oq-add">+ Adicionar item</button></div></div>' +
       '<div class="oq-table-wrap"><table class="oq-items"><thead><tr><th>Catálogo</th><th>Descrição / escopo</th><th>Un.</th><th>Qtd.</th><th>Preço (R$) por</th><th>Total</th><th></th></tr></thead><tbody id="oq-items"></tbody></table></div>' +
       '<label class="oq-notes-label">Descrição geral, condições e observações<textarea id="oq-notes" rows="3" placeholder="Prazo de entrega, garantia, escopo, condições especiais..."></textarea></label>' +
@@ -167,7 +167,7 @@
       var costSelect = $("oq-cost-center");
       if (costSelect) {
         var selectedCostCenter = costSelect.value;
-        costSelect.innerHTML = '<option value="">Selecione o centro de custo...</option>' +
+        costSelect.innerHTML = '<option value="">Sem vínculo agora · necessário para aprovar e gerar OS</option>' +
           (Array.isArray(data.costCenters) ? data.costCenters : []).map(function(x) {
             return '<option value="' + esc(x.id) + '">' + esc((x.code || "") + " · " + (x.name || "Centro")) + '</option>';
           }).join("");
@@ -306,7 +306,6 @@
     if (!$("oq-client").value) { alert("Selecione o cliente da proposta."); return; }
     if (!items.length) { alert("Adicione pelo menos um item com descrição e quantidade válida."); return; }
     var costCenterId = $("oq-cost-center").value;
-    if (!costCenterId) { alert("Selecione o centro de custo da proposta."); return; }
     var sum = totals();
     var subtotalProdutos = items.filter(function (x) { return x.tipo === "peca"; }).reduce(function (n, x) { return n + x.total; }, 0);
     var subtotalServicos = items.filter(function (x) { return x.tipo !== "peca"; }).reduce(function (n, x) { return n + x.total; }, 0);
@@ -315,7 +314,7 @@
     var seq = (ERP_STATE.orcamentos || []).reduce(function (m, q) { return Math.max(m, Number(String(q.id || "").replace(/\D/g, "")) || 0); }, 1000) + 1;
     var first = items[0], clientId = $("oq-client").value;
     var q = { id: "ORC-" + seq, data: now.toLocaleDateString("pt-BR"), validade: new Date(now.getTime() + validity * 86400000).toLocaleDateString("pt-BR"),
-      clienteId: clientId, costCenterId: costCenterId, itens: items, subtotal: sum.subtotal, subtotalProdutos: subtotalProdutos, subtotalServicos: subtotalServicos, desconto: sum.discount, total: sum.total,
+      clienteId: clientId, costCenterId: costCenterId || null, itens: items, subtotal: sum.subtotal, subtotalProdutos: subtotalProdutos, subtotalServicos: subtotalServicos, desconto: sum.discount, total: sum.total,
       serviceId: first.tipo === "servico" ? first.catalogoId : null, servicoId: first.tipo === "servico" ? first.catalogoId : null,
       qtd: first.quantidade, valorUnitario: first.valorUnitario, pagamento: $("oq-payment").value.trim(),
       desc: $("oq-notes").value.trim(), status: "Rascunho", osId: null };
