@@ -9,6 +9,8 @@ const workflow = fs.readFileSync(".github/workflows/dbs-control-outbox-worker.ym
 const runner = fs.readFileSync("scripts/run-dbs-control-outbox-worker.mjs", "utf8");
 const iframe = fs.readFileSync("public/dbs-control.html", "utf8");
 const localSync = fs.readFileSync("src/lib/dbs-control.local-sync.ts", "utf8");
+const offlineEvidence = fs.readFileSync("public/dbs-control-offline-evidence.js", "utf8");
+const pwaWorker = fs.readFileSync("public/sw.js", "utf8");
 const referenceMigration = fs.readFileSync("supabase/migrations/20261028191111_dbs_control_reference_validation.sql", "utf8");
 const syncConflictMigration = fs.readFileSync("supabase/migrations/20261105150000_dbs_control_sync_conflict_classification.sql", "utf8");
 const syncHistoryIntegrityMigration = fs.readFileSync("supabase/migrations/20261203085500_dbs_sync_history_integrity.sql", "utf8");
@@ -194,7 +196,17 @@ assert.match(route, /DBS_CONTROL_OS_AUDIT_RESULT/, "A resposta do histórico pre
 assert.match(iframe, /DBS_CONTROL_OS_AUDIT_RESULT/, "O modal de OS precisa renderizar a resposta do histórico oficial.");
 assert.match(iframe, /Responsável:<\/strong>/, "Cada evento oficial deve mostrar quem executou a ação.");
 assert.match(iframe, /cópia local deste dispositivo, ainda não confirmada/, "Falha de consulta não pode rotular histórico local como histórico oficial.");
-assert.match(iframe, /A assinatura foi capturada, mas o armazenamento seguro ainda não confirmou o arquivo/, "A conclusão deve ser bloqueada enquanto a assinatura capturada não estiver confirmada no Storage.");
+assert.match(iframe, /A assinatura foi capturada, mas o armazenamento seguro ainda não confirmou o arquivo/, "A conclusão deve continuar protegida quando um upload online falhar sem poder ser guardado localmente.");
+assert.match(iframe, /!signatureUpload\\.result\?\\.pendingLocal && \\(!signatureUpload\\.result\?\\.storagePath/, "Assinatura pode ficar pendente somente quando foi preservada na fila offline; caso contrário exige Storage confirmado.");
+assert.match(iframe, /stableRequestId = null/, "O upload de evidência precisa aceitar uma chave estável para retentativas idempotentes.");
+assert.match(iframe, /item\\.result && !item\\.result\\.pendingLocal/, "Evidências pendentes locais não podem gravar Data URLs temporárias no registro da OS.");
+assert.match(offlineEvidence, /createObjectStore\\(STORE, \\{ keyPath: "id" \\}\\)/, "Evidências offline precisam ser persistidas em IndexedDB, não apenas em memória.");
+assert.match(offlineEvidence, /window\\.addEventListener\\("online"/, "A fila de evidências deve ser retomada automaticamente ao recuperar conexão.");
+assert.match(offlineEvidence, /pendingLocal: true/, "O técnico deve receber o estado de evidência salva localmente e pendente de envio.");
+assert.match(functions, /data\\.requestId\\}\\.\\$\\{extension\\}/, "O armazenamento do anexo deve reutilizar o identificador estável entre tentativas.");
+assert.match(functions, /upsert: true/, "A gravação do objeto precisa tolerar repetição com o mesmo identificador.");
+assert.match(functions, /eq\\("storage_path", path\\)/, "A tabela relacional de anexos deve evitar inserir duplicatas quando uma resposta de upload se perde.");
+assert.match(pwaWorker, /url\\.pathname === "\\/dbs-control\\.html"/, "O shell estático do técnico deve ter fallback offline sem armazenar rotas autenticadas.");
 
 assert.match(iframe, /DBS_CONTROL_REFRESH_OPERATIONAL_STATE/, "A atividade diária deve solicitar reconciliação canônica.");
 assert.match(iframe, /function carregarMaisHistoricoOperacional\(\)/, "O histórico global deve permitir abrir o próximo bloco sem perder registros antigos.");
