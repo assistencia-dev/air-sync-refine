@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
+const vm = require("node:vm");
 
 const route = fs.readFileSync("src/routes/_authenticated/dbs-control.tsx", "utf8");
 const functions = fs.readFileSync("src/lib/dbs-control.functions.ts", "utf8");
@@ -209,6 +210,8 @@ assert.ok(functions.includes("upsert: true"), "A gravação do objeto precisa to
 assert.ok(functions.includes('.eq("storage_path", path)'), "A tabela relacional de anexos deve evitar inserir duplicatas quando uma resposta de upload se perde.");
 assert.ok(functions.includes("storage_path") && functions.includes("maybeSingle()"), "A tabela relacional de anexos precisa conferir o caminho antes de inserir um registro repetido.");
 assert.ok(pwaWorker.includes('url.pathname === "/dbs-control.html"'), "O shell estático do técnico deve ter fallback offline sem armazenar rotas autenticadas.");
+assert.doesNotThrow(() => new vm.Script(offlineEvidence), "O módulo de fila offline de evidências precisa ter sintaxe JavaScript válida.");
+assert.doesNotThrow(() => new vm.Script(pwaWorker), "O service worker precisa ter sintaxe JavaScript válida.");
 assert.match(iframe, /stableRequestId = null/, "O upload de evidência precisa aceitar uma chave estável para retentativas idempotentes.");
 
 assert.match(iframe, /DBS_CONTROL_REFRESH_OPERATIONAL_STATE/, "A atividade diária deve solicitar reconciliação canônica.");
