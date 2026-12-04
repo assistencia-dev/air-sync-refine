@@ -326,7 +326,7 @@ assert.match(html, /const hasSignature = Boolean\(signatureDraft \|\| \(canvas &
 assert.match(html, /canvas\.dataset\.dbsDrawing = 'true'[\s\S]*?canvas\.dataset\.dbsDrawing = 'false'/, "O desenho da assinatura deve impedir que atualizações realtime desmontem o canvas durante o toque.");
 assert.match(html, /Persist the exact client signature locally before starting any network request[\s\S]*?saveExecutionDraft\(osId\)/, "A assinatura deve ser persistida localmente antes de iniciar uploads ou fechar a OS.");
 assert.match(html, /uploadOsAttachmentToCloud\(os\.id, 'assinatura', signature, 'assinatura-cliente\.png', 40000\)/, "O upload da assinatura deve usar uma janela de tempo adequada a arquivos maiores.");
-assert.match(html, /if \(signature && \(!signatureUpload \|\| signatureUpload\.error \|\| !signatureUpload\.result\?\.storagePath \|\| !signatureUpload\.result\?\.signedUrl\)\)/, "A OS não pode ser concluída se a assinatura capturada não estiver confirmada no Storage.");
+assert.ok(html.includes("!signatureUpload.result?.pendingLocal && (!signatureUpload.result?.storagePath || !signatureUpload.result?.signedUrl)"), "A OS pode aguardar o envio da assinatura somente se ela estiver preservada na fila offline; no fluxo online exige Storage confirmado.");
 assert.match(html, /employee-execution-body canvas\.sig-canvas\[data-dbs-drawing="true"\]/, "O renderizador deve preservar o formulário enquanto o cliente estiver assinando.");
 assert.match(html, /catch\(error => \(\{ field: 'fotoAntes'/, "Falha de upload de foto deve ser tratada sem perder a conclusão da OS.");
 assert.match(html, /Fotos, assinatura, checklist, observações, peças e localização são opcionais/, "A interface deve informar ao técnico quais evidências são opcionais.");
