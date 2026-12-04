@@ -131,7 +131,7 @@ function createHarness({ online = false, failWrites = false, uploadBehavior = as
   const window = { indexedDB,
     __DBS_OFFLINE_EVIDENCE_READY: false,
     crypto: { randomUUID: () => "stable-offline-request-id" },
-    location: { origin: "https://air-sync-refine.lovable.app" },
+    location: { origin: "https://air-sync-refine.lovable.app", search: "" },
     parent: null,
     uploadOsAttachmentToCloud: (...args) => currentUploadBehavior(...args),
     addEventListener(type, callback) {
@@ -162,6 +162,7 @@ function createHarness({ online = false, failWrites = false, uploadBehavior = as
     String,
     Number,
     structuredClone,
+    URLSearchParams,
   };
   vm.runInNewContext(source, context, { timeout: 2000 });
 
