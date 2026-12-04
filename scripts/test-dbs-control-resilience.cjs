@@ -212,6 +212,7 @@ assert.ok(iframe.indexOf("if (msg.queuedLocally)") < iframe.indexOf("if (msg.ok)
 assert.ok(iframe.includes("Não foi possível confirmar a gravação offline neste aparelho"), "Falha na gravação local deve ser apresentada como não confirmada, nunca como sucesso offline.");
 assert.ok(functions.indexOf("existingAttachmentBeforeUpload") < functions.indexOf(".upload(path, bytes"), "A propriedade do anexo deve ser verificada antes de um upsert idempotente.");
 assert.ok(functions.includes("uploaded_by_user_id") && functions.includes("work_order_id"), "A repetição de anexo deve respeitar proprietário e OS de destino.");
+assert.ok(functions.includes("expectedAttachmentOrderId"), "A verificação de propriedade precisa cobrir também OS legadas já ligadas a uma OS UUID canônica.");
 assert.ok(offlineEvidence.includes("DBS_CONTROL_REFRESH_OPERATIONAL_STATE"), "Após enviar evidências pendentes, o shell deve atualizar a OS com os anexos relacionais.");
 assert.ok(functions.includes("${data.requestId}.${extension}"), "O armazenamento do anexo deve reutilizar o identificador estável entre tentativas.");
 assert.ok(functions.includes("upsert: true"), "A gravação do objeto precisa tolerar repetição com o mesmo identificador.");
