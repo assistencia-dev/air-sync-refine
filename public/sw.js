@@ -1,5 +1,5 @@
 /* DBS AIR PWA: cache only public static assets. Never cache HTML, API, auth, or business data. */
-const CACHE_NAME = "dbs-air-static-v5-logo";
+const CACHE_NAME = "dbs-air-static-v6-technician-offline";
 const STATIC_ASSET = /\.(?:js|css|svg|png|jpe?g|webp|woff2?|ttf|ico)$/i;
 
 self.addEventListener("install", () => {
@@ -21,7 +21,7 @@ self.addEventListener("fetch", (event) => {
   // Vite serves its live module graph here. Mixing it with a PWA cache can
   // combine imports from different dependency installations in the preview.
   if (/^\/(?:node_modules|src|@[^/]*)(?:\/|$)/.test(url.pathname)) return;
-  if (url.origin !== self.location.origin || !STATIC_ASSET.test(url.pathname)) return;
+  // The technician iframe is a public static shell. Cache it after a successful\n  // online visit so a still-authenticated DBS Control session can recover the\n  // iframe when mobile reception drops. Authenticated app routes and API data\n  // are deliberately never cached by this worker.\n  const technicianShell = url.pathname === "/dbs-control.html";\n  if (url.origin !== self.location.origin || (!STATIC_ASSET.test(url.pathname) && !technicianShell)) return;
   if (url.pathname.startsWith("/api/") || url.pathname.includes("supabase")) return;
 
   event.respondWith((async () => {
