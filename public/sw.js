@@ -24,7 +24,8 @@ self.addEventListener("fetch", (event) => {
   // The technician iframe is a public static shell. Cache it after a successful
   // online visit so a still-authenticated DBS Control session can recover the
   // iframe when mobile reception drops. Authenticated app routes and API data
-  // are deliberately never cached by this worker.\n  const technicianShell = url.pathname === "/dbs-control.html";
+  // are deliberately never cached by this worker.
+  const technicianShell = url.pathname === "/dbs-control.html";
   if (url.origin !== self.location.origin || (!STATIC_ASSET.test(url.pathname) && !technicianShell)) return;
   if (url.pathname.startsWith("/api/") || url.pathname.includes("supabase")) return;
 
