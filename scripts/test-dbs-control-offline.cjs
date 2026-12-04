@@ -128,7 +128,7 @@ function createHarness({ online = false, failWrites = false, uploadBehavior = as
   };
 
   const navigator = { onLine: online };
-  const window = {
+  const window = { indexedDB,
     __DBS_OFFLINE_EVIDENCE_READY: false,
     crypto: { randomUUID: () => "stable-offline-request-id" },
     location: { origin: "https://air-sync-refine.lovable.app" },
