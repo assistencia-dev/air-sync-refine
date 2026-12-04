@@ -13,6 +13,7 @@ import {
   deleteDbsControlLocalSyncCommand,
   getDbsControlLocalSyncSummary,
   putDbsControlLocalSyncCommand,
+  putDbsControlLocalSyncCommandDurably,
   recoverExpiredDbsControlLocalSyncCommands,
   updateDbsControlLocalSyncCommand,
   withDbsControlLocalSyncLock,
@@ -787,13 +788,18 @@ function DbsControlPage() {
         lastError,
         conflicts: conflicts ?? existing?.conflicts,
       };
-      localSyncCommandsRef.current.set(id, command);
+      let durable = false;
       try {
-        await putDbsControlLocalSyncCommand(command);
+        await putDbsControlLocalSyncCommandDurably(command);
+        durable = true;
       } catch (error) {
-        console.warn("DBS CONTROL: não foi possível persistir a intenção local.", error);
+        // Preserve the in-memory intent for a possible online retry, but never
+        // acknowledge it as an offline-safe save unless IndexedDB committed it.
+        console.warn("DBS CONTROL: fila durável indisponível; intenção mantida somente na sessão.", error);
+        await putDbsControlLocalSyncCommand(command);
       }
-      return command;
+      localSyncCommandsRef.current.set(id, command);
+      return { ...command, durable };
     };
 
     const findNextRetryableLocalCommand = (force = false) => {
@@ -946,24 +952,39 @@ function DbsControlPage() {
       });
 
       try {
-        if (!cloudReadyRef.current) {
+        if (!cloudReadyRef.current || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+          const offline = typeof navigator !== "undefined" && navigator.onLine === false;
           const delay = DBS_CONTROL_SYNC_RETRY_DELAYS_MS[Math.min(retryAttemptRef.current, DBS_CONTROL_SYNC_RETRY_DELAYS_MS.length - 1)];
-          retryAttemptRef.current += 1;
-          await persistLocalSyncCommand({
+          if (!offline) retryAttemptRef.current += 1;
+          const queued = await persistLocalSyncCommand({
             id: batchId,
             changes,
             requestIds,
             status: "pending",
             attempts: attempt,
             nextAttemptAt: Date.now() + delay,
-            lastError: "A conexão com a nuvem ainda não está pronta.",
+            lastError: offline
+              ? "Sem conexão; intenção gravada no dispositivo e aguardando sincronização."
+              : "A conexão com a nuvem ainda não está pronta.",
           });
           await postLocalSyncStatus("pending");
-          if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
-          retryTimerRef.current = setTimeout(() => {
-            retryTimerRef.current = null;
-            retryPendingSaveRef.current?.();
-          }, delay);
+          requestIds.forEach((id) => iframeRef.current?.contentWindow?.postMessage({
+            type: "DBS_CONTROL_SAVE_ACK",
+            requestId: id,
+            ok: queued.durable === true,
+            queuedLocally: queued.durable === true,
+            pendingCount: 1,
+            error: queued.durable
+              ? undefined
+              : "Não foi possível gravar esta OS de forma durável no aparelho. Mantenha a tela aberta, libere espaço ou tente novamente com conexão.",
+          }, "*"));
+          if (!offline) {
+            if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+            retryTimerRef.current = setTimeout(() => {
+              retryTimerRef.current = null;
+              retryPendingSaveRef.current?.();
+            }, delay);
+          }
           return;
         }
 
@@ -1225,7 +1246,7 @@ function DbsControlPage() {
         const transient = !explicitPermanent || isDbsControlTransientError(err) || /Outra aba está sincronizando/i.test(message);
         const retryDelay = DBS_CONTROL_SYNC_RETRY_DELAYS_MS[Math.min(retryAttemptRef.current, DBS_CONTROL_SYNC_RETRY_DELAYS_MS.length - 1)];
         if (transient) retryAttemptRef.current += 1;
-        await persistLocalSyncCommand({
+        const queued = await persistLocalSyncCommand({
           id: batchId,
           changes,
           requestIds,
@@ -1234,15 +1255,18 @@ function DbsControlPage() {
           nextAttemptAt: transient ? Date.now() + retryDelay : Number.MAX_SAFE_INTEGER,
           lastError: message,
         });
-        logSyncEvent("save_error", { message, attempt, transient, localQueue: true });
+        const queuedLocally = transient && queued.durable === true;
+        logSyncEvent("save_error", { message, attempt, transient, durableQueue: queued.durable === true, localQueue: true });
         setCloudError(dbsControlUserFacingSyncMessage(err));
-        await postLocalSyncStatus(transient ? "pending" : "error");
+        await postLocalSyncStatus(transient && queued.durable ? "pending" : "error");
         requestIds.forEach((id) => iframeRef.current?.contentWindow?.postMessage({
           type: "DBS_CONTROL_SAVE_ACK",
           requestId: id,
           ok: false,
-          error: message,
-          queuedLocally: transient,
+          error: queuedLocally
+            ? message
+            : (transient ? "A falha de conexão ocorreu, mas a fila local não foi gravada de forma durável. Não feche o aplicativo; reconecte ou tente novamente." : message),
+          queuedLocally,
           retryAt: transient ? Date.now() + retryDelay : undefined,
         }, "*"));
         if (transient) {
@@ -2729,14 +2753,24 @@ function DbsControlPage() {
           queuedChangesRef.current = mergeDbsControlChanges(queuedChangesRef.current, incomingChanges);
           if (requestId && !queuedRequestIdsRef.current.includes(requestId)) queuedRequestIdsRef.current.push(requestId);
           if (queuedBatchIdRef.current && queuedChangesRef.current) {
-            await persistLocalSyncCommand({
+            const queued = await persistLocalSyncCommand({
               id: queuedBatchIdRef.current,
               changes: queuedChangesRef.current,
               requestIds: queuedRequestIdsRef.current,
               status: "pending",
             });
+            await postLocalSyncStatus("pending");
+            iframeRef.current?.contentWindow?.postMessage({
+              type: "DBS_CONTROL_SAVE_ACK",
+              requestId,
+              ok: queued.durable === true,
+              queuedLocally: queued.durable === true,
+              pendingCount: 1,
+              error: queued.durable
+                ? undefined
+                : "Não foi possível guardar a segunda alteração de forma durável. Mantenha o aplicativo aberto e reconecte.",
+            }, "*");
           }
-          await postLocalSyncStatus("pending");
           return;
         }
         if (!pendingBatchIdRef.current) pendingBatchIdRef.current = requestId;
