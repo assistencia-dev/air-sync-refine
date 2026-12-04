@@ -197,16 +197,18 @@ assert.match(iframe, /DBS_CONTROL_OS_AUDIT_RESULT/, "O modal de OS precisa rende
 assert.match(iframe, /Responsável:<\/strong>/, "Cada evento oficial deve mostrar quem executou a ação.");
 assert.match(iframe, /cópia local deste dispositivo, ainda não confirmada/, "Falha de consulta não pode rotular histórico local como histórico oficial.");
 assert.match(iframe, /A assinatura foi capturada, mas o armazenamento seguro ainda não confirmou o arquivo/, "A conclusão deve continuar protegida quando um upload online falhar sem poder ser guardado localmente.");
-assert.match(iframe, /!signatureUpload\\.result\?\\.pendingLocal && \\(!signatureUpload\\.result\?\\.storagePath/, "Assinatura pode ficar pendente somente quando foi preservada na fila offline; caso contrário exige Storage confirmado.");
+assert.ok(iframe.includes("!signatureUpload.result?.pendingLocal && (!signatureUpload.result?.storagePath"), "Assinatura pode ficar pendente somente quando foi preservada na fila offline; caso contrário exige Storage confirmado.");
+assert.ok(iframe.includes("stableRequestId = null"), "O upload de evidência precisa aceitar uma chave estável para retentativas idempotentes.");
+assert.ok(iframe.includes("item.result && !item.result.pendingLocal"), "Evidências pendentes locais não podem gravar Data URLs temporárias no registro da OS.");
+assert.ok(offlineEvidence.includes('createObjectStore(STORE, { keyPath: "id" })'), "Evidências offline precisam ser persistidas em IndexedDB, não apenas em memória.");
+assert.ok(offlineEvidence.includes('window.addEventListener("online"'), "A fila de evidências deve ser retomada automaticamente ao recuperar conexão.");
+assert.ok(offlineEvidence.includes("pendingLocal: true"), "O técnico deve receber o estado de evidência salva localmente e pendente de envio.");
+assert.ok(functions.includes("${data.requestId}.${extension}"), "O armazenamento do anexo deve reutilizar o identificador estável entre tentativas.");
+assert.ok(functions.includes("upsert: true"), "A gravação do objeto precisa tolerar repetição com o mesmo identificador.");
+assert.ok(functions.includes("storage_path") && functions.includes("maybeSingle()"), "A tabela relacional de anexos precisa conferir o caminho antes de inserir um registro repetido.");
+assert.ok(pwaWorker.includes('url.pathname === "/dbs-control.html"'), "O shell estático do técnico deve ter fallback offline sem armazenar rotas autenticadas.");
 assert.match(iframe, /stableRequestId = null/, "O upload de evidência precisa aceitar uma chave estável para retentativas idempotentes.");
-assert.match(iframe, /item\\.result && !item\\.result\\.pendingLocal/, "Evidências pendentes locais não podem gravar Data URLs temporárias no registro da OS.");
-assert.match(offlineEvidence, /createObjectStore\\(STORE, \\{ keyPath: "id" \\}\\)/, "Evidências offline precisam ser persistidas em IndexedDB, não apenas em memória.");
-assert.match(offlineEvidence, /window\\.addEventListener\\("online"/, "A fila de evidências deve ser retomada automaticamente ao recuperar conexão.");
-assert.match(offlineEvidence, /pendingLocal: true/, "O técnico deve receber o estado de evidência salva localmente e pendente de envio.");
-assert.match(functions, /data\\.requestId\\}\\.\\$\\{extension\\}/, "O armazenamento do anexo deve reutilizar o identificador estável entre tentativas.");
-assert.match(functions, /upsert: true/, "A gravação do objeto precisa tolerar repetição com o mesmo identificador.");
 assert.match(functions, /eq\\("storage_path", path\\)/, "A tabela relacional de anexos deve evitar inserir duplicatas quando uma resposta de upload se perde.");
-assert.match(pwaWorker, /url\\.pathname === "\\/dbs-control\\.html"/, "O shell estático do técnico deve ter fallback offline sem armazenar rotas autenticadas.");
 
 assert.match(iframe, /DBS_CONTROL_REFRESH_OPERATIONAL_STATE/, "A atividade diária deve solicitar reconciliação canônica.");
 assert.match(iframe, /function carregarMaisHistoricoOperacional\(\)/, "O histórico global deve permitir abrir o próximo bloco sem perder registros antigos.");
