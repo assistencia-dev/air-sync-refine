@@ -55,52 +55,58 @@ function createHarness({ online = false, failWrites = false, uploadBehavior = as
     },
   };
 
-  const objectStore = {
+  const objectStoreDefinition = {
     createIndex() {},
-    put(item) {
-      const request = { result: item?.id };
-      setTimeout(() => {
-        if (failWrites) {
-          const error = new Error("QuotaExceededError");
-          request.error = error;
-          tx.error = error;
-          request.onerror?.();
-          tx.onerror?.();
-          tx.onabort?.();
-          return;
-        }
-        values.set(item.id, structuredClone(item));
-        request.onsuccess?.();
-        tx.oncomplete?.();
-      }, 0);
-      return request;
-    },
-    delete(id) {
-      const request = { result: undefined };
-      setTimeout(() => {
-        values.delete(id);
-        request.onsuccess?.();
-        tx.oncomplete?.();
-      }, 0);
-      return request;
-    },
-    getAll() {
-      const request = { result: undefined };
-      setTimeout(() => {
-        request.result = [...values.values()].map((item) => structuredClone(item));
-        request.onsuccess?.();
-      }, 0);
-      return request;
-    },
   };
+
+  function createTransactionStore(tx) {
+    return {
+      createIndex() {},
+      put(item) {
+        const request = { result: item?.id };
+        setTimeout(() => {
+          if (failWrites) {
+            const error = new Error("QuotaExceededError");
+            request.error = error;
+            tx.error = error;
+            request.onerror?.();
+            tx.onerror?.();
+            tx.onabort?.();
+            return;
+          }
+          values.set(item.id, structuredClone(item));
+          request.onsuccess?.();
+          tx.oncomplete?.();
+        }, 0);
+        return request;
+      },
+      delete(id) {
+        const request = { result: undefined };
+        setTimeout(() => {
+          values.delete(id);
+          request.onsuccess?.();
+          tx.oncomplete?.();
+        }, 0);
+        return request;
+      },
+      getAll() {
+        const request = { result: undefined };
+        setTimeout(() => {
+          request.result = [...values.values()].map((item) => structuredClone(item));
+          request.onsuccess?.();
+        }, 0);
+        return request;
+      },
+    };
+  }
 
   const database = {
     objectStoreNames: { contains: () => true },
-    createObjectStore() { return objectStore; },
+    createObjectStore() { return objectStoreDefinition; },
     transaction() {
       const tx = {
         error: null,
-        objectStore() { return objectStore; },
+        objectStore() { return createTransactionStore(tx); },
         oncomplete: null,
         onerror: null,
         onabort: null,
