@@ -203,6 +203,7 @@ assert.ok(iframe.includes("item.result && !item.result.pendingLocal"), "Evidênc
 assert.ok(offlineEvidence.includes('createObjectStore(STORE, { keyPath: "id" })'), "Evidências offline precisam ser persistidas em IndexedDB, não apenas em memória.");
 assert.ok(offlineEvidence.includes('window.addEventListener("online"'), "A fila de evidências deve ser retomada automaticamente ao recuperar conexão.");
 assert.ok(offlineEvidence.includes("pendingLocal: true"), "O técnico deve receber o estado de evidência salva localmente e pendente de envio.");
+assert.ok(offlineEvidence.includes("DBS_CONTROL_REFRESH_OPERATIONAL_STATE"), "Após enviar evidências pendentes, o shell deve atualizar a OS com os anexos relacionais.");
 assert.ok(functions.includes("${data.requestId}.${extension}"), "O armazenamento do anexo deve reutilizar o identificador estável entre tentativas.");
 assert.ok(functions.includes("upsert: true"), "A gravação do objeto precisa tolerar repetição com o mesmo identificador.");
 assert.ok(functions.includes('.eq("storage_path", path)'), "A tabela relacional de anexos deve evitar inserir duplicatas quando uma resposta de upload se perde.");
