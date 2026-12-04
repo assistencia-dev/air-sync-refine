@@ -152,6 +152,7 @@
       return;
     }
     syncing = true;
+    let uploadedAny = false;
     try {
       const items = await getAll();
       if (!items.length) {
@@ -164,6 +165,7 @@
         try {
           await originalUpload(item.orderId, item.attachmentType, item.dataUrl, item.fileName, 40000, item.requestId);
           await remove(item.id);
+          uploadedAny = true;
           const remaining = await getAll();
           await renderQueueStatus(remaining.length
             ? remaining.length + " evidência(s) ainda aguardando envio."
@@ -187,6 +189,9 @@
       await renderQueueStatus("A fila local de evidências não pôde ser lida. Não apague os dados do navegador.");
     } finally {
       syncing = false;
+      if (uploadedAny && window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "DBS_CONTROL_REFRESH_OPERATIONAL_STATE" }, window.location.origin);
+      }
       await renderQueueStatus();
     }
   }
