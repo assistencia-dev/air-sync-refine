@@ -1395,6 +1395,7 @@ export const uploadDbsControlOsAttachment = createServerFn({ method: "POST" })
     // Check ownership before an idempotent upsert. A repeated request may reuse
     // its own object, but it must never overwrite an attachment already owned
     // by another user or linked to another OS.
+    const expectedAttachmentOrderId = canonicalOrderId || (DBS_CONTROL_UUID_RE.test(String(order?.id ?? "")) ? String(order.id) : null);
     const existingAttachmentBeforeUpload = await supabaseAdmin.from("dbs_control_work_order_attachments")
       .select("id,work_order_id,uploaded_by_user_id")
       .eq("storage_path", path)
@@ -1404,7 +1405,7 @@ export const uploadDbsControlOsAttachment = createServerFn({ method: "POST" })
     }
     if (existingAttachmentBeforeUpload.data && (
       String(existingAttachmentBeforeUpload.data.uploaded_by_user_id) !== String(user.id)
-      || (canonicalOrderId && String(existingAttachmentBeforeUpload.data.work_order_id) !== String(canonicalOrderId))
+      || (expectedAttachmentOrderId && String(existingAttachmentBeforeUpload.data.work_order_id) !== String(expectedAttachmentOrderId))
     )) {
       throw new Error("O identificador deste anexo já está vinculado a outro registro; nenhum arquivo foi sobrescrito.");
     }
