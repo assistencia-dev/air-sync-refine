@@ -11,7 +11,7 @@ DROP TRIGGER IF EXISTS trg_dbs_quote_cost_center ON public.dbs_control_quotes;
 -- Aprovação e conversão em OS exigem centro de custo ativo e pertencente ao escopo.
 CREATE OR REPLACE FUNCTION public.dbs_control_validate_quote_cost_center()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp
-AS $
+AS $quote_guard$
 BEGIN
   IF NEW.cost_center_id IS NULL THEN
     IF NEW.status IN ('approved','converted') THEN
@@ -29,7 +29,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$quote_guard$;
 
 CREATE TRIGGER trg_dbs_quote_cost_center
 BEFORE INSERT OR UPDATE OF cost_center_id,status
