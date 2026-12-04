@@ -7,6 +7,35 @@ BEGIN;
 -- A validação de escopo, quando informado, passa a ocorrer na RPC abaixo.
 DROP TRIGGER IF EXISTS trg_dbs_quote_cost_center ON public.dbs_control_quotes;
 
+-- Rascunhos e recusas podem existir antes da classificação financeira.
+-- Aprovação e conversão em OS exigem centro de custo ativo e pertencente ao escopo.
+CREATE OR REPLACE FUNCTION public.dbs_control_validate_quote_cost_center()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp
+AS $
+BEGIN
+  IF NEW.cost_center_id IS NULL THEN
+    IF NEW.status IN ('approved','converted') THEN
+      RAISE EXCEPTION 'DBS_QUOTE_COST_CENTER_REQUIRED' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.dbs_control_cost_centers cc
+     WHERE cc.id=NEW.cost_center_id
+       AND cc.scope_key=NEW.scope_key
+       AND cc.status='active'
+  ) THEN
+    RAISE EXCEPTION 'DBS_QUOTE_COST_CENTER_INVALID' USING ERRCODE='23503';
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER trg_dbs_quote_cost_center
+BEFORE INSERT OR UPDATE OF cost_center_id,status
+ON public.dbs_control_quotes
+FOR EACH ROW EXECUTE FUNCTION public.dbs_control_validate_quote_cost_center();
+
 CREATE OR REPLACE FUNCTION public.dbs_control_save_quote(p_quote jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp
 AS $$
