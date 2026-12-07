@@ -7,8 +7,8 @@
     <!-- Bibliotecas para Geração de PDF e Exportação em ZIP -->
     <script src="/vendor/jspdf.umd.min.js"></script>
     <script src="/dbs-control-pdf.js?v=20261201-client-filename-1"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="/vendor/jszip.min.js"></script>
+    <script src="/vendor/xlsx.full.min.js"></script>
     <style>
         :root {
             --sidebar-width: 270px;
@@ -3120,7 +3120,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     <button type="button" class="dbs-employee-session-action dbs-employee-session-logout" data-dbs-session-action="logout" onclick="solicitarLogoutColaborador()" aria-label="Sair do sistema" title="Sair do sistema">Sair</button>
                 </div>
                 <button id="dbs-employee-issue-cta" type="button" class="btn dbs-employee-issue-cta" aria-label="Emitir nova ordem de serviço" onclick="switchTab('tab-nova-os')">＋ Emitir OS</button>
-                <button id="dbs-sync-retry" class="btn btn-secondary btn-sm" style="display:none;" onclick="window.parent.postMessage({type:'DBS_CONTROL_RETRY_SAVE'}, '*')">Tentar novamente</button>
+                <button id="dbs-sync-retry" class="btn btn-secondary btn-sm" style="display:none;" onclick="window.parent.postMessage({type:'DBS_CONTROL_RETRY_SAVE'}, window.location.origin)">Tentar novamente</button>
                 <details class="dbs-secondary-menu" style="position:relative;"><summary class="btn btn-secondary btn-sm" style="min-height:36px;cursor:pointer;list-style:none;">Mais opções ▾</summary><div style="position:absolute;right:0;top:calc(100% + 6px);z-index:1000;min-width:190px;padding:8px;background:#fff;border:1px solid #dbe5ef;border-radius:10px;box-shadow:0 8px 24px rgba(16,42,67,.14);"><button class="btn btn-secondary btn-sm" style="min-height:44px;width:100%;white-space:normal;" onclick="resetarDadosPadrao()">Limpar dados locais</button></div></details>
                 <button class="btn btn-primary" onclick="switchTab('tab-nova-os')">Emitir Nova OS</button>
             </div>
@@ -4264,7 +4264,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     requestId,
                     workOrderId: locator.workOrderId,
                     protocol: locator.protocol
-                }, '*');
+                }, window.location.origin);
             }
             return true;
         }
@@ -4306,7 +4306,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     : 'autosave-' + Date.now() + '-' + Math.random().toString(36).slice(2);
                 DBS_CONTROL_PENDING_SAVE_REQUESTS.set(requestId, dbsControlClone(changes));
                 DBS_CONTROL_HAS_PENDING_SAVE = true;
-                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', requestId, changes }, '*');
+                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', requestId, changes }, window.location.origin);
                 const indicator = document.getElementById('dbs-sync-indicator');
                 if (indicator) {
                     indicator.textContent = 'Alterações não enviadas';
@@ -4358,7 +4358,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     indicator.style.background = '#fffbeb';
                     indicator.style.borderColor = '#fde68a';
                 }
-                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', changes, requestId }, '*');
+                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', changes, requestId }, window.location.origin);
                 return { ok: true, queuedLocally: true, requestId, error: reason || undefined };
             };
             if (!DBS_CONTROL_CLOUD_READY || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
@@ -4374,7 +4374,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     if (error) reject(error); else resolve(value);
                 };
                 const onMessage = event => {
-                    if (event.source !== window.parent) return;
+                    if (event.origin !== window.location.origin || event.source !== window.parent) return;
                     const msg = event.data || {};
                     if (msg.type !== 'DBS_CONTROL_SAVE_ACK' || msg.requestId !== requestId) return;
                     if (msg.ok) finish(null, msg);
@@ -4388,7 +4388,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     error: 'A nuvem demorou para responder. A intenção foi preservada localmente e será reenviada automaticamente.',
                 }), 15000);
                 window.addEventListener('message', onMessage);
-                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', changes, requestId }, '*');
+                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', changes, requestId }, window.location.origin);
             });
             // The global ACK handler has already applied only the committed
             // delta to the optimistic base. Do not replace that base with the
@@ -4492,7 +4492,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             if (hasPending && !confirm('Há alterações locais que ainda podem não ter sido enviadas. Deseja tentar enviá-las antes de limpar o cache local?')) return;
             if (hasPending) {
                 saveState();
-                window.parent.postMessage({ type: 'DBS_CONTROL_RETRY_SAVE' }, '*');
+                window.parent.postMessage({ type: 'DBS_CONTROL_RETRY_SAVE' }, window.location.origin);
                 alert('Solicitamos o envio das alterações. O cache local não será limpo agora; confirme a sincronização antes de tentar novamente.');
                 return;
             }
@@ -4608,7 +4608,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             reconcile.textContent = 'Reconciliar mantendo minhas alterações';
             reconcile.style.cssText = 'border:0;border-radius:9px;padding:9px 12px;background:#c2410c;color:#fff;font-weight:700;cursor:pointer;';
             reconcile.onclick = () => {
-                window.parent.postMessage({ type: 'DBS_CONTROL_RECONCILE_CONFLICT', conflicts: items }, '*');
+                window.parent.postMessage({ type: 'DBS_CONTROL_RECONCILE_CONFLICT', conflicts: items }, window.location.origin);
                 reconcile.disabled = true;
                 reconcile.textContent = 'Carregando versão atual…';
             };
@@ -4635,11 +4635,11 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         function notifyDbsControlParentReady() {
             if (window.parent === window) return;
             DBS_CONTROL_READY_SENT = true;
-            window.parent.postMessage({ type: 'DBS_CONTROL_READY', state: getPersistableState() }, '*');
+            window.parent.postMessage({ type: 'DBS_CONTROL_READY', state: getPersistableState() }, window.location.origin);
         }
 
         window.addEventListener('message', function(event) {
-            if (event.source !== window.parent) return;
+            if (event.origin !== window.location.origin || event.source !== window.parent) return;
             const msg = event.data || {};
             if (msg.type === 'DBS_CONTROL_PARENT_READY') {
                 // The first READY may have been delivered before the parent
@@ -4818,7 +4818,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     DBS_CONTROL_PENDING_SAVE_REQUESTS.clear();
                     const banner = document.getElementById('dbs-control-conflict-banner');
                     if (banner) banner.remove();
-                    window.parent.postMessage({ type: 'DBS_CONTROL_DISMISS_CONFLICT', conflicts }, '*');
+                    window.parent.postMessage({ type: 'DBS_CONTROL_DISMISS_CONFLICT', conflicts }, window.location.origin);
                     return;
                 }
                 showDbsControlConflictBanner(msg.conflicts || []);
@@ -5089,7 +5089,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             DBS_CONTROL_DB_AUDIT_RUNNING = true;
             if(status){ status.textContent='Auditando...'; status.style.background='#fef3c7'; status.style.color='#92400e'; }
             body.textContent='Conferindo clientes, locais, equipamentos, serviços, funcionários, OS, vínculos e referências FieldControl...';
-            window.parent.postMessage({type:'DBS_CONTROL_DB_AUDIT'}, '*');
+            window.parent.postMessage({type:'DBS_CONTROL_DB_AUDIT'}, window.location.origin);
         }
 
         function renderizarResultadoAuditoriaBanco(result) {
@@ -5289,7 +5289,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             if (window.parent !== window) {
                 DBS_CONTROL_DASHBOARD_SUMMARY_STATUS = 'loading';
                 renderizarResumoOperacional();
-                window.parent.postMessage({ type: 'DBS_CONTROL_REFRESH_DASHBOARD_SUMMARY' }, '*');
+                window.parent.postMessage({ type: 'DBS_CONTROL_REFRESH_DASHBOARD_SUMMARY' }, window.location.origin);
                 return;
             }
             renderizarResumoOperacional();
@@ -6308,21 +6308,13 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             renderizarTudo();
         }
 
-        function renderizarEquipamentos() {
-            document.getElementById('equip-table-body').innerHTML = ERP_STATE.equipamentos.map(eq => {
-                const cli = ERP_STATE.clientes.find(c => c.id === eq.clienteId) || {};
+                function renderizarEquipamentos() {
+            const body = document.getElementById('equip-table-body');
+            if (!body) return;
+            body.innerHTML = (Array.isArray(ERP_STATE.equipamentos) ? ERP_STATE.equipamentos : []).map(eq => {
+                const cli = ERP_STATE.clientes.find(c => String(c.id) === String(eq.clienteId)) || {};
                 const totalOS = ERP_STATE.ordens.filter(o => String(o.equipamentoId) === String(eq.id)).length;
-                return `
-                    <tr>
-                        <td><span class="badge badge-tag">${eq.tag}</span></td>
-                        <td><strong>${cli.nome || '-'}</strong></td>
-                        <td>${eq.tipo} (${eq.capacidade})</td>
-                        <td>${eq.marca} / ${eq.modelo}</td>
-                        <td>${eq.serie}</td>
-                        <td>${eq.ambiente}</td>
-                        <td><strong>${totalOS} Atendimentos</strong></td>
-                    </tr>
-                `;
+                return `<tr><td><span class="badge badge-tag">${escDbsControl(eq.tag || '')}</span></td><td><strong>${escDbsControl(cli.nome || cli.legal_name || '-')}</strong></td><td>${escDbsControl(eq.tipo || '')} (${escDbsControl(eq.capacidade || '')})</td><td>${escDbsControl(eq.marca || '')} / ${escDbsControl(eq.modelo || '')}</td><td>${escDbsControl(eq.serie || '')}</td><td>${escDbsControl(eq.ambiente || '')}</td><td><strong>${totalOS} Atendimentos</strong></td></tr>`;
             }).join('');
         }
 
@@ -6574,18 +6566,12 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             renderizarTudo();
         }
 
-        function renderizarClientes() {
-            document.getElementById('cli-table-body').innerHTML = ERP_STATE.clientes.map(c => {
+                function renderizarClientes() {
+            const body = document.getElementById('cli-table-body');
+            if (!body) return;
+            body.innerHTML = (Array.isArray(ERP_STATE.clientes) ? ERP_STATE.clientes : []).map(c => {
                 const qtdEquip = ERP_STATE.equipamentos.filter(e => String(e.clienteId) === String(c.id)).length;
-                return `
-                    <tr>
-                        <td><strong>${c.nome}</strong></td>
-                        <td>${c.cnpj}</td>
-                        <td>${c.endereco}</td>
-                        <td>${c.contato}</td>
-                        <td><strong>${qtdEquip} Unidades</strong></td>
-                    </tr>
-                `;
+                return `<tr><td><strong>${escDbsControl(c.nome || c.legal_name || '')}</strong></td><td>${escDbsControl(c.cnpj || '')}</td><td>${escDbsControl(c.endereco || '')}</td><td>${escDbsControl(c.contato || '')}</td><td><strong>${qtdEquip} Unidades</strong></td></tr>`;
             }).join('');
         }
 
@@ -6607,7 +6593,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     password: novo.senha,
                     position: novo.posicao,
                     phone: novo.fone
-                }, '*');
+                }, window.location.origin);
                 return;
             }
             const legacy = { id: ERP_STATE.tecnicos.length + 1, nome: novo.nome, email: novo.email, posicao: novo.posicao, fone: novo.fone };
@@ -6623,27 +6609,18 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 return;
             }
             if (window.parent !== window) {
-                window.parent.postMessage({ type: 'DBS_CONTROL_OPEN_RH_EMPLOYEE', employee_id: employeeId }, '*');
+                window.parent.postMessage({ type: 'DBS_CONTROL_OPEN_RH_EMPLOYEE', employee_id: employeeId }, window.location.origin);
                 return;
             }
             alert('Abra o DBS CONTROL pelo portal DBS AIR para acessar a ficha central do RH.');
         }
 
-        function renderizarTecnicos() {
-            document.getElementById('tec-table-body').innerHTML = ERP_STATE.tecnicos.map(t => `
-                <tr>
-                    <td><strong>${t.nome}</strong></td>
-                    <td>${t.email}</td>
-                    <td><span class="badge badge-cargo">${t.posicao}</span></td>
-                    <td>${t.fone}</td>
-                    <td><span class="badge badge-concluido">Ativo</span></td>
-                    <td>
-                      ${t.employeeId
-                        ? '<button type="button" class="btn btn-secondary btn-sm" onclick="abrirFichaRH(&quot;' + String(t.employeeId).replace(/"/g, '') + '&quot;)">Ficha RH</button>'
-                        : '<span style="font-size:10px;color:var(--text-muted);">Sem vínculo RH</span>'}
-                    </td>
-                </tr>
-            `).join('');
+                function renderizarTecnicos() {
+            const body = document.getElementById('tec-table-body');
+            if (!body) return;
+            body.innerHTML = (Array.isArray(ERP_STATE.tecnicos) ? ERP_STATE.tecnicos : []).map(t =>
+                `<tr><td><strong>${escDbsControl(t.nome || t.full_name || '')}</strong></td><td>${escDbsControl(t.email || '')}</td><td><span class="badge badge-cargo">${escDbsControl(t.posicao || 'Técnico')}</span></td><td>${escDbsControl(t.fone || '')}</td><td><span class="badge badge-concluido">Ativo</span></td><td>${t.employeeId ? '<button type="button" class="btn btn-secondary btn-sm" onclick="abrirFichaRH(decodeURIComponent(&quot;' + encodeURIComponent(String(t.employeeId)) + '&quot;))">Ficha RH</button>' : '<span style="font-size:10px;color:var(--text-muted);">Sem vínculo RH</span>'}</td></tr>`
+            ).join('');
         }
 
         function obterChecklistPadrao(tipo) {
@@ -7757,7 +7734,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     if (error) reject(error); else resolve(value);
                 };
                 const onMessage = event => {
-                    if (event.source !== window.parent) return;
+                    if (event.origin !== window.location.origin || event.source !== window.parent) return;
                     const msg = event.data || {};
                     if (msg.type !== 'DBS_CONTROL_UPLOAD_ATTACHMENT_RESULT' || msg.requestId !== requestId) return;
                     if (!msg.ok || !msg.attachment) { finish(new Error(msg.error || 'Não foi possível enviar o anexo para a nuvem.')); return; }
@@ -8042,7 +8019,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             ERP_STATE.pecas.push({ id: crypto.randomUUID(), sku, nome, qtd: 0, custo: parseFloat(document.getElementById('peca-custo').value), venda: parseFloat(document.getElementById('peca-venda').value) });
             saveState(); document.getElementById('form-peca').reset(); renderizarTudo();
         }
-        function renderizarPecas() { document.getElementById('peca-table-body').innerHTML = ERP_STATE.pecas.map(p => `<tr><td><strong>${p.sku}</strong></td><td>${p.nome}</td><td>${p.qtd} UN</td><td>R$ ${Number(p.custo||0).toFixed(2)}</td><td>R$ ${Number(p.venda||0).toFixed(2)}</td></tr>`).join(''); }
+                function renderizarPecas() {
+            const body = document.getElementById('peca-table-body');
+            if (!body) return;
+            body.innerHTML = (Array.isArray(ERP_STATE.pecas) ? ERP_STATE.pecas : []).map(p =>
+                `<tr><td><strong>${escDbsControl(p.sku || '')}</strong></td><td>${escDbsControl(p.nome || p.name || '')}</td><td>${Number(p.qtd ?? p.stock_quantity ?? 0).toLocaleString('pt-BR')} ${escDbsControl(p.unidade || p.measure_unit || 'UN')}</td><td>R$ ${Number(p.custo || 0).toFixed(2)}</td><td>R$ ${Number(p.venda || 0).toFixed(2)}</td></tr>`
+            ).join('');
+        }
+
         function salvarServico(e) {
             e.preventDefault();
             const nome = document.getElementById('serv-nome').value.trim();
@@ -8057,7 +8041,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             ERP_STATE.servicos.push({ id: crypto.randomUUID(), nome, horas, valor });
             saveState(); document.getElementById('form-servico').reset(); renderizarTudo();
         }
-        function renderizarServicos() { document.getElementById('serv-table-body').innerHTML = ERP_STATE.servicos.map(s => `<tr><td><strong>${s.nome}</strong></td><td>${s.horas}h</td><td>R$ ${Number(s.valor||0).toFixed(2)}</td></tr>`).join(''); }
+                function renderizarServicos() {
+            const body = document.getElementById('serv-table-body');
+            if (!body) return;
+            body.innerHTML = (Array.isArray(ERP_STATE.servicos) ? ERP_STATE.servicos : []).map(service =>
+                `<tr><td><strong>${escDbsControl(service.nome || service.name || '')}</strong></td><td>${Number(service.horas || 0).toLocaleString('pt-BR')}h</td><td>R$ ${Number(service.valor || 0).toFixed(2)}</td></tr>`
+            ).join('');
+        }
+
         function salvarCompra(e) {
             e.preventDefault();
             const partSelect = document.getElementById('comp-peca');
@@ -8069,16 +8060,25 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             ERP_STATE.compras.push({ id: crypto.randomUUID(), fornecedor: document.getElementById('comp-fornecedor').value.trim(), item: document.getElementById('comp-item').value.trim() || selectedPart?.nome || selectedPart?.name || '', part_id: partId, qtd, valor, payment_status: document.getElementById('comp-pagamento')?.value || 'unpaid', status: "Enviado" });
             saveState(); document.getElementById('form-compra').reset(); renderizarTudo();
         }
-        function renderizarOpcoesCompra() {
+                function renderizarOpcoesCompra() {
             const select = document.getElementById('comp-peca');
             if (!select) return;
             const current = select.value;
-            const parts = ERP_STATE.pecas.filter(part => String(part.status || 'ativo').toLowerCase() !== 'inativo');
-            select.innerHTML = '<option value="">Selecione a peça que entrou no estoque</option>' + parts.map(part => `<option value="${String(part.id)}">${part.sku ? `${part.sku} · ` : ''}${part.nome || part.name || 'Peça'}</option>`).join('');
+            const parts = (Array.isArray(ERP_STATE.pecas) ? ERP_STATE.pecas : []).filter(part => String(part.status || 'ativo').toLowerCase() !== 'inativo');
+            select.innerHTML = '<option value="">Selecione a peça que entrou no estoque</option>' + parts.map(part =>
+                `<option value="${escDbsControl(part.id)}">${escDbsControl(part.sku ? part.sku + ' · ' : '')}${escDbsControl(part.nome || part.name || 'Peça')}</option>`
+            ).join('');
             if (current) select.value = current;
         }
-        function renderizarCompras() { renderizarOpcoesCompra(); document.getElementById('comp-table-body').innerHTML = ERP_STATE.compras.map(c => `<tr><td><strong>${c.fornecedor}</strong></td><td>${c.item}</td><td>${c.qtd ?? '—'}</td><td>R$ ${Number(c.valor||0).toFixed(2)}</td><td><span class="badge badge-andamento">${c.status}</span></td></tr>`).join(''); }
 
+                function renderizarCompras() {
+            renderizarOpcoesCompra();
+            const body = document.getElementById('comp-table-body');
+            if (!body) return;
+            body.innerHTML = (Array.isArray(ERP_STATE.compras) ? ERP_STATE.compras : []).map(c =>
+                `<tr><td><strong>${escDbsControl(c.fornecedor || '')}</strong></td><td>${escDbsControl(c.item || '')}</td><td>${escDbsControl(c.qtd ?? '—')}</td><td>R$ ${Number(c.valor || 0).toFixed(2)}</td><td><span class="badge badge-andamento">${escDbsControl(c.status || '')}</span></td></tr>`
+            ).join('');
+        }
 
         function sincronizarClienteOSPorBusca() {
             const input = document.getElementById('os-client-search');
@@ -8301,13 +8301,13 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const status=document.getElementById('dbs-fc-status-static');
             const msg=document.getElementById('dbs-fc-message-static');
             const summary=document.getElementById('dbs-fc-summary-static');
-            const send=(action,extra)=>{msg.textContent='Processando...';window.parent.postMessage(Object.assign({type:'DBS_CONTROL_FIELDCONTROL',action:action},extra||{}),'*');};
+            const send=(action,extra)=>{msg.textContent='Processando...';window.parent.postMessage(Object.assign({type:'DBS_CONTROL_FIELDCONTROL',action:action},extra||{}), window.location.origin);};
             document.getElementById('dbs-fc-save-static').onclick=function(){const key=document.getElementById('dbs-fc-api-key-static').value.trim();if(!key){msg.textContent='Informe a chave API antes de salvar.';return;}send('save_key',{apiKey:key});};
             document.getElementById('dbs-fc-test-static').onclick=function(){send('test');};
             document.getElementById('dbs-fc-preview-static').onclick=function(){send('sync_preview');};
             document.getElementById('dbs-fc-apply-static').onclick=function(){if(confirm('A sincronização é não destrutiva e não apaga registros existentes. Continuar?'))send('sync_apply');};
             window.addEventListener('message',function(event){
-                if(event.source!==window.parent)return;
+                if (event.origin !== window.location.origin || event.source !== window.parent) return;
                 const m=event.data||{};
                 if(m.type!=='DBS_CONTROL_FIELDCONTROL_RESULT')return;
                 if(!m.ok){status.textContent='Erro';status.style.background='#fee2e2';status.style.color='#991b1b';msg.textContent=m.error||'Falha na integração FieldControl.';return;}
@@ -8321,7 +8321,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 msg.textContent=(result.errors&&result.errors.length)?result.errors.join(' | '):(m.action==='sync_apply'?'Base DBS CONTROL atualizada sem apagar registros.':'Nenhum dado foi alterado.');
                 if(m.action==='sync_apply'){status.textContent='Sincronizado';status.style.background='#dcfce7';status.style.color='#166534';}
             });
-            window.parent.postMessage({type:'DBS_CONTROL_FIELDCONTROL',action:'status'},'*');
+            window.parent.postMessage({type:'DBS_CONTROL_FIELDCONTROL',action:'status'}, window.location.origin);
         }
         if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
         setTimeout(init,500);

@@ -472,7 +472,8 @@ assert.ok(dispatchScript.includes('data-action="review-map"'), "A revisão deve 
 assert.ok(parentRoute.includes('msg.type === "DBS_CONTROL_GEOCODE_SITE_ADDRESS"'), "O shell deve receber a geocodificação e chamar a ação do servidor.");
 assert.ok(parentRoute.includes("geocodeDbsControlSiteAddress({ data: { address } })"), "A consulta externa deve ocorrer exclusivamente pela função autenticada do servidor.");
 assert.ok(dbsControlFunctions.includes("export const geocodeDbsControlSiteAddress = createServerFn"), "A geocodificação deve existir como função server-side autenticada.");
-assert.ok(dbsControlFunctions.includes('administrativeRoles = ["SUPER_ADMIN", "ADMIN_OPERACIONAL", "GESTOR_CONTA", "GESTOR_REGIONAL"]'), "A geocodificação deve ser restrita aos papéis administrativos.");
+assert.ok(dbsControlFunctions.includes("if (!isDbsControlAdminRole(user.role_key))"), "A geocodificação deve ser restrita explicitamente à administração interna.");
+assert.ok(!dbsControlFunctions.includes("GESTOR_CONTA") && !dbsControlFunctions.includes("GESTOR_REGIONAL"), "Papéis de cliente não podem entrar no DBS CONTROL.");
 assert.ok(dbsControlFunctions.includes('new URL("https://photon.komoot.io/api/")'), "O servidor deve montar a chamada Photon com URL e parâmetros estruturados.");
 assert.ok(dbsControlFunctions.includes("response.status === 400"), "HTTP 400 deve acionar uma consulta simplificada, sem rotular o endereço como inexistente.");
 assert.ok(dbsControlFunctions.includes('code: "provider_unavailable"'), "Erros de rede e serviço precisam de categoria própria.");

@@ -57,12 +57,13 @@ export const setUserStatus = createServerFn({ method: "POST" })
       .eq("id", data.user_id);
     if (upErr) throw new Error(upErr.message);
 
-    await supabaseAdmin.from("audit_log").insert({
+    const { error: auditError } = await supabaseAdmin.from("audit_log").insert({
       actor_user_id: me.id,
       target_user_id: data.user_id,
       action: data.status === "ativo" ? "reactivated_user" : "deactivated_user",
       metadata_json: { at: new Date().toISOString() },
     });
+    if (auditError) throw new Error("Status atualizado, mas o registro de auditoria falhou: " + auditError.message);
     return { ok: true };
   });
 
@@ -138,7 +139,7 @@ export const updateClientUser = createServerFn({ method: "POST" })
       .eq("id", data.user_id);
     if (updateErr) throw new Error(updateErr.message);
 
-    await supabaseAdmin.from("audit_log").insert({
+    const { error: auditError } = await supabaseAdmin.from("audit_log").insert({
       actor_user_id: me.id,
       target_user_id: data.user_id,
       action: "updated_user",
@@ -160,6 +161,7 @@ export const updateClientUser = createServerFn({ method: "POST" })
         at: new Date().toISOString(),
       },
     });
+    if (auditError) throw new Error("Usuário atualizado, mas o registro de auditoria falhou: " + auditError.message);
     return { ok: true };
   });
 
@@ -310,7 +312,7 @@ export const createClientUser = createServerFn({ method: "POST" })
       throw new Error(insErr.message);
     }
 
-    await supabaseAdmin.from("audit_log").insert({
+    const { error: auditError } = await supabaseAdmin.from("audit_log").insert({
       actor_user_id: me.id,
       action: "created_user",
       metadata_json: {
@@ -322,6 +324,7 @@ export const createClientUser = createServerFn({ method: "POST" })
         at: new Date().toISOString(),
       },
     });
+    if (auditError) throw new Error("Usuário criado, mas o registro de auditoria falhou: " + auditError.message);
 
     return { ok: true, email: data.email };
   });

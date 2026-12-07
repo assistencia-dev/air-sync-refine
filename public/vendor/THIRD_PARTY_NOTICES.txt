@@ -1,0 +1,14 @@
+Third-party browser libraries vendored under public/vendor/
+
+SheetJS Community Edition
+- Version: 0.20.3 (version marker in bundled file)
+- License: Apache License 2.0
+- Project: https://sheetjs.com/
+- Upstream distribution: https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js
+- License text: https://www.apache.org/licenses/LICENSE-2.0
+
+JSZip
+- Version: 3.10.1
+- License: MIT or GPL-3.0 (this project uses the MIT license)
+- Project: https://github.com/Stuk/jszip
+- The corresponding license text is included in JSZIP-LICENSE.txt.

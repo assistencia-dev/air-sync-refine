@@ -56,3 +56,10 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+
+## Segurança do DBS Control e da função de Outbox
+
+A função Supabase `dbs-control-outbox-worker` depende obrigatoriamente de `verify_jwt = true` na configuração da Edge Function. **Não use** `--no-verify-jwt`, não desative a validação JWT no Dashboard e não remova a verificação do gateway. O código também compara o Bearer recebido com `SUPABASE_SERVICE_ROLE_KEY`; a decodificação isolada do payload JWT não é uma validação de assinatura.
+
+A configuração de cabeçalhos HTTP aplica `X-Frame-Options`, `Content-Security-Policy` restrita a `frame-ancestors 'self'`, `X-Content-Type-Options` e `Referrer-Policy`. A política CSP completa permanece em `Content-Security-Policy-Report-Only` para observação prévia, pois as telas legadas em `public/` ainda contêm scripts inline e integrações de mapa.
