@@ -70,6 +70,10 @@
 
         .filter-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
         .filter-bar input, .filter-bar select { padding: 6px 10px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 12px; outline: none; background: #fff; }
+        #tab-clientes .data-header { gap:14px; flex-wrap:wrap; }
+        #tab-clientes #cli-search:focus, #tab-clientes #cli-status-filter:focus { border-color:#0284c7; box-shadow:0 0 0 3px rgba(2,132,199,.12); outline:none; }
+        #tab-clientes td:last-child { min-width:190px; }
+        @media(max-width:700px){ #tab-clientes .data-header { align-items:stretch !important; } #tab-clientes .filter-bar { width:100% !important; } #tab-clientes #cli-search { min-width:100% !important; } }
 
         table { width: 100%; border-collapse: collapse; text-align: left; }
         th { background: #f1f5f9; padding: 9px 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; font-size: 10px; border-bottom: 1px solid var(--border-color); letter-spacing: 0.5px; }
@@ -4421,36 +4425,44 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 
         <!-- CLIENTES -->
         <div id="tab-clientes" class="tab-view">
-            <div class="data-card" style="padding: 20px; margin-bottom:20px;">
+            <div class="data-card" style="padding:20px;margin-bottom:16px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-                    <h3 style="margin-bottom: 0;">Cadastrar Novo Cliente Corporativo</h3>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('tab-importacao');document.getElementById('import-tipo').value='clientes';atualizarImportacaoUI();">Importar clientes por planilha</button>
+                    <div><h3 id="cli-form-title" style="margin:0 0 4px;">Cadastrar cliente</h3><p style="font-size:11px;color:var(--text-muted);">Edite os dados sem perder OS, equipamentos ou histórico vinculados.</p></div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('tab-importacao');document.getElementById('import-tipo').value='clientes';atualizarImportacaoUI();">Importar planilha</button>
                 </div>
                 <form id="form-cliente" onsubmit="salvarCliente(event)">
                     <div class="form-grid">
-                        <div class="form-group"><label>Razão Social / Nome</label><input type="text" id="cli-nome" required></div>
-                        <div class="form-group"><label>CNPJ / CPF</label><input type="text" id="cli-cnpj" required></div>
-                        <div class="form-group"><label>Endereço Completo</label><input type="text" id="cli-endereco" required></div>
-                        <div class="form-group"><label>Pessoa de Contato</label><input type="text" id="cli-contato" required></div>
+                        <div class="form-group"><label>Razão social / Nome</label><input type="text" id="cli-nome" required maxlength="180"></div>
+                        <div class="form-group"><label>CNPJ / CPF</label><input type="text" id="cli-cnpj" required maxlength="24"></div>
+                        <div class="form-group"><label>Endereço principal</label><input type="text" id="cli-endereco" required maxlength="240"></div>
+                        <div class="form-group"><label>Contato responsável</label><input type="text" id="cli-contato" required maxlength="140"></div>
                     </div>
-                    <div style="margin-top: 14px; text-align: right;"><button type="submit" class="btn btn-success">Salvar Cliente</button></div>
+                    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+                        <button id="cli-cancel-edit" type="button" class="btn btn-secondary" style="display:none;" onclick="cancelarEdicaoCliente()">Cancelar edição</button>
+                        <button id="cli-submit" type="submit" class="btn btn-primary">Salvar cliente</button>
+                    </div>
                 </form>
             </div>
-
             <div class="data-card">
-                <div class="data-header"><h3>Clientes Registrados</h3></div>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Razão Social / Nome</th>
-                            <th>CNPJ / CPF</th>
-                            <th>Endereço Instalação</th>
-                            <th>Contato Responsável</th>
-                            <th>Qtd Equipamentos</th>
-                        </tr>
-                    </thead>
-                    <tbody id="cli-table-body"></tbody>
-                </table>
+                <div class="data-header" style="align-items:flex-start;">
+                    <div><h3>Gestão de clientes</h3><p style="margin-top:4px;font-size:11px;color:var(--text-muted);">Pesquise por nome, documento, endereço ou contato. Arquivar preserva todo o histórico.</p></div>
+                    <div class="filter-bar" style="width:min(100%,620px);">
+                        <input id="cli-search" type="search" placeholder="Buscar cliente, CNPJ/CPF, endereço..." oninput="renderizarClientes()" aria-label="Buscar clientes" style="flex:1;min-width:220px;">
+                        <select id="cli-status-filter" onchange="renderizarClientes()" aria-label="Filtrar status">
+                            <option value="todos">Todos os status</option><option value="ativo">Ativos</option><option value="inativo">Inativos</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--border-light);">
+                    <button id="cli-tab-ativos" type="button" class="btn btn-primary btn-sm" onclick="setFiltroClientes('ativos')">Clientes ativos</button>
+                    <button id="cli-tab-arquivados" type="button" class="btn btn-secondary btn-sm" onclick="setFiltroClientes('arquivados')">Arquivados</button>
+                    <span id="cli-count" style="margin-left:auto;font-size:11px;color:var(--text-muted);"></span>
+                </div>
+                <div style="overflow:auto;">
+                    <table><thead><tr><th>Cliente</th><th>CNPJ / CPF</th><th>Endereço</th><th>Contato</th><th>Equipamentos</th><th>Status</th><th>Ações</th></tr></thead>
+                    <tbody id="cli-table-body"></tbody></table>
+                </div>
+                <div id="cli-empty" style="display:none;padding:28px;text-align:center;color:var(--text-muted);font-size:12px;">Nenhum cliente encontrado com esses filtros.</div>
             </div>
         </div>
 
@@ -8286,35 +8298,104 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const contato = document.getElementById('cli-contato').value.trim();
             const norm = value => String(value || '').replace(/\D/g,'');
             if (!nome || !cnpj || !endereco || !contato) return;
-            if (norm(cnpj) && ERP_STATE.clientes.some(c => norm(c.cnpj) === norm(cnpj))) {
-                alert('Já existe um cliente cadastrado com este CNPJ/CPF. Revise o cadastro antes de criar outro.');
-                return;
+            const editingId = String(window.dbsClienteEditId || '');
+            const duplicate = (ERP_STATE.clientes || []).find(c => !c.deleted_at && !c.excluidoEm && norm(c.cnpj) === norm(cnpj) && String(c.id) !== editingId);
+            if (duplicate) { alert('Já existe outro cliente com este CNPJ/CPF. Revise o cadastro antes de salvar.'); return; }
+            if (editingId) {
+                const current = (ERP_STATE.clientes || []).find(c => String(c.id) === editingId);
+                if (!current) { alert('Este cliente não está mais disponível. Atualize a tela e tente novamente.'); return; }
+                Object.assign(current, { nome, razaoSocial: nome, legal_name: nome, cnpj, endereco, contato, telefone: contato, status: current.status || 'ativo' });
+            } else {
+                ERP_STATE.clientes.push({ id: crypto.randomUUID(), nome, razaoSocial: nome, cnpj, endereco, contato, telefone: contato, status: 'ativo' });
             }
-            const novo = {
-                id: crypto.randomUUID(),
-                nome, cnpj, endereco, contato
-            };
-            ERP_STATE.clientes.push(novo);
             saveState();
-            document.getElementById('form-cliente').reset();
+            cancelarEdicaoCliente();
             renderizarTudo();
         }
 
+        let filtroClientesAtual = 'ativos';
+        function setFiltroClientes(filtro) {
+            filtroClientesAtual = filtro === 'arquivados' ? 'arquivados' : 'ativos';
+            const ativos = document.getElementById('cli-tab-ativos');
+            const arquivados = document.getElementById('cli-tab-arquivados');
+            if (ativos) ativos.className = 'btn btn-sm ' + (filtroClientesAtual === 'ativos' ? 'btn-primary' : 'btn-secondary');
+            if (arquivados) arquivados.className = 'btn btn-sm ' + (filtroClientesAtual === 'arquivados' ? 'btn-primary' : 'btn-secondary');
+            renderizarClientes();
+        }
         function renderizarClientes() {
             const body = document.getElementById('cli-table-body');
             if (!body) return;
-            body.innerHTML = (Array.isArray(ERP_STATE.clientes) ? ERP_STATE.clientes : []).map(c => {
-                const qtdEquip = ERP_STATE.equipamentos.filter(e => String(e.clienteId) === String(c.id)).length;
-                return `
-                    <tr>
-                        <td><strong>${escDbsControl(c.nome || c.legal_name || '')}</strong></td>
-                        <td>${escDbsControl(c.cnpj || '')}</td>
-                        <td>${escDbsControl(c.endereco || '')}</td>
-                        <td>${escDbsControl(c.contato || '')}</td>
-                        <td><strong>${qtdEquip} Unidades</strong></td>
-                    </tr>
-                `;
+            const query = String(document.getElementById('cli-search')?.value || '').trim().toLocaleLowerCase('pt-BR');
+            const statusFilter = String(document.getElementById('cli-status-filter')?.value || 'todos');
+            const all = (Array.isArray(ERP_STATE.clientes) ? ERP_STATE.clientes : []).filter(c => !c.deleted_at && !c.excluidoEm);
+            const rows = all.filter(c => {
+                const archived = Boolean(c.archived_at || c.arquivadaEm || String(c.status || 'ativo').toLowerCase() === 'inativo');
+                if (filtroClientesAtual === 'arquivados' ? !archived : archived) return false;
+                if (statusFilter !== 'todos' && String(c.status || 'ativo').toLowerCase() !== statusFilter) return false;
+                const haystack = [c.nome,c.razaoSocial,c.nomeFantasia,c.legal_name,c.trade_name,c.cnpj,c.endereco,c.contato,c.telefone,c.email]
+                    .map(v => String(v || '').toLocaleLowerCase('pt-BR')).join(' ');
+                return !query || haystack.includes(query);
+            });
+            body.innerHTML = rows.map(c => {
+                const qtdEquip = (ERP_STATE.equipamentos || []).filter(e => String(e.clienteId || e.client_id) === String(c.id)).length;
+                const archived = Boolean(c.archived_at || c.arquivadaEm || String(c.status || 'ativo').toLowerCase() === 'inativo');
+                const actions = archived
+                    ? `<button class="btn btn-secondary btn-sm" type="button" onclick="restaurarCliente('${escDbsControl(c.id)}')">Restaurar</button>`
+                    : `<button class="btn btn-secondary btn-sm" type="button" onclick="editarCliente('${escDbsControl(c.id)}')">Editar</button>
+                       <button class="btn btn-secondary btn-sm" type="button" onclick="arquivarCliente('${escDbsControl(c.id)}')">Arquivar</button>
+                       <button class="btn btn-danger btn-sm" type="button" onclick="excluirCliente('${escDbsControl(c.id)}')">Excluir</button>`;
+                return `<tr>
+                    <td><strong>${escDbsControl(c.nome || c.legal_name || '')}</strong></td>
+                    <td>${escDbsControl(c.cnpj || '')}</td>
+                    <td>${escDbsControl(c.endereco || '')}</td>
+                    <td>${escDbsControl(c.contato || c.telefone || '')}</td>
+                    <td><strong>${qtdEquip}</strong></td>
+                    <td><span class="badge ${archived ? 'badge-andamento' : 'badge-concluido'}">${archived ? 'Arquivado' : 'Ativo'}</span></td>
+                    <td><div style="display:flex;gap:5px;flex-wrap:wrap;">${actions}</div></td>
+                </tr>`;
             }).join('');
+            const count = document.getElementById('cli-count');
+            if (count) count.textContent = rows.length + (rows.length === 1 ? ' cliente' : ' clientes');
+            const empty = document.getElementById('cli-empty');
+            if (empty) empty.style.display = rows.length ? 'none' : 'block';
+        }
+        function editarCliente(id) {
+            const c = (ERP_STATE.clientes || []).find(row => String(row.id) === String(id));
+            if (!c || c.deleted_at || c.excluidoEm) return;
+            window.dbsClienteEditId = String(c.id);
+            document.getElementById('cli-nome').value = c.razaoSocial || c.legal_name || c.nome || '';
+            document.getElementById('cli-cnpj').value = c.cnpj || '';
+            document.getElementById('cli-endereco').value = c.endereco || '';
+            document.getElementById('cli-contato').value = c.contato || c.telefone || '';
+            document.getElementById('cli-form-title').textContent = 'Editar cliente';
+            document.getElementById('cli-submit').textContent = 'Salvar alterações';
+            document.getElementById('cli-cancel-edit').style.display = 'inline-flex';
+            document.getElementById('cli-nome').focus();
+        }
+        function cancelarEdicaoCliente() {
+            window.dbsClienteEditId = null;
+            document.getElementById('form-cliente')?.reset();
+            document.getElementById('cli-form-title').textContent = 'Cadastrar cliente';
+            document.getElementById('cli-submit').textContent = 'Salvar cliente';
+            document.getElementById('cli-cancel-edit').style.display = 'none';
+        }
+        function arquivarCliente(id) {
+            const c = (ERP_STATE.clientes || []).find(row => String(row.id) === String(id));
+            if (!c || !confirm('Arquivar este cliente? OS, equipamentos e histórico serão preservados.')) return;
+            c.status = 'inativo'; c.archived_at = new Date().toISOString(); c.arquivadaEm = c.archived_at;
+            saveState(); renderizarClientes();
+        }
+        function restaurarCliente(id) {
+            const c = (ERP_STATE.clientes || []).find(row => String(row.id) === String(id));
+            if (!c || c.deleted_at || c.excluidoEm || !confirm('Restaurar este cliente para a lista ativa?')) return;
+            c.status = 'ativo'; c.archived_at = null; c.arquivadaEm = null;
+            saveState(); renderizarClientes();
+        }
+        function excluirCliente(id) {
+            const c = (ERP_STATE.clientes || []).find(row => String(row.id) === String(id));
+            if (!c || !confirm('Excluir logicamente este cliente? O cadastro ficará indisponível, mas OS, equipamentos e histórico não serão apagados.')) return;
+            c.status = 'inativo'; c.deleted_at = new Date().toISOString(); c.excluidoEm = c.deleted_at;
+            saveState(); renderizarClientes();
         }
 
         function salvarTecnico(e) {
