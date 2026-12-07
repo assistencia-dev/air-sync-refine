@@ -63,7 +63,7 @@ export const setUserStatus = createServerFn({ method: "POST" })
       action: data.status === "ativo" ? "reactivated_user" : "deactivated_user",
       metadata_json: { at: new Date().toISOString() },
     });
-    if (auditError) throw new Error("Status atualizado, mas o registro de auditoria falhou: " + auditError.message);
+    if (auditError) console.error("[DBS Air] Falha ao registrar auditoria após alteração de status já concluída.", auditError.message);
     return { ok: true };
   });
 
@@ -161,7 +161,7 @@ export const updateClientUser = createServerFn({ method: "POST" })
         at: new Date().toISOString(),
       },
     });
-    if (auditError) throw new Error("Usuário atualizado, mas o registro de auditoria falhou: " + auditError.message);
+    if (auditError) console.error("[DBS Air] Falha ao registrar auditoria após edição de usuário já concluída.", auditError.message);
     return { ok: true };
   });
 
@@ -324,7 +324,7 @@ export const createClientUser = createServerFn({ method: "POST" })
         at: new Date().toISOString(),
       },
     });
-    if (auditError) throw new Error("Usuário criado, mas o registro de auditoria falhou: " + auditError.message);
+    if (auditError) console.error("[DBS Air] Falha ao registrar auditoria após criação de usuário já concluída.", auditError.message);
 
     return { ok: true, email: data.email };
   });
@@ -411,7 +411,7 @@ export const permanentlyRemoveUserAccess = createServerFn({ method: "POST" })
         at: now,
       },
     });
-    if (auditError) throw new Error("Acesso removido, mas o registro de auditoria falhou: " + auditError.message);
+    if (auditError) console.error("[DBS Air] Falha ao registrar auditoria após revogação de acesso já concluída.", auditError.message);
 
     for (const employeeId of employeeIds) {
       const { error: rhAuditError } = await supabaseAdmin.from("rh_audit_log").insert({
@@ -422,7 +422,7 @@ export const permanentlyRemoveUserAccess = createServerFn({ method: "POST" })
         entity_id: target.id,
         after_data: { access_enabled: false, dbs_control_access_enabled: false, history_preserved: true, at: now },
       });
-      if (rhAuditError) throw new Error("Acesso removido, mas a auditoria RH falhou: " + rhAuditError.message);
+      if (rhAuditError) console.error("[DBS Air] Falha ao registrar auditoria RH após revogação já concluída.", { employeeId, error: rhAuditError.message });
     }
 
     return { ok: true, already_blocked: target.status !== "ativo", linked_employee_ids: employeeIds };
