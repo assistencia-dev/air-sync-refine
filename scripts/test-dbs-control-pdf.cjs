@@ -11,7 +11,7 @@ const viewerSource = fs.readFileSync(path.join(__dirname, "../public/dbs-control
 
 const backendSource = fs.readFileSync(path.join(__dirname, "../src/lib/dbs-control.functions.ts"), "utf8");
 const routeSource = fs.readFileSync(path.join(__dirname, "../src/routes/_authenticated/dbs-control.tsx"), "utf8");
-const responsibilityMigration = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261207130000_dbs_control_technical_responsibility.sql"), "utf8");
+const responsibilityMigration = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261207163613_dbs_control_technical_responsibility.sql"), "utf8");
 
 function createPdfDocument() {
   let pages = 1;
