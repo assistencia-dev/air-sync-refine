@@ -723,7 +723,7 @@
     const order = list(state?.ordens).find(row => String(row.id) === String(id));
     if (!order) throw new Error('A Ordem de Serviço não está disponível na base carregada.');
     const client = lookup(state?.clientes, first(order.clienteId, order.client_id, order.clientId));
-    const rawProtocol = first(order.protocolo, order.protocol, order.numero, order.id, id);
+    const rawProtocol = firstSafe(order.protocolo, order.protocol, order.numero, order.number) || 'OS sem número';
     const protocol = /^OS(?:\s*[-#]|\s)/i.test(rawProtocol) ? rawProtocol : 'OS-' + rawProtocol;
     const clientLabel = first(
       client.razaoSocial, client.nome, client.nomeFantasia,
