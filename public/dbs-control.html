@@ -3953,6 +3953,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         <span class="quick-start-icon">⌂</span>
                         <span><strong>Clientes</strong><small>Consultar cadastro e equipamentos</small></span>
                     </button>
+                    <button id="dbs-open-tech-responsibility" class="quick-start-action" type="button" onclick="abrirResponsabilidadeTecnica()">
+                        <span class="quick-start-icon">RT</span>
+                        <span><strong>Responsabilidade Técnica</strong><small>Cadastro do responsável e ART por escopo</small></span>
+                    </button>
                 </div>
                 <div class="quick-flow">
                     <span class="quick-flow-label">Fluxo normal</span>
@@ -4711,6 +4715,96 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 <span class="dbs-employee-bottom-icon" aria-hidden="true">＋</span><span>Emitir OS</span>
             </button>
         </nav>
+
+        <style id="dbs-technical-responsibility-ui">
+            #tab-responsabilidade-tecnica .dbs-rt-shell{max-width:980px;margin:0 auto;display:grid;gap:14px}
+            #tab-responsabilidade-tecnica .dbs-rt-card{background:#fff;border:1px solid #dce6f0;border-radius:15px;padding:18px;box-shadow:0 3px 12px rgba(15,35,60,.04)}
+            #tab-responsabilidade-tecnica .dbs-rt-card h3{margin:0;color:#173b60;font-size:15px}
+            #tab-responsabilidade-tecnica .dbs-rt-card p{margin:5px 0 14px;color:#64748b;font-size:11px;line-height:1.55}
+            #tab-responsabilidade-tecnica .dbs-rt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+            #tab-responsabilidade-tecnica label{display:grid;gap:5px;color:#334155;font-size:10px;font-weight:800}
+            #tab-responsabilidade-tecnica input,#tab-responsabilidade-tecnica select,#tab-responsabilidade-tecnica textarea{width:100%;min-width:0;min-height:40px;padding:9px 10px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#0f172a;font:500 12px/1.35 inherit}
+            #tab-responsabilidade-tecnica textarea{min-height:76px;resize:vertical}
+            #tab-responsabilidade-tecnica .dbs-rt-span{grid-column:1/-1}
+            #tab-responsabilidade-tecnica .dbs-rt-check{display:flex;align-items:flex-start;gap:9px;padding:11px;border:1px solid #bfdbfe;border-radius:10px;background:#eff6ff;color:#1e3a5f;font-size:11px;line-height:1.45}
+            #tab-responsabilidade-tecnica .dbs-rt-check input{width:17px;min-height:17px;flex:0 0 17px;margin-top:1px}
+            #tab-responsabilidade-tecnica .dbs-rt-actions{display:flex;justify-content:flex-end;gap:9px;align-items:center;flex-wrap:wrap}
+            #tab-responsabilidade-tecnica .dbs-rt-help{padding:11px 12px;border-radius:10px;background:#f8fafc;color:#52677e;font-size:10px;line-height:1.55}
+            #tab-responsabilidade-tecnica #dbs-rt-status{min-height:18px;color:#64748b;font-size:11px}
+            body.dbs-control-employee-mode #dbs-open-tech-responsibility{display:none!important}
+            body.dbs-control-employee-mode #tab-responsabilidade-tecnica{display:none!important}
+            @media(max-width:640px){#tab-responsabilidade-tecnica .dbs-rt-grid{grid-template-columns:1fr}#tab-responsabilidade-tecnica .dbs-rt-span{grid-column:auto}#tab-responsabilidade-tecnica .dbs-rt-card{padding:14px}#tab-responsabilidade-tecnica .dbs-rt-actions{display:grid;grid-template-columns:1fr}#tab-responsabilidade-tecnica .dbs-rt-actions .btn{width:100%;min-height:46px}}
+        </style>
+        <div id="tab-responsabilidade-tecnica" class="tab-view">
+            <div class="dbs-rt-shell">
+                <div class="dbs-rt-card">
+                    <h3>Responsável técnico da DBS Air</h3>
+                    <p>Cadastre os dados profissionais uma única vez. Eles serão incorporados às Ordens de Serviço e aos documentos técnicos, sem exigir que o técnico preencha essas informações.</p>
+                    <div class="dbs-rt-grid">
+                        <label>Nome completo do responsável técnico
+                            <input id="dbs-rt-name" type="text" maxlength="180" autocomplete="name" placeholder="Nome do profissional habilitado">
+                        </label>
+                        <label>Qualificação profissional
+                            <input id="dbs-rt-title" type="text" maxlength="120" placeholder="Ex.: Engenheiro Mecânico">
+                        </label>
+                        <label>Conselho profissional
+                            <select id="dbs-rt-council"><option value="">Selecione</option><option value="CREA">CREA</option><option value="CRT">CRT</option><option value="CFT">CFT</option><option value="OUTRO">Outro conselho</option></select>
+                        </label>
+                        <label>UF do registro
+                            <select id="dbs-rt-state"><option value="">Selecione a UF</option><option>AC</option><option>AL</option><option>AP</option><option>AM</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MT</option><option>MS</option><option>MG</option><option>PA</option><option>PB</option><option>PR</option><option>PE</option><option>PI</option><option>RJ</option><option>RN</option><option>RS</option><option>RO</option><option>RR</option><option>SC</option><option>SP</option><option>SE</option><option>TO</option></select>
+                        </label>
+                        <label class="dbs-rt-span">Número de registro profissional
+                            <input id="dbs-rt-registration" type="text" maxlength="80" placeholder="Número de registro no conselho">
+                        </label>
+                    </div>
+                </div>
+                <div class="dbs-rt-card">
+                    <h3>ART vinculada aos serviços</h3>
+                    <p>A ART será reutilizada automaticamente somente nas OS compatíveis com a abrangência, o cliente/unidade e o prazo informados. Não será exibida em serviços fora do escopo cadastrado.</p>
+                    <div class="dbs-rt-grid">
+                        <label>Número da ART (opcional)
+                            <input id="dbs-rt-art-number" type="text" maxlength="100" placeholder="Número conforme documento emitido">
+                        </label>
+                        <label>Tipo de serviço abrangido
+                            <select id="dbs-rt-art-scope">
+                                <option value="">Selecione quando houver ART</option>
+                                <option value="pmoc">PMOC / manutenção preventiva</option>
+                                <option value="instalacao">Instalação</option>
+                                <option value="reforma">Reforma / adequação</option>
+                                <option value="todos">Todos os serviços deste cliente</option>
+                            </select>
+                        </label>
+                        <label>Cliente vinculado à ART
+                            <select id="dbs-rt-art-client"><option value="">Selecione o cliente</option></select>
+                        </label>
+                        <label>Unidade específica (opcional)
+                            <select id="dbs-rt-art-site"><option value="">Todas as unidades do cliente</option></select>
+                        </label>
+                        <label>Início da validade (opcional)
+                            <input id="dbs-rt-art-from" type="date">
+                        </label>
+                        <label>Fim da validade (opcional)
+                            <input id="dbs-rt-art-until" type="date">
+                        </label>
+                        <label class="dbs-rt-check dbs-rt-span">
+                            <input id="dbs-rt-art-global" type="checkbox">
+                            <span><b>ART de abrangência geral para PMOC</b><br>Marque somente quando o documento realmente cobrir o PMOC de toda a base DBS Air. O sistema só a incluirá em OS identificadas como PMOC ou manutenção preventiva.</span>
+                        </label>
+                        <label class="dbs-rt-span">Descrição dos serviços, contrato ou abrangência formal da ART
+                            <textarea id="dbs-rt-art-description" maxlength="1000" placeholder="Descreva a atividade e o contrato abrangidos, conforme o documento emitido."></textarea>
+                        </label>
+                    </div>
+                    <div class="dbs-rt-help" style="margin-top:12px">Importante: a ART não é um número genérico para qualquer atendimento. Cadastre apenas documento emitido e vigente, com a abrangência real. A responsabilidade profissional e a ART serão exibidas no PDF quando a OS corresponder ao escopo registrado.</div>
+                </div>
+                <div class="dbs-rt-card">
+                    <div id="dbs-rt-status" role="status" aria-live="polite">Os dados serão carregados da base compartilhada.</div>
+                    <div class="dbs-rt-actions">
+                        <button type="button" class="btn btn-secondary" onclick="switchTab('tab-dashboard')">Voltar ao painel</button>
+                        <button type="button" class="btn btn-primary" id="dbs-rt-save" onclick="salvarResponsabilidadeTecnica()">Salvar responsabilidade técnica</button>
+                    </div>
+                </div>
+            </div>
+        </div>
     </main>
 
     <script src="/dbs-control-employee-days.js?v=20261202-activity-dates-2"></script>
@@ -6803,6 +6897,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     'tab-despacho':['Quadros de Despacho','Distribuição e acompanhamento das Ordens de Serviço'],
                     'tab-ordens':['Ordens de Serviço','Consulte, filtre, conclua e exporte suas OS'],
                     'tab-nova-os':['Nova Ordem de Serviço','Crie e encaminhe uma nova OS'],
+                    'tab-responsabilidade-tecnica':['Responsabilidade Técnica','Dados permanentes do responsável e ART com aplicação por escopo'],
                     'tab-cadastros':['Central de Cadastros','Visão central da base operacional'],
                     'tab-clientes':['Clientes','Cadastro e relacionamento com clientes'],
                     'tab-pmoc':['Controle Mensal PMOC','Competência, clientes atendidos, pendências e retornos'],
@@ -12069,3 +12164,130 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 <script src="/dbs-control-technician-route.js?v=20261125-11"></script>
 <script src="/dbs-control-offline-secure.js?v=20261204-offline-package-1"></script>
 <script src="/dbs-control-offline-evidence.js?v=20261204-offline-evidence-2"></script>
+<script id="dbs-technical-responsibility-controller">
+(function () {
+  'use strict';
+  const byId = id => document.getElementById(id);
+  let pendingRequestId = '';
+  function currentProfile() { return ERP_STATE && ERP_STATE.responsabilidadeTecnica && typeof ERP_STATE.responsabilidadeTecnica === 'object' ? ERP_STATE.responsabilidadeTecnica : {}; }
+  function setStatus(message, isError) {
+    const status = byId('dbs-rt-status');
+    if (status) { status.textContent = message; status.style.color = isError ? '#b42318' : '#64748b'; }
+  }
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+  function refreshSites(selectedId) {
+    const clientId = byId('dbs-rt-art-client')?.value || '';
+    const select = byId('dbs-rt-art-site');
+    if (!select) return;
+    const rows = (Array.isArray(ERP_STATE.sites) ? ERP_STATE.sites : Array.isArray(ERP_STATE.locais) ? ERP_STATE.locais : Array.isArray(ERP_STATE.unidades) ? ERP_STATE.unidades : [])
+      .filter(site => !clientId || String(site.client_id || site.clientId || site.clienteId || '') === String(clientId));
+    select.innerHTML = '<option value="">Todas as unidades do cliente</option>' + rows.map(site => {
+      const label = site.name || site.nome || site.nomeFantasia || site.label || 'Unidade sem nome';
+      return '<option value="' + escapeHtml(site.id) + '">' + escapeHtml(label) + '</option>';
+    }).join('');
+    if (selectedId && rows.some(site => String(site.id) === String(selectedId))) select.value = String(selectedId);
+  }
+  function refreshClients(selectedId) {
+    const select = byId('dbs-rt-art-client');
+    if (!select) return;
+    const clients = Array.isArray(ERP_STATE.clientes) ? ERP_STATE.clientes : [];
+    select.innerHTML = '<option value="">Selecione o cliente</option>' + clients.map(client => {
+      const label = client.razaoSocial || client.nome || client.nomeFantasia || 'Cliente sem nome';
+      return '<option value="' + escapeHtml(client.id) + '">' + escapeHtml(label) + '</option>';
+    }).join('');
+    if (selectedId && clients.some(client => String(client.id) === String(selectedId))) select.value = String(selectedId);
+    refreshSites(currentProfile().art_site_id || currentProfile().artSiteId || '');
+  }
+  function populate(profile) {
+    const p = profile || {};
+    const values = {
+      'dbs-rt-name': p.responsible_name || '',
+      'dbs-rt-title': p.professional_title || '',
+      'dbs-rt-council': p.council || '',
+      'dbs-rt-state': p.council_state || '',
+      'dbs-rt-registration': p.registration_number || '',
+      'dbs-rt-art-number': p.art_number || '',
+      'dbs-rt-art-scope': p.art_service_scope || '',
+      'dbs-rt-art-from': p.art_valid_from || '',
+      'dbs-rt-art-until': p.art_valid_until || '',
+      'dbs-rt-art-description': p.art_scope_description || ''
+    };
+    Object.entries(values).forEach(([id,value]) => { const input=byId(id); if(input) input.value=value; });
+    refreshClients(p.art_client_id || '');
+    const global = byId('dbs-rt-art-global');
+    if (global) global.checked = p.art_applies_globally === true;
+  }
+  window.abrirResponsabilidadeTecnica = function () {
+    if (document.body.classList.contains('dbs-control-employee-mode')) return false;
+    if (!window.switchTab || !window.switchTab('tab-responsabilidade-tecnica')) return false;
+    populate(currentProfile());
+    setStatus(currentProfile().version ? 'Cadastro carregado da base compartilhada.' : 'Ainda não há responsável técnico cadastrado.', false);
+    return true;
+  };
+  window.salvarResponsabilidadeTecnica = function () {
+    if (document.body.classList.contains('dbs-control-employee-mode')) return;
+    if (pendingRequestId) return;
+    const profile = {
+      responsibleName: byId('dbs-rt-name')?.value.trim() || '',
+      professionalTitle: byId('dbs-rt-title')?.value.trim() || '',
+      council: byId('dbs-rt-council')?.value || '',
+      councilState: byId('dbs-rt-state')?.value || '',
+      registrationNumber: byId('dbs-rt-registration')?.value.trim() || '',
+      artNumber: byId('dbs-rt-art-number')?.value.trim() || '',
+      artServiceScope: byId('dbs-rt-art-scope')?.value || '',
+      artClientId: byId('dbs-rt-art-client')?.value || '',
+      artSiteId: byId('dbs-rt-art-site')?.value || '',
+      artAppliesGlobally: byId('dbs-rt-art-global')?.checked === true,
+      artScopeDescription: byId('dbs-rt-art-description')?.value.trim() || '',
+      artValidFrom: byId('dbs-rt-art-from')?.value || '',
+      artValidUntil: byId('dbs-rt-art-until')?.value || '',
+      expectedVersion: Number(currentProfile().version || 0)
+    };
+    if (profile.responsibleName.length < 3) { setStatus('Informe o nome completo do responsável técnico.', true); return; }
+    if (!profile.council || profile.registrationNumber.length < 2) { setStatus('Informe o conselho e o número do registro profissional.', true); return; }
+    if (profile.artNumber && !profile.artAppliesGlobally && !profile.artClientId) { setStatus('Associe a ART a um cliente ou marque sua abrangência geral para PMOC.', true); return; }
+    if (profile.artNumber && profile.artSiteId && !profile.artClientId) { setStatus('Selecione um cliente para vincular a unidade.', true); return; }
+    if (profile.artValidFrom && profile.artValidUntil && profile.artValidUntil < profile.artValidFrom) { setStatus('A validade final não pode ser anterior à inicial.', true); return; }
+    if (profile.artNumber && profile.artScopeDescription.length < 5) { setStatus('Descreva os serviços ou o contrato abrangidos pela ART.', true); return; }
+    if (!profile.artNumber && (profile.artServiceScope || profile.artClientId || profile.artSiteId || profile.artAppliesGlobally || profile.artScopeDescription || profile.artValidFrom || profile.artValidUntil)) {
+      setStatus('Preencha o número da ART ou limpe os demais campos desta seção.', true); return;
+    }
+    pendingRequestId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'rt-' + Date.now();
+    const button = byId('dbs-rt-save');
+    if (button) { button.disabled = true; button.textContent = 'Salvando…'; }
+    setStatus('Enviando para a base compartilhada…', false);
+    window.parent.postMessage({ type: 'DBS_CONTROL_SAVE_TECHNICAL_RESPONSIBILITY', requestId: pendingRequestId, profile }, window.location.origin);
+  };
+  const clientSelect = byId('dbs-rt-art-client');
+  if (clientSelect) clientSelect.addEventListener('change', () => refreshSites(''));
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent) return;
+    const msg = event.data || {};
+    if (msg.type === 'DBS_CONTROL_CLOUD_STATE' && msg.state && Object.prototype.hasOwnProperty.call(msg.state, 'responsabilidadeTecnica')) {
+      ERP_STATE.responsabilidadeTecnica = msg.state.responsabilidadeTecnica || null;
+      if (document.getElementById('tab-responsabilidade-tecnica')?.classList.contains('active')) populate(currentProfile());
+    }
+    if (msg.type !== 'DBS_CONTROL_TECHNICAL_RESPONSIBILITY_SAVE_RESULT' || msg.requestId !== pendingRequestId) return;
+    pendingRequestId = '';
+    const button = byId('dbs-rt-save');
+    if (button) { button.disabled = false; button.textContent = 'Salvar responsabilidade técnica'; }
+    if (!msg.ok || !msg.profile) {
+      setStatus(msg.error || 'Não foi possível salvar o cadastro.', true);
+      return;
+    }
+    ERP_STATE.responsabilidadeTecnica = msg.profile;
+    try {
+      if (typeof getPersistableState === 'function' && typeof persistDbsControlLocalSnapshot === 'function') {
+        persistDbsControlLocalSnapshot(getPersistableState());
+      }
+    } catch (error) { console.warn('O cadastro foi salvo na base compartilhada; não foi possível atualizar a cópia local.', error); }
+    populate(msg.profile);
+    setStatus('Responsabilidade técnica salva na base compartilhada. As próximas OS compatíveis utilizarão os dados cadastrados.', false);
+  });
+  refreshClients('');
+  const saved = currentProfile();
+  if (saved && saved.version) populate(saved);
+})();
+</script>
