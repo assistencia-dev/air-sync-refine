@@ -2258,7 +2258,7 @@ export const getDbsControlCloudState = createServerFn({ method: "GET" })
     };
 
     const hydrated: DbsControlCloudStatePayload = {
-      state: stateWithTechnicalResponsibility as DbsControlSerializableState,
+      state: stateWithTechnicalResponsibility as unknown as DbsControlSerializableState,
       state_version: Number(data?.state_version ?? 1),
       updated_at: data?.updated_at ?? new Date().toISOString(),
       ...(data ? {} : { fallback_source: "canonical_tables" }),
