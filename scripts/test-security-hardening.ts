@@ -22,7 +22,9 @@ assert.deepEqual([...DBS_CONTROL_ADMIN_ROLES], ["SUPER_ADMIN", "ADMIN_OPERACIONA
 assert.deepEqual([...DBS_CONTROL_ALLOWED_ROLES], ["SUPER_ADMIN", "ADMIN_OPERACIONAL", "COLABORADOR"]);
 
 assert.deepEqual(parseLoginIdentifier("USER@EXAMPLE.COM"), { kind: "email", value: "user@example.com" });
-assert.deepEqual(parseLoginIdentifier("123.456.789-01"), { kind: "cpf", value: "12345678901" });
+assert.deepEqual(parseLoginIdentifier("12345678901"), { kind: "cpf", value: "12345678901" });
+assert.deepEqual(parseLoginIdentifier("123.456.789-01"), { kind: "username", value: "123.456.789-01" },
+  "A CPF só é reconhecido quando a entrada tem exatamente 11 dígitos sem pontuação");
 assert.deepEqual(parseLoginIdentifier("ClienteX"), { kind: "username", value: "clientex" });
 for (const input of ["abc%", "abc_", "a%b@example.com", "abc_def@example.com", "1234567890", "ab", "with space"]) {
   assert.equal(parseLoginIdentifier(input), null, "Invalid/wildcard login input must be rejected: " + input);

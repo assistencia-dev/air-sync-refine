@@ -6,7 +6,7 @@ import { INVALID_LOGIN_MESSAGE, parseLoginIdentifier } from "@/lib/login-securit
 import type { Json } from "@/integrations/supabase/types";
 
 const BOOTSTRAP_EMAIL = "dbsassistencia123@dbsair.internal";
-const BOOTSTRAP_PASSWORD_CONFIGURATION_ERROR =
+const INITIAL_ADMIN_CONFIGURATION_ERROR =
   "A conta inicial não existe. Configure DBS_SUPER_ADMIN_BOOTSTRAP_PASSWORD no ambiente do servidor (mínimo de 12 caracteres) antes de usar a inicialização.";
 
 function toHex(value: ArrayBuffer): string {
@@ -105,7 +105,7 @@ export const resolveLogin = createServerFn({ method: "POST" })
     if (!identity && parsed.kind === "username" && bootstrapUsername && parsed.value === bootstrapUsername) {
       const bootstrapPassword = process.env.DBS_SUPER_ADMIN_BOOTSTRAP_PASSWORD;
       if (!bootstrapPassword || bootstrapPassword.length < 12) {
-        throw new Error(BOOTSTRAP_PASSWORD_CONFIGURATION_ERROR);
+        throw new Error(INITIAL_ADMIN_CONFIGURATION_ERROR);
       }
       if (data.password !== bootstrapPassword) throw new Error(INVALID_LOGIN_MESSAGE);
 
