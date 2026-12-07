@@ -89,7 +89,7 @@ const emailBranchEnd = loginPage.indexOf("} else {", emailBranchStart);
 assert.ok(emailBranchStart >= 0 && emailBranchEnd > emailBranchStart,
   "E-mail deve ter um caminho de autenticação direto e independente da resolução de usuário/CPF");
 assert.match(loginPage.slice(emailBranchStart, emailBranchEnd),
-  /supabase\.auth\.signInWithPassword\(\{\s*email:\s*normalizedIdentifier,\s*password\s*\}\)/);
+  /supabase\.auth\.signInWithPassword\(\{\s*email:\s*normalizedIdentifier,\s*password,?\s*\}\)/);
 const identifierBranch = loginPage.slice(emailBranchEnd);
 assert.match(identifierBranch, /resolveLogin\(\{\s*data:\s*\{\s*identifier:\s*normalizedIdentifier,\s*password\s*\}\s*\}\)/,
   "Usuário e CPF devem continuar usando resolução server-side");
