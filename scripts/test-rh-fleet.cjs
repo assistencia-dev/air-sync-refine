@@ -79,7 +79,11 @@ assert.match(fleet, /maximumAge: 0, timeout: 15_000/, "O início deve solicitar 
 assert.match(fleet, /Tentar conectar GPS/, "O técnico deve poder repetir a conexão depois de ajustar a permissão do navegador.");
 assert.match(fleet, /A jornada continua ativa/, "Uma permissão negada não pode encerrar a jornada operacional.");
 assert.match(fleet, /maximumAge: 0, timeout: 45_000/, "O acompanhamento deve tolerar aquisição GPS mais lenta.");
-assert.doesNotMatch(fleet, /if \\(error\\.code === 1\\)[\\s\\S]{0,700}stopMyFleetTracking/, "A falta de permissão GPS não deve encerrar automaticamente a sessão do técnico.");
+const deniedHandlerStart = fleet.indexOf("if (error.code === 1) {");
+const deniedHandlerEnd = fleet.indexOf("} else if (error.code === 2)", deniedHandlerStart);
+assert.notEqual(deniedHandlerStart, -1, "O callback de permissão negada deve existir.");
+assert.notEqual(deniedHandlerEnd, -1, "O callback de sinal indisponível deve continuar separado.");
+assert.doesNotMatch(fleet.slice(deniedHandlerStart, deniedHandlerEnd), /stopMyFleetTracking/, "A falta de permissão GPS não deve encerrar automaticamente a sessão do técnico.");
 assert.match(fleet, /document\.visibilityState !== "visible"/, "A coleta deve pausar quando o portal sair de primeiro plano.");
 assert.match(fleet, /document\.addEventListener\("visibilitychange"/, "A coleta deve retomar somente quando o portal voltar a ficar visível.");
 assert.match(fleet, /Autorizo compartilhar minha localização com a administração durante esta jornada/, "A tela deve explicar e coletar consentimento.");
