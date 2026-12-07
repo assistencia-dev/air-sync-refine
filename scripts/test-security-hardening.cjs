@@ -35,10 +35,14 @@ const read = file => fs.readFileSync(file, "utf8");
     const next = f.indexOf("\nexport const ", start + 1);
     return f.slice(start, next < 0 ? f.length : next);
   }
-  for (const name of ["getDbsControlCloudState","applyDbsControlDelta","deleteDbsControlWorkOrder","auditDbsControlDatabase","getDbsControlProductivity","getDbsControlCatalogMasterData"]) {
-    assert.match(exportBlock(name), /requireDbsControlUser\(context\)/, name + " must use the role guard");
+  for (const name of ["getDbsControlCloudState","applyDbsControlDelta","deleteDbsControlWorkOrder","auditDbsControlDatabase","getDbsControlProductivity"]) {
+    assert.match(exportBlock(name), /requireDbsControlUser\\(context\\)/, name + " must use the role guard");
   }
-  assert.match(f, /getCollaboratorEmployee\(user\.id\)/);
+  assert.match(exportBlock("getDbsControlCatalogMasterData"), /requireDbsInventoryAdmin\\(context\\)/);
+  const inventoryAdminStart = f.indexOf("async function requireDbsInventoryAdmin(");
+  const inventoryAdminEnd = f.indexOf("\\n}", inventoryAdminStart);
+  assert.ok(inventoryAdminStart >= 0 && inventoryAdminEnd > inventoryAdminStart);
+  assert.match(f.slice(inventoryAdminStart, inventoryAdminEnd), /requireDbsControlUser\\(context\\)/);
   assert.match(f, /user\.role_key !== "FINANCEIRO_OPERADOR"/);
 
   assert.deepEqual(login.normalizeLoginIdentifier("Operador@EXEMPLO.COM"), {kind:"email",value:"operador@exemplo.com"});
@@ -58,7 +62,12 @@ const read = file => fs.readFileSync(file, "utf8");
   assert.match(auth,/const INVALID_LOGIN_ERROR = "Usuário ou senha inválidos\."/);
   assert.doesNotMatch(auth,/DBSASSISTENCIA123/);
   assert.doesNotMatch(loginRoute,/DBSASSISTENCIA123|dbsassistencia123@dbsair\.internal/);
-  assert.match(loginRoute,/resolveLogin\(\{ data: \{ identifier: normalizedIdentifier \} \}\)/);
+  assert.match(auth,/password: typeof input\\?\\.password === "string" \\? input.password : ""/);
+  assert.match(auth,/access_token: data\\.session\\.access_token/);
+  assert.match(auth,/refresh_token: data\\.session\\.refresh_token/);
+  assert.doesNotMatch(auth,/return \\{ email:/);
+  assert.match(loginRoute,/resolveLogin\\(\\{ data: \\{ identifier: normalizedIdentifier, password \\} \\}\\)/);
+  assert.match(loginRoute,/supabase\\.auth\\.setSession/);
   assert.match(auth,/if \(found\.status && found\.status !== "ativo"\)[\s\S]{0,160}Acesso suspenso/);
   assert.match(auth,/DBS_SUPER_ADMIN_BOOTSTRAP_USERNAME/);
   assert.match(auth,/listUsers\(\{ page, perPage \}\)/);
