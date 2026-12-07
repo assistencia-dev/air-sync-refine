@@ -3600,7 +3600,7 @@ export const getDbsControlProductivity = createServerFn({ method: "GET" })
 
 
 type DbsInventoryAdminContext = { userId: string };
-const DBS_INVENTORY_ADMIN_ROLES = DBS_CONTROL_ADMIN_ROLES;
+const DBS_INVENTORY_ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN_OPERACIONAL"] as const;
 
 async function requireDbsInventoryAdmin(context: DbsInventoryAdminContext) {
   const user = await requireDbsControlUser(context);
