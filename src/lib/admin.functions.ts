@@ -16,15 +16,22 @@ export const listAllUsers = createServerFn({ method: "GET" })
       throw new Error("Acesso negado.");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
-      .from("users")
-      .select(
-        "id, auth_id, full_name, username, email, cpf, role_key, status, unit_id, company_id, is_unit_manager, unit:units!users_unit_id_fkey(name), company:companies!users_company_id_fkey(legal_name, trade_name)",
-      )
-      .not("auth_id", "is", null)
-      .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
-    return data ?? [];
+    const pageSize = 500;
+    const allUsers: any[] = [];
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabaseAdmin
+        .from("users")
+        .select(
+          "id, auth_id, full_name, username, email, cpf, role_key, status, unit_id, company_id, is_unit_manager, unit:units!users_unit_id_fkey(name), company:companies!users_company_id_fkey(legal_name, trade_name)",
+        )
+        .not("auth_id", "is", null)
+        .order("created_at", { ascending: false })
+        .range(offset, offset + pageSize - 1);
+      if (error) throw new Error(error.message);
+      allUsers.push(...(data ?? []));
+      if (!data || data.length < pageSize) break;
+    }
+    return allUsers;
   });
 
 /** SUPER_ADMIN toggles user active/blocked. Records audit_log entry. */

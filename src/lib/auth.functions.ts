@@ -1,90 +1,148 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { normalizeLoginIdentifier } from "@/lib/login-identifier.mjs";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 
-const BOOTSTRAP_USERNAME = "DBSASSISTENCIA123";
 const BOOTSTRAP_EMAIL = "dbsassistencia123@dbsair.internal";
-function normalizeDigits(v: string) {
-  return v.replace(/\D+/g, "");
+const INVALID_LOGIN_ERROR = "Usuário ou senha inválidos.";
+
+async function hmacHex(secret: string, value: string) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value)));
+  return Array.from(signature, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function consumePublicLoginAttempt(identifierKey: string) {
+  const request = getRequest();
+  const headers = request?.headers;
+  // Prefer edge-provided client IP headers; the raw IP and identifier never leave this handler.
+  const forwarded = headers?.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const clientIp = headers?.get("cf-connecting-ip")?.trim()
+    || headers?.get("x-real-ip")?.trim()
+    || forwarded
+    || "unknown";
+  const secret = process.env.DBS_LOGIN_RATE_LIMIT_SECRET
+    || process.env.DBS_SUPABASE_SERVICE_ROLE_KEY
+    || process.env.DBS_SUPABASE_SECRET_KEY
+    || process.env.SUPABASE_SECRET_KEY
+    || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!secret) throw new Error(INVALID_LOGIN_ERROR);
+
+  const [ipHash, identifierHash] = await Promise.all([
+    hmacHex(secret, "ip:" + clientIp),
+    hmacHex(secret, "identifier:" + identifierKey),
+  ]);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.rpc("dbs_auth_consume_login_attempts", {
+    p_key_hashes: [ipHash, identifierHash],
+    p_max_attempts: 10,
+    p_window_seconds: 600,
+  });
+  if (error) {
+    console.error("[auth] Login rate-limit check failed:", error.message);
+    throw new Error(INVALID_LOGIN_ERROR);
+  }
+  if (data !== true) throw new Error(INVALID_LOGIN_ERROR);
+}
+
+async function findBootstrapAuthId(supabaseAdmin: any, email: string) {
+  const perPage = 1000;
+  for (let page = 1; ; page += 1) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage });
+    if (error) throw new Error("Não foi possível confirmar o administrador inicial.");
+    const found = (data?.users ?? []).find((user: any) => String(user.email || "").toLowerCase() === email.toLowerCase());
+    if (found?.id) return String(found.id);
+    if (!Array.isArray(data?.users) || data.users.length < perPage) return null;
+  }
 }
 
 /**
- * Resolves a login identifier (username / email / CPF) to the auth e-mail.
- * If the identifier is the well-known bootstrap username and no user exists
- * yet, creates the SUPER_ADMIN user idempotently.
+ * Resolves a public login identifier using exact, normalized comparisons.
+ * E-mail resolution is only returned after an exact identity match; wildcard
+ * characters are rejected and rate limits are enforced before any user lookup.
  */
 export const resolveLogin = createServerFn({ method: "POST" })
-  .validator((input: { identifier: string }) => {
-    if (!input || typeof input.identifier !== "string" || input.identifier.trim().length < 3) {
-      throw new Error("Informe um usuário válido.");
-    }
-    return { identifier: input.identifier.trim() };
-  })
+  .validator((input: { identifier: string }) => ({
+    identifier: typeof input?.identifier === "string" ? input.identifier.trim().slice(0, 254) : "",
+  }))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const BOOTSTRAP_PASSWORD = process.env.DBS_SUPER_ADMIN_BOOTSTRAP_PASSWORD;
-    const raw = data.identifier;
-    const digits = normalizeDigits(raw);
-    const isEmail = raw.includes("@");
+    const normalized = normalizeLoginIdentifier(data.identifier);
+    const rateKey = normalized
+      ? normalized.kind + ":" + normalized.value
+      : "invalid:" + String(data.identifier || "").trim().slice(0, 254).toLowerCase();
+    await consumePublicLoginAttempt(rateKey);
 
-    let query = supabaseAdmin.from("users").select("email, username, cpf, status").limit(1);
-    if (isEmail) {
-      query = query.ilike("email", raw);
-    } else if (digits.length === 11) {
-      query = query.eq("cpf", digits);
-    } else if (digits.length === 14) {
-      // CNPJ: look up any user of the unit with this CNPJ (fallback: username)
-      query = query.ilike("username", raw);
-    } else {
-      query = query.ilike("username", raw);
-    }
-    const { data: found } = await query.maybeSingle();
-
-    if (found?.email) {
-      if (found.status && found.status !== "ativo") {
-        throw new Error("Acesso suspenso. Entre em contato com a DBS Air.");
-      }
-      return { email: found.email };
-    }
-
-    // Bootstrap only when an operator has configured a private server-side password.
-    // Never ship a reusable administrator credential in source code.
-    if (raw.toUpperCase() === BOOTSTRAP_USERNAME) {
-      if (!BOOTSTRAP_PASSWORD || BOOTSTRAP_PASSWORD.length < 12) {
-        throw new Error(
-          "A conta inicial não existe. Configure DBS_SUPER_ADMIN_BOOTSTRAP_PASSWORD no ambiente do servidor (mínimo de 12 caracteres) antes de usar a inicialização.",
-        );
-      }
-      const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
-        email: BOOTSTRAP_EMAIL,
-        password: BOOTSTRAP_PASSWORD,
-        email_confirm: true,
-        user_metadata: { username: BOOTSTRAP_USERNAME },
+    if (normalized) {
+      const { data: matches, error: lookupError } = await supabaseAdmin.rpc("dbs_auth_resolve_login_identity", {
+        p_kind: normalized.kind,
+        p_value: normalized.value,
       });
-      if (createErr && !/already/i.test(createErr.message)) {
-        throw new Error("Falha ao inicializar administrador: " + createErr.message);
+      if (lookupError) {
+        console.error("[auth] Exact login lookup failed:", lookupError.message);
+        throw new Error(INVALID_LOGIN_ERROR);
       }
-      let authId = created?.user?.id ?? null;
-      if (!authId) {
-        const { data: list } = await supabaseAdmin.auth.admin.listUsers();
-        authId = list.users.find((u) => u.email === BOOTSTRAP_EMAIL)?.id ?? null;
+      const found = Array.isArray(matches) ? matches[0] : null;
+      if (found?.email) {
+        // Keep the suspended-account notice only after the account identity is confirmed.
+        if (found.status && found.status !== "ativo") {
+          throw new Error("Acesso suspenso. Entre em contato com a DBS Air.");
+        }
+        return { email: String(found.email) };
       }
-      if (!authId) throw new Error("Não foi possível provisionar o administrador.");
-
-      await supabaseAdmin.from("users").upsert(
-        {
-          auth_id: authId,
-          username: BOOTSTRAP_USERNAME,
-          email: BOOTSTRAP_EMAIL,
-          full_name: "Super Administrador DBS Air",
-          role_key: "SUPER_ADMIN",
-        },
-        { onConflict: "auth_id" },
-      );
-      return { email: BOOTSTRAP_EMAIL };
     }
 
-    throw new Error("Usuário ou senha inválidos.");
+    const bootstrapUsername = String(process.env.DBS_SUPER_ADMIN_BOOTSTRAP_USERNAME || "").trim();
+    const bootstrapPassword = process.env.DBS_SUPER_ADMIN_BOOTSTRAP_PASSWORD;
+    const isBootstrapIdentifier = Boolean(
+      normalized
+      && normalized.kind === "username"
+      && bootstrapUsername
+      && normalized.value === bootstrapUsername.toLowerCase(),
+    );
+    if (!isBootstrapIdentifier) throw new Error(INVALID_LOGIN_ERROR);
+
+    if (!bootstrapPassword || bootstrapPassword.length < 12) {
+      throw new Error(
+        "A conta inicial não existe. Configure DBS_SUPER_ADMIN_BOOTSTRAP_USERNAME e DBS_SUPER_ADMIN_BOOTSTRAP_PASSWORD no ambiente do servidor (senha mínima de 12 caracteres) antes de usar a inicialização.",
+      );
+    }
+
+    const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
+      email: BOOTSTRAP_EMAIL,
+      password: bootstrapPassword,
+      email_confirm: true,
+      user_metadata: { username: bootstrapUsername },
+    });
+    if (createErr && !/already/i.test(createErr.message)) {
+      console.error("[auth] Bootstrap administrator creation failed:", createErr.message);
+      throw new Error(INVALID_LOGIN_ERROR);
+    }
+    const authId = created?.user?.id ?? await findBootstrapAuthId(supabaseAdmin, BOOTSTRAP_EMAIL);
+    if (!authId) throw new Error(INVALID_LOGIN_ERROR);
+
+    const { error: profileError } = await supabaseAdmin.from("users").upsert(
+      {
+        auth_id: authId,
+        username: bootstrapUsername,
+        email: BOOTSTRAP_EMAIL,
+        full_name: "Super Administrador DBS Air",
+        role_key: "SUPER_ADMIN",
+      },
+      { onConflict: "auth_id" },
+    );
+    if (profileError) {
+      console.error("[auth] Bootstrap administrator profile upsert failed:", profileError.message);
+      throw new Error(INVALID_LOGIN_ERROR);
+    }
+    return { email: BOOTSTRAP_EMAIL };
   });
 
 /** Backwards-compatible profile lookup. Related labels are optional and never gate the role. */
