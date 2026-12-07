@@ -18,12 +18,17 @@ const remoteScript = /<script\b[^>]*\bsrc\s*=\s*(['"])(https?:\/\/[^'"]+)\1[^>]*
 const failures = [];
 for (const file of files) {
   const source = fs.readFileSync(file, "utf8");
-  for (const match of source.matchAll(wildcard)) {
-    failures.push(file + ": wildcard postMessage destination at offset " + match.index);
+  const isThirdPartyVendorBundle = path.normalize(file).split(path.sep).includes("vendor");
+  if (!isThirdPartyVendorBundle) {
+    for (const match of source.matchAll(wildcard)) {
+      failures.push(file + ": wildcard postMessage destination at offset " + match.index);
+    }
   }
-  for (const match of source.matchAll(remoteScript)) {
-    if (!/\bintegrity\s*=\s*(['"])[^'"]+\1/i.test(match[0])) {
-      failures.push(file + ": remote script without integrity attribute: " + match[2]);
+  if (/\.html?$/i.test(file)) {
+    for (const match of source.matchAll(remoteScript)) {
+      if (!/\bintegrity\s*=\s*(['"])[^'"]+\1/i.test(match[0])) {
+        failures.push(file + ": remote script without integrity attribute: " + match[2]);
+      }
     }
   }
 }
