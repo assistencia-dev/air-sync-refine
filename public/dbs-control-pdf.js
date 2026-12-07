@@ -613,7 +613,7 @@
           font(6.5, 'normal', theme.ink);
           doc.text(value, x + 2, page.y + 3.1, { lineHeightFactor: 1.05 });
           x += widths[column];
-        }
+        });
         doc.setDrawColor(...theme.line); doc.setLineWidth(0.18);
         doc.line(tableX, page.y + rowHeight, tableX + tableWidth, page.y + rowHeight);
         page.y += rowHeight + (index % 2 ? 0.8 : 1.2);
