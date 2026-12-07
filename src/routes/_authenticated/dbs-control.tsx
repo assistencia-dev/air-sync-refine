@@ -9,7 +9,7 @@ import { MobileAdminNavigation } from "@/components/MobileAdminNavigation";
 import { DbsOperationalInventoryPage } from "@/components/DbsOperationalInventoryPage";
 import { DbsControlOfflinePreparation } from "@/components/DbsControlOfflinePreparation";
 import { supabase } from "@/integrations/supabase/client";
-import { applyDbsControlDelta, deleteDbsControlWorkOrder, getDbsControlCloudState, getDbsControlSyncCursor, getDbsControlDashboardSummary, auditDbsControlDatabase, uploadDbsControlOsAttachment, getDbsControlWorkOrderAudit, getDbsControlOperationalHistory, getDbsControlCatalogMasterData, saveDbsControlSiteMapCoordinates, geocodeDbsControlSiteAddress } from "@/lib/dbs-control.functions";
+import { applyDbsControlDelta, deleteDbsControlWorkOrder, getDbsControlCloudState, getDbsControlSyncCursor, getDbsControlDashboardSummary, auditDbsControlDatabase, uploadDbsControlOsAttachment, getDbsControlWorkOrderAudit, getDbsControlOperationalHistory, getDbsControlCatalogMasterData, saveDbsControlSiteMapCoordinates, geocodeDbsControlSiteAddress, saveDbsControlTechnicalResponsibilityProfile } from "@/lib/dbs-control.functions";
 import {
   deleteDbsControlLocalSyncCommand,
   getDbsControlLocalSyncSummary,
@@ -2749,6 +2749,45 @@ function DbsControlPage() {
           logSyncEvent("conflict_dismiss_refresh_error", {
             message: error instanceof Error ? error.message : "Falha ao atualizar a OS protegida.",
           });
+        }
+        return;
+      }
+
+      if (msg.type === "DBS_CONTROL_SAVE_TECHNICAL_RESPONSIBILITY") {
+        const requestId = String(msg.requestId ?? "").trim().slice(0, 160);
+        const reply = (payload: Record<string, unknown>) => {
+          iframeRef.current?.contentWindow?.postMessage({
+            type: "DBS_CONTROL_TECHNICAL_RESPONSIBILITY_SAVE_RESULT",
+            requestId,
+            ...payload,
+          }, window.location.origin);
+        };
+        try {
+          if (employeeModeRef.current) {
+            reply({ ok: false, error: "Somente a administração pode alterar a responsabilidade técnica." });
+            return;
+          }
+          const profile = await saveDbsControlTechnicalResponsibilityProfile({ data: {
+            responsibleName: String(msg.profile?.responsibleName ?? ""),
+            professionalTitle: String(msg.profile?.professionalTitle ?? ""),
+            council: msg.profile?.council,
+            councilState: String(msg.profile?.councilState ?? ""),
+            registrationNumber: String(msg.profile?.registrationNumber ?? ""),
+            artRecords: Array.isArray(msg.profile?.artRecords) ? msg.profile.artRecords.map((record: any) => ({
+              number: String(record?.number ?? ""),
+              serviceScope: String(record?.serviceScope ?? ""),
+              clientId: String(record?.clientId ?? ""),
+              siteId: String(record?.siteId ?? ""),
+              appliesGlobally: record?.appliesGlobally === true,
+              scopeDescription: String(record?.scopeDescription ?? ""),
+              validFrom: String(record?.validFrom ?? ""),
+              validUntil: String(record?.validUntil ?? ""),
+            })) : [],
+            expectedVersion: Number(msg.profile?.expectedVersion ?? 0),
+          } });
+          reply({ ok: true, profile });
+        } catch (error) {
+          reply({ ok: false, error: error instanceof Error ? error.message : "Não foi possível salvar a responsabilidade técnica." });
         }
         return;
       }
