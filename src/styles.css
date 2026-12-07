@@ -731,3 +731,102 @@ table{font-variant-numeric:tabular-nums}
 @media (max-width: 767px) {
   .treasury-content-frame { height: calc(100dvh - 140px) !important; }
 }
+
+
+/* Mobile layout correction — organize action groups and keep floating controls
+   clear of the fixed bottom navigation and each other. Presentation only. */
+@media (max-width: 767px) {
+  .admin-mobile-shell > header {
+    height: auto !important;
+    min-height: 64px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .admin-mobile-shell > header > div {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .admin-mobile-shell > header > div:has(> div) {
+    height: auto !important;
+    min-height: 64px;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 8px;
+  }
+  .admin-mobile-shell > header > div > div {
+    min-width: 0;
+  }
+  .admin-mobile-shell > header > div:last-child,
+  .admin-mobile-shell > header > div:has(> div) > div:last-child {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  /* Action rows become orderly, touch-friendly rows instead of compressing
+     labels and controls into the same narrow line. Navigation tabs are not
+     affected and keep their intentional horizontal scrolling. */
+  .admin-mobile-shell main :is(div, section, header).flex:has(> button),
+  .admin-mobile-shell main :is(div, section, header).flex:has(> a[role="button"]),
+  .collaborator-shell :is(div, section, header).flex:has(> button) {
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: stretch;
+    row-gap: 8px;
+  }
+  .admin-mobile-shell main :is(div, section, header).flex:has(> button) > button,
+  .admin-mobile-shell main :is(div, section, header).flex:has(> a[role="button"]) > a[role="button"],
+  .collaborator-shell :is(div, section, header).flex:has(> button) > button {
+    flex: 1 1 9rem;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .admin-mobile-shell main :is(div, section, header).flex:has(> button:only-child) > button:only-child {
+    flex: 0 1 auto;
+    width: fit-content;
+  }
+
+  .dbs-fleet-dock-panel {
+    right: 12px !important;
+    bottom: calc(5.75rem + env(safe-area-inset-bottom)) !important;
+    max-height: calc(100dvh - 8rem - env(safe-area-inset-bottom)) !important;
+  }
+  .dbs-fleet-dock-toggle {
+    right: 12px !important;
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+    max-width: min(92vw, 360px);
+  }
+  body:has(.admin-mobile-nav) .dbs-fleet-dock-toggle {
+    bottom: calc(5.6rem + env(safe-area-inset-bottom)) !important;
+  }
+  body:has(.admin-mobile-nav) .dbs-fleet-dock-panel {
+    bottom: calc(9.2rem + env(safe-area-inset-bottom)) !important;
+    max-height: calc(100dvh - 12rem - env(safe-area-inset-bottom)) !important;
+  }
+
+  .collaborator-shell {
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)) !important;
+  }
+  .dbs-ticket-notification-stack {
+    top: calc(4.75rem + env(safe-area-inset-top)) !important;
+    bottom: auto !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-height: min(30dvh, 220px);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 420px) {
+  .admin-mobile-shell > header > div:has(> div) > div {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+  .admin-mobile-shell > header > div:has(> div) > div:last-child {
+    justify-content: space-between;
+  }
+  .admin-mobile-shell main :is(div, section, header).flex:has(> button) > button {
+    flex-basis: 100%;
+  }
+}

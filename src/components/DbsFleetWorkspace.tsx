@@ -589,7 +589,7 @@ export function DbsFleetEmployeeDock() {
   return (
     <>
       <div
-        className={`fixed bottom-24 right-3 z-[90] w-[min(94vw,520px)] transition-opacity md:bottom-16 ${open ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"}`}
+        className={`dbs-fleet-dock-panel fixed bottom-24 right-3 z-[90] w-[min(94vw,520px)] transition-opacity md:bottom-16 ${open ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"}`}
         aria-hidden={!open}
       >
         <div className="max-h-[78vh] overflow-y-auto rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/10">
@@ -610,7 +610,7 @@ export function DbsFleetEmployeeDock() {
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label={open ? "Recolher controles do DBS FLEET" : "Abrir controles de localização e SOS do DBS FLEET"}
-        className="fixed bottom-4 right-3 z-[91] inline-flex min-h-12 max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-left text-xs font-black text-white shadow-xl ring-1 ring-white/10 md:bottom-4"
+        className="dbs-fleet-dock-toggle fixed bottom-4 right-3 z-[91] inline-flex min-h-12 max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-left text-xs font-black text-white shadow-xl ring-1 ring-white/10 md:bottom-4"
       >
         <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${active ? "animate-pulse bg-emerald-400" : status.data.onBreak ? "bg-amber-400" : "bg-sky-400"}`} />
         <span className="truncate">DBS FLEET · {label}</span>
