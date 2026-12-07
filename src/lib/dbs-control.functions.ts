@@ -2225,6 +2225,9 @@ export const saveDbsControlTechnicalResponsibilityProfile = createServerFn({ met
       throw new Error("Não foi possível salvar a responsabilidade técnica: " + saved.error.message);
     }
     if (!saved.data) throw new Error("O cadastro foi alterado em outro acesso. Atualize a tela antes de tentar novamente.");
+    // Invalida a leitura compartilhada para que outros administradores e os
+    // celulares dos colaboradores recebam o cadastro atualizado no próximo GET.
+    invalidateDbsControlHydrationCache();
     return saved.data;
   });
 
