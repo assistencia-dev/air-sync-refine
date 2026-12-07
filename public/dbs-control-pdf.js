@@ -567,14 +567,15 @@
     const addChecklistEntry = (label, item) => {
       const row = item && typeof item === 'object' ? item : { concluido: item };
       const explicitStatus = first(row.status, row.resultadoStatus, row.statusExecucao);
-      const status = classifyChecklist(row.concluido, explicitStatus || row.resultado);
-      const resultValue = firstSafe(row.execucao, row.execution, row.valorMedido, row.medicao, row.valor, row.resultado, row.result, row.concluido === true ? 'SIM' : row.concluido === false ? 'NÃO' : '');
+      const completionValue = row.concluido ?? row.checked ?? row.completed ?? row.done ?? row.is_completed;
+      const status = classifyChecklist(completionValue, explicitStatus || row.resultado);
+      const resultValue = firstSafe(row.execucao, row.execution, row.valorMedido, row.medicao, row.valor, row.resultado, row.result, completionValue === true ? 'SIM' : completionValue === false ? 'NÃO' : '');
       const frequency = firstSafe(row.frequencia, row.frequency, row.periodicidade, row.intervalo, row.frequency_days, '—');
       if (!status && !resultValue && !explicitStatus) return;
       checklistEntries.push({
         label: firstSafe(row.titulo, row.title, row.descricao, row.description, row.name, label, 'Item de checklist'),
         frequency,
-        result: resultValue || status?.label || '—',
+        result: resultValue ? resultValue + (status ? ' · ' + status.label : '') : status?.label || '—',
         status,
       });
     };
@@ -589,7 +590,7 @@
     });
     if (checklistEntries.length) {
       drawSectionHeader(nextSectionNumber++, 'Medições e verificações técnicas');
-      const tableX = M + 4, widths = [101, 27, 62], tableWidth = widths.reduce((sum, width) => sum + width, 0);
+      const tableX = M + 4, widths = [94, 26, 58], tableWidth = widths.reduce((sum, width) => sum + width, 0);
       const drawChecklistHeader = () => {
         ensureSpace(9);
         doc.setFillColor(...theme.blueSoft); doc.roundedRect(tableX, page.y, tableWidth, 6, 1, 1, 'F');
@@ -605,17 +606,12 @@
         const measures = values.map((value, column) => wrapText(value, widths[column] - 4, 6.5));
         const rowHeight = Math.max(6, Math.max(...measures.map(value => value.length)) * 3.1 + 2.5);
         if (page.y + rowHeight > contentBottom) { addPage(); drawChecklistHeader(); }
+        if (index % 2 === 1) { doc.setFillColor(...theme.soft); doc.rect(tableX, page.y, tableWidth, rowHeight, 'F'); }
         let x = tableX;
         measures.forEach((value, column) => {
           font(6.5, 'normal', theme.ink);
           doc.text(value, x + 2, page.y + 3.1, { lineHeightFactor: 1.05 });
           x += widths[column];
-        });
-        if (entry.status) {
-          doc.setFillColor(...entry.status.fill);
-          doc.roundedRect(tableX + tableWidth - 24, page.y + 0.7, 22, 3.8, 0.8, 0.8, 'F');
-          font(4.5, 'bold', entry.status.ink);
-          doc.text(entry.status.label, tableX + tableWidth - 13, page.y + 3.35, { align: 'center' });
         }
         doc.setDrawColor(...theme.line); doc.setLineWidth(0.18);
         doc.line(tableX, page.y + rowHeight, tableX + tableWidth, page.y + rowHeight);
@@ -643,17 +639,17 @@
     if (responsibleName || applicableArtNumber) {
       drawSectionHeader(nextSectionNumber++, 'Responsabilidade técnica');
       inlineRow([
-        { label: 'Responsável técnico', value: responsibleName || '—', width: 78 },
-        { label: 'Qualificação', value: professionalTitle || '—', width: 48 },
+        { label: 'Responsável técnico', value: responsibleName || '—', width: 72 },
+        { label: 'Qualificação', value: professionalTitle || '—', width: 40 },
         { label: 'Conselho profissional', value: (council || '—') + (councilState ? '/' + councilState : ''), width: 30 },
         { label: 'Registro', value: professionalRegistration || '—', width: 34 },
       ]);
       if (applicableArtNumber) {
         inlineRow([
-          { label: 'ART', value: applicableArtNumber, width: 48 },
-          { label: 'Validade inicial', value: formatDate(responsibility.art_valid_from), width: 42 },
-          { label: 'Validade final', value: formatDate(responsibility.art_valid_until), width: 42 },
-          { label: 'Abrangência', value: responsibility.art_service_scope === 'pmoc' ? 'PMOC / preventiva' : responsibility.art_service_scope === 'instalacao' ? 'Instalação' : responsibility.art_service_scope === 'reforma' ? 'Reforma / adequação' : 'Serviços cadastrados', width: 58 },
+          { label: 'ART', value: applicableArtNumber, width: 42 },
+          { label: 'Validade inicial', value: formatDate(responsibility.art_valid_from), width: 36 },
+          { label: 'Validade final', value: formatDate(responsibility.art_valid_until), width: 36 },
+          { label: 'Abrangência', value: responsibility.art_service_scope === 'pmoc' ? 'PMOC / preventiva' : responsibility.art_service_scope === 'instalacao' ? 'Instalação' : responsibility.art_service_scope === 'reforma' ? 'Reforma / adequação' : 'Serviços cadastrados', width: 66 },
         ]);
         if (has(responsibility.art_scope_description)) paragraph('Serviços ou contrato abrangidos pela ART', responsibility.art_scope_description);
       }
