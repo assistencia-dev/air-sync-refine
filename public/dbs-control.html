@@ -2619,7 +2619,7 @@
     .dbs-history-body { padding:12px 14px 16px; }
   }
 </style>
-    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261201-visual-refine-1">
+    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261201-visual-refine-1&rev=20261207-filter-ux-1">
     <style id="dbs-employee-experience-v2">
       body.dbs-control-employee-mode { background:#f3f7fc !important; color:#14243a; }
       /* Colaborador: área de trabalho própria, sem menu administrativo lateral. Ocultar navegação não remove nem altera funções/dados administrativos. */
@@ -3851,7 +3851,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     body.dbs-control-employee-mode .employee-agenda-controls .employee-agenda-today { grid-column:1 / -1; grid-row:2; }
   }
 </style>
-    <link rel="stylesheet" href="/dbs-design-system.css?v=20261123-brand-header-cleanup-1&rev=20261207-visual-refresh-1">
+    <link rel="stylesheet" href="/dbs-design-system.css?v=20261123-brand-header-cleanup-1&rev=20261207-filter-ux-1">
 </head>
 <body>
 
@@ -4103,9 +4103,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         <div id="tab-ordens" class="tab-view">
             <div class="data-card">
                 <div class="data-header">
-                    <div class="filter-bar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-                        <input type="search" id="os-search-input" oninput="agendarFiltrosOS()" placeholder="Buscar OS, cliente, TAG, modelo, técnico..." style="flex:1;min-width:230px;">
-                        <select id="os-filter-status" onchange="aplicarFiltrosOS()">
+                    <div class="filter-bar os-filter-panel" role="group" aria-label="Filtros da lista de ordens de serviço" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                        <div class="os-filter-heading"><strong>Filtros da lista de OS</strong><span>Combine busca, situação, operação, cliente, equipe, prioridade e período.</span></div>
+                        <input type="search" id="os-search-input" aria-label="Buscar ordens de serviço" oninput="agendarFiltrosOS()" placeholder="Buscar OS, cliente, TAG, modelo, técnico..." style="flex:1;min-width:230px;">
+                        <select id="os-filter-status" aria-label="Filtrar por situação da OS" onchange="aplicarFiltrosOS()">
                             <option value="ATIVAS">OS ativas (padrão)</option>
                             <option value="TODOS">Todas as não arquivadas</option>
                             <option value="Em Atendimento">Em Atendimento</option>

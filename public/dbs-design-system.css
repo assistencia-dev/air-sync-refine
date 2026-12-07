@@ -327,6 +327,64 @@ body:has(.sidebar-brand) :is(button, a, input, select, textarea, [tabindex]):foc
   outline-offset: 2px;
 }
 
+/* Treasury — barra de filtros de passivos, sem mudar o período selecionado nem a lógica de consulta. */
+body:has(.sidebar-brand) #mod-passivos .treasury-passive-filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--dbs-ui-border);
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fff 0%, #f8fbff 100%);
+  box-shadow: 0 4px 16px rgba(15,41,68,.045);
+}
+body:has(.sidebar-brand) #mod-passivos .treasury-filter-heading {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e7eef5;
+}
+body:has(.sidebar-brand) #mod-passivos .treasury-filter-heading strong {
+  color: #173b5d;
+  font-size: 12px;
+  font-weight: 800;
+}
+body:has(.sidebar-brand) #mod-passivos .treasury-filter-heading span {
+  color: #71849a;
+  font-size: 11px;
+}
+body:has(.sidebar-brand) #mod-passivos .filter-group {
+  flex: 1 1 155px;
+  min-width: min(100%, 145px);
+}
+body:has(.sidebar-brand) #mod-passivos .treasury-filter-search {
+  flex: 2 1 230px;
+}
+body:has(.sidebar-brand) #mod-passivos .treasury-filter-actions {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding-top: 3px;
+}
+body:has(.sidebar-brand) #mod-passivos .treasury-filter-actions .btn {
+  min-height: 38px;
+}
+body:has(.sidebar-brand) #mod-passivos .treasury-filter-actions .btn-outline {
+  border-color: #d8e3ed;
+  background: #fff;
+  color: #415a73;
+}
+body:has(.sidebar-brand) #mod-passivos .treasury-filter-actions .btn-outline:hover {
+  border-color: #a8c5e2;
+  background: #f4f9fd;
+}
+
 @media (max-width: 767px) {
   .admin-mobile-shell > header {
     padding-left: max(12px, env(safe-area-inset-left));

@@ -814,3 +814,63 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
     min-height: 34px;
   }
 }
+
+/* Filtros de OS: hierarquia, resultado visível e alvos confortáveis; IDs e handlers permanecem intactos. */
+#tab-ordens .os-filter-panel {
+  width: 100%;
+  align-items: stretch !important;
+  gap: 10px !important;
+  padding: 2px 0;
+}
+#tab-ordens .os-filter-heading {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 0 0 9px;
+  border-bottom: 1px solid #e6edf4;
+}
+#tab-ordens .os-filter-heading strong {
+  color: #173b5d;
+  font-size: 12px;
+  font-weight: 800;
+}
+#tab-ordens .os-filter-heading span {
+  color: #71849a;
+  font-size: 11px;
+}
+#tab-ordens .os-filter-panel > input[type="search"] {
+  flex: 2 1 260px !important;
+  min-width: min(100%, 230px) !important;
+}
+#tab-ordens .os-filter-panel > select,
+#tab-ordens .os-filter-panel > input[type="date"] {
+  flex: 1 1 145px;
+  min-width: 135px;
+}
+#tab-ordens .os-filter-panel > .btn {
+  flex: 0 1 auto;
+  min-height: 38px;
+}
+#tab-ordens .os-filter-summary {
+  flex: 1 1 100%;
+  margin: 7px 0 2px;
+  padding: 8px 11px;
+  border: 1px solid #dceaf5;
+  border-radius: 9px;
+  background: #f4f9fd;
+  color: #365a78;
+  font-size: 11px;
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  #tab-ordens .os-filter-panel > input[type="search"],
+  #tab-ordens .os-filter-panel > select,
+  #tab-ordens .os-filter-panel > input[type="date"],
+  #tab-ordens .os-filter-panel > .btn {
+    flex: 1 1 100%;
+    width: 100% !important;
+    min-width: 0;
+  }
+}
