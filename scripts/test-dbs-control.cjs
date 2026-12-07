@@ -158,6 +158,30 @@ const missingTabs = [...referencedTabs].filter((id) => !tabIds.has(id));
 assert.deepEqual(missingTabs, [], "Há ações de navegação para abas inexistentes: " + missingTabs.join(", "));
 
 const cloudFunctions = fs.readFileSync("src/lib/dbs-control.functions.ts", "utf8");
+const collaboratorEquipmentStart = cloudFunctions.indexOf("async function persistDbsControlCollaboratorEquipmentCreates");
+const collaboratorEquipmentEnd = cloudFunctions.indexOf("async function persistDbsControlMasterDeltas", collaboratorEquipmentStart);
+assert.ok(collaboratorEquipmentStart >= 0 && collaboratorEquipmentEnd > collaboratorEquipmentStart,
+  "O cadastro de equipamento do colaborador deve ter um fluxo server-side próprio.");
+const collaboratorEquipmentWriter = cloudFunctions.slice(collaboratorEquipmentStart, collaboratorEquipmentEnd);
+assert.match(collaboratorEquipmentWriter, /collaboratorScope\.baseActive !== true/, "O cadastro deve exigir uma base ativa.");
+assert.match(collaboratorEquipmentWriter, /collaboratorScope\.canIssueWorkOrders !== true/, "O cadastro deve respeitar a permissão explícita de emissão de OS.");
+assert.match(collaboratorEquipmentWriter, /allowedClientIds\.has\(clientId\)/, "O cadastro deve aceitar somente clientes vinculados à base do colaborador.");
+assert.match(collaboratorEquipmentWriter, /normalizeDbsStatus\(clientResult\.data\.status\)[\s\S]*?clientStatus !== "ativo"/, "Equipamento não pode ser cadastrado em cliente inativo.");
+assert.match(collaboratorEquipmentWriter, /siteResult\.data\.client_id[\s\S]*?!== clientId/, "O local informado precisa pertencer ao mesmo cliente do equipamento.");
+assert.match(collaboratorEquipmentWriter, /const existingResult = await supabaseAdmin[\s\S]*?\.eq\("id", rawId\)[\s\S]*?matchesExisting/, "Retries devem conferir o UUID e aceitar somente o mesmo cadastro, sem alterar registros existentes.");
+assert.match(collaboratorEquipmentWriter, /\.from\("dbs_control_equipment"\)[\s\S]*?\.insert\(\{ id: rawId, \.\.\.payload \}\)/, "O colaborador deve somente inserir um equipamento novo.");
+assert.doesNotMatch(collaboratorEquipmentWriter, /\.update\(|\.upsert\(/, "O fluxo do colaborador não pode atualizar nem fazer upsert de equipamentos existentes.");
+assert.match(collaboratorEquipmentWriter, /DBS_EQUIPMENT_TAG_DUPLICATE/, "TAG duplicada no mesmo cliente deve ser bloqueada no servidor.");
+assert.match(cloudFunctions, /savedEquipment\.equipmentMap\.forEach/, "O UUID local deve continuar mapeado para vincular uma OS emitida no mesmo delta.");
+assert.match(cloudFunctions, /persistDbsControlCollaboratorEquipmentCreates\(/, "O delta do colaborador deve usar o cadastro server-side restrito.");
+assert.match(cloudFunctions, /changes\.clientes\?\.length[\s\S]*?changes\.sites\?\.length[\s\S]*?changes\.locais\?\.length[\s\S]*?changes\.servicos\?\.length[\s\S]*?changes\.pecas\?\.length[\s\S]*?changes\.compras\?\.length[\s\S]*?changes\.orcamentos\?\.length/, "Clientes, locais, serviços, peças, compras e orçamentos continuam fora da permissão do colaborador.");
+assert.doesNotMatch(
+  cloudFunctions.match(/if \(user\.role_key === "COLABORADOR" && \([\s\S]*?\n    \)\) \{[\s\S]*?\n    \}/)?.[0] ?? "",
+  /changes\.equipamentos\?\.length/,
+  "O cadastro de equipamentos deve ter autorização específica, sem liberar os demais cadastros ao colaborador.",
+);
+assert.match(route, /DBS_EQUIPMENT_BASE_REQUIRED/, "A tela deve explicar quando falta vínculo de base/permissão para cadastrar equipamento.");
+assert.match(route, /DBS_EQUIPMENT_\[A-Z_\]\+/, "Erros permanentes do cadastro não podem virar retries infinitos de sincronização.");
 const osAttachmentUploadStart = cloudFunctions.indexOf("export const uploadDbsControlOsAttachment");
 const osAttachmentUploadEnd = cloudFunctions.indexOf("export const getDbsControlDashboardSummary", osAttachmentUploadStart);
 assert.ok(osAttachmentUploadStart >= 0 && osAttachmentUploadEnd > osAttachmentUploadStart, "O upload de evidências da OS deve permanecer no backend autenticado.");
