@@ -283,7 +283,7 @@
         if (error) reject(error); else resolve(result);
       };
       var onMessage = function (event) {
-        if (event.source !== window.parent || !event.data || event.data.type !== 'DBS_CONTROL_QUOTE_SAVED'
+        if (event.source !== window.parent || event.origin !== window.location.origin || !event.data || event.data.type !== 'DBS_CONTROL_QUOTE_SAVED'
             || event.data.requestId !== requestId) return;
         if (!event.data.ok) return finish(new Error(event.data.error || 'O servidor recusou o salvamento.'));
         finish(null, event.data.result || {});
@@ -293,7 +293,7 @@
       }, 30000);
       window.addEventListener('message', onMessage);
       quote.idempotencyKey = requestId;
-      window.parent.postMessage({ type: 'DBS_CONTROL_SAVE_QUOTE', requestId: requestId, quote: quote }, '*');
+      window.parent.postMessage({ type: 'DBS_CONTROL_SAVE_QUOTE', requestId: requestId, quote: quote }, window.location.origin);
     });
   }
 

@@ -176,7 +176,7 @@
       }).join('');
     };
     const fieldMessage = event => {
-      if (event.source !== window.parent || !event.data) return;
+      if (event.source !== window.parent || event.origin !== window.location.origin || !event.data) return;
       const msg = event.data;
       if (msg.type === 'DBS_CONTROL_FIELD_CAR_STOCK_RESULT') renderCarStock(msg.items);
       if (msg.type === 'DBS_CONTROL_FIELD_GAS_RESULT') renderGas(msg.cylinders);
@@ -187,17 +187,17 @@
       if (msg.type === 'DBS_CONTROL_FIELD_CAR_STOCK_CONSUME_RESULT') {
         if (!msg.ok) { alert(msg.error || 'Não foi possível usar a peça do veículo.'); return; }
         if (carStockBody) carStockBody.insertAdjacentHTML('afterbegin', '<p class="osv-chip">Peça lançada na O.S. Atualizando saldo…</p>');
-        window.parent.postMessage({ type: 'DBS_CONTROL_FIELD_INVENTORY_LOAD', workOrderId: plannedId, requestId: fieldRequestId() }, '*');
+        window.parent.postMessage({ type: 'DBS_CONTROL_FIELD_INVENTORY_LOAD', workOrderId: plannedId, requestId: fieldRequestId() }, window.location.origin);
       }
       if (msg.type === 'DBS_CONTROL_FIELD_GAS_USE_RESULT') {
         if (!msg.ok) { alert(msg.error || 'Não foi possível registrar a carga de gás.'); return; }
         if (gasBody) gasBody.insertAdjacentHTML('afterbegin', '<p class="osv-chip">Carga registrada na O.S. Atualizando saldo…</p>');
-        window.parent.postMessage({ type: 'DBS_CONTROL_FIELD_INVENTORY_LOAD', workOrderId: plannedId, requestId: fieldRequestId() }, '*');
+        window.parent.postMessage({ type: 'DBS_CONTROL_FIELD_INVENTORY_LOAD', workOrderId: plannedId, requestId: fieldRequestId() }, window.location.origin);
       }
     };
     window.addEventListener('message', fieldMessage);
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(plannedId)) {
-      window.parent.postMessage({ type: 'DBS_CONTROL_FIELD_INVENTORY_LOAD', workOrderId: plannedId, requestId: fieldRequestId() }, '*');
+      window.parent.postMessage({ type: 'DBS_CONTROL_FIELD_INVENTORY_LOAD', workOrderId: plannedId, requestId: fieldRequestId() }, window.location.origin);
     } else {
       if (carStockBody) carStockBody.textContent = 'Vínculo relacional da OS ainda não disponível.';
       if (gasBody) gasBody.textContent = 'Vínculo relacional da OS ainda não disponível.';
@@ -219,7 +219,7 @@
         (items.some(it => !it.installation_confirmed) ? '<button type="button" class="pri" data-confirm-install style="margin-top:12px;min-height:44px;padding:0 16px;border:0;border-radius:9px;background:#0284c7;color:#fff;font-weight:800">Confirmar Instalação</button>' : '');
     };
     const plannedMessage = event => {
-      if (event.source !== window.parent || !event.data) return;
+      if (event.source !== window.parent || event.origin !== window.location.origin || !event.data) return;
       const msg = event.data;
       if (msg.requestId !== plannedRequestId) return;
       if (msg.type === 'DBS_CONTROL_QUOTE_ITEMS_RESULT') {
@@ -228,12 +228,12 @@
       }
       if (msg.type === 'DBS_CONTROL_QUOTE_INSTALLATION_RESULT') {
         if (plannedBody) plannedBody.textContent = msg.ok ? 'Instalação confirmada. Atualizando itens…' : (msg.error || 'Não foi possível confirmar a instalação.');
-        if (msg.ok) window.parent.postMessage({ type: 'DBS_CONTROL_QUOTE_ITEMS', workOrderId: plannedId, requestId: plannedRequestId }, '*');
+        if (msg.ok) window.parent.postMessage({ type: 'DBS_CONTROL_QUOTE_ITEMS', workOrderId: plannedId, requestId: plannedRequestId }, window.location.origin);
       }
     };
     window.addEventListener('message', plannedMessage);
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(plannedId)) {
-      window.parent.postMessage({ type: 'DBS_CONTROL_QUOTE_ITEMS', workOrderId: plannedId, requestId: plannedRequestId }, '*');
+      window.parent.postMessage({ type: 'DBS_CONTROL_QUOTE_ITEMS', workOrderId: plannedId, requestId: plannedRequestId }, window.location.origin);
     } else if (plannedBody) {
       plannedBody.textContent = 'Vínculo relacional da OS ainda não disponível.';
     }
@@ -250,7 +250,7 @@
         const quantity = Number(String(raw).replace(',', '.'));
         if (!Number.isFinite(quantity) || quantity <= 0) { alert('Informe uma quantidade válida.'); return; }
         b.disabled = true; b.textContent = 'Registrando…';
-        window.parent.postMessage({ type: 'DBS_CONTROL_FIELD_CAR_STOCK_CONSUME', workOrderId: plannedId, carStockId: b.dataset.carStock, quantity, requestId: fieldRequestId() }, '*');
+        window.parent.postMessage({ type: 'DBS_CONTROL_FIELD_CAR_STOCK_CONSUME', workOrderId: plannedId, carStockId: b.dataset.carStock, quantity, requestId: fieldRequestId() }, window.location.origin);
         return;
       }
       if (b.dataset.gasCylinder) {
@@ -270,12 +270,12 @@
         window.parent.postMessage({
           type: 'DBS_CONTROL_FIELD_GAS_USE', workOrderId: plannedId, cylinderId: b.dataset.gasCylinder,
           equipmentReference, applicationNote, grossWeightBeforeKg, grossWeightAfterKg, requestId: fieldRequestId()
-        }, '*');
+        }, window.location.origin);
         return;
       }
       if (b.hasAttribute('data-confirm-install')) {
         b.disabled = true; b.textContent = 'Confirmando…';
-        window.parent.postMessage({ type: 'DBS_CONTROL_CONFIRM_QUOTE_INSTALLATION', workOrderId: plannedId, requestId: plannedRequestId }, '*');
+        window.parent.postMessage({ type: 'DBS_CONTROL_CONFIRM_QUOTE_INSTALLATION', workOrderId: plannedId, requestId: plannedRequestId }, window.location.origin);
         return;
       }
       if (b.dataset.media != null) return lightbox(media, Number(b.dataset.media));

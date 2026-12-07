@@ -99,13 +99,10 @@ function LoginPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault(); setError(null); setLoading(true);
     try {
-      // E-mail autentica diretamente. Para o SUPER ADMIN nativo, usamos o
-      // e-mail técnico conhecido sem depender do resolver administrativo.
-      // Isso evita que uma falha isolada de server function impeça o acesso.
+      // All identifiers, including direct e-mail input, pass through the
+      // public resolver so exact matching and rate limits cannot be bypassed.
       const normalizedIdentifier = identifier.trim();
-      const email = normalizedIdentifier.includes("@")
-        ? normalizedIdentifier
-        : (await resolveLogin({ data: { identifier: normalizedIdentifier } })).email;
+      const email = (await resolveLogin({ data: { identifier: normalizedIdentifier } })).email;
 
       const { error: signErr } = await supabase.auth.signInWithPassword({ email, password });
       if (signErr) throw signErr;
