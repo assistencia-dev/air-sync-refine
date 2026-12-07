@@ -538,7 +538,7 @@ async function hydrateDbsControlStateFromCanonicalDb(
   ] = await Promise.all([
     (() => {
       const query = supabaseAdmin.from("dbs_control_clients")
-        .select("id,legal_name,trade_name,cnpj,phone,email,notes,status,updated_at");
+        .select("id,legal_name,trade_name,cnpj,phone,email,notes,address,contact_name,status,archived_at,deleted_at,updated_at");
       return isScopedCollaborator
         ? (inScope(scopedClientIds) ? query.in("id", scopedClientIds) : noRows)
         : query;
@@ -772,10 +772,15 @@ async function hydrateDbsControlStateFromCanonicalDb(
     razaoSocial: row.legal_name || row.trade_name || "",
     nomeFantasia: row.trade_name || "",
     cnpj: row.cnpj || "",
-    contato: row.phone || row.email || "",
+    contato: row.contact_name || row.phone || row.email || "",
     telefone: row.phone || "",
     email: row.email || "",
+    endereco: row.address || "",
+    address: row.address || "",
+    contact_name: row.contact_name || "",
     status: row.status || "ativo",
+    archived_at: row.archived_at || null,
+    deleted_at: row.deleted_at || null,
     observacoes: row.notes || "",
   }));
 
@@ -2981,10 +2986,14 @@ async function persistDbsControlMasterDeltas(
       legal_name: String(client?.razaoSocial ?? client?.razao_social ?? client?.legal_name ?? client?.nome ?? client?.name ?? "").trim(),
       trade_name: String(client?.nomeFantasia ?? client?.nome_fantasia ?? client?.trade_name ?? client?.nome ?? client?.name ?? "").trim() || null,
       cnpj,
-      phone: String(client?.telefone ?? client?.phone ?? client?.contato ?? "").trim() || null,
+      phone: String(client?.telefone ?? client?.phone ?? "").trim() || null,
       email: String(client?.email ?? "").trim() || null,
       notes: String(client?.observacoes ?? client?.notes ?? "").trim() || null,
-      status: String(client?.status ?? "ativo").toLowerCase() === "inativo" ? "inativo" : "ativo",
+      address: String(client?.endereco ?? client?.address ?? "").trim() || null,
+      contact_name: String(client?.contato ?? client?.contact_name ?? "").trim() || null,
+      status: String(client?.status ?? "ativo").toLowerCase() === "inativo" || client?.archived_at || client?.arquivadaEm || client?.deleted_at || client?.excluidoEm ? "inativo" : "ativo",
+      archived_at: client?.archived_at ?? client?.arquivadaEm ?? null,
+      deleted_at: client?.deleted_at ?? client?.excluidoEm ?? null,
       updated_at: new Date().toISOString(),
     };
     if (!payload.legal_name) throw new Error("Cliente sem razão social/nome; o registro não foi gravado.");
