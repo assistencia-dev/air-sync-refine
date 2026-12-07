@@ -767,7 +767,7 @@ function EmployeeList({
         </button>
       </div>
       <label className="mb-3 flex min-h-10 max-w-lg items-center gap-2 rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-slate-400">
-        <Search className="h-4 w-4" /><input value={search} onChange={(e) => onSearchChange(e.target.value)} placeholder="Buscar por nome ou unidade" className="w-full bg-transparent text-xs text-slate-100 outline-none placeholder:text-slate-500" />
+        <Search className="h-4 w-4" /><input value={search} onChange={(e) => onSearchChange(e.target.value)} placeholder="Buscar por nome ou unidade" className="w-full bg-transparent text-xs text-slate-100 outline-none placeholder:text-slate-400" />
       </label>
       <div className="overflow-x-auto rounded-xl border border-slate-800">
         <table className="w-full text-sm">
@@ -859,7 +859,7 @@ function BenefitConfigModal({
           {!employee ? (
             <label className="grid gap-1.5 text-xs font-bold text-slate-300">
               Funcionário ativo no Cadastro Central
-              <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} className="min-h-11 rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-sm text-slate-100">
+              <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} className="min-h-11 rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-sm font-semibold text-slate-100 [color-scheme:dark] focus:border-[#F59E0B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/20">
                 <option value="">Selecione o funcionário</option>
                 {available.map((item: any) => <option key={item.id} value={item.id}>{item.full_name} · {item.unit}</option>)}
               </select>
@@ -872,12 +872,12 @@ function BenefitConfigModal({
           )}
           <label className="grid gap-1.5 text-xs font-bold text-slate-300">
             {benefitType === "passagem" ? "Tarifa por viagem (R$)" : "Crédito diário de alimentação (R$)"}
-            <input value={fare} onChange={(e) => setFare(e.target.value)} placeholder={benefitType === "passagem" ? "Ex.: 5,00" : "Ex.: 35,00"} inputMode="decimal" className="min-h-11 rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-sm text-slate-100 placeholder:text-slate-500" />
+            <input value={fare} onChange={(e) => setFare(e.target.value)} placeholder={benefitType === "passagem" ? "Ex.: 5,00" : "Ex.: 35,00"} inputMode="decimal" className="min-h-11 rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-sm font-semibold text-slate-100 placeholder:text-slate-400 [color-scheme:dark] focus:border-[#F59E0B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/20" />
           </label>
           {benefitType === "passagem" && (
             <label className="grid gap-1.5 text-xs font-bold text-slate-300">
               Viagens por dia
-              <input value={trips} onChange={(e) => setTrips(e.target.value)} type="number" min="1" max="12" className="min-h-11 rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-sm text-slate-100" />
+              <input value={trips} onChange={(e) => setTrips(e.target.value)} type="number" min="1" max="12" className="min-h-11 rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-sm font-semibold text-slate-100 [color-scheme:dark] focus:border-[#F59E0B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/20" />
               <span className="font-normal text-slate-500">Ida e volta normalmente corresponde a 2 viagens.</span>
             </label>
           )}
@@ -944,7 +944,7 @@ function TopupForm({
           value={employeeId}
           disabled={Boolean(topup)}
           onChange={(e) => setEmployeeId(e.target.value)}
-          className="min-h-11 w-full rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-sm text-slate-100 disabled:opacity-70"
+          className="min-h-11 w-full rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-sm font-semibold text-slate-100 [color-scheme:dark] focus:border-[#F59E0B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/20 disabled:opacity-70"
         >
           <option value="">Selecione um colaborador</option>
           {employees.map((item) => <option value={item.id} key={item.id}>{item.full_name} · {item.unit}</option>)}
@@ -956,11 +956,11 @@ function TopupForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="grid gap-1.5 text-xs font-bold text-slate-300">
           {benefitType === "passagem" ? "Valor da recarga (R$)" : "Valor do crédito VA (R$)"}
-          <input value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Ex.: 220,00" inputMode="decimal" className="min-h-11 w-full rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-sm text-slate-100 placeholder:text-slate-500" />
+          <input value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Ex.: 220,00" inputMode="decimal" className="min-h-11 w-full rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-sm font-semibold text-slate-100 placeholder:text-slate-400 [color-scheme:dark] focus:border-[#F59E0B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/20" />
         </label>
         <label className="grid gap-1.5 text-xs font-bold text-slate-300">
           Data do crédito
-          <input value={paidAt} onChange={(e) => setPaidAt(e.target.value)} type="date" className="min-h-11 w-full rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-sm text-slate-100" />
+          <input value={paidAt} onChange={(e) => setPaidAt(e.target.value)} type="date" className="min-h-11 w-full rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-sm font-semibold text-slate-100 [color-scheme:dark] focus:border-[#F59E0B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/20" />
         </label>
       </div>
       {employee && amountCents > 0 && coverage && (
@@ -1017,7 +1017,7 @@ function HistoryList({
         <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">{filtered.length} lançamentos</span>
       </div>
       <label className="mb-3 flex min-h-10 max-w-lg items-center gap-2 rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-slate-400">
-        <Search className="h-4 w-4" /><input value={search} onChange={(e) => onSearchChange(e.target.value)} placeholder="Buscar por colaborador ou unidade" className="w-full bg-transparent text-xs text-slate-100 outline-none placeholder:text-slate-500" />
+        <Search className="h-4 w-4" /><input value={search} onChange={(e) => onSearchChange(e.target.value)} placeholder="Buscar por colaborador ou unidade" className="w-full bg-transparent text-xs text-slate-100 outline-none placeholder:text-slate-400" />
       </label>
       <div className="overflow-x-auto rounded-xl border border-slate-800">
         <table className="w-full text-sm">
@@ -1122,7 +1122,7 @@ function FinancePanel({
       <div className="mb-5 grid gap-3 rounded-xl border border-slate-800 bg-[#141F33] p-4 sm:grid-cols-2">
         <label className="grid gap-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
           Período
-          <select value={period} onChange={(event) => onPeriodChange(event.target.value as "month" | "last30" | "all")} className="min-h-10 rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-xs font-semibold text-slate-100">
+          <select value={period} onChange={(event) => onPeriodChange(event.target.value as "month" | "last30" | "all")} className="min-h-10 rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-xs font-semibold text-slate-100 [color-scheme:dark] focus:border-[#F59E0B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/20">
             <option value="month">Mês atual</option>
             <option value="last30">Últimos 30 dias</option>
             <option value="all">Histórico completo</option>
@@ -1130,7 +1130,7 @@ function FinancePanel({
         </label>
         <label className="grid gap-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
           Colaborador
-          <select value={employeeId} onChange={(event) => onEmployeeChange(event.target.value)} className="min-h-10 rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-xs font-semibold text-slate-100">
+          <select value={employeeId} onChange={(event) => onEmployeeChange(event.target.value)} className="min-h-10 rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-xs font-semibold text-slate-100 [color-scheme:dark] focus:border-[#F59E0B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/20">
             <option value="">Todos os colaboradores</option>
             {employees.map((employee) => <option value={employee.id} key={employee.id}>{employee.full_name} · {employee.unit}</option>)}
           </select>
