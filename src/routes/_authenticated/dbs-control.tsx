@@ -719,7 +719,7 @@ function DbsControlPage() {
           iframeRef.current?.contentWindow?.postMessage({
             type: "DBS_CONTROL_DASHBOARD_SUMMARY",
             summary,
-          }, "*");
+          }, window.location.origin);
         })
         .catch((error) => {
           // KPI failure must never block OS reads/writes; the relational path remains authoritative.
@@ -729,7 +729,7 @@ function DbsControlPage() {
           iframeRef.current?.contentWindow?.postMessage({
             type: "DBS_CONTROL_DASHBOARD_SUMMARY_ERROR",
             error: error instanceof Error ? error.message : "Não foi possível carregar os indicadores.",
-          }, "*");
+          }, window.location.origin);
         });
     };
 
@@ -752,7 +752,7 @@ function DbsControlPage() {
         error: failedCommand?.lastError
           ? `Nova tentativa pendente: ${String(failedCommand.lastError).slice(0, 500)}. A intenção local foi preservada.`
           : undefined,
-      }, "*");
+      }, window.location.origin);
     };
 
     const persistLocalSyncCommand = async ({
@@ -979,7 +979,7 @@ function DbsControlPage() {
             error: queued.durable
               ? undefined
               : "Não foi possível gravar esta OS de forma durável no aparelho. Mantenha a tela aberta, libere espaço ou tente novamente com conexão.",
-          }, "*"));
+          }, window.location.origin));
           if (!offline) {
             if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
             retryTimerRef.current = setTimeout(() => {
@@ -1063,11 +1063,11 @@ function DbsControlPage() {
                 committedChanges,
                 appliedOrders: result.appliedOrders ?? [],
                 pendingCount: pendingChangesRef.current ? 1 : 0,
-              }, "*"));
+              }, window.location.origin));
               iframeRef.current?.contentWindow?.postMessage({
                 type: "DBS_CONTROL_SYNC_CONFLICT_CLEARED",
                 conflicts,
-              }, "*");
+              }, window.location.origin);
               logSyncEvent("completed_conflict_quarantined", {
                 requestCount: requestIds.length,
                 conflicts: conflicts.length,
@@ -1117,14 +1117,14 @@ function DbsControlPage() {
                 committedChanges: {},
                 appliedOrders: [],
                 pendingCount: 0,
-              }, "*"));
+              }, window.location.origin));
               iframeRef.current?.contentWindow?.postMessage({
                 type: "DBS_CONTROL_CONFLICT_RECONCILED",
                 state: latestState,
                 changes: replayChanges,
                 conflicts,
                 updated_at: latest.updated_at ?? null,
-              }, "*");
+              }, window.location.origin);
               logSyncEvent("collaborator_conflict_rebased", {
                 requestCount: requestIds.length,
                 conflicts: conflicts.length,
@@ -1200,7 +1200,7 @@ function DbsControlPage() {
           committedChanges,
           pendingCount: pendingChangesRef.current ? 1 : 0,
           error: resultMessage ?? undefined,
-        }, "*"));
+        }, window.location.origin));
         if (hasConflict) {
           iframeRef.current?.contentWindow?.postMessage({
             type: "DBS_CONTROL_SYNC_CONFLICT",
@@ -1209,7 +1209,7 @@ function DbsControlPage() {
             requestIds,
             permanent: permanentConflict,
             autoResolvable: autoResolvableConflict,
-          }, "*");
+          }, window.location.origin);
         }
         await postLocalSyncStatus(hasConflict && !autoResolvableConflict ? "conflict" : "synced");
 
@@ -1229,7 +1229,7 @@ function DbsControlPage() {
               if (!pendingChangesRef.current) {
                 iframeRef.current?.contentWindow?.postMessage({
                   type: "DBS_CONTROL_CLOUD_STATE", state: latest.state, baseState: latest.state,
-                }, "*");
+                }, window.location.origin);
               }
               sendDashboardSummary();
             } catch (refreshError) {
@@ -1270,7 +1270,7 @@ function DbsControlPage() {
             : (transient ? "A falha de conexão ocorreu, mas a fila local não foi gravada de forma durável. Não feche o aplicativo; reconecte ou tente novamente." : message),
           queuedLocally,
           retryAt: transient ? Date.now() + retryDelay : undefined,
-        }, "*"));
+        }, window.location.origin));
         if (transient) {
           if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
           retryTimerRef.current = setTimeout(() => {
@@ -1329,7 +1329,7 @@ function DbsControlPage() {
     };
 
     const handler = async (event: MessageEvent) => {
-      if (event.source !== iframeRef.current?.contentWindow) return;
+      if (event.origin !== window.location.origin || event.source !== iframeRef.current?.contentWindow) return;
       const msg = event.data || {};
       if (msg.type === "DBS_CONTROL_LIST_ACTIVE_TECHNICIANS") {
         const requestId = String(msg.requestId ?? "").trim().slice(0, 160);
@@ -1814,13 +1814,13 @@ function DbsControlPage() {
             type: "DBS_CONTROL_DB_AUDIT_RESULT",
             ok: true,
             result,
-          }, "*");
+          }, window.location.origin);
         } catch (err) {
           iframeRef.current?.contentWindow?.postMessage({
             type: "DBS_CONTROL_DB_AUDIT_RESULT",
             ok: false,
             error: err instanceof Error ? err.message : "Não foi possível auditar a base de produção.",
-          }, "*");
+          }, window.location.origin);
         }
         return;
       }
@@ -1833,14 +1833,14 @@ function DbsControlPage() {
             ok: true,
             workOrderId: String(msg.workOrderId || ""),
             result,
-          }, "*");
+          }, window.location.origin);
         } catch (err) {
           iframeRef.current?.contentWindow?.postMessage({
             type: "DBS_CONTROL_FIELD_ORDER_DETAILS_RESULT",
             ok: false,
             workOrderId: String(msg.workOrderId || ""),
             error: err instanceof Error ? err.message : "Não foi possível carregar o histórico FieldControl.",
-          }, "*");
+          }, window.location.origin);
         }
         return;
       }
@@ -1858,16 +1858,16 @@ function DbsControlPage() {
             },
           } });
           const cloud = await getCloudStateSingleFlight();
-          if (cloud?.state) iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_CLOUD_STATE", state: cloud.state, baseState: cloud.state }, "*");
+          if (cloud?.state) iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_CLOUD_STATE", state: cloud.state, baseState: cloud.state }, window.location.origin);
           sendDashboardSummary();
-          iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_MASTER_REFRESH_RESULT", ok: true, result }, "*");
+          iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_MASTER_REFRESH_RESULT", ok: true, result }, window.location.origin);
         } catch (err) {
           console.error("DBS Control master refresh:", err);
           iframeRef.current?.contentWindow?.postMessage({
             type: "DBS_CONTROL_MASTER_REFRESH_RESULT",
             ok: false,
             error: err instanceof Error ? err.message : "Falha ao atualizar a base principal.",
-          }, "*");
+          }, window.location.origin);
         }
         return;
       }
@@ -1895,7 +1895,7 @@ function DbsControlPage() {
           // gateway pareça uma base vazia e gere regravações indevidas.
           if (!cloudState && !employeeModeRef.current) {
             if (localHasData && localState) {
-              iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_LOCAL_RECOVERY" }, "*");
+              iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_LOCAL_RECOVERY" }, window.location.origin);
               throw new Error(
                 "A base compartilhada não retornou dados. A cópia local foi preservada em somente leitura; nenhuma gravação será enviada.",
               );
@@ -1915,7 +1915,7 @@ function DbsControlPage() {
               status: "synced",
               pendingCount: 0,
               updated_at: null,
-            }, "*");
+            }, window.location.origin);
             await postLocalSyncStatus("synced");
             setCloudError(null);
             return;
@@ -2028,7 +2028,7 @@ function DbsControlPage() {
                 iframeRef.current?.contentWindow?.postMessage({
                   type: "DBS_CONTROL_SYNC_CONFLICT_CLEARED",
                   conflicts: staleCommand.conflicts,
-                }, "*");
+                }, window.location.origin);
                 logSyncEvent("stale_conflict_quarantined", {
                   commandId: staleCommand.id,
                   conflicts: staleCommand.conflicts?.length ?? 0,
@@ -2081,7 +2081,7 @@ function DbsControlPage() {
                 iframeRef.current?.contentWindow?.postMessage({
                   type: "DBS_CONTROL_SYNC_CONFLICT_CLEARED",
                   conflicts: restoredCommand.conflicts,
-                }, "*");
+                }, window.location.origin);
                 logSyncEvent("stale_conflict_quarantined", {
                   commandId: restoredCommand.id,
                   conflicts: restoredCommand.conflicts.length,
@@ -2123,7 +2123,7 @@ function DbsControlPage() {
                     changes: restoredCommand.changes,
                     conflicts: restoredCommand.conflicts,
                     updated_at: cloud?.updated_at ?? null,
-                  }, "*");
+                  }, window.location.origin);
                   await postLocalSyncStatus("pending");
                 } else {
                   iframeRef.current?.contentWindow?.postMessage({
@@ -2132,7 +2132,7 @@ function DbsControlPage() {
                     changes: restoredCommand.changes,
                     requestIds: restoredCommand.requestIds,
                     permanent: true,
-                  }, "*");
+                  }, window.location.origin);
                 }
               }
             } else if (restoredCommand?.status === "pending" || restoredCommand?.status === "sending") {
@@ -2140,7 +2140,7 @@ function DbsControlPage() {
             }
           } else {
             // A recuperação local é explicitamente somente leitura e nunca é enviada à nuvem.
-            iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_LOCAL_RECOVERY" }, "*");
+            iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_LOCAL_RECOVERY" }, window.location.origin);
             throw new Error(
               localState
                 ? "AMBIENTE DESCONECTADO / VERIFIQUE AS VARIÁVEIS DE AMBIENTE: a base compartilhada não retornou um snapshot. A cópia local foi preservada em somente leitura; nenhuma gravação será enviada."
@@ -2153,13 +2153,13 @@ function DbsControlPage() {
           console.error("DBS Control cloud load:", err);
           const message = dbsControlUserFacingSyncMessage(err);
           setCloudError(message);
-          iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_LOCAL_RECOVERY" }, "*");
+          iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_LOCAL_RECOVERY" }, window.location.origin);
           iframeRef.current?.contentWindow?.postMessage({
             type: "DBS_CONTROL_SYNC_STATUS",
             status: "error",
             pendingCount: 0,
             error: message,
-          }, "*");
+          }, window.location.origin);
           await postLocalSyncStatus("error");
         } finally {
           readyHydrationInFlightRef.current = false;
@@ -2279,7 +2279,7 @@ function DbsControlPage() {
             action,
             employee_id: employeeId,
             technician: result,
-          }, "*");
+          }, window.location.origin);
         } catch (err) {
           iframeRef.current?.contentWindow?.postMessage({
             type: "DBS_CONTROL_TECHNICIAN_MUTATED",
@@ -2287,7 +2287,7 @@ function DbsControlPage() {
             action,
             employee_id: employeeId,
             error: err instanceof Error ? err.message : "Não foi possível atualizar o técnico.",
-          }, "*");
+          }, window.location.origin);
         }
         return;
       }
@@ -2297,15 +2297,15 @@ function DbsControlPage() {
           const action = String(msg.action || "");
           if (action === "status") {
             const result = await getFieldControlIntegrationStatus();
-            iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_FIELDCONTROL_RESULT", action, ok: true, result }, "*");
+            iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_FIELDCONTROL_RESULT", action, ok: true, result }, window.location.origin);
           } else if (action === "save_key") {
             const apiKey = String(msg.apiKey || "").trim();
             await saveFieldControlApiKey({ data: { apiKey } });
             const result = await testFieldControlConnection();
-            iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_FIELDCONTROL_RESULT", action, ok: true, result: { saved: true, test: result } }, "*");
+            iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_FIELDCONTROL_RESULT", action, ok: true, result: { saved: true, test: result } }, window.location.origin);
           } else if (action === "test") {
             const result = await testFieldControlConnection();
-            iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_FIELDCONTROL_RESULT", action, ok: true, result }, "*");
+            iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_FIELDCONTROL_RESULT", action, ok: true, result }, window.location.origin);
           } else if (action === "sync_preview" || action === "sync_apply") {
             const result = await syncFieldControl({ data: { mode: action === "sync_apply" ? "apply" : "preview" } });
             if (action === "sync_apply" && result?.ok && (result as any)?.status !== "error") {
@@ -2320,10 +2320,10 @@ function DbsControlPage() {
                 },
               } });
               const cloud = await getCloudStateSingleFlight();
-              if (cloud?.state) iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_CLOUD_STATE", state: cloud.state, baseState: cloud.state }, "*");
+              if (cloud?.state) iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_CLOUD_STATE", state: cloud.state, baseState: cloud.state }, window.location.origin);
               result.summary = { ...result.summary, visible_in_dbs_control: true };
             }
-            iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_FIELDCONTROL_RESULT", action, ok: true, result }, "*");
+            iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_FIELDCONTROL_RESULT", action, ok: true, result }, window.location.origin);
           } else {
             throw new Error("Ação FieldControl desconhecida.");
           }
@@ -2333,7 +2333,7 @@ function DbsControlPage() {
             action: String(msg.action || ""),
             ok: false,
             error: err instanceof Error ? err.message : "Falha na integração FieldControl.",
-          }, "*");
+          }, window.location.origin);
         }
         return;
       }
@@ -2362,7 +2362,7 @@ function DbsControlPage() {
             requestId,
             ok: true,
             result: data,
-          }, "*");
+          }, window.location.origin);
         } catch (err) {
           iframeRef.current?.contentWindow?.postMessage({
             type: "DBS_CONTROL_QUOTE_SAVED",
@@ -2377,7 +2377,7 @@ function DbsControlPage() {
                   typeof (err as { hint?: unknown }).hint === "string" ? (err as { hint: string }).hint : "",
                 ].filter(Boolean).join(" · ")
               : "Não foi possível salvar a proposta relacional.",
-          }, "*");
+          }, window.location.origin);
         }
         return;
       }
@@ -2401,7 +2401,7 @@ function DbsControlPage() {
                 type: "DBS_CONTROL_CLOUD_STATE",
                 state: cloud.state,
                 baseState: cloud.state,
-              }, "*");
+              }, window.location.origin);
             }
           } catch (refreshError) {
             logSyncEvent("quote_os_cloud_refresh_error", {
@@ -2414,14 +2414,14 @@ function DbsControlPage() {
             requestId,
             ok: true,
             result: data,
-          }, "*");
+          }, window.location.origin);
         } catch (err) {
           iframeRef.current?.contentWindow?.postMessage({
             type: "DBS_CONTROL_QUOTE_APPROVAL_RESULT",
             requestId,
             ok: false,
             error: err instanceof Error ? err.message : "Não foi possível aprovar o orçamento.",
-          }, "*");
+          }, window.location.origin);
         }
         return;
       }
@@ -2435,7 +2435,7 @@ function DbsControlPage() {
         const workOrderId = String(msg.workOrderId || "");
         const validUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
         const reply = (type: string, payload: Record<string, unknown>) => {
-          iframeRef.current?.contentWindow?.postMessage({ type, requestId, ...payload }, "*");
+          iframeRef.current?.contentWindow?.postMessage({ type, requestId, ...payload }, window.location.origin);
         };
         try {
           if (!requestId || !validUuid.test(workOrderId)) throw new Error("Identificador relacional da OS inválido.");
@@ -2509,7 +2509,7 @@ function DbsControlPage() {
               requestId,
               ok: true,
               items: Array.isArray(data) ? data : [],
-            }, "*");
+            }, window.location.origin);
           } else {
             const { data, error } = await (supabase as any).rpc("dbs_control_confirm_quote_installation", {
               p_work_order_id: workOrderId,
@@ -2521,7 +2521,7 @@ function DbsControlPage() {
               requestId,
               ok: true,
               result: data,
-            }, "*");
+            }, window.location.origin);
           }
         } catch (err) {
           iframeRef.current?.contentWindow?.postMessage({
@@ -2531,7 +2531,7 @@ function DbsControlPage() {
             requestId,
             ok: false,
             error: err instanceof Error ? err.message : "Não foi possível concluir a operação dos itens previstos.",
-          }, "*");
+          }, window.location.origin);
         }
         return;
       }
@@ -2551,7 +2551,7 @@ function DbsControlPage() {
             requestId,
             ok: true,
             result,
-          }, "*");
+          }, window.location.origin);
 
           // O soft delete já foi confirmado pelo RPC transacional. A atualização
           // visual da nuvem é uma etapa posterior e não deve transformar uma
@@ -2559,7 +2559,7 @@ function DbsControlPage() {
           try {
             const cloud = await getCloudStateSingleFlight();
             if (cloud?.state) {
-              iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_CLOUD_STATE", state: cloud.state, baseState: cloud.state }, "*");
+              iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_CLOUD_STATE", state: cloud.state, baseState: cloud.state }, window.location.origin);
             }
             sendDashboardSummary();
           } catch (refreshError) {
@@ -2580,7 +2580,7 @@ function DbsControlPage() {
             requestId,
             ok: false,
             error: "Não foi possível excluir a OS agora. Nenhum dado foi perdido; tente novamente.",
-          }, "*");
+          }, window.location.origin);
         }
         return;
       }
@@ -2662,7 +2662,7 @@ function DbsControlPage() {
             changes: duplicateAlreadyCreated ? {} : draftChanges ?? {},
             conflicts: Array.isArray(msg.conflicts) ? msg.conflicts : [],
             updated_at: latest.updated_at ?? null,
-          }, "*");
+          }, window.location.origin);
           if (promoteQueuedCommandAfterCommit()) scheduleLocalSyncRetry(0);
           await postLocalSyncStatus(pendingChangesRef.current ? "pending" : "synced");
         } catch (err) {
@@ -2673,7 +2673,7 @@ function DbsControlPage() {
             status: "error",
             pendingCount: pendingChangesRef.current ? 1 : 0,
             error: message,
-          }, "*");
+          }, window.location.origin);
         }
         return;
       }
@@ -2727,7 +2727,7 @@ function DbsControlPage() {
               type: "DBS_CONTROL_CLOUD_STATE",
               state: latest.state,
               baseState: latest.state,
-            }, "*");
+            }, window.location.origin);
           }
           await postLocalSyncStatus(pendingChangesRef.current ? "pending" : "synced");
         } catch (error) {
@@ -2747,14 +2747,14 @@ function DbsControlPage() {
           iframeRef.current?.contentWindow?.postMessage({
             type: "DBS_CONTROL_SAVE_ACK", requestId, ok: false,
             error: "A reconciliação automática legada foi bloqueada. A cópia local foi preservada para auditoria; nenhum dado foi sobrescrito.",
-          }, "*");
+          }, window.location.origin);
           return;
         }
         if (!msg.changes || typeof msg.changes !== "object" || Array.isArray(msg.changes)) {
           iframeRef.current?.contentWindow?.postMessage({
             type: "DBS_CONTROL_SAVE_ACK", requestId, ok: false,
             error: "O cliente enviou um snapshot antigo. Atualize a tela para usar o salvamento relacional por deltas.",
-          }, "*");
+          }, window.location.origin);
           return;
         }
         await hydrateLocalSyncQueue();
@@ -2780,7 +2780,7 @@ function DbsControlPage() {
               error: queued.durable
                 ? undefined
                 : "Não foi possível guardar a segunda alteração de forma durável. Mantenha o aplicativo aberto e reconecte.",
-            }, "*");
+            }, window.location.origin);
           }
           return;
         }
@@ -2845,13 +2845,13 @@ function DbsControlPage() {
         // A primeira leitura válida também libera a fila de gravação do iframe.
         cloudReadyRef.current = true;
         if (pendingChangesRef.current || saveTimerRef.current || saveInFlightRef.current) {
-          iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_SYNC_STATUS", status: "pending", pendingCount: 1 }, "*");
+          iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_SYNC_STATUS", status: "pending", pendingCount: 1 }, window.location.origin);
           return;
         }
         if (force || latest.updated_at !== cloudUpdatedAtRef.current) {
           logSyncEvent("canonical_reconciled", { forced: force, changed: latest.updated_at !== cloudUpdatedAtRef.current });
           cloudUpdatedAtRef.current = latest.updated_at;
-          iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_CLOUD_STATE", state: reconciledLatestState, baseState: latestCloudState }, "*");
+          iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_CLOUD_STATE", state: reconciledLatestState, baseState: latestCloudState }, window.location.origin);
           sendDashboardSummary();
         }
         setCloudError(null);

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { assertDbsControlRoleAllowed, isDbsControlAdminRole } from "@/lib/dbs-control-role-guard.mjs";
 import { isValidIsoCalendarDate, normalizeBrazilianTaxId } from "@/lib/dbs-inventory.validation";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -33,8 +34,7 @@ async function requireDbsControlUser(context: { userId: string }) {
   if (error) throw new Error(error.message);
   if (!data || data.status !== "ativo") throw new Error("Usuário inativo ou não encontrado.");
 
-  const allowed = ["SUPER_ADMIN", "ADMIN_OPERACIONAL", "GESTOR_CONTA", "GESTOR_REGIONAL", "COLABORADOR"];
-  if (!allowed.includes(data.role_key)) throw new Error("Acesso ao DBS CONTROL não autorizado.");
+  assertDbsControlRoleAllowed(data.role_key);
 
   return data as DbsControlUser;
 }
@@ -64,13 +64,13 @@ async function resolveDbsControlScope(user: DbsControlUser, collaboratorScope?: 
   if (user.created_by) {
     const { data: creator, error } = await supabaseAdmin.from("users").select("id, company_id, role_key, status").eq("id", user.created_by).maybeSingle();
     if (error) throw new Error(error.message);
-    if (creator && creator.status === "ativo" && ["SUPER_ADMIN", "ADMIN_OPERACIONAL", "GESTOR_CONTA", "GESTOR_REGIONAL"].includes(creator.role_key)) {
+    if (creator && creator.status === "ativo" && ["SUPER_ADMIN", "ADMIN_OPERACIONAL"].includes(creator.role_key)) {
       return creator.company_id
         ? { scopeKey: `company:${creator.company_id}`, ownerUserId: creator.id, companyId: creator.company_id as string }
         : { scopeKey: `user:${creator.id}`, ownerUserId: creator.id, companyId: null as string | null };
     }
   }
-  const { data: admins, error: adminError } = await supabaseAdmin.from("users").select("id, company_id, role_key").eq("status", "ativo").in("role_key", ["SUPER_ADMIN", "ADMIN_OPERACIONAL", "GESTOR_CONTA", "GESTOR_REGIONAL"]);
+  const { data: admins, error: adminError } = await supabaseAdmin.from("users").select("id, company_id, role_key").eq("status", "ativo").in("role_key", ["SUPER_ADMIN", "ADMIN_OPERACIONAL"]);
   if (adminError) throw new Error(adminError.message);
   const ids = (admins ?? []).map((a: any) => String(a.id));
   const { data: snapshots, error: snapshotError } = ids.length
@@ -2535,7 +2535,7 @@ async function persistDbsControlMasterDeltas(
   const equipmentMap = new Map<string, string>();
   const serviceMap = new Map<string, string>();
   const partMap = new Map<string, string>();
-  const isAdmin = user.role_key !== "COLABORADOR";
+  const isAdmin = isDbsControlAdminRole(user.role_key);
   if (!isAdmin) return { clientMap, siteMap, equipmentMap, serviceMap, partMap, applied: 0, appliedParts: [] };
   let applied = 0;
   const appliedParts: Array<{ local_id: string | null; part_id: string; sku: string }> = [];
@@ -3136,8 +3136,7 @@ export const deleteDbsControlWorkOrder = createServerFn({ method: "POST" })
   }))
   .handler(async ({ context, data }) => {
     const user = await requireDbsControlUser(context);
-    const administrativeRoles = ["SUPER_ADMIN", "ADMIN_OPERACIONAL", "GESTOR_CONTA", "GESTOR_REGIONAL"];
-    if (!administrativeRoles.includes(user.role_key)) {
+    if (!isDbsControlAdminRole(user.role_key)) {
       throw new Error("A exclusão de OS é restrita à administração.");
     }
     if (!data.workOrderId && !data.protocol) {
@@ -3294,8 +3293,8 @@ export const auditDbsControlDatabase = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const user = await requireDbsControlUser(context);
-    if (!["SUPER_ADMIN", "ADMIN_OPERACIONAL", "GESTOR_CONTA", "GESTOR_REGIONAL"].includes(user.role_key)) {
-      throw new Error("A auditoria da base do DBS CONTROL é restrita à administração.");
+    if (!isDbsControlAdminRole(user.role_key)) {
+      throw new Error("A auditoria da base do DBS CONTROL é restrita a SUPER_ADMIN e ADMIN_OPERACIONAL.");
     }
 
     const [
@@ -3417,8 +3416,8 @@ export const getDbsControlProductivity = createServerFn({ method: "GET" })
   })
   .handler(async ({ context, data }) => {
     const user = await requireDbsControlUser(context);
-    if (!["SUPER_ADMIN", "ADMIN_OPERACIONAL", "GESTOR_CONTA", "GESTOR_REGIONAL"].includes(user.role_key)) {
-      throw new Error("O painel de produtividade é restrito à administração e aos gestores autorizados.");
+    if (!isDbsControlAdminRole(user.role_key)) {
+      throw new Error("O painel de produtividade é restrito a SUPER_ADMIN e ADMIN_OPERACIONAL.");
     }
 
     const scopeKey = user.company_id ? `company:${user.company_id}` : `user:${user.id}`;
@@ -3594,7 +3593,7 @@ export const getDbsControlProductivity = createServerFn({ method: "GET" })
 
 
 type DbsInventoryAdminContext = { userId: string };
-const DBS_INVENTORY_ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN_OPERACIONAL", "GESTOR_CONTA", "GESTOR_REGIONAL"] as const;
+const DBS_INVENTORY_ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN_OPERACIONAL"] as const;
 
 async function requireDbsInventoryAdmin(context: DbsInventoryAdminContext) {
   const user = await requireDbsControlUser(context);
@@ -3699,7 +3698,7 @@ async function resolveDbsOperationalMaterialActor(context: { userId: string }): 
     if (collaboratorBase.baseId && !collaboratorBase.baseActive) {
       throw new Error("A base vinculada ao colaborador está inativa. Solicite a regularização ao RH.");
     }
-  } else if (!DBS_INVENTORY_ADMIN_ROLES.includes(user.role_key as (typeof DBS_INVENTORY_ADMIN_ROLES)[number])) {
+  } else if (!isDbsControlAdminRole(user.role_key)) {
     throw new Error("Acesso ao estoque operacional não autorizado.");
   }
 
@@ -5291,8 +5290,7 @@ export const saveDbsControlSiteMapCoordinates = createServerFn({ method: "POST" 
   })
   .handler(async ({ context, data }) => {
     const user = await requireDbsControlUser(context);
-    const administrativeRoles = ["SUPER_ADMIN", "ADMIN_OPERACIONAL", "GESTOR_CONTA", "GESTOR_REGIONAL"];
-    if (!administrativeRoles.includes(user.role_key)) {
+    if (!isDbsControlAdminRole(user.role_key)) {
       throw new Error("Somente a administração pode atualizar coordenadas dos locais.");
     }
 
@@ -5367,8 +5365,7 @@ export const geocodeDbsControlSiteAddress = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }) => {
     const user = await requireDbsControlUser(context);
-    const administrativeRoles = ["SUPER_ADMIN", "ADMIN_OPERACIONAL", "GESTOR_CONTA", "GESTOR_REGIONAL"];
-    if (!administrativeRoles.includes(user.role_key)) {
+    if (!isDbsControlAdminRole(user.role_key)) {
       throw new Error("A geocodificação do mapa é restrita à administração.");
     }
 

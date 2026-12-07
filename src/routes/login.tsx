@@ -99,18 +99,15 @@ function LoginPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault(); setError(null); setLoading(true);
     try {
-      // E-mail autentica diretamente. Para o SUPER ADMIN nativo, usamos o
-      // e-mail técnico conhecido sem depender do resolver administrativo.
-      // Isso evita que uma falha isolada de server function impeça o acesso.
+      // All identifiers, including direct e-mail input, pass through the
+      // public resolver so exact matching and rate limits cannot be bypassed.
       const normalizedIdentifier = identifier.trim();
-      const email = normalizedIdentifier.includes("@")
-        ? normalizedIdentifier
-        : normalizedIdentifier.toUpperCase() === "DBSASSISTENCIA123"
-          ? "dbsassistencia123@dbsair.internal"
-          : (await resolveLogin({ data: { identifier: normalizedIdentifier } })).email;
-
-      const { error: signErr } = await supabase.auth.signInWithPassword({ email, password });
-      if (signErr) throw signErr;
+      const tokens = await resolveLogin({ data: { identifier: normalizedIdentifier, password } });
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: tokens.access_token,
+        refresh_token: tokens.refresh_token,
+      });
+      if (sessionError) throw sessionError;
 
       // Em alguns navegadores o evento de sessão chega alguns milissegundos
       // depois do signIn. Aguarde a sessão antes de consultar o perfil/rotear.

@@ -722,7 +722,7 @@ assert.match(ticketFunctions, /\.neq\("status", "concluido"\)[\s\S]*?\.neq\("sta
 assert.match(ticketFunctions, /data\.status === "concluido" \|\| data\.status === "cancelado" \? new Date\(\)\.toISOString\(\) : null/, "Conclusão e cancelamento devem gravar a data de encerramento.");
 const authHeader = authFunctions.slice(0, authFunctions.indexOf('.handler(async ({ data })'));
 assert.doesNotMatch(authHeader, /BOOTSTRAP_PASSWORD|DBS_SUPER_ADMIN_BOOTSTRAP_PASSWORD/, "O segredo de bootstrap não deve ser capturado no escopo superior do módulo.");
-assert.match(authFunctions, /\.handler\(async \(\{ data \}\) => \{[\s\S]*?const BOOTSTRAP_PASSWORD = process\.env\.DBS_SUPER_ADMIN_BOOTSTRAP_PASSWORD/, "A variável de senha de bootstrap só pode ser lida dentro do handler servidor.");
+assert.match(authFunctions, /\.handler\(async \(\{ data \}\) => \{[\s\S]*?const bootstrapPassword = process\.env\.DBS_SUPER_ADMIN_BOOTSTRAP_PASSWORD/, "A variável de senha de bootstrap só pode ser lida dentro do handler servidor.");
 
 
 const activeAccountRlsMigration = fs.readFileSync("supabase/migrations/20261022203516_active_account_rls_guards.sql", "utf8");
@@ -764,7 +764,7 @@ console.log("RLS/Auth: políticas e helpers de conta ativa verificados.");
 const treasuryRoute = fs.readFileSync("src/routes/_authenticated/treasury.tsx", "utf8");
 assert.ok(authFunctions.includes("process.env.DBS_SUPER_ADMIN_BOOTSTRAP_PASSWORD"), "A senha de bootstrap do Superadministrador deve vir de um segredo privado do servidor.");
 assert.doesNotMatch(authFunctions, /123456DBS/, "A senha administrativa padrão não pode ficar gravada no código.");
-assert.match(authFunctions, /BOOTSTRAP_PASSWORD\.length < 12/, "O bootstrap deve exigir senha privada com pelo menos 12 caracteres.");
+assert.match(authFunctions, /bootstrapPassword\.length < 12/, "O bootstrap deve exigir senha privada com pelo menos 12 caracteres.");
 assert.doesNotMatch(treasuryHtml, /123456DBS|SENHA_ADMIN_OPERACIONAL/, "O HTML financeiro não pode conter uma senha administrativa reutilizável.");
 assert.match(treasuryHtml, /id="dbs-treasury-auth-frame-guard"/, "O Financeiro deve verificar o contexto de iframe antes de inicializar os dados.");
 assert.match(treasuryHtml, /window\.__DBS_TREASURY_ALLOWED_FRAME__ !== true/, "A página Financeira aberta diretamente deve parar antes de ler e renderizar o estado.");

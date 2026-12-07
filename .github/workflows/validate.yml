@@ -13,12 +13,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.4.5"
       - run: bun install --frozen-lockfile
       - name: Validate migration filenames and duplicate versions
         run: node scripts/check-migration-drift.mjs --local-only
       - run: node scripts/test-module-recovery.cjs
       - run: node scripts/test-auth-boundary.cjs
+      - name: Test security boundaries
+        run: node scripts/test-security-hardening.cjs
       - run: node scripts/test-runtime-loader.cjs
       - run: node scripts/test-preview-imports.mjs
       - run: bun run lint -- --max-warnings=0

@@ -6,6 +6,7 @@ const route = fs.readFileSync("src/routes/_authenticated/dbs-control.tsx", "utf8
 const functions = fs.readFileSync("src/lib/dbs-control.functions.ts", "utf8");
 const migration = fs.readFileSync("supabase/migrations/20261026143541_dbs_control_observability_outbox_worker.sql", "utf8");
 const worker = fs.readFileSync("supabase/functions/dbs-control-outbox-worker/index.ts", "utf8");
+const readme = fs.readFileSync("README.md", "utf8");
 const workflow = fs.readFileSync(".github/workflows/dbs-control-outbox-worker.yml", "utf8");
 const runner = fs.readFileSync("scripts/run-dbs-control-outbox-worker.mjs", "utf8");
 const iframe = fs.readFileSync("public/dbs-control.html", "utf8");
@@ -31,7 +32,10 @@ assert.match(migration, /status = 'processing'/i, "O claim precisa marcar o even
 assert.match(migration, /now\(\) - interval '5 minutes'/i, "Locks abandonados precisam ser recuperáveis após perda do worker.");
 assert.match(migration, /o\.attempts >= 8/i, "A fila precisa limitar tentativas antes de marcar um evento como failed.");
 assert.match(migration, /dbs_control_sync_health/, "A saúde da fila precisa ser consultável sem expor a tabela ao cliente.");
-assert.match(worker, /jwtRole\(token\) !== "service_role"/, "O worker precisa rejeitar chamadas sem token service_role.");
+assert.match(worker, /constantTimeTokenMatches\(token, serviceRoleKey\)/, "O worker precisa comparar o bearer token com a chave de serviço do ambiente.");
+assert.match(worker, /if \(!token \|\| !expected \|\| token\.length !== expected\.length\) return false/);
+assert.doesNotMatch(worker, /function jwtRole|jwtRole\(token\)/, "O worker não pode confiar em um JWT apenas decodificado sem validar assinatura.");
+assert.match(readme, /verify_jwt = true/, "A documentação deve exigir verify_jwt ligado no gateway Supabase.");
 assert.match(worker, /dbs_control_claim_outbox/, "O worker precisa fazer claim transacional.");
 assert.match(worker, /dbs_control_complete_outbox/, "O worker precisa confirmar ou devolver o evento para retry.");
 assert.match(worker, /dbs_control_sync_metrics/, "O worker precisa registrar métricas estruturadas.");

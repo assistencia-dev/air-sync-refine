@@ -16,15 +16,22 @@ export const listAllUsers = createServerFn({ method: "GET" })
       throw new Error("Acesso negado.");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
-      .from("users")
-      .select(
-        "id, auth_id, full_name, username, email, cpf, role_key, status, unit_id, company_id, is_unit_manager, unit:units!users_unit_id_fkey(name), company:companies!users_company_id_fkey(legal_name, trade_name)",
-      )
-      .not("auth_id", "is", null)
-      .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
-    return data ?? [];
+    const pageSize = 500;
+    const allUsers: any[] = [];
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabaseAdmin
+        .from("users")
+        .select(
+          "id, auth_id, full_name, username, email, cpf, role_key, status, unit_id, company_id, is_unit_manager, unit:units!users_unit_id_fkey(name), company:companies!users_company_id_fkey(legal_name, trade_name)",
+        )
+        .not("auth_id", "is", null)
+        .order("created_at", { ascending: false })
+        .range(offset, offset + pageSize - 1);
+      if (error) throw new Error(error.message);
+      allUsers.push(...(data ?? []));
+      if (!data || data.length < pageSize) break;
+    }
+    return allUsers;
   });
 
 /** SUPER_ADMIN toggles user active/blocked. Records audit_log entry. */
@@ -57,12 +64,13 @@ export const setUserStatus = createServerFn({ method: "POST" })
       .eq("id", data.user_id);
     if (upErr) throw new Error(upErr.message);
 
-    await supabaseAdmin.from("audit_log").insert({
+    const { error: auditError } = await supabaseAdmin.from("audit_log").insert({
       actor_user_id: me.id,
       target_user_id: data.user_id,
       action: data.status === "ativo" ? "reactivated_user" : "deactivated_user",
       metadata_json: { at: new Date().toISOString() },
     });
+    if (auditError) throw new Error("Status atualizado, mas a auditoria falhou: " + auditError.message);
     return { ok: true };
   });
 
@@ -138,7 +146,7 @@ export const updateClientUser = createServerFn({ method: "POST" })
       .eq("id", data.user_id);
     if (updateErr) throw new Error(updateErr.message);
 
-    await supabaseAdmin.from("audit_log").insert({
+    const { error: auditError } = await supabaseAdmin.from("audit_log").insert({
       actor_user_id: me.id,
       target_user_id: data.user_id,
       action: "updated_user",
@@ -160,6 +168,7 @@ export const updateClientUser = createServerFn({ method: "POST" })
         at: new Date().toISOString(),
       },
     });
+    if (auditError) throw new Error("Usuário atualizado, mas a auditoria falhou: " + auditError.message);
     return { ok: true };
   });
 
@@ -310,7 +319,7 @@ export const createClientUser = createServerFn({ method: "POST" })
       throw new Error(insErr.message);
     }
 
-    await supabaseAdmin.from("audit_log").insert({
+    const { error: auditError } = await supabaseAdmin.from("audit_log").insert({
       actor_user_id: me.id,
       action: "created_user",
       metadata_json: {
@@ -322,6 +331,7 @@ export const createClientUser = createServerFn({ method: "POST" })
         at: new Date().toISOString(),
       },
     });
+    if (auditError) throw new Error("Usuário criado, mas a auditoria falhou: " + auditError.message);
 
     return { ok: true, email: data.email };
   });
