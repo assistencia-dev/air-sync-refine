@@ -2774,7 +2774,7 @@ function DbsControlPage() {
             councilState: String(msg.profile?.councilState ?? ""),
             registrationNumber: String(msg.profile?.registrationNumber ?? ""),
             artNumber: String(msg.profile?.artNumber ?? ""),
-            artServiceScope: String(msg.profile?.artServiceScope ?? ""),
+            artServiceScope: String(msg.profile?.artServiceScope ?? "") as "pmoc" | "instalacao" | "reforma" | "todos" | "",
             artClientId: String(msg.profile?.artClientId ?? ""),
             artSiteId: String(msg.profile?.artSiteId ?? ""),
             artAppliesGlobally: msg.profile?.artAppliesGlobally === true,
