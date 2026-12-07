@@ -42,7 +42,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
   validateSearch: (search: Record<string, unknown>): { tab?: "tickets" | "users" | "passage" } => ({
     tab: search.tab === "users" || search.tab === "passage" || search.tab === "tickets" ? search.tab : undefined,
   }),
-  head: () => ({ meta: [{ title: "Admin DBS Air" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Admin DBS Air" }, { name: "description", content: "Painel administrativo e operacional DBS AIR." }, { property: "og:title", content: "Admin DBS Air" }, { property: "og:description", content: "Painel administrativo e operacional DBS AIR." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: AdminPage,
 });
 

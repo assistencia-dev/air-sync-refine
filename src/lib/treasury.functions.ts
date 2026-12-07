@@ -24,7 +24,7 @@ type TreasuryLedgerCommand = {
   lines: TreasuryLineInput[];
 };
 
-async function requireTreasuryReader(context: { userId: string }) {
+async function requireTreasuryReader(context: { userId: string }): Promise<{ id: string; company_id: string | null; role_key: string; status: string }> {
   const { data, error } = await supabaseAdmin
     .from("users")
     .select("id, company_id, role_key, status")

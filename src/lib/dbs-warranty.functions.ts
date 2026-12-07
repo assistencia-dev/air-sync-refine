@@ -51,7 +51,7 @@ function optionalId(value: unknown, label: string) {
 }
 
 async function resolveWarrantyScope(context: { userId: string }): Promise<WarrantyScope> {
-  const { data: user, error } = await supabaseAdmin
+  const { data: user, error } = await (supabaseAdmin as any)
     .from("users")
     .select("id,company_id,role_key,status")
     .eq("auth_id", context.userId)

@@ -554,3 +554,40 @@ body:has(.sidebar-brand) .sidebar .nav-item:hover:not(.active) {
   body:has(.sidebar-brand) .nav-item,
   body:has(.sidebar-brand) .kpi-card { transition-duration: .01ms !important; }
 }
+
+/* Existing HTML workspaces: isolated premium finish, presentation only. */
+@media screen {
+  body:has(.sidebar-brand) { --radius-lg: 8px; --radius-md: 6px; --bg-main: var(--dbs-ui-canvas); --brand-primary: var(--dbs-ui-brand); --text-main: var(--dbs-ui-ink); --text-muted: var(--dbs-ui-muted); }
+  body:has(.sidebar-brand) .sidebar,
+  body:has(> aside .nav-menu) > aside { background: var(--dbs-ui-navy); box-shadow: none; }
+  body:has(.sidebar-brand) .sidebar-brand { background: transparent; }
+  body:has(.sidebar-brand) .sidebar .nav-item,
+  body:has(> aside .nav-menu) .nav-item { border-radius: 6px; }
+  body:has(.sidebar-brand) :is(h1,h2,h3,.page-header h1,.panel-title,.kpi-value,.proj-val,.approval-page-title),
+  body:has(> aside .nav-menu) :is(h1,h2,h3,.brand-title,.metric-value) { letter-spacing: 0; }
+  body:has(.sidebar-brand) .top-navbar { background: var(--dbs-ui-surface); box-shadow: none; gap: 16px; }
+  body:has(.sidebar-brand) .content-area { gap: 20px; }
+  body:has(.sidebar-brand) :is(.panel,.contract-card,.filter-bar) { border-radius: 8px; box-shadow: none; border-color: var(--dbs-ui-border); }
+  body:has(.sidebar-brand) :is(.kpi-card,.proj-card,.approval-row,.ledger-box) { border-radius: 8px; box-shadow: none; }
+  body:has(.sidebar-brand) .kpi-card:hover { transform: none; box-shadow: none; border-color: var(--dbs-ui-border); }
+  body:has(.sidebar-brand) :is(.kpi-title,.proj-title,.filter-group label,.form-group label,.approval-row-label,.ledger-label) { font-size: 11px; letter-spacing: 0; color: var(--dbs-ui-muted); font-weight: 600; }
+  body:has(.sidebar-brand) :is(.btn,.approval-action) { border-radius: 6px; min-height: 38px; font-size: 12px; letter-spacing: 0; }
+  body:has(.sidebar-brand) :is(.filter-group,.form-group) :is(input,select,textarea) { min-height: 42px; border-radius: 6px; background: var(--dbs-ui-surface); color: var(--dbs-ui-ink); }
+  body:has(.sidebar-brand) th { font-size: 11px; letter-spacing: 0; color: var(--dbs-ui-muted); }
+  body:has(.sidebar-brand) td { font-size: 12px; padding-block: 14px; }
+  body:has(.sidebar-brand) .approval-summary { border: 0; border-left: 1px solid var(--dbs-ui-border); border-radius: 0; background: transparent; gap: 24px; padding-inline: 20px; }
+  body:has(.sidebar-brand) .approval-toolbar { padding: 14px 0; }
+  body:has(.sidebar-brand) .approval-list { padding: 14px 0 0; gap: 10px; }
+  body:has(.sidebar-brand) .approval-row { padding: 16px; }
+  body:has(.sidebar-brand) .approval-row-title { font-size: 14px; font-weight: 600; }
+  body:has(.sidebar-brand) .approval-row-label { color: var(--dbs-ui-muted); }
+  body:has(.sidebar-brand) .approval-modal-card { border-radius: 8px; }
+  body:has(> aside .nav-menu) :is(.metric-card,.data-card) { border-radius: 8px; box-shadow: none; border-color: var(--dbs-ui-border); }
+  body:has(> aside .nav-menu) > main > header { background: var(--dbs-ui-surface); box-shadow: none; }
+  body:has(> aside .nav-menu) .data-header { background: var(--dbs-ui-canvas); }
+  body:has(> aside .nav-menu) :is(.data-card,.filter-bar) :is(input,select,textarea) { border-radius: 6px; }
+}
+@media screen and (max-width: 767px) {
+  body:has(.sidebar-brand) :is(.btn,.approval-action) { min-height: 44px; }
+  body:has(.sidebar-brand) .approval-summary { border-left: 0; border-top: 1px solid var(--dbs-ui-border); padding: 14px 0 0; }
+}

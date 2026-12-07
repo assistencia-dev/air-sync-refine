@@ -9,7 +9,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 
 export const Route = createFileRoute("/login")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Portal DBS Air | Acesso Restrito" }, { name: "description", content: "Portal de gestão de chamados e climatização DBS Air. Acesso restrito a clientes e parceiros cadastrados." }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({ meta: [{ title: "Portal DBS Air | Acesso Restrito" }, { name: "description", content: "Portal de gestão de chamados e climatização DBS Air. Acesso restrito a clientes e parceiros cadastrados." }, { property: "og:title", content: "Portal DBS Air | Acesso Restrito" }, { property: "og:description", content: "Acesso restrito ao portal DBS AIR." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: LoginPage,
 });
 

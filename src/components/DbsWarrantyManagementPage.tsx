@@ -284,7 +284,7 @@ export function DbsWarrantyManagementPage() {
   if (overview.isError) return <div role="alert" className="m-5 rounded-xl border border-rose-200 bg-white p-5 text-sm text-rose-800">Não foi possível carregar as garantias. Atualize a tela e tente novamente.</div>;
 
   return (
-    <div className="space-y-5 p-4 sm:p-6">
+    <div className="dbs-warranty-workspace space-y-5 p-4 sm:p-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-sm font-semibold text-blue-700"><ShieldCheck className="h-4 w-4" /> DBS · Garantias</div>
