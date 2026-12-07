@@ -454,9 +454,12 @@ function PontoColaborador() {
         try {
           const position = await capturePontoPosition(navigator.geolocation, {
             targetAccuracyMeters: 80,
-            maxAccuracyMeters: 150,
-            timeoutMs: 12_000,
-            settleMs: 1_000,
+            // Alguns aparelhos demoram mais para obter uma leitura GPS nova.
+            // Até 250 m é armazenado como evidência e a geocerca fica pendente
+            // para o RH quando a margem de erro não permite validar o raio.
+            maxAccuracyMeters: 250,
+            timeoutMs: 30_000,
+            settleMs: 1_500,
           });
           gps = {
             latitude: position.coords.latitude,
