@@ -3057,8 +3057,28 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
     }
     let applied = maps.applied;
 
-    if (user.role_key === "COLABORADOR" && (changes.clientes?.length || changes.sites?.length || changes.locais?.length || changes.equipamentos?.length || changes.servicos?.length || changes.pecas?.length || changes.compras?.length || changes.orcamentos?.length)) {
-      throw new Error("Colaborador só pode enviar deltas de execução das OS atribuídas.");
+    if (user.role_key === "COLABORADOR" && (
+      changes.clientes?.length
+      || changes.sites?.length
+      || changes.locais?.length
+      || changes.servicos?.length
+      || changes.pecas?.length
+      || changes.compras?.length
+      || changes.orcamentos?.length
+    )) {
+      throw new Error("Colaborador só pode cadastrar equipamento na base autorizada e enviar deltas de execução das OS atribuídas.");
+    }
+
+    if (user.role_key === "COLABORADOR" && (changes.equipamentos?.length ?? 0) > 0) {
+      const savedEquipment = await persistDbsControlCollaboratorEquipmentCreates(
+        changes.equipamentos ?? [],
+        collaboratorEmployee,
+        collaboratorScope,
+      );
+      savedEquipment.equipmentMap.forEach((canonicalId, rawId) => {
+        maps.equipmentMap.set(rawId, canonicalId);
+      });
+      applied += savedEquipment.applied;
     }
 
     const appliedPurchases: Array<{ purchase_id: string | null; idempotency_key: string | null }> = [];
