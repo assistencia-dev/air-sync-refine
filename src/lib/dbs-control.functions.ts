@@ -2592,10 +2592,7 @@ async function persistDbsControlCollaboratorEquipmentCreates(
     const tag = String(record?.tag ?? record?.patrimonio ?? record?.codigo ?? record?.tag_code ?? "").trim();
     if (!tag) throw new Error("DBS_EQUIPMENT_TAG_REQUIRED: informe a TAG do equipamento.");
     if (tag.length > 120) throw new Error("DBS_EQUIPMENT_TAG_INVALID: a TAG deve ter no máximo 120 caracteres.");
-    const statusRaw = normalizeDbsStatus(record?.status ?? "ativo");
-    if (statusRaw && !["ativo", "inativo", "baixado"].includes(statusRaw)) {
-      throw new Error("DBS_EQUIPMENT_STATUS_INVALID: o status informado não é válido.");
-    }
+    // O status não é controlado pelo colaborador; novos ativos entram ativos.
     return {
       client_id: clientId,
       site_id: siteId,
