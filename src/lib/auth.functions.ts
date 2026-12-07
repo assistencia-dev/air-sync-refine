@@ -1,5 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { DBS_SUPABASE_PUBLISHABLE_KEY, DBS_SUPABASE_URL } from "@/integrations/supabase/project-config";
 import { escapePostgrestLikePattern, INVALID_LOGIN_MESSAGE, parseLoginIdentifier } from "@/lib/login-security";
@@ -7,78 +6,6 @@ import type { Json } from "@/integrations/supabase/types";
 
 const BOOTSTRAP_USERNAME = "DBSASSISTENCIA123";
 const BOOTSTRAP_EMAIL = "dbsassistencia123@dbsair.internal";
-let loginRateLimitFallbackLogged = false;
-let loginIdentityFallbackLogged = false;
-
-function toHex(value: ArrayBuffer): string {
-  return Array.from(new Uint8Array(value), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-async function keyedDigest(value: string, secret: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  return toHex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value)));
-}
-
-function loginRateLimitSecret(): string | undefined {
-  const direct = process.env.DBS_LOGIN_RATE_LIMIT_HASH_SECRET
-    || process.env.DBS_SUPABASE_SERVICE_ROLE_KEY
-    || process.env.DBS_SUPABASE_SECRET_KEY
-    || process.env.SUPABASE_SECRET_KEY
-    || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (direct) return direct;
-  try {
-    const raw = process.env.SUPABASE_SECRET_KEYS;
-    return raw ? JSON.parse(raw)?.default : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * Uses a shared database limiter when its additive migration is installed.
- * Missing proxy IPs and an unapplied limiter migration never block sign-in:
- * Supabase Auth still validates the password and applies its native limits.
- */
-async function enforceLoginRateLimit(identifier: string, supabaseAdmin: any) {
-  const headers = getRequest()?.headers;
-  const ip = headers?.get("cf-connecting-ip")?.trim()
-    || headers?.get("x-real-ip")?.trim()
-    || null;
-  const hashSecret = loginRateLimitSecret();
-  if (!hashSecret) {
-    if (!loginRateLimitFallbackLogged) {
-      console.error("[DBS Air] Limite adicional de login indisponível; mantendo a proteção nativa do Supabase Auth.");
-      loginRateLimitFallbackLogged = true;
-    }
-    return;
-  }
-
-  const [identifierHash, ipHash] = await Promise.all([
-    keyedDigest("identifier:" + identifier.toLocaleLowerCase("en-US"), hashSecret),
-    keyedDigest(ip ? "ip:" + ip : "ip-fallback:" + identifier.toLocaleLowerCase("en-US"), hashSecret),
-  ]);
-  const { data, error } = await supabaseAdmin.rpc("dbs_consume_login_attempt", {
-    p_identifier_hash: identifierHash,
-    p_ip_hash: ipHash,
-  });
-  if (error) {
-    // The additive limiter migration can be applied independently. Its absence
-    // must not lock every user out after a code-only publication.
-    if (!loginRateLimitFallbackLogged) {
-      console.error("[DBS Air] Limite adicional de login ainda não disponível; mantendo a proteção nativa do Supabase Auth.", error.code ?? "RPC_UNAVAILABLE");
-      loginRateLimitFallbackLogged = true;
-    }
-    return;
-  }
-  if (data !== true) throw new Error("Muitas tentativas de acesso. Aguarde 10 minutos e tente novamente.");
-}
-
 async function findBootstrapAuthId(supabaseAdmin: any, email: string): Promise<string | null> {
   for (let page = 1; page <= 1000; page += 1) {
     const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
@@ -125,8 +52,6 @@ export const resolveLogin = createServerFn({ method: "POST" })
     if (!parsed || !data.password || data.password.length > 1024) {
       throw new Error(INVALID_LOGIN_MESSAGE);
     }
-
-    await enforceLoginRateLimit(parsed.value, supabaseAdmin);
 
     const adminDb = supabaseAdmin as any;
     const { data: identities, error: lookupError } = await adminDb.rpc("dbs_resolve_login_identity", {
