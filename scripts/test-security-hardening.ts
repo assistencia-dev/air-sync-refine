@@ -84,8 +84,16 @@ assert.ok(auth.indexOf("if (identity.status") > auth.indexOf("if (!identity?.ema
 
 const loginPage = await readFile("src/routes/login.tsx", "utf8");
 assert.doesNotMatch(loginPage, /DBSASSISTENCIA123|dbsassistencia123@dbsair\.internal/);
-assert.match(loginPage, /resolveLogin\(\{\s*data:\s*\{\s*identifier:\s*normalizedIdentifier,\s*password\s*\}\s*\}\)/);
-assert.match(loginPage, /supabase\.auth\.setSession/);
+const emailBranchStart = loginPage.indexOf('if (normalizedIdentifier.includes("@"))');
+const emailBranchEnd = loginPage.indexOf("} else {", emailBranchStart);
+assert.ok(emailBranchStart >= 0 && emailBranchEnd > emailBranchStart,
+  "E-mail deve ter um caminho de autenticação direto e independente da resolução de usuário/CPF");
+assert.match(loginPage.slice(emailBranchStart, emailBranchEnd),
+  /supabase\.auth\.signInWithPassword\(\{\s*email:\s*normalizedIdentifier,\s*password\s*\}\)/);
+const identifierBranch = loginPage.slice(emailBranchEnd);
+assert.match(identifierBranch, /resolveLogin\(\{\s*data:\s*\{\s*identifier:\s*normalizedIdentifier,\s*password\s*\}\s*\}\)/,
+  "Usuário e CPF devem continuar usando resolução server-side");
+assert.match(identifierBranch, /supabase\.auth\.setSession/);
 
 const admin = await readFile("src/lib/admin.functions.ts", "utf8");
 assert.ok((admin.match(/console\.error\("\[DBS Air\] Falha ao registrar auditoria/g) || []).length >= 5,
