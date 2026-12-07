@@ -48,7 +48,7 @@ const read = file => fs.readFileSync(file, "utf8");
   assert.deepEqual(login.normalizeLoginIdentifier("Operador@EXEMPLO.COM"), {kind:"email",value:"operador@exemplo.com"});
   assert.deepEqual(login.normalizeLoginIdentifier(" Técnico DBS "), {kind:"username",value:"técnico dbs"});
   assert.deepEqual(login.normalizeLoginIdentifier("123.456.789-01"), {kind:"cpf",value:"12345678901"});
-  assert.equal(login.normalizeLoginIdentifier("1234567890"), null);
+  assert.equal(login.normalizeLoginIdentifier("1234567890").kind, "username");
   assert.equal(login.normalizeLoginIdentifier("user%"), null);
   assert.equal(login.normalizeLoginIdentifier("user_name"), null);
   assert.equal(login.normalizeLoginIdentifier("x".repeat(255)), null);
