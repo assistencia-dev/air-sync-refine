@@ -45,6 +45,27 @@ async function requireDbsControlUser(context: { userId: string }) {
   return user;
 }
 
+const DBS_CONTROL_TECHNICAL_RESPONSIBILITY_TABLE = "dbs_control_technical_responsibility_profiles";
+
+async function loadDbsControlTechnicalResponsibility(scopeKey: string) {
+  const { data, error } = await (supabaseAdmin as any)
+    .from(DBS_CONTROL_TECHNICAL_RESPONSIBILITY_TABLE)
+    .select("id,scope_key,responsible_name,professional_title,council,council_state,registration_number,art_number,art_service_scope,art_client_id,art_site_id,art_applies_globally,art_scope_description,art_valid_from,art_valid_until,version,updated_at")
+    .eq("scope_key", scopeKey)
+    .maybeSingle();
+
+  if (error) {
+    const code = String(error.code ?? "");
+    const message = String(error.message ?? "");
+    // A tela operacional continua abrindo enquanto a migração aditiva ainda
+    // não foi aplicada no projeto oficial. A gravação informa que falta habilitar.
+    if (code === "42P01" || code === "PGRST205" || /could not find the table|schema cache.*dbs_control_technical_responsibility_profiles/i.test(message)) return null;
+    throw new Error("Falha ao carregar a responsabilidade técnica: " + message);
+  }
+  return data ?? null;
+}
+
+
 type CollaboratorBaseScope = {
   baseId: string | null;
   baseName: string | null;
@@ -2026,6 +2047,139 @@ type DbsControlCloudStatePayload = {
   };
 };
 
+
+
+export const saveDbsControlTechnicalResponsibilityProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: {
+    responsibleName: string;
+    professionalTitle?: string;
+    council: "CREA" | "CRT" | "CFT" | "OUTRO";
+    councilState?: string;
+    registrationNumber: string;
+    artNumber?: string;
+    artServiceScope?: "pmoc" | "instalacao" | "reforma" | "todos" | "";
+    artClientId?: string;
+    artSiteId?: string;
+    artAppliesGlobally?: boolean;
+    artScopeDescription?: string;
+    artValidFrom?: string;
+    artValidUntil?: string;
+    expectedVersion: number;
+  }) => {
+    const responsibleName = String(input?.responsibleName ?? "").trim();
+    const professionalTitle = String(input?.professionalTitle ?? "").trim().slice(0, 120);
+    const council = String(input?.council ?? "").trim().toUpperCase();
+    const councilState = String(input?.councilState ?? "").trim().toUpperCase();
+    const registrationNumber = String(input?.registrationNumber ?? "").trim();
+    const artNumber = String(input?.artNumber ?? "").trim();
+    const artServiceScope = String(input?.artServiceScope ?? "").trim().toLowerCase();
+    const artClientId = String(input?.artClientId ?? "").trim();
+    const artSiteId = String(input?.artSiteId ?? "").trim();
+    const artAppliesGlobally = input?.artAppliesGlobally === true;
+    const artScopeDescription = String(input?.artScopeDescription ?? "").trim();
+    const artValidFrom = String(input?.artValidFrom ?? "").trim();
+    const artValidUntil = String(input?.artValidUntil ?? "").trim();
+
+    if (responsibleName.length < 3 || responsibleName.length > 180) throw new Error("Informe o nome completo do responsável técnico.");
+    if (!["CREA", "CRT", "CFT", "OUTRO"].includes(council)) throw new Error("Selecione o conselho profissional.");
+    if (registrationNumber.length < 2 || registrationNumber.length > 80) throw new Error("Informe o número de registro profissional.");
+    if (councilState && !/^[A-Z]{2}$/.test(councilState)) throw new Error("Informe uma UF válida para o registro profissional.");
+    if (!Number.isSafeInteger(input?.expectedVersion) || input.expectedVersion < 0) throw new Error("Versão do cadastro inválida. Atualize a tela.");
+
+    if (artNumber) {
+      if (!["pmoc", "instalacao", "reforma", "todos"].includes(artServiceScope)) throw new Error("Selecione a abrangência da ART.");
+      if (!artAppliesGlobally && !artClientId) throw new Error("Associe a ART a um cliente ou marque que ela cobre o PMOC de toda a base.");
+      if (artAppliesGlobally && artServiceScope !== "pmoc") throw new Error("A ART de abrangência geral só pode ser aplicada ao PMOC.");
+      if (artSiteId && !artClientId) throw new Error("Selecione o cliente antes de vincular uma unidade à ART.");
+      if (artScopeDescription.length < 5) throw new Error("Descreva os serviços ou o contrato abrangidos pela ART.");
+      if (artValidFrom && !isValidIsoCalendarDate(artValidFrom)) throw new Error("A data inicial da ART é inválida.");
+      if (artValidUntil && !isValidIsoCalendarDate(artValidUntil)) throw new Error("A data final da ART é inválida.");
+      if (artValidFrom && artValidUntil && artValidUntil < artValidFrom) throw new Error("A validade final não pode ser anterior à data inicial.");
+    } else if (artServiceScope || artClientId || artSiteId || artAppliesGlobally || artScopeDescription || artValidFrom || artValidUntil) {
+      throw new Error("Preencha o número da ART para salvar sua abrangência.");
+    }
+
+    return {
+      responsibleName,
+      professionalTitle,
+      council,
+      councilState: councilState || null,
+      registrationNumber,
+      artNumber: artNumber || null,
+      artServiceScope: artNumber ? artServiceScope : null,
+      artClientId: artNumber && artClientId ? artClientId.slice(0, 160) : null,
+      artSiteId: artNumber && artSiteId ? artSiteId.slice(0, 160) : null,
+      artAppliesGlobally: Boolean(artNumber && artAppliesGlobally),
+      artScopeDescription: artNumber ? artScopeDescription.slice(0, 1000) : null,
+      artValidFrom: artNumber ? artValidFrom || null : null,
+      artValidUntil: artNumber ? artValidUntil || null : null,
+      expectedVersion: input.expectedVersion,
+    };
+  })
+  .handler(async ({ context, data }) => {
+    const user = await requireDbsControlUser(context);
+    if (!isDbsControlAdminRole(user.role_key)) {
+      throw new Error("Somente a administração pode cadastrar ou alterar a responsabilidade técnica.");
+    }
+    const scope = await resolveDbsControlScope(user);
+    const admin = supabaseAdmin as any;
+    const existing = await admin
+      .from(DBS_CONTROL_TECHNICAL_RESPONSIBILITY_TABLE)
+      .select("id,version")
+      .eq("scope_key", scope.scopeKey)
+      .maybeSingle();
+
+    if (existing.error) {
+      const code = String(existing.error.code ?? "");
+      if (code === "42P01" || code === "PGRST205") {
+        throw new Error("O cadastro ainda não está habilitado na base oficial. A migração de responsabilidade técnica precisa ser aplicada antes de salvar.");
+      }
+      throw new Error("Falha ao conferir a versão do cadastro: " + existing.error.message);
+    }
+    const currentVersion = Number(existing.data?.version ?? 0);
+    if (currentVersion !== data.expectedVersion) {
+      throw new Error("O cadastro foi alterado em outro acesso. Atualize a tela e confira os dados antes de salvar.");
+    }
+
+    const payload = {
+      scope_key: scope.scopeKey,
+      company_id: scope.companyId,
+      owner_user_id: scope.ownerUserId,
+      responsible_name: data.responsibleName,
+      professional_title: data.professionalTitle || null,
+      council: data.council,
+      council_state: data.councilState,
+      registration_number: data.registrationNumber,
+      art_number: data.artNumber,
+      art_service_scope: data.artServiceScope,
+      art_client_id: data.artClientId,
+      art_site_id: data.artSiteId,
+      art_applies_globally: data.artAppliesGlobally,
+      art_scope_description: data.artScopeDescription,
+      art_valid_from: data.artValidFrom,
+      art_valid_until: data.artValidUntil,
+      version: currentVersion + 1,
+      updated_by: user.id,
+      updated_at: new Date().toISOString(),
+    };
+
+    const saved = existing.data
+      ? await admin.from(DBS_CONTROL_TECHNICAL_RESPONSIBILITY_TABLE)
+          .update(payload).eq("id", existing.data.id).eq("version", currentVersion)
+          .select("id,scope_key,responsible_name,professional_title,council,council_state,registration_number,art_number,art_service_scope,art_client_id,art_site_id,art_applies_globally,art_scope_description,art_valid_from,art_valid_until,version,updated_at").maybeSingle()
+      : await admin.from(DBS_CONTROL_TECHNICAL_RESPONSIBILITY_TABLE)
+          .insert({ ...payload, created_by: user.id })
+          .select("id,scope_key,responsible_name,professional_title,council,council_state,registration_number,art_number,art_service_scope,art_client_id,art_site_id,art_applies_globally,art_scope_description,art_valid_from,art_valid_until,version,updated_at").maybeSingle();
+
+    if (saved.error) {
+      if (saved.error.code === "23505") throw new Error("Outro administrador salvou o cadastro ao mesmo tempo. Atualize a tela e confira a versão.");
+      throw new Error("Não foi possível salvar a responsabilidade técnica: " + saved.error.message);
+    }
+    if (!saved.data) throw new Error("O cadastro foi alterado em outro acesso. Atualize a tela antes de tentar novamente.");
+    return saved.data;
+  });
+
 export const getDbsControlCloudState = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -2097,8 +2251,14 @@ export const getDbsControlCloudState = createServerFn({ method: "GET" })
 
     if (!data && !hasCanonicalRecords) return null;
 
+    const technicalResponsibility = await loadDbsControlTechnicalResponsibility(scope.scopeKey);
+    const stateWithTechnicalResponsibility = {
+      ...hydratedState,
+      responsabilidadeTecnica: technicalResponsibility,
+    };
+
     const hydrated: DbsControlCloudStatePayload = {
-      state: hydratedState as DbsControlSerializableState,
+      state: stateWithTechnicalResponsibility as DbsControlSerializableState,
       state_version: Number(data?.state_version ?? 1),
       updated_at: data?.updated_at ?? new Date().toISOString(),
       ...(data ? {} : { fallback_source: "canonical_tables" }),
@@ -2108,7 +2268,7 @@ export const getDbsControlCloudState = createServerFn({ method: "GET" })
 
     return {
       ...hydrated,
-      state: filterCollaboratorState(hydratedState, collaboratorEmployee!.id, collaboratorEmployee!.login_email, collaboratorScope!) as DbsControlSerializableState,
+      state: filterCollaboratorState(stateWithTechnicalResponsibility, collaboratorEmployee!.id, collaboratorEmployee!.login_email, collaboratorScope!) as DbsControlSerializableState,
       collaboratorScope: {
         baseId: collaboratorScope!.baseId,
         baseName: collaboratorScope!.baseName,
