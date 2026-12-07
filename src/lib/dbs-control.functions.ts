@@ -2684,6 +2684,7 @@ async function persistDbsControlCollaboratorEquipmentCreates(
         throw new Error("DBS_EQUIPMENT_ID_ALREADY_USED: este identificador já pertence a outro equipamento; nenhum dado existente foi alterado.");
       }
       equipmentMap.set(rawId, rawId);
+      invalidateDbsControlHydrationCache();
       continue;
     }
 
@@ -2728,10 +2729,11 @@ async function persistDbsControlCollaboratorEquipmentCreates(
 
     equipmentMap.set(rawId, rawId);
     applied += 1;
+    // Invalida após cada inclusão confirmada: se um lote maior falhar depois,
+    // o equipamento já gravado continua visível na próxima hidratação.
+    invalidateDbsControlHydrationCache();
   }
 
-  // A próxima leitura do celular deve consultar novamente os ativos canônicos.
-  invalidateDbsControlHydrationCache();
   return { equipmentMap, applied };
 }
 
