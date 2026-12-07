@@ -112,7 +112,7 @@ function AdminPage() {
 
   return (
     <div
-      className="admin-mobile-shell min-h-screen bg-[#f4f7f6]"
+      className="admin-mobile-shell dbs-admin-shell min-h-screen bg-[#f4f7f6]"
       style={{ fontFamily: "'Inter',system-ui,sans-serif" }}
     >
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-[#0B2745] px-5 py-6 text-white shadow-[12px_0_36px_rgba(16,43,59,.16)] lg:flex">

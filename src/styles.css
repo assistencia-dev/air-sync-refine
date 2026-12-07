@@ -731,3 +731,141 @@ table{font-variant-numeric:tabular-nums}
 @media (max-width: 767px) {
   .treasury-content-frame { height: calc(100dvh - 140px) !important; }
 }
+
+
+/* DBS AIR — refinamento visual por superfície (dez/2026).
+   Apenas apresentação: escopos locais para manter os módulos independentes. */
+.dbs-public-site > header {
+  border-bottom: 1px solid rgba(30, 58, 138, .16) !important;
+  box-shadow: 0 8px 24px rgba(11, 39, 69, .09);
+  backdrop-filter: saturate(1.25) blur(12px);
+}
+.dbs-public-site > header .dbs-brand-logo {
+  border-color: #dce8f5;
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgba(11, 39, 69, .12);
+}
+.dbs-public-site > header a:focus-visible,
+.dbs-public-site > header button:focus-visible {
+  outline: 3px solid rgba(14, 116, 180, .4);
+  outline-offset: 3px;
+}
+
+.login-page { background: #f3f7fc; }
+.login-page .login-content { width: 100%; }
+.login-page .login-content > .login-form {
+  margin-top: 26px;
+  padding: 22px;
+  border: 1px solid #e2ebf5;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #fff 0%, #fbfdff 100%);
+  box-shadow: 0 18px 48px rgba(11, 39, 69, .08), 0 2px 8px rgba(11, 39, 69, .035);
+}
+.login-page .login-input { transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease; }
+.login-page .login-input:hover { border-color: #9eb9d5 !important; }
+.login-page .login-submit { box-shadow: 0 10px 22px rgba(21, 87, 189, .2) !important; }
+.login-page .login-submit:not(:disabled):hover { transform: translateY(-1px); }
+.login-page .login-content > .login-form a { line-height: 1.5; }
+
+.dbs-admin-shell > aside {
+  background: linear-gradient(180deg, #0b2745 0%, #091f37 100%) !important;
+  border-right: 1px solid rgba(255, 255, 255, .08);
+}
+.dbs-admin-shell > aside > nav > button { min-height: 48px; border-radius: 13px; }
+.dbs-admin-shell > main > header {
+  border-bottom-color: #e3ebf3;
+  background: rgba(255, 255, 255, .96);
+  box-shadow: 0 5px 18px rgba(11, 39, 69, .055);
+  backdrop-filter: blur(12px);
+}
+.dbs-admin-shell :is(button, a):focus-visible {
+  outline: 3px solid rgba(23, 105, 209, .32);
+  outline-offset: 2px;
+}
+
+.rh-dashboard-shell { color: #e8eef7; }
+.rh-dashboard-shell > div:first-child {
+  background: linear-gradient(110deg, #0b1728 0%, #101d31 55%, #13243a 100%) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .22);
+}
+.rh-dashboard-shell [role="tablist"] {
+  border-color: rgba(148, 163, 184, .2);
+  background: linear-gradient(145deg, #111c2e, #0e1726);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .2);
+}
+.rh-dashboard-shell [role="tablist"] [role="tab"] {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .16s ease;
+}
+.rh-dashboard-shell [role="tablist"] [role="tab"]:not([data-state="active"]):hover {
+  border-color: rgba(148, 163, 184, .18);
+  background: rgba(255, 255, 255, .045);
+}
+.rh-dashboard-shell [role="tablist"] [role="tab"][data-state="active"] {
+  border-color: rgba(245, 158, 11, .62);
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #142033 !important;
+  box-shadow: 0 6px 16px rgba(245, 158, 11, .2);
+}
+.rh-dashboard-shell [role="tablist"] [role="tab"]:focus-visible {
+  outline: 3px solid rgba(251, 191, 36, .5);
+  outline-offset: 2px;
+}
+
+.treasury-shell > header {
+  border-bottom-color: #dfe8f2;
+  background: linear-gradient(100deg, #fff 0%, #f8fbff 100%);
+  box-shadow: 0 4px 16px rgba(11, 39, 69, .055);
+}
+.treasury-shell > header .dbs-brand-logo {
+  border-color: #dce8f5;
+  box-shadow: 0 3px 10px rgba(11, 39, 69, .08);
+}
+.treasury-shell > nav[aria-label="Áreas do Financeiro"] {
+  box-shadow: 0 4px 12px rgba(11, 39, 69, .035);
+}
+.treasury-shell > nav[aria-label="Áreas do Financeiro"] button {
+  min-height: 40px;
+  transition: background-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+.treasury-shell > nav[aria-label="Áreas do Financeiro"] button[aria-pressed="true"] {
+  box-shadow: 0 5px 12px rgba(23, 105, 209, .2);
+}
+.treasury-shell .treasury-content-frame { border-top: 1px solid #e5edf5 !important; }
+
+.dbs-finance-overview > div > header {
+  padding: 20px 22px;
+  border: 1px solid #e1eaf4;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #fff 0%, #f7fbff 100%);
+  box-shadow: 0 8px 24px rgba(11, 39, 69, .055);
+}
+.dbs-finance-overview > div > section.grid > article {
+  border-color: #e2eaf3;
+  box-shadow: 0 4px 14px rgba(11, 39, 69, .035);
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.dbs-finance-overview > div > section.grid > article:hover {
+  border-color: #c5d8eb;
+  box-shadow: 0 10px 24px rgba(11, 39, 69, .07);
+  transform: translateY(-1px);
+}
+.dbs-finance-overview :is(button, input):focus-visible {
+  outline: 3px solid rgba(23, 105, 209, .3);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .login-page .login-content > .login-form { padding: 17px; border-radius: 18px; }
+  .dbs-finance-overview > div > header { padding: 16px; border-radius: 16px; }
+  .treasury-shell > header { min-height: 64px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-page *, .rh-dashboard-shell *, .treasury-shell *, .dbs-finance-overview * {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}

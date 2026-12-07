@@ -67,7 +67,7 @@ export function Index() {
   const toggleFaq = (i: number) => setExpandedFaq(expandedFaq === i ? null : i);
 
   return (
-    <div className="min-h-screen bg-white" style={{ fontFamily: "'Inter', system-ui, -apple-system, sans-serif" }}>
+    <div className="dbs-public-site min-h-screen bg-white" style={{ fontFamily: "'Inter', system-ui, -apple-system, sans-serif" }}>
       {/* ============ TOP UTILITY BAR ============ */}
       <div style={{ background: "#0F172A" }} className="text-white text-xs">
         <div className="container max-w-7xl mx-auto px-4 h-8 flex items-center justify-between">
