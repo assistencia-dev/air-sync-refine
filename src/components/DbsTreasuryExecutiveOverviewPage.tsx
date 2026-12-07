@@ -112,7 +112,7 @@ export function DbsTreasuryExecutiveOverviewPage({ onOpenPurchases, onOpenAgreem
   }
 
   return (
-    <main className="min-h-full bg-[#f5f7fb] px-4 py-5 text-slate-900 sm:px-6 lg:px-8">
+    <main className="dbs-finance-overview min-h-full bg-[#f5f7fb] px-4 py-5 text-slate-900 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-[1440px] space-y-5">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>

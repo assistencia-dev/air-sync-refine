@@ -482,3 +482,75 @@ body:has(> aside .nav-menu) .brand-header .dbs-control-logo {
     height: 34px;
   }
 }
+
+
+/* DBS AIR — acabamento visual final dos módulos HTML incorporados. */
+body:has(> aside .nav-menu) > aside {
+  background: linear-gradient(180deg, #0b2745 0%, #091f37 100%);
+  box-shadow: 10px 0 30px rgba(11, 39, 69, .11);
+}
+body:has(> aside .nav-menu) .brand-header {
+  min-height: 76px;
+  border-bottom-color: rgba(255, 255, 255, .12);
+  background: linear-gradient(130deg, #071d36 0%, #0b3155 100%);
+}
+body:has(> aside .nav-menu) .brand-title { letter-spacing: -.015em; }
+body:has(> aside .nav-menu) .nav-section { color: #89a4c1; }
+body:has(> aside .nav-menu) .nav-item.active {
+  border-left-color: #67b5ff;
+  background: linear-gradient(90deg, rgba(35, 112, 190, .28), rgba(35, 112, 190, .12));
+}
+body:has(> aside .nav-menu) > main > header {
+  padding-top: 15px;
+  padding-bottom: 15px;
+  background: linear-gradient(100deg, #fff 0%, #f9fbfe 100%);
+}
+body:has(> aside .nav-menu) .page-title h1 {
+  color: #102a43;
+  letter-spacing: -.025em;
+}
+body:has(> aside .nav-menu) .metric-card,
+body:has(> aside .nav-menu) .data-card {
+  border-radius: 15px;
+  box-shadow: 0 5px 18px rgba(15, 41, 68, .055);
+}
+body:has(> aside .nav-menu) .metric-card { padding: 16px 17px; }
+body:has(> aside .nav-menu) .btn:not(.btn-sm) {
+  min-height: 38px;
+  border-radius: 9px;
+  transition: transform .14s ease, box-shadow .14s ease, background-color .14s ease;
+}
+body:has(> aside .nav-menu) .btn:not(:disabled):active { transform: translateY(1px); }
+body:has(> aside .nav-menu) :is(input, select, textarea):focus-visible {
+  outline: 3px solid rgba(23, 105, 209, .24);
+  outline-offset: 1px;
+}
+
+body:has(.sidebar-brand) .sidebar {
+  border-right: 1px solid rgba(255, 255, 255, .06);
+  box-shadow: 8px 0 28px rgba(8, 29, 52, .1);
+}
+body:has(.sidebar-brand) .sidebar-brand {
+  background: linear-gradient(135deg, rgba(255,255,255,.045), rgba(255,255,255,0));
+}
+body:has(.sidebar-brand) .sidebar .menu-title {
+  color: #93a7c0;
+  letter-spacing: .09em;
+}
+body:has(.sidebar-brand) .sidebar .nav-item.active {
+  background: linear-gradient(90deg, rgba(35,112,190,.25), rgba(35,112,190,.1));
+}
+body:has(.sidebar-brand) .sidebar .nav-item:hover:not(.active) {
+  color: #eff6ff;
+}
+
+@media (max-width: 767px) {
+  body:has(> aside .nav-menu) .metric-card,
+  body:has(> aside .nav-menu) .data-card { border-radius: 13px; }
+  body:has(.sidebar-brand) .sidebar { box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body:has(> aside .nav-menu) .btn,
+  body:has(.sidebar-brand) .nav-item,
+  body:has(.sidebar-brand) .kpi-card { transition-duration: .01ms !important; }
+}
