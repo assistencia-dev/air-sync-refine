@@ -804,14 +804,17 @@ table{font-variant-numeric:tabular-nums}
     max-height: calc(100dvh - 12rem - env(safe-area-inset-bottom)) !important;
   }
 
+  .collaborator-shell {
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)) !important;
+  }
   .dbs-ticket-notification-stack {
+    top: calc(4.75rem + env(safe-area-inset-top)) !important;
+    bottom: auto !important;
     left: 12px !important;
     right: 12px !important;
-    bottom: calc(5.8rem + env(safe-area-inset-bottom)) !important;
     width: auto !important;
-  }
-  body:has(.admin-mobile-nav) .dbs-ticket-notification-stack {
-    bottom: calc(11.8rem + env(safe-area-inset-bottom)) !important;
+    max-height: min(30dvh, 220px);
+    overflow-y: auto;
   }
 }
 
