@@ -897,7 +897,7 @@ assert.match(html, /id="cli-search"[^>]*oninput="renderizarClientes\(\)"/, "O ca
 assert.match(html, /id="cli-tab-arquivados"/, "O cadastro deve permitir consultar clientes arquivados.");
 assert.match(html, /function editarCliente\(id\)/, "O cadastro deve permitir editar clientes existentes.");
 assert.match(html, /function arquivarCliente\(id\)[\s\S]*?archived_at[\s\S]*?status = 'inativo'/, "Arquivar deve ser uma alteração lógica e auditável.");
-assert.match(html, /function restaurarCliente\(id\)[\s\S]*?archived_at = null[\s\S]*?status = 'ativo'/, "Clientes arquivados devem poder ser restaurados.");
+assert.match(html, /function restaurarCliente\(id\)[\s\S]*?status = 'ativo'[\s\S]*?archived_at = null/, "Clientes arquivados devem poder ser restaurados.");
 assert.match(html, /function excluirCliente\(id\)[\s\S]*?deleted_at[\s\S]*?saveState\(\)/, "Excluir deve ser lógico e preservar vínculos históricos.");
 assert.match(route, /table: "dbs_control_clients"[\s\S]*?refreshLatestCloudState\(true\)/, "Alterações no cadastro de clientes devem atualizar automaticamente a base do colaborador.");
 assert.match(cloudFunctions, /archived_at,deleted_at,updated_at/, "A hidratação canônica deve transportar o ciclo de vida dos clientes.");
