@@ -4718,6 +4718,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 
         <style id="dbs-technical-responsibility-ui">
             #tab-responsabilidade-tecnica .dbs-rt-shell{max-width:980px;margin:0 auto;display:grid;gap:14px}
+            #tab-responsabilidade-tecnica .dbs-rt-art-list{display:grid;gap:12px}
+            #tab-responsabilidade-tecnica .dbs-rt-art-card{padding:14px;border:1px solid #dce6f0;border-radius:12px;background:#fbfdff}
+            #tab-responsabilidade-tecnica .dbs-rt-art-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;color:#173b60;font-size:12px;font-weight:800}
+            #tab-responsabilidade-tecnica .dbs-rt-art-heading button{min-height:30px;padding:5px 9px;font-size:10px}
             #tab-responsabilidade-tecnica .dbs-rt-card{background:#fff;border:1px solid #dce6f0;border-radius:15px;padding:18px;box-shadow:0 3px 12px rgba(15,35,60,.04)}
             #tab-responsabilidade-tecnica .dbs-rt-card h3{margin:0;color:#173b60;font-size:15px}
             #tab-responsabilidade-tecnica .dbs-rt-card p{margin:5px 0 14px;color:#64748b;font-size:11px;line-height:1.55}
@@ -4759,42 +4763,13 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     </div>
                 </div>
                 <div class="dbs-rt-card">
-                    <h3>ART vinculada aos serviços</h3>
-                    <p>A ART será reutilizada automaticamente somente nas OS compatíveis com a abrangência, o cliente/unidade e o prazo informados. Não será exibida em serviços fora do escopo cadastrado.</p>
-                    <div class="dbs-rt-grid">
-                        <label>Número da ART (opcional)
-                            <input id="dbs-rt-art-number" type="text" maxlength="100" placeholder="Número conforme documento emitido">
-                        </label>
-                        <label>Tipo de serviço abrangido
-                            <select id="dbs-rt-art-scope">
-                                <option value="">Selecione quando houver ART</option>
-                                <option value="pmoc">PMOC / manutenção preventiva</option>
-                                <option value="instalacao">Instalação</option>
-                                <option value="reforma">Reforma / adequação</option>
-                                <option value="todos">Todos os serviços deste cliente</option>
-                            </select>
-                        </label>
-                        <label>Cliente vinculado à ART
-                            <select id="dbs-rt-art-client"><option value="">Selecione o cliente</option></select>
-                        </label>
-                        <label>Unidade específica (opcional)
-                            <select id="dbs-rt-art-site"><option value="">Todas as unidades do cliente</option></select>
-                        </label>
-                        <label>Início da validade (opcional)
-                            <input id="dbs-rt-art-from" type="date">
-                        </label>
-                        <label>Fim da validade (opcional)
-                            <input id="dbs-rt-art-until" type="date">
-                        </label>
-                        <label class="dbs-rt-check dbs-rt-span">
-                            <input id="dbs-rt-art-global" type="checkbox">
-                            <span><b>ART de abrangência geral para PMOC</b><br>Marque somente quando o documento realmente cobrir o PMOC de toda a base DBS Air. O sistema só a incluirá em OS identificadas como PMOC ou manutenção preventiva.</span>
-                        </label>
-                        <label class="dbs-rt-span">Descrição dos serviços, contrato ou abrangência formal da ART
-                            <textarea id="dbs-rt-art-description" maxlength="1000" placeholder="Descreva a atividade e o contrato abrangidos, conforme o documento emitido."></textarea>
-                        </label>
+                    <h3>ARTs e documentos vinculados aos serviços</h3>
+                    <p>Cadastre quantas ARTs forem necessárias, uma por contrato ou escopo. O DBS Air selecionará automaticamente o documento correto para cada OS, respeitando cliente, unidade, tipo de serviço e validade.</p>
+                    <div id="dbs-rt-art-list" class="dbs-rt-art-list"></div>
+                    <div class="dbs-rt-actions" style="justify-content:flex-start;margin-top:12px">
+                        <button type="button" class="btn btn-secondary" id="dbs-rt-add-art" onclick="adicionarRegistroART()">Adicionar outra ART</button>
                     </div>
-                    <div class="dbs-rt-help" style="margin-top:12px">Importante: a ART não é um número genérico para qualquer atendimento. Cadastre apenas documento emitido e vigente, com a abrangência real. A responsabilidade profissional e a ART serão exibidas no PDF quando a OS corresponder ao escopo registrado.</div>
+                    <div class="dbs-rt-help" style="margin-top:12px">Importante: a ART não é um número genérico para qualquer atendimento. Cadastre apenas documentos emitidos e vigentes, com a abrangência real. Uma ART de cliente ou unidade não será reutilizada em outro contrato. A opção de abrangência geral deve ser marcada somente quando o documento cobrir, de fato, o PMOC de toda a base.</div>
                 </div>
                 <div class="dbs-rt-card">
                     <div id="dbs-rt-status" role="status" aria-live="polite">Os dados serão carregados da base compartilhada.</div>
@@ -12177,28 +12152,160 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
   function escapeHtml(value) {
     return String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
-  function refreshSites(selectedId) {
-    const clientId = byId('dbs-rt-art-client')?.value || '';
-    const select = byId('dbs-rt-art-site');
-    if (!select) return;
-    const rows = (Array.isArray(ERP_STATE.sites) ? ERP_STATE.sites : Array.isArray(ERP_STATE.locais) ? ERP_STATE.locais : Array.isArray(ERP_STATE.unidades) ? ERP_STATE.unidades : [])
-      .filter(site => !clientId || String(site.client_id || site.cliente_id || site.clientId || site.clienteId || '') === String(clientId));
-    select.innerHTML = '<option value="">Todas as unidades do cliente</option>' + rows.map(site => {
-      const label = site.name || site.nome || site.nomeFantasia || site.label || 'Unidade sem nome';
-      return '<option value="' + escapeHtml(site.id) + '">' + escapeHtml(label) + '</option>';
-    }).join('');
-    if (selectedId && rows.some(site => String(site.id) === String(selectedId))) select.value = String(selectedId);
+  function clients() { return Array.isArray(ERP_STATE.clientes) ? ERP_STATE.clientes : []; }
+  function sites() {
+    return Array.isArray(ERP_STATE.sites) ? ERP_STATE.sites : Array.isArray(ERP_STATE.locais) ? ERP_STATE.locais : Array.isArray(ERP_STATE.unidades) ? ERP_STATE.unidades : [];
   }
-  function refreshClients(selectedId) {
-    const select = byId('dbs-rt-art-client');
+  function makeSelect(options, selected, fieldName) {
+    const control = document.createElement('select');
+    control.dataset.field = fieldName;
+    options.forEach(option => {
+      const node = document.createElement('option');
+      node.value = String(option.value ?? '');
+      node.textContent = String(option.label ?? '');
+      control.appendChild(node);
+    });
+    control.value = String(selected || '');
+    return control;
+  }
+  function makeInput(type, selected, fieldName, maxLength) {
+    const control = document.createElement('input');
+    control.type = type;
+    control.dataset.field = fieldName;
+    if (maxLength) control.maxLength = maxLength;
+    control.value = String(selected || '');
+    return control;
+  }
+  function makeField(labelText, control, full) {
+    const wrapper = document.createElement('label');
+    if (full) wrapper.className = 'dbs-rt-span';
+    const title = document.createElement('span');
+    title.textContent = labelText;
+    wrapper.append(title, control);
+    return wrapper;
+  }
+  function updateArtCardLabels() {
+    document.querySelectorAll('#dbs-rt-art-list .dbs-rt-art-card').forEach((card, index) => {
+      const title = card.querySelector('.dbs-rt-art-title');
+      if (title) title.textContent = 'Documento ' + (index + 1);
+    });
+  }
+  function updateArtSites(card, selectedId) {
+    const clientId = card.querySelector('[data-field="clientId"]')?.value || '';
+    const select = card.querySelector('[data-field="siteId"]');
     if (!select) return;
-    const clients = Array.isArray(ERP_STATE.clientes) ? ERP_STATE.clientes : [];
-    select.innerHTML = '<option value="">Selecione o cliente</option>' + clients.map(client => {
-      const label = client.razaoSocial || client.nome || client.nomeFantasia || 'Cliente sem nome';
-      return '<option value="' + escapeHtml(client.id) + '">' + escapeHtml(label) + '</option>';
-    }).join('');
-    if (selectedId && clients.some(client => String(client.id) === String(selectedId))) select.value = String(selectedId);
-    refreshSites(currentProfile().art_site_id || currentProfile().artSiteId || '');
+    const rows = sites().filter(site => !clientId || String(site.client_id || site.cliente_id || site.clientId || site.clienteId || '') === String(clientId));
+    const options = [{ value: '', label: clientId ? 'Todas as unidades deste cliente' : 'Selecione primeiro o cliente' }]
+      .concat(rows.map(site => ({ value: site.id, label: site.name || site.nome || site.nomeFantasia || site.label || 'Unidade sem nome' })));
+    const replacement = makeSelect(options, selectedId || select.value, 'siteId');
+    replacement.disabled = card.querySelector('[data-field="appliesGlobally"]')?.checked === true || !clientId;
+    select.replaceWith(replacement);
+  }
+  function updateArtScope(card) {
+    const global = card.querySelector('[data-field="appliesGlobally"]')?.checked === true;
+    const scope = card.querySelector('[data-field="serviceScope"]');
+    const client = card.querySelector('[data-field="clientId"]');
+    const site = card.querySelector('[data-field="siteId"]');
+    if (global && scope) scope.value = 'pmoc';
+    if (scope) scope.disabled = global;
+    if (client) { client.disabled = global; if (global) client.value = ''; }
+    if (site) { site.disabled = global || !client?.value; if (global) site.value = ''; }
+    if (global) updateArtSites(card, '');
+  }
+  function createArtCard(art) {
+    const item = art || {};
+    const card = document.createElement('div');
+    card.className = 'dbs-rt-art-card';
+    const heading = document.createElement('div');
+    heading.className = 'dbs-rt-art-heading';
+    const title = document.createElement('span');
+    title.className = 'dbs-rt-art-title';
+    heading.appendChild(title);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'btn btn-secondary';
+    remove.textContent = 'Remover';
+    remove.addEventListener('click', () => { card.remove(); updateArtCardLabels(); });
+    heading.appendChild(remove);
+    card.appendChild(heading);
+
+    const grid = document.createElement('div');
+    grid.className = 'dbs-rt-grid';
+    const number = makeInput('text', item.number || item.art_number || '', 'number', 100);
+    number.placeholder = 'Número conforme documento emitido';
+    grid.appendChild(makeField('Número da ART', number, false));
+
+    const scopeOptions = [
+      { value: '', label: 'Selecione a abrangência' },
+      { value: 'pmoc', label: 'PMOC / manutenção preventiva' },
+      { value: 'instalacao', label: 'Instalação' },
+      { value: 'reforma', label: 'Reforma / adequação' },
+      { value: 'todos', label: 'Todos os serviços deste cliente' },
+    ];
+    const serviceScope = makeSelect(scopeOptions, item.serviceScope || item.art_service_scope || '', 'serviceScope');
+    grid.appendChild(makeField('Tipo de serviço abrangido', serviceScope, false));
+
+    const clientOptions = [{ value: '', label: 'Selecione o cliente' }]
+      .concat(clients().map(client => ({ value: client.id, label: client.razaoSocial || client.nome || client.nomeFantasia || 'Cliente sem nome' })));
+    const client = makeSelect(clientOptions, item.clientId || item.art_client_id || '', 'clientId');
+    grid.appendChild(makeField('Cliente vinculado à ART', client, false));
+
+    const site = makeSelect([{ value: '', label: 'Selecione primeiro o cliente' }], item.siteId || item.art_site_id || '', 'siteId');
+    grid.appendChild(makeField('Unidade específica (opcional)', site, false));
+    updateArtSites(card, item.siteId || item.art_site_id || '');
+
+    const validFrom = makeInput('date', item.validFrom || item.art_valid_from || '', 'validFrom');
+    grid.appendChild(makeField('Início da validade (opcional)', validFrom, false));
+    const validUntil = makeInput('date', item.validUntil || item.art_valid_until || '', 'validUntil');
+    grid.appendChild(makeField('Fim da validade (opcional)', validUntil, false));
+
+    const globalWrap = document.createElement('label');
+    globalWrap.className = 'dbs-rt-check dbs-rt-span';
+    const globalInput = document.createElement('input');
+    globalInput.type = 'checkbox';
+    globalInput.dataset.field = 'appliesGlobally';
+    globalInput.checked = item.appliesGlobally === true || item.art_applies_globally === true;
+    const globalText = document.createElement('span');
+    globalText.textContent = 'ART de abrangência geral para PMOC. Marque somente quando o documento realmente cobrir o PMOC de toda a base DBS Air.';
+    globalWrap.append(globalInput, globalText);
+    grid.appendChild(globalWrap);
+
+    const description = document.createElement('textarea');
+    description.dataset.field = 'scopeDescription';
+    description.maxLength = 1000;
+    description.value = item.scopeDescription || item.art_scope_description || '';
+    description.placeholder = 'Descreva os serviços ou o contrato abrangidos, conforme o documento emitido.';
+    grid.appendChild(makeField('Descrição da abrangência formal da ART', description, true));
+
+    card.appendChild(grid);
+    client.addEventListener('change', () => updateArtSites(card, ''));
+    globalInput.addEventListener('change', () => updateArtScope(card));
+    serviceScope.addEventListener('change', () => updateArtScope(card));
+    updateArtScope(card);
+    return card;
+  }
+  function renderArtRecords(records) {
+    const list = byId('dbs-rt-art-list');
+    if (!list) return;
+    list.replaceChildren();
+    (Array.isArray(records) ? records : []).forEach(record => list.appendChild(createArtCard(record)));
+    if (!list.children.length) list.appendChild(createArtCard({}));
+    updateArtCardLabels();
+  }
+  function collectArtRecords() {
+    return Array.from(document.querySelectorAll('#dbs-rt-art-list .dbs-rt-art-card')).map(card => {
+      const value = key => card.querySelector('[data-field="' + key + '"]')?.value || '';
+      return {
+        number: value('number').trim(),
+        serviceScope: value('serviceScope'),
+        clientId: value('clientId'),
+        siteId: value('siteId'),
+        appliesGlobally: card.querySelector('[data-field="appliesGlobally"]')?.checked === true,
+        scopeDescription: value('scopeDescription').trim(),
+        validFrom: value('validFrom'),
+        validUntil: value('validUntil'),
+      };
+    });
   }
   function populate(profile) {
     const p = profile || {};
@@ -12208,16 +12315,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
       'dbs-rt-council': p.council || '',
       'dbs-rt-state': p.council_state || '',
       'dbs-rt-registration': p.registration_number || '',
-      'dbs-rt-art-number': p.art_number || '',
-      'dbs-rt-art-scope': p.art_service_scope || '',
-      'dbs-rt-art-from': p.art_valid_from || '',
-      'dbs-rt-art-until': p.art_valid_until || '',
-      'dbs-rt-art-description': p.art_scope_description || ''
     };
     Object.entries(values).forEach(([id,value]) => { const input=byId(id); if(input) input.value=value; });
-    refreshClients(p.art_client_id || '');
-    const global = byId('dbs-rt-art-global');
-    if (global) global.checked = p.art_applies_globally === true;
+    const artRecords = Array.isArray(p.art_records) ? p.art_records : (p.art_number ? [{
+      number: p.art_number, serviceScope: p.art_service_scope, clientId: p.art_client_id, siteId: p.art_site_id,
+      appliesGlobally: p.art_applies_globally, scopeDescription: p.art_scope_description,
+      validFrom: p.art_valid_from, validUntil: p.art_valid_until,
+    }] : []);
+    renderArtRecords(artRecords);
   }
   window.abrirResponsabilidadeTecnica = function () {
     if (document.body.classList.contains('dbs-control-employee-mode')) return false;
@@ -12235,24 +12340,22 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
       council: byId('dbs-rt-council')?.value || '',
       councilState: byId('dbs-rt-state')?.value || '',
       registrationNumber: byId('dbs-rt-registration')?.value.trim() || '',
-      artNumber: byId('dbs-rt-art-number')?.value.trim() || '',
-      artServiceScope: byId('dbs-rt-art-scope')?.value || '',
-      artClientId: byId('dbs-rt-art-client')?.value || '',
-      artSiteId: byId('dbs-rt-art-site')?.value || '',
-      artAppliesGlobally: byId('dbs-rt-art-global')?.checked === true,
-      artScopeDescription: byId('dbs-rt-art-description')?.value.trim() || '',
-      artValidFrom: byId('dbs-rt-art-from')?.value || '',
-      artValidUntil: byId('dbs-rt-art-until')?.value || '',
+      artRecords: collectArtRecords(),
       expectedVersion: Number(currentProfile().version || 0)
     };
     if (profile.responsibleName.length < 3) { setStatus('Informe o nome completo do responsável técnico.', true); return; }
     if (!profile.council || profile.registrationNumber.length < 2) { setStatus('Informe o conselho e o número do registro profissional.', true); return; }
-    if (profile.artNumber && !profile.artAppliesGlobally && !profile.artClientId) { setStatus('Associe a ART a um cliente ou marque sua abrangência geral para PMOC.', true); return; }
-    if (profile.artNumber && profile.artSiteId && !profile.artClientId) { setStatus('Selecione um cliente para vincular a unidade.', true); return; }
-    if (profile.artValidFrom && profile.artValidUntil && profile.artValidUntil < profile.artValidFrom) { setStatus('A validade final não pode ser anterior à inicial.', true); return; }
-    if (profile.artNumber && profile.artScopeDescription.length < 5) { setStatus('Descreva os serviços ou o contrato abrangidos pela ART.', true); return; }
-    if (!profile.artNumber && (profile.artServiceScope || profile.artClientId || profile.artSiteId || profile.artAppliesGlobally || profile.artScopeDescription || profile.artValidFrom || profile.artValidUntil)) {
-      setStatus('Preencha o número da ART ou limpe os demais campos desta seção.', true); return;
+    for (let index = 0; index < profile.artRecords.length; index += 1) {
+      const art = profile.artRecords[index];
+      const hasAnyValue = Object.values(art).some(value => value !== '' && value !== false);
+      if (!art.number && hasAnyValue) { setStatus('Informe o número da ART no documento ' + (index + 1) + ' ou remova este cartão.', true); return; }
+      if (!art.number) continue;
+      if (!art.serviceScope) { setStatus('Selecione a abrangência da ART ' + art.number + '.', true); return; }
+      if (!art.appliesGlobally && !art.clientId) { setStatus('Associe a ART ' + art.number + ' a um cliente ou marque sua abrangência geral para PMOC.', true); return; }
+      if (art.appliesGlobally && art.serviceScope !== 'pmoc') { setStatus('A abrangência geral só pode ser utilizada para PMOC.', true); return; }
+      if (art.siteId && !art.clientId) { setStatus('Selecione o cliente antes de vincular uma unidade.', true); return; }
+      if (art.validFrom && art.validUntil && art.validUntil < art.validFrom) { setStatus('A validade final da ART ' + art.number + ' não pode ser anterior à inicial.', true); return; }
+      if (art.scopeDescription.length < 5) { setStatus('Descreva os serviços ou o contrato abrangidos pela ART ' + art.number + '.', true); return; }
     }
     pendingRequestId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'rt-' + Date.now();
     const button = byId('dbs-rt-save');
@@ -12260,8 +12363,12 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     setStatus('Enviando para a base compartilhada…', false);
     window.parent.postMessage({ type: 'DBS_CONTROL_SAVE_TECHNICAL_RESPONSIBILITY', requestId: pendingRequestId, profile }, window.location.origin);
   };
-  const clientSelect = byId('dbs-rt-art-client');
-  if (clientSelect) clientSelect.addEventListener('change', () => refreshSites(''));
+  const addArtButton = byId('dbs-rt-add-art');
+  if (addArtButton) addArtButton.addEventListener('click', () => {
+    const list = byId('dbs-rt-art-list');
+    if (list && list.children.length < 50) { list.appendChild(createArtCard({})); updateArtCardLabels(); }
+    else setStatus('Limite de 50 documentos por cadastro atingido.', true);
+  });
   window.addEventListener('message', event => {
     if (event.source !== window.parent) return;
     const msg = event.data || {};
