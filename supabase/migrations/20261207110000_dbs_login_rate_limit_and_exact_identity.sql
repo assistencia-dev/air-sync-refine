@@ -66,7 +66,8 @@ BEGIN
     END
   RETURNING attempt_count INTO v_ip_attempts;
 
-  RETURN v_identifier_attempts <= 10 AND v_ip_attempts <= 10;
+  -- Keep per-account protection strict while avoiding lockouts for teams behind a shared office/mobile IP.
+  RETURN v_identifier_attempts <= 10 AND v_ip_attempts <= 100;
 END;
 $$;
 
