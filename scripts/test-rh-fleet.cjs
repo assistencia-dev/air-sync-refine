@@ -79,7 +79,8 @@ assert.match(fleet, /maximumAge: 0, timeout: 15_000/, "O início deve solicitar 
 assert.match(fleet, /Tentar conectar GPS/, "O técnico deve poder repetir a conexão depois de ajustar a permissão do navegador.");
 assert.match(fleet, /A jornada continua ativa/, "Uma permissão negada não pode encerrar a jornada operacional.");
 assert.match(fleet, /maximumAge: 0, timeout: 45_000/, "O acompanhamento deve tolerar aquisição GPS mais lenta.");
-const deniedHandlerStart = fleet.indexOf("if (error.code === 1) {");
+const watchStart = fleet.indexOf("const startWatch =");
+const deniedHandlerStart = fleet.indexOf("if (error.code === 1) {", watchStart);
 const deniedHandlerEnd = fleet.indexOf("} else if (error.code === 2)", deniedHandlerStart);
 assert.notEqual(deniedHandlerStart, -1, "O callback de permissão negada deve existir.");
 assert.notEqual(deniedHandlerEnd, -1, "O callback de sinal indisponível deve continuar separado.");
