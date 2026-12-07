@@ -34,7 +34,7 @@ assert.match(geo, /inside === false/, "a incerteza da geocerca deve resultar em 
 assert.match(ponto, /Cadastre latitude e longitude da base/, "o RH não pode liberar o ponto sem configurar a base GPS");
 assert.match(workspace, /r\.inside_radius === true \? "Dentro do raio" : "GPS pendente · conferir RH"/, "a interface deve distinguir captura GPS de geocerca validada e pendente");
 assert.match(workspace, /capturePontoPosition\(navigator\.geolocation,/, "o cliente deve buscar uma posição GPS nova durante a batida com prazo limitado");
-assert.match(workspace, /timeoutMs: 12_000/, "a tentativa de GPS não deve impedir indefinidamente o registro da jornada");
+assert.match(workspace, /targetAccuracyMeters: 80,[\s\S]*?maxAccuracyMeters: 250,[\s\S]*?timeoutMs: 30_000/, "a captura da batida deve aguardar GPS lento e preservar uma leitura menos precisa para conferência");
 assert.match(workspace, /GPS pendente de conferência pelo RH/, "a interface deve informar quando a batida foi salva sem GPS validado");
 assert.match(ponto, /GPS pendente de conferência pelo RH/, "o servidor deve registrar nota de conferência quando não há GPS");
 assert.match(ponto, /gps_status: gpsPending \? "PENDENTE" : "VALIDADO"/, "a auditoria deve distinguir geolocalização pendente de validada");
