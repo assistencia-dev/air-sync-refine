@@ -78,8 +78,8 @@ assert.match(operationalUi, /reserveDbsOperationalStockForWorkOrder/);
 assert.match(operationalUi, /Peça reservada para a OS/);
 
 const roleGuard = inventory.slice(0, inventory.indexOf("export const reserveDbsOperationalStockForWorkOrder"));
-assert.match(roleGuard, /DBS_INVENTORY_ADMIN_ROLES[\s\S]{0,260}ADMIN_OPERACIONAL/);
-assert.match(roleGuard, /GESTOR_CONTA/);
+assert.match(roleGuard, /DBS_INVENTORY_ADMIN_ROLES = \["SUPER_ADMIN", "ADMIN_OPERACIONAL"\]/);
+assert.doesNotMatch(roleGuard, /GESTOR_CONTA|GESTOR_REGIONAL/);
 
 // Gas-refill fulfillment keeps the Finance approval, receipt, idempotency,
 // stock movement and Ledger protections, but resolves the global part by ID.
