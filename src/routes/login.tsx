@@ -99,15 +99,26 @@ function LoginPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault(); setError(null); setLoading(true);
     try {
-      // O servidor resolve a identidade e autentica sem devolver o e-mail
-      // interno ao navegador. O cliente recebe apenas os tokens da sessão.
       const normalizedIdentifier = identifier.trim();
-      const tokens = await resolveLogin({ data: { identifier: normalizedIdentifier, password } });
-      const { error: sessionError } = await supabase.auth.setSession({
-        access_token: tokens.access_token,
-        refresh_token: tokens.refresh_token,
-      });
-      if (sessionError) throw sessionError;
+      if (normalizedIdentifier.includes("@")) {
+        // E-mail já informado pela própria pessoa: autenticar diretamente no
+        // Supabase Auth, como no fluxo original. Não exigir uma segunda busca
+        // no cadastro interno antes de validar a senha.
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: normalizedIdentifier,
+          password,
+        });
+        if (signInError) throw signInError;
+      } else {
+        // Usuário/CPF continuam resolvidos no servidor; o e-mail interno não
+        // é enviado ao navegador e somente os tokens da sessão retornam.
+        const tokens = await resolveLogin({ data: { identifier: normalizedIdentifier, password } });
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: tokens.access_token,
+          refresh_token: tokens.refresh_token,
+        });
+        if (sessionError) throw sessionError;
+      }
 
       // Em alguns navegadores o evento de sessão chega alguns milissegundos
       // depois do signIn. Aguarde a sessão antes de consultar o perfil/rotear.

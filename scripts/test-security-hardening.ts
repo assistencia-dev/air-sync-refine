@@ -69,6 +69,9 @@ assert.match(auth, /query\.ilike\("username", escapePostgrestLikePattern\(parsed
 
 assert.match(auth, /if \(lookupError\)[\s\S]*?resolveLoginIdentityFallback/);
 assert.ok(auth.includes("auth/v1/token?grant_type=password"));
+assert.match(auth, /authResponse\.status === 429/, "Rate limiting must not be reported as an invalid password");
+assert.match(auth, /authResponse\.status >= 500/, "Auth outages must not be reported as invalid credentials");
+assert.match(auth, /invalid_credentials.*invalid_grant|invalid_grant.*invalid_credentials|invalid login credentials/i);
 assert.doesNotMatch(auth, /return\s*\{\s*email\s*:/);
 assert.match(auth, /DBS_SUPER_ADMIN_BOOTSTRAP_USERNAME/);
 assert.match(auth, /BOOTSTRAP_USERNAME = "DBSASSISTENCIA123"/);
@@ -84,8 +87,16 @@ assert.ok(auth.indexOf("if (identity.status") > auth.indexOf("if (!identity?.ema
 
 const loginPage = await readFile("src/routes/login.tsx", "utf8");
 assert.doesNotMatch(loginPage, /DBSASSISTENCIA123|dbsassistencia123@dbsair\.internal/);
-assert.match(loginPage, /resolveLogin\(\{\s*data:\s*\{\s*identifier:\s*normalizedIdentifier,\s*password\s*\}\s*\}\)/);
-assert.match(loginPage, /supabase\.auth\.setSession/);
+const emailBranchStart = loginPage.indexOf('if (normalizedIdentifier.includes("@"))');
+const emailBranchEnd = loginPage.indexOf("} else {", emailBranchStart);
+assert.ok(emailBranchStart >= 0 && emailBranchEnd > emailBranchStart,
+  "E-mail deve ter um caminho de autenticação direto e independente da resolução de usuário/CPF");
+assert.match(loginPage.slice(emailBranchStart, emailBranchEnd),
+  /supabase\.auth\.signInWithPassword\(\{\s*email:\s*normalizedIdentifier,\s*password,?\s*\}\)/);
+const identifierBranch = loginPage.slice(emailBranchEnd);
+assert.match(identifierBranch, /resolveLogin\(\{\s*data:\s*\{\s*identifier:\s*normalizedIdentifier,\s*password\s*\}\s*\}\)/,
+  "Usuário e CPF devem continuar usando resolução server-side");
+assert.match(identifierBranch, /supabase\.auth\.setSession/);
 
 const admin = await readFile("src/lib/admin.functions.ts", "utf8");
 assert.ok((admin.match(/console\.error\("\[DBS Air\] Falha ao registrar auditoria/g) || []).length >= 5,
