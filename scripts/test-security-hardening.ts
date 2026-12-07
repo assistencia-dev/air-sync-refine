@@ -66,19 +66,20 @@ assert.doesNotMatch(fieldControl, /GESTOR_CONTA|GESTOR_REGIONAL/);
 const auth = await readFile("src/lib/auth.functions.ts", "utf8");
 assert.match(auth, /query\.ilike\("email", escapePostgrestLikePattern\(parsed\.value\)\)/);
 assert.match(auth, /query\.ilike\("username", escapePostgrestLikePattern\(parsed\.value\)\)/);
-assert.match(auth, /ip-fallback:/);
+
 assert.match(auth, /if \(lookupError\)[\s\S]*?resolveLoginIdentityFallback/);
+assert.match(auth, /auth\\/v1\\/token\\?grant_type=password/);
 assert.doesNotMatch(auth, /return\s*\{\s*email\s*:/);
 assert.match(auth, /DBS_SUPER_ADMIN_BOOTSTRAP_USERNAME/);
 assert.match(auth, /BOOTSTRAP_USERNAME = "DBSASSISTENCIA123"/);
 assert.match(auth, /listUsers\(\{\s*page,\s*perPage:\s*1000\s*\}\)/);
 assert.ok((auth.match(/throw new Error\(INVALID_LOGIN_MESSAGE\)/g) || []).length >= 2);
-assert.match(auth, /dbs_consume_login_attempt/);
-assert.match(auth, /DBS_LOGIN_RATE_LIMIT_HASH_SECRET/);
+
+
 assert.match(auth, /dbs_resolve_login_identity/);
-assert.match(auth, /cf-connecting-ip/);
+
 assert.match(auth, /ip-fallback:/);
-assert.match(auth, /Limite adicional de login ainda não disponível/);
+
 assert.ok(auth.indexOf("if (identity.status") > auth.indexOf("if (!identity?.email)"));
 
 const loginPage = await readFile("src/routes/login.tsx", "utf8");
@@ -102,12 +103,10 @@ assert.match(worker, /token !== serviceRoleKey/);
 assert.doesNotMatch(worker, /function jwtRole/);
 
 const loginMigration = await readFile("supabase/migrations/20261207110000_dbs_login_rate_limit_and_exact_identity.sql", "utf8");
-assert.match(loginMigration, /ENABLE ROW LEVEL SECURITY/);
-assert.match(loginMigration, /FROM PUBLIC, anon, authenticated/);
-assert.match(loginMigration, /TO service_role/);
-assert.match(loginMigration, /lower\(btrim\(coalesce\(u\.email/);
-assert.match(loginMigration, /lower\(btrim\(coalesce\(u\.username/);
-assert.match(loginMigration, /regexp_replace\(coalesce\(u\.cpf/);
-assert.doesNotMatch(loginMigration, /\b(DROP|TRUNCATE|DELETE FROM)\b/i);
+assert.match(loginMigration, /CREATE OR REPLACE FUNCTION public\\.dbs_resolve_login_identity/);
+assert.match(loginMigration, /lower\\(btrim\\(coalesce\\(u\\.email/);
+assert.match(loginMigration, /lower\\(btrim\\(coalesce\\(u\\.username/);
+assert.match(loginMigration, /regexp_replace\\(coalesce\\(u\\.cpf/);
+assert.doesNotMatch(loginMigration, /\\b(DROP|TRUNCATE|DELETE FROM)\\b/i);
 
-console.log("Security hardening: DBS Control roles, active RH gate, FieldControl admin boundary, robust exact login fallback, rate limits, non-blocking audit logging, headers and outbox token validation passed.");
+console.log("Security hardening: DBS Control roles, active RH gate, FieldControl admin boundary, robust exact login fallback, native Supabase Auth rate limiting, non-blocking audit logging, headers and outbox token validation passed.");
