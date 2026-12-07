@@ -568,7 +568,8 @@
       const row = item && typeof item === 'object' ? item : { concluido: item };
       const explicitStatus = first(row.status, row.resultadoStatus, row.statusExecucao);
       const completionValue = row.concluido ?? row.checked ?? row.completed ?? row.done ?? row.is_completed;
-      const status = classifyChecklist(completionValue, explicitStatus || row.resultado);
+      const statusValue = explicitStatus || (typeof completionValue === 'boolean' ? completionValue : row.resultado);
+      const status = classifyChecklist(statusValue);
       const resultValue = firstSafe(row.execucao, row.execution, row.valorMedido, row.medicao, row.valor, row.resultado, row.result, completionValue === true ? 'SIM' : completionValue === false ? 'NÃO' : '');
       const frequency = firstSafe(row.frequencia, row.frequency, row.periodicidade, row.intervalo, row.frequency_days, '—');
       if (!status && !resultValue && !explicitStatus) return;
