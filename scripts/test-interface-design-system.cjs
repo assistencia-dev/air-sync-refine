@@ -51,7 +51,7 @@ assert.match(treasury, /DBS_TREASURY_DECIDE_PURCHASE_APPROVAL/);
 assert.match(mobileNavigation, /Navegação administrativa/);
 assert.match(mobileNavigation, /Encerrar sessão/);
 assert.match(mobileNavigation, /currentPage\?: NavigationPage/);
-assert.match(mobileNavigation, /aria-current=\{currentPage === "tickets"/);
+assert.match(mobileNavigation, /current: currentPage === "tickets"/, "O menu deve indicar a central de chamados ativa.");
 assert.match(mobileNavigation, /aria-haspopup="dialog"/);
 assert.match(mobileNavigation, /Central de módulos/, "A navegação mobile deve apresentar uma central única de módulos.");
 assert.match(mobileNavigation, /admin-mobile-nav-center-trigger/, "O acesso à central deve ficar destacado no centro da barra inferior.");
