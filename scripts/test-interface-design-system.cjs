@@ -15,6 +15,8 @@ const brandLogo = read("src/components/BrandLogo.tsx");
 const appStyles = read("src/styles.css");
 const publicHome = read("src/routes/index.tsx");
 const financeViewer = read("src/routes/_authenticated/financeiro-acompanhamento.tsx");
+const fleet = read("src/components/DbsFleetWorkspace.tsx");
+const notifications = read("src/components/TicketNotificationListener.tsx");
 
 assert.match(sharedUi, /--dbs-ui-brand:\s*#1769d1/i);
 assert.match(sharedUi, /\.admin-mobile-shell/);
@@ -58,7 +60,15 @@ assert.match(brandLogo, /dbs-brand-logo-fallback/, "O fallback textual da marca 
 assert.match(inventory, /import \{ BrandLogo \}/, "Peças & Estoque deve compartilhar o cabeçalho de marca.");
 assert.match(dbsControl, /dbs-control-logo-fallback/, "DBS CONTROL deve manter a marca quando o asset falhar.");
 assert.match(treasury, /dbs-treasury-brand-logo/, "DBS TREASURY deve exibir a marca no menu lateral.");
-assert.match(appStyles, /\.admin-mobile-menu-item\[aria-current="page"\]/);
+assert.match(appStyles, /\\.admin-mobile-menu-item\\[aria-current="page"\\]/);
+assert.match(appStyles, /\.admin-mobile-shell > header/);
+assert.match(appStyles, /flex-wrap: wrap/);
+assert.match(appStyles, /body:has\\(\.admin-mobile-nav\\) \.dbs-fleet-dock-toggle/);
+assert.match(appStyles, /\.dbs-ticket-notification-stack/);
+assert.match(fleet, /dbs-fleet-dock-panel/);
+assert.match(fleet, /dbs-fleet-dock-toggle/);
+assert.match(notifications, /dbs-ticket-notification-stack/);
+assert.match(sharedUi, /\.dbs-operations-page :is\\(div, section, header\\)\\.flex:has\\(> button\\)/);
 assert.match(admin, /flex flex-col gap-3 p-4 sm:flex-row/);
 assert.match(admin, /Assumido por:/);
 assert.match(admin, /Motivo do cancelamento:/);
