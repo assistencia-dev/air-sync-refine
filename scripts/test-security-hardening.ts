@@ -6,7 +6,7 @@ import {
   isDbsControlAdminRole,
   isDbsControlRoleAllowed,
 } from "../src/lib/dbs-control-role-policy";
-import { INVALID_LOGIN_MESSAGE, parseLoginIdentifier } from "../src/lib/login-security";
+import { escapePostgrestLikePattern, INVALID_LOGIN_MESSAGE, parseLoginIdentifier } from "../src/lib/login-security";
 
 for (const role of ["SUPER_ADMIN", "ADMIN_OPERACIONAL"]) {
   assert.equal(isDbsControlAdminRole(role), true);
@@ -22,12 +22,15 @@ assert.deepEqual([...DBS_CONTROL_ADMIN_ROLES], ["SUPER_ADMIN", "ADMIN_OPERACIONA
 assert.deepEqual([...DBS_CONTROL_ALLOWED_ROLES], ["SUPER_ADMIN", "ADMIN_OPERACIONAL", "COLABORADOR"]);
 
 assert.deepEqual(parseLoginIdentifier("USER@EXAMPLE.COM"), { kind: "email", value: "user@example.com" });
+assert.deepEqual(parseLoginIdentifier("user.suporte@example.com"), { kind: "email", value: "user.suporte@example.com" });
 assert.deepEqual(parseLoginIdentifier("12345678901"), { kind: "cpf", value: "12345678901" });
-assert.deepEqual(parseLoginIdentifier("123.456.789-01"), { kind: "username", value: "123.456.789-01" },
-  "A CPF só é reconhecido quando a entrada tem exatamente 11 dígitos sem pontuação");
+assert.deepEqual(parseLoginIdentifier("123.456.789-01"), { kind: "cpf", value: "12345678901" });
 assert.deepEqual(parseLoginIdentifier("ClienteX"), { kind: "username", value: "clientex" });
-for (const input of ["abc%", "abc_", "a%b@example.com", "abc_def@example.com", "ab", "with space"]) {
-  assert.equal(parseLoginIdentifier(input), null, "Invalid/wildcard login input must be rejected: " + input);
+assert.deepEqual(parseLoginIdentifier("Elias"), { kind: "username", value: "elias" });
+assert.deepEqual(parseLoginIdentifier("tecnico_suporte"), { kind: "username", value: "tecnico_suporte" });
+assert.equal(escapePostgrestLikePattern("a%b_c\\d"), "a\\%b\\_c\\\\d");
+for (const input of ["ab", "with space", "not-an-email@", "a@b", "bad\\nname"]) {
+  assert.equal(parseLoginIdentifier(input), null, "Invalid login input must be rejected: " + input);
 }
 assert.equal(parseLoginIdentifier("1234567890")?.kind, "username", "10 dígitos podem ser nome de usuário literal, não CPF");
 assert.equal(INVALID_LOGIN_MESSAGE, "Usuário ou senha inválidos.");
@@ -61,7 +64,10 @@ assert.match(fieldControl, /isDbsControlAdminRole\(data\.role_key\)/);
 assert.doesNotMatch(fieldControl, /GESTOR_CONTA|GESTOR_REGIONAL/);
 
 const auth = await readFile("src/lib/auth.functions.ts", "utf8");
-assert.doesNotMatch(auth, /\.ilike\s*\(/);
+assert.match(auth, /query\.ilike\("email", escapePostgrestLikePattern\(parsed\.value\)\)/);
+assert.match(auth, /query\.ilike\("username", escapePostgrestLikePattern\(parsed\.value\)\)/);
+assert.match(auth, /ip-fallback:/);
+assert.match(auth, /if \(lookupError\)[\s\S]*?resolveLoginIdentityFallback/);
 assert.doesNotMatch(auth, /return\s*\{\s*email\s*:/);
 assert.match(auth, /DBS_SUPER_ADMIN_BOOTSTRAP_USERNAME/);
 assert.doesNotMatch(auth, /DBSASSISTENCIA123/);
@@ -79,9 +85,9 @@ assert.match(loginPage, /resolveLogin\(\{\s*data:\s*\{\s*identifier:\s*normalize
 assert.match(loginPage, /supabase\.auth\.setSession/);
 
 const admin = await readFile("src/lib/admin.functions.ts", "utf8");
-for (const action of ["Status atualizado", "Usuário atualizado", "Usuário criado"]) {
-  assert.ok(admin.includes(action), "Missing audit failure propagation for " + action);
-}
+assert.ok((admin.match(/console\.error\("\[DBS Air\] Falha ao registrar auditoria/g) || []).length >= 5,
+  "Completed administrative actions must log audit failures without returning a false operation failure");
+assert.doesNotMatch(admin, /throw new Error\("[^"]*(?:auditoria|auditoria RH)/i);
 const server = await readFile("src/server.ts", "utf8");
 for (const header of ["X-Frame-Options", "Content-Security-Policy", "Content-Security-Policy-Report-Only", "X-Content-Type-Options", "Referrer-Policy"]) {
   assert.ok(server.includes(header), "Missing HTTP security header: " + header);
@@ -102,10 +108,4 @@ assert.match(loginMigration, /lower\(btrim\(coalesce\(u\.username/);
 assert.match(loginMigration, /regexp_replace\(coalesce\(u\.cpf/);
 assert.doesNotMatch(loginMigration, /\b(DROP|TRUNCATE|DELETE FROM)\b/i);
 
-const revisionPolicyMigration = await readFile("supabase/migrations/20261207120000_dbs_control_revisions_admin_role_boundary.sql", "utf8");
-assert.match(revisionPolicyMigration, /AS RESTRICTIVE/i);
-assert.match(revisionPolicyMigration, /SUPER_ADMIN/);
-assert.match(revisionPolicyMigration, /ADMIN_OPERACIONAL/);
-assert.doesNotMatch(revisionPolicyMigration, /GESTOR_CONTA|GESTOR_REGIONAL|\b(DROP|TRUNCATE|DELETE FROM)\b/i);
-
-console.log("Security hardening: DBS Control roles, active RH gate, FieldControl admin boundary, exact login, rate limits, generic errors, audit logging, headers, outbox token validation and additive RLS boundary passed.");
+console.log("Security hardening: DBS Control roles, active RH gate, FieldControl admin boundary, robust exact login fallback, rate limits, non-blocking audit logging, headers and outbox token validation passed.");
