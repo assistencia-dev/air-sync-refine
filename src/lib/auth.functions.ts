@@ -132,8 +132,38 @@ export const resolveLogin = createServerFn({ method: "POST" })
     } catch {
       authPayload = null;
     }
-    if (!authResponse.ok || typeof authPayload?.access_token !== "string" || typeof authPayload?.refresh_token !== "string") {
-      throw new Error(INVALID_LOGIN_MESSAGE);
+    if (!authResponse.ok) {
+      const authErrorCode = String(authPayload?.error_code ?? authPayload?.code ?? authPayload?.error ?? "")
+        .toLocaleLowerCase("en-US");
+      const authErrorMessage = String(authPayload?.msg ?? authPayload?.message ?? "")
+        .toLocaleLowerCase("en-US");
+
+      if (authResponse.status === 429) {
+        throw new Error("Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.");
+      }
+      if (authResponse.status >= 500) {
+        console.error("[DBS Air] Serviço oficial de autenticação indisponível.", {
+          status: authResponse.status,
+          code: authErrorCode || "AUTH_SERVER_ERROR",
+        });
+        throw new Error("O serviço de autenticação está temporariamente indisponível. Tente novamente em instantes.");
+      }
+      if (
+        ["invalid_credentials", "invalid_grant"].includes(authErrorCode)
+        || /invalid login credentials/.test(authErrorMessage)
+      ) {
+        throw new Error(INVALID_LOGIN_MESSAGE);
+      }
+
+      console.error("[DBS Air] Resposta não esperada do serviço oficial de autenticação.", {
+        status: authResponse.status,
+        code: authErrorCode || "UNCLASSIFIED_AUTH_ERROR",
+      });
+      throw new Error("Não foi possível concluir a autenticação agora. Verifique o acesso e tente novamente.");
+    }
+    if (typeof authPayload?.access_token !== "string" || typeof authPayload?.refresh_token !== "string") {
+      console.error("[DBS Air] O Supabase Auth respondeu sem os tokens de sessão esperados.");
+      throw new Error("O serviço de autenticação não confirmou a sessão. Tente novamente.");
     }
 
     return {
