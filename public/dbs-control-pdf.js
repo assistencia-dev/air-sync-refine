@@ -210,7 +210,7 @@
     const includeValues = !employeeMode && options.includeValues === true;
     const M = 10, W = 190, pageHeight = 297;
     const contentBottom = 276;
-    const protocol = first(order.protocolo, order.protocol, order.id);
+    const protocol = firstSafe(order.protocolo, order.protocol, order.numero, order.number) || 'OS sem número';
     const company = st.company || st.empresa || st.config?.company || {};
     const companyLegalName = first(company.legal_name, company.razaoSocial, company.name, company.nome, company.trade_name, 'DBS AIR REFRIGERACAO LTDA - ME');
     const companyDocument = maskDocument(first(company.cnpj, company.cnpj_cpf, company.document, company.tax_id, '13.352.707/0001-09'));
@@ -400,9 +400,10 @@
       ? st.responsabilidadeTecnica
       : {};
     const orderDateRaw = first(order.concluidoEm, order.completed_at, order.completedAt, order.data, order.scheduled_at, order.created_at);
+    const parsedOrderDate = new Date(orderDateRaw || Date.now());
     const orderDate = /^\d{4}-\d{2}-\d{2}/.test(text(orderDateRaw))
       ? text(orderDateRaw).slice(0, 10)
-      : new Date(orderDateRaw || Date.now()).toISOString().slice(0, 10);
+      : Number.isNaN(parsedOrderDate.getTime()) ? new Date().toISOString().slice(0, 10) : parsedOrderDate.toISOString().slice(0, 10);
     const artScope = normalize(responsibility.art_service_scope);
     const orderTypeNormalized = normalize(osType);
     const artServiceMatches = artScope === 'todos'
@@ -445,8 +446,6 @@
     ]);
     const evidenceText = attachmentRows.length ? attachmentRows.join(' · ') : 'Nenhum anexo registrado';
     const totalValue = order.total_cents != null ? numeric(order.total_cents) / 100 : numeric(order.valor);
-    const employeeUuid = first(order.concluidoPorEmployeeId, order.employeeId, order.assigned_employee_id, technician.id, '—');
-    const integrityHash = first(order.integrityHash, order.hashIntegridade, order.contentHash, order.hash, '—');
     const signatureSource = first(order.assinatura, order.signature_data, order.signatureData, order.assinatura_url, order.signature_url, order.assinaturaStoragePath, order.assinatura_path, order.signature_path);
 
     page.y = drawHeader(true);
@@ -561,7 +560,7 @@
     const classifyChecklist = (value, explicitStatus) => {
       const raw = normalize(explicitStatus ?? value);
       if (raw === 'true' || /conforme|aprovado|ok/.test(raw)) return { label: 'CONFORME', fill: [220, 252, 231], ink: [22, 101, 52] };
-      if (raw === 'false' || /nao conforme|reprovado|falha|critico/.test(raw)) return { label: 'NÃO CONFORME', fill: [254, 243, 199], ink: [146, 64, 14] };
+      if (/nao conforme|reprovado|falha|critico/.test(raw)) return { label: 'NÃO CONFORME', fill: [254, 243, 199], ink: [146, 64, 14] };
       if (/^n\/?a$|nao aplicavel/.test(raw)) return { label: 'N/A', fill: [241, 245, 249], ink: [100, 116, 139] };
       return null;
     };
