@@ -69,6 +69,9 @@ assert.match(auth, /query\.ilike\("username", escapePostgrestLikePattern\(parsed
 
 assert.match(auth, /if \(lookupError\)[\s\S]*?resolveLoginIdentityFallback/);
 assert.ok(auth.includes("auth/v1/token?grant_type=password"));
+assert.match(auth, /authResponse\.status === 429/, "Rate limiting must not be reported as an invalid password");
+assert.match(auth, /authResponse\.status >= 500/, "Auth outages must not be reported as invalid credentials");
+assert.match(auth, /invalid_credentials.*invalid_grant|invalid_grant.*invalid_credentials|invalid login credentials/i);
 assert.doesNotMatch(auth, /return\s*\{\s*email\s*:/);
 assert.match(auth, /DBS_SUPER_ADMIN_BOOTSTRAP_USERNAME/);
 assert.match(auth, /BOOTSTRAP_USERNAME = "DBSASSISTENCIA123"/);
