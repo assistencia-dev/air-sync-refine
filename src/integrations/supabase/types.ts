@@ -129,6 +129,10 @@ export type Database = {
       }
       dbs_control_clients: {
         Row: {
+          address: string | null
+          archived_at: string | null
+          contact_name: string | null
+          deleted_at: string | null
           cnpj: string | null
           created_at: string
           email: string | null
@@ -142,6 +146,10 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          address?: string | null
+          archived_at?: string | null
+          contact_name?: string | null
+          deleted_at?: string | null
           cnpj?: string | null
           created_at?: string
           email?: string | null
@@ -155,6 +163,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          address?: string | null
+          archived_at?: string | null
+          contact_name?: string | null
+          deleted_at?: string | null
           cnpj?: string | null
           created_at?: string
           email?: string | null
