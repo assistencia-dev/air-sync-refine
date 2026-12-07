@@ -50,7 +50,7 @@ const DBS_CONTROL_TECHNICAL_RESPONSIBILITY_TABLE = "dbs_control_technical_respon
 async function loadDbsControlTechnicalResponsibility(scopeKey: string) {
   const { data, error } = await (supabaseAdmin as any)
     .from(DBS_CONTROL_TECHNICAL_RESPONSIBILITY_TABLE)
-    .select("id,scope_key,responsible_name,professional_title,council,council_state,registration_number,art_number,art_service_scope,art_client_id,art_site_id,art_applies_globally,art_scope_description,art_valid_from,art_valid_until,version,updated_at")
+    .select("id,scope_key,responsible_name,professional_title,council,council_state,registration_number,art_number,art_service_scope,art_client_id,art_site_id,art_applies_globally,art_scope_description,art_valid_from,art_valid_until,art_records,version,updated_at")
     .eq("scope_key", scopeKey)
     .maybeSingle();
 
@@ -2057,14 +2057,16 @@ export const saveDbsControlTechnicalResponsibilityProfile = createServerFn({ met
     council: "CREA" | "CRT" | "CFT" | "OUTRO";
     councilState?: string;
     registrationNumber: string;
-    artNumber?: string;
-    artServiceScope?: "pmoc" | "instalacao" | "reforma" | "todos" | "";
-    artClientId?: string;
-    artSiteId?: string;
-    artAppliesGlobally?: boolean;
-    artScopeDescription?: string;
-    artValidFrom?: string;
-    artValidUntil?: string;
+    artRecords?: Array<{
+      number?: string;
+      serviceScope?: string;
+      clientId?: string;
+      siteId?: string;
+      appliesGlobally?: boolean;
+      scopeDescription?: string;
+      validFrom?: string;
+      validUntil?: string;
+    }>;
     expectedVersion: number;
   }) => {
     const responsibleName = String(input?.responsibleName ?? "").trim();
@@ -2072,33 +2074,51 @@ export const saveDbsControlTechnicalResponsibilityProfile = createServerFn({ met
     const council = String(input?.council ?? "").trim().toUpperCase();
     const councilState = String(input?.councilState ?? "").trim().toUpperCase();
     const registrationNumber = String(input?.registrationNumber ?? "").trim();
-    const artNumber = String(input?.artNumber ?? "").trim();
-    const artServiceScope = String(input?.artServiceScope ?? "").trim().toLowerCase();
-    const artClientId = String(input?.artClientId ?? "").trim();
-    const artSiteId = String(input?.artSiteId ?? "").trim();
-    const artAppliesGlobally = input?.artAppliesGlobally === true;
-    const artScopeDescription = String(input?.artScopeDescription ?? "").trim();
-    const artValidFrom = String(input?.artValidFrom ?? "").trim();
-    const artValidUntil = String(input?.artValidUntil ?? "").trim();
+    const rawArtRecords = Array.isArray(input?.artRecords) ? input.artRecords : [];
 
     if (responsibleName.length < 3 || responsibleName.length > 180) throw new Error("Informe o nome completo do responsável técnico.");
     if (!["CREA", "CRT", "CFT", "OUTRO"].includes(council)) throw new Error("Selecione o conselho profissional.");
     if (registrationNumber.length < 2 || registrationNumber.length > 80) throw new Error("Informe o número de registro profissional.");
     if (councilState && !/^[A-Z]{2}$/.test(councilState)) throw new Error("Informe uma UF válida para o registro profissional.");
     if (!Number.isSafeInteger(input?.expectedVersion) || input.expectedVersion < 0) throw new Error("Versão do cadastro inválida. Atualize a tela.");
+    if (rawArtRecords.length > 50) throw new Error("O cadastro aceita até 50 documentos de responsabilidade técnica.");
 
-    if (artNumber) {
-      if (!["pmoc", "instalacao", "reforma", "todos"].includes(artServiceScope)) throw new Error("Selecione a abrangência da ART.");
-      if (!artAppliesGlobally && !artClientId) throw new Error("Associe a ART a um cliente ou marque que ela cobre o PMOC de toda a base.");
-      if (artAppliesGlobally && artServiceScope !== "pmoc") throw new Error("A ART de abrangência geral só pode ser aplicada ao PMOC.");
-      if (artSiteId && !artClientId) throw new Error("Selecione o cliente antes de vincular uma unidade à ART.");
-      if (artScopeDescription.length < 5) throw new Error("Descreva os serviços ou o contrato abrangidos pela ART.");
-      if (artValidFrom && !isValidIsoCalendarDate(artValidFrom)) throw new Error("A data inicial da ART é inválida.");
-      if (artValidUntil && !isValidIsoCalendarDate(artValidUntil)) throw new Error("A data final da ART é inválida.");
-      if (artValidFrom && artValidUntil && artValidUntil < artValidFrom) throw new Error("A validade final não pode ser anterior à data inicial.");
-    } else if (artServiceScope || artClientId || artSiteId || artAppliesGlobally || artScopeDescription || artValidFrom || artValidUntil) {
-      throw new Error("Preencha o número da ART para salvar sua abrangência.");
-    }
+    const seenArtNumbers = new Set<string>();
+    const artRecords = rawArtRecords.flatMap((record, index) => {
+      const number = String(record?.number ?? "").trim();
+      const serviceScope = String(record?.serviceScope ?? "").trim().toLowerCase();
+      const clientId = String(record?.clientId ?? "").trim();
+      const siteId = String(record?.siteId ?? "").trim();
+      const appliesGlobally = record?.appliesGlobally === true;
+      const scopeDescription = String(record?.scopeDescription ?? "").trim();
+      const validFrom = String(record?.validFrom ?? "").trim();
+      const validUntil = String(record?.validUntil ?? "").trim();
+      const hasOtherValues = Boolean(serviceScope || clientId || siteId || appliesGlobally || scopeDescription || validFrom || validUntil);
+
+      if (!number && !hasOtherValues) return [];
+      if (number.length < 2 || number.length > 100) throw new Error("Informe um número de ART válido no documento " + (index + 1) + ".");
+      if (seenArtNumbers.has(number.toLowerCase())) throw new Error("Há números de ART repetidos no cadastro. Confira os documentos.");
+      seenArtNumbers.add(number.toLowerCase());
+      if (!["pmoc", "instalacao", "reforma", "todos"].includes(serviceScope)) throw new Error("Selecione a abrangência da ART " + number + ".");
+      if (!appliesGlobally && !clientId) throw new Error("Associe a ART " + number + " a um cliente ou marque que ela cobre o PMOC de toda a base.");
+      if (appliesGlobally && serviceScope !== "pmoc") throw new Error("A ART de abrangência geral só pode ser aplicada ao PMOC.");
+      if (siteId && !clientId) throw new Error("Selecione o cliente antes de vincular uma unidade à ART " + number + ".");
+      if (scopeDescription.length < 5) throw new Error("Descreva os serviços ou o contrato abrangidos pela ART " + number + ".");
+      if (validFrom && !isValidIsoCalendarDate(validFrom)) throw new Error("A data inicial da ART " + number + " é inválida.");
+      if (validUntil && !isValidIsoCalendarDate(validUntil)) throw new Error("A data final da ART " + number + " é inválida.");
+      if (validFrom && validUntil && validUntil < validFrom) throw new Error("A validade final da ART " + number + " não pode ser anterior à inicial.");
+
+      return [{
+        number,
+        serviceScope,
+        clientId: clientId ? clientId.slice(0, 160) : null,
+        siteId: siteId ? siteId.slice(0, 160) : null,
+        appliesGlobally,
+        scopeDescription: scopeDescription.slice(0, 1000),
+        validFrom: validFrom || null,
+        validUntil: validUntil || null,
+      }];
+    });
 
     return {
       responsibleName,
@@ -2106,14 +2126,7 @@ export const saveDbsControlTechnicalResponsibilityProfile = createServerFn({ met
       council,
       councilState: councilState || null,
       registrationNumber,
-      artNumber: artNumber || null,
-      artServiceScope: artNumber ? artServiceScope : null,
-      artClientId: artNumber && artClientId ? artClientId.slice(0, 160) : null,
-      artSiteId: artNumber && artSiteId ? artSiteId.slice(0, 160) : null,
-      artAppliesGlobally: Boolean(artNumber && artAppliesGlobally),
-      artScopeDescription: artNumber ? artScopeDescription.slice(0, 1000) : null,
-      artValidFrom: artNumber ? artValidFrom || null : null,
-      artValidUntil: artNumber ? artValidUntil || null : null,
+      artRecords,
       expectedVersion: input.expectedVersion,
     };
   })
@@ -2142,6 +2155,7 @@ export const saveDbsControlTechnicalResponsibilityProfile = createServerFn({ met
       throw new Error("O cadastro foi alterado em outro acesso. Atualize a tela e confira os dados antes de salvar.");
     }
 
+    const primaryArt = data.artRecords[0] ?? null;
     const payload = {
       scope_key: scope.scopeKey,
       company_id: scope.companyId,
@@ -2151,26 +2165,28 @@ export const saveDbsControlTechnicalResponsibilityProfile = createServerFn({ met
       council: data.council,
       council_state: data.councilState,
       registration_number: data.registrationNumber,
-      art_number: data.artNumber,
-      art_service_scope: data.artServiceScope,
-      art_client_id: data.artClientId,
-      art_site_id: data.artSiteId,
-      art_applies_globally: data.artAppliesGlobally,
-      art_scope_description: data.artScopeDescription,
-      art_valid_from: data.artValidFrom,
-      art_valid_until: data.artValidUntil,
+      art_number: primaryArt?.number ?? null,
+      art_service_scope: primaryArt?.serviceScope ?? null,
+      art_client_id: primaryArt?.clientId ?? null,
+      art_site_id: primaryArt?.siteId ?? null,
+      art_applies_globally: primaryArt?.appliesGlobally ?? false,
+      art_scope_description: primaryArt?.scopeDescription ?? null,
+      art_valid_from: primaryArt?.validFrom ?? null,
+      art_valid_until: primaryArt?.validUntil ?? null,
+      art_records: data.artRecords,
       version: currentVersion + 1,
       updated_by: user.id,
       updated_at: new Date().toISOString(),
     };
 
+    const selectedColumns = "id,scope_key,responsible_name,professional_title,council,council_state,registration_number,art_number,art_service_scope,art_client_id,art_site_id,art_applies_globally,art_scope_description,art_valid_from,art_valid_until,art_records,version,updated_at";
     const saved = existing.data
       ? await admin.from(DBS_CONTROL_TECHNICAL_RESPONSIBILITY_TABLE)
           .update(payload).eq("id", existing.data.id).eq("version", currentVersion)
-          .select("id,scope_key,responsible_name,professional_title,council,council_state,registration_number,art_number,art_service_scope,art_client_id,art_site_id,art_applies_globally,art_scope_description,art_valid_from,art_valid_until,version,updated_at").maybeSingle()
+          .select(selectedColumns).maybeSingle()
       : await admin.from(DBS_CONTROL_TECHNICAL_RESPONSIBILITY_TABLE)
           .insert({ ...payload, created_by: user.id })
-          .select("id,scope_key,responsible_name,professional_title,council,council_state,registration_number,art_number,art_service_scope,art_client_id,art_site_id,art_applies_globally,art_scope_description,art_valid_from,art_valid_until,version,updated_at").maybeSingle();
+          .select(selectedColumns).maybeSingle();
 
     if (saved.error) {
       if (saved.error.code === "23505") throw new Error("Outro administrador salvou o cadastro ao mesmo tempo. Atualize a tela e confira a versão.");
