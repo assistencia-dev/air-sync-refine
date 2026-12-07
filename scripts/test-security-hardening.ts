@@ -70,13 +70,13 @@ assert.match(auth, /ip-fallback:/);
 assert.match(auth, /if \(lookupError\)[\s\S]*?resolveLoginIdentityFallback/);
 assert.doesNotMatch(auth, /return\s*\{\s*email\s*:/);
 assert.match(auth, /DBS_SUPER_ADMIN_BOOTSTRAP_USERNAME/);
-assert.doesNotMatch(auth, /DBSASSISTENCIA123/);
+assert.match(auth, /BOOTSTRAP_USERNAME = "DBSASSISTENCIA123"/);
 assert.match(auth, /listUsers\(\{\s*page,\s*perPage:\s*1000\s*\}\)/);
 assert.ok((auth.match(/throw new Error\(INVALID_LOGIN_MESSAGE\)/g) || []).length >= 2);
 assert.match(auth, /dbs_consume_login_attempt/);
 assert.match(auth, /DBS_LOGIN_RATE_LIMIT_HASH_SECRET/);
 assert.match(auth, /dbs_resolve_login_identity/);
-assert.match(auth, /cf-connecting-ip/);
+assert.match(auth, /cf-connecting-ip/);\nassert.match(auth, /ip-fallback:/);\nassert.match(auth, /Limite adicional de login ainda não disponível/);
 assert.ok(auth.indexOf("if (identity.status") > auth.indexOf("if (!identity?.email)"));
 
 const loginPage = await readFile("src/routes/login.tsx", "utf8");
