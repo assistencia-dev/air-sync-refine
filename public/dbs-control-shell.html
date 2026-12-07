@@ -6314,12 +6314,12 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const totalOS = ERP_STATE.ordens.filter(o => String(o.equipamentoId) === String(eq.id)).length;
                 return `
                     <tr>
-                        <td><span class="badge badge-tag">${eq.tag}</span></td>
-                        <td><strong>${cli.nome || '-'}</strong></td>
-                        <td>${eq.tipo} (${eq.capacidade})</td>
-                        <td>${eq.marca} / ${eq.modelo}</td>
-                        <td>${eq.serie}</td>
-                        <td>${eq.ambiente}</td>
+                        <td><span class="badge badge-tag">${escDbsControl(eq.tag)}</span></td>
+                        <td><strong>${escDbsControl(cli.nome || '-')}</strong></td>
+                        <td>${escDbsControl(eq.tipo)} (${escDbsControl(eq.capacidade)})</td>
+                        <td>${escDbsControl(eq.marca)} / ${escDbsControl(eq.modelo)}</td>
+                        <td>${escDbsControl(eq.serie)}</td>
+                        <td>${escDbsControl(eq.ambiente)}</td>
                         <td><strong>${totalOS} Atendimentos</strong></td>
                     </tr>
                 `;
@@ -6579,10 +6579,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const qtdEquip = ERP_STATE.equipamentos.filter(e => String(e.clienteId) === String(c.id)).length;
                 return `
                     <tr>
-                        <td><strong>${c.nome}</strong></td>
-                        <td>${c.cnpj}</td>
-                        <td>${c.endereco}</td>
-                        <td>${c.contato}</td>
+                        <td><strong>${escDbsControl(c.nome)}</strong></td>
+                        <td>${escDbsControl(c.cnpj)}</td>
+                        <td>${escDbsControl(c.endereco)}</td>
+                        <td>${escDbsControl(c.contato)}</td>
                         <td><strong>${qtdEquip} Unidades</strong></td>
                     </tr>
                 `;
@@ -6632,10 +6632,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         function renderizarTecnicos() {
             document.getElementById('tec-table-body').innerHTML = ERP_STATE.tecnicos.map(t => `
                 <tr>
-                    <td><strong>${t.nome}</strong></td>
-                    <td>${t.email}</td>
-                    <td><span class="badge badge-cargo">${t.posicao}</span></td>
-                    <td>${t.fone}</td>
+                    <td><strong>${escDbsControl(t.nome)}</strong></td>
+                    <td>${escDbsControl(t.email)}</td>
+                    <td><span class="badge badge-cargo">${escDbsControl(t.posicao)}</span></td>
+                    <td>${escDbsControl(t.fone)}</td>
                     <td><span class="badge badge-concluido">Ativo</span></td>
                     <td>
                       ${t.employeeId
@@ -7341,7 +7341,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         const client = ERP_STATE.clientes.find(item => String(item.id) === String(order.clienteId)) || {};
                         const equipment = ERP_STATE.equipamentos.find(item => String(item.id) === String(order.equipamentoId)) || {};
                         const tags = classificacoesOS(order).slice(0, 2).map(code => `<span class="dbs-dispatch-chip ${classeVisualClassificacao(code)}">${escDbsControl(ROTULOS_CLASSIFICACAO_OS[code] || code)}</span>`).join('');
-                        return `<article class="kanban-card"><div class="dbs-dispatch-card-head"><span class="badge badge-pmoc">${escDbsControl(order.tipo || 'Atendimento')}</span><span class="dbs-dispatch-status">${escDbsControl(order.status || 'Em atendimento')}</span></div><strong class="dbs-dispatch-protocol">${escDbsControl(order.protocolo || order.id || 'OS sem protocolo')}</strong><b class="dbs-dispatch-client">${escDbsControl(client.nome || 'Cliente sem nome')}</b><span class="dbs-dispatch-equipment">${escDbsControl(equipment.tag || equipment.tipo || 'Equipamento não identificado')}</span>${order.desc ? `<p>${escDbsControl(order.desc)}</p>` : ''}<div class="dbs-dispatch-card-foot"><span>${tags}</span><button type="button" class="btn btn-secondary btn-sm" onclick="abrirOSNoGerenciamento('${String(order.id || '').replace(/'/g,"\\'")}')">Abrir OS</button></div></article>`;
+                        return `<article class="kanban-card"><div class="dbs-dispatch-card-head"><span class="badge badge-pmoc">${escDbsControl(order.tipo || 'Atendimento')}</span><span class="dbs-dispatch-status">${escDbsControl(order.status || 'Em atendimento')}</span></div><strong class="dbs-dispatch-protocol">${escDbsControl(order.protocolo || order.id || 'OS sem protocolo')}</strong><b class="dbs-dispatch-client">${escDbsControl(client.nome || 'Cliente sem nome')}</b><span class="dbs-dispatch-equipment">${escDbsControl(equipment.tag || equipment.tipo || 'Equipamento não identificado')}</span>${order.desc ? `<p>${escDbsControl(order.desc)}</p>` : ''}<div class="dbs-dispatch-card-foot"><span>${tags}</span><button type="button" class="btn btn-secondary btn-sm" onclick="abrirOSNoGerenciamento(`+escDbsControl(JSON.stringify(String(order.id || '')))+`)">Abrir OS</button></div></article>`;
                     }).join('')}
                     </div>
                 </section>
@@ -7536,7 +7536,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                                 <div id="pwa-eq-feedback-${o.id}" role="status" style="font-size:12px;margin-top:8px;"></div>
                               </details>
                               <label>Peças / insumos utilizados <span class="field-optional">Opcional</span></label>
-                              <div class="employee-inline"><select id="pwa-peca-select-${o.id}">${ERP_STATE.pecas.length ? ERP_STATE.pecas.map(p => `<option value="${p.id}">${escHtml(p.nome)} · estoque ${p.qtd}</option>`).join('') : '<option value="">Nenhuma peça cadastrada</option>'}</select><button class="btn btn-secondary btn-sm" onclick="adicionarPecaMobile('${o.id}')">Adicionar</button></div>
+                              <div class="employee-inline"><select id="pwa-peca-select-${o.id}">${ERP_STATE.pecas.length ? ERP_STATE.pecas.map(p => `<option value="${p.id}">${escHtml(p.nome)} · estoque ${escDbsControl(p.qtd)}</option>`).join('') : '<option value="">Nenhuma peça cadastrada</option>'}</select><button class="btn btn-secondary btn-sm" onclick="adicionarPecaMobile('${o.id}')">Adicionar</button></div>
                               <label class="employee-parts-ack"><input type="checkbox" id="dbs-mob-no-parts-${o.id}" ${hasPartsUsed ? 'disabled' : ''}> Confirmo que não houve peça ou insumo utilizado nesta visita.</label>
                               <div class="employee-fields employee-fields-single">
                                 <label>Relato técnico do atendimento <span class="field-required">Obrigatório</span>
@@ -8042,7 +8042,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             ERP_STATE.pecas.push({ id: crypto.randomUUID(), sku, nome, qtd: 0, custo: parseFloat(document.getElementById('peca-custo').value), venda: parseFloat(document.getElementById('peca-venda').value) });
             saveState(); document.getElementById('form-peca').reset(); renderizarTudo();
         }
-        function renderizarPecas() { document.getElementById('peca-table-body').innerHTML = ERP_STATE.pecas.map(p => `<tr><td><strong>${p.sku}</strong></td><td>${p.nome}</td><td>${p.qtd} UN</td><td>R$ ${Number(p.custo||0).toFixed(2)}</td><td>R$ ${Number(p.venda||0).toFixed(2)}</td></tr>`).join(''); }
+        function renderizarPecas() { document.getElementById('peca-table-body').innerHTML = ERP_STATE.pecas.map(p => `<tr><td><strong>${escDbsControl(p.sku)}</strong></td><td>${escDbsControl(p.nome)}</td><td>${escDbsControl(p.qtd)} UN</td><td>R$ ${Number(p.custo||0).toFixed(2)}</td><td>R$ ${Number(p.venda||0).toFixed(2)}</td></tr>`).join(''); }
         function salvarServico(e) {
             e.preventDefault();
             const nome = document.getElementById('serv-nome').value.trim();
@@ -8057,7 +8057,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             ERP_STATE.servicos.push({ id: crypto.randomUUID(), nome, horas, valor });
             saveState(); document.getElementById('form-servico').reset(); renderizarTudo();
         }
-        function renderizarServicos() { document.getElementById('serv-table-body').innerHTML = ERP_STATE.servicos.map(s => `<tr><td><strong>${s.nome}</strong></td><td>${s.horas}h</td><td>R$ ${Number(s.valor||0).toFixed(2)}</td></tr>`).join(''); }
+        function renderizarServicos() { document.getElementById('serv-table-body').innerHTML = ERP_STATE.servicos.map(s => `<tr><td><strong>${escDbsControl(s.nome)}</strong></td><td>${escDbsControl(s.horas)}h</td><td>R$ ${Number(s.valor||0).toFixed(2)}</td></tr>`).join(''); }
         function salvarCompra(e) {
             e.preventDefault();
             const partSelect = document.getElementById('comp-peca');
@@ -8077,7 +8077,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             select.innerHTML = '<option value="">Selecione a peça que entrou no estoque</option>' + parts.map(part => `<option value="${String(part.id)}">${part.sku ? `${part.sku} · ` : ''}${part.nome || part.name || 'Peça'}</option>`).join('');
             if (current) select.value = current;
         }
-        function renderizarCompras() { renderizarOpcoesCompra(); document.getElementById('comp-table-body').innerHTML = ERP_STATE.compras.map(c => `<tr><td><strong>${c.fornecedor}</strong></td><td>${c.item}</td><td>${c.qtd ?? '—'}</td><td>R$ ${Number(c.valor||0).toFixed(2)}</td><td><span class="badge badge-andamento">${c.status}</span></td></tr>`).join(''); }
+        function renderizarCompras() { renderizarOpcoesCompra(); document.getElementById('comp-table-body').innerHTML = ERP_STATE.compras.map(c => `<tr><td><strong>${escDbsControl(c.fornecedor)}</strong></td><td>${escDbsControl(c.item)}</td><td>${escDbsControl(c.qtd ?? '—')}</td><td>R$ ${Number(c.valor||0).toFixed(2)}</td><td><span class="badge badge-andamento">${escDbsControl(c.status)}</span></td></tr>`).join(''); }
 
 
         function sincronizarClienteOSPorBusca() {
