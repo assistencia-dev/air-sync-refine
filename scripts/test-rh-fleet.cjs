@@ -74,6 +74,17 @@ assert.match(fleet, /FLEET_LOCATION_FRESHNESS_MS = 180_000/, "O mapa deve usar j
 assert.match(fleet, /GPS atualizado nos últimos 3 minutos/, "O mapa deve indicar claramente a idade do sinal.");
 assert.match(fleet, /navigator\.geolocation\.watchPosition/, "O colaborador deve compartilhar posição com GPS ativo e visível.");
 assert.match(fleet, /navigator\.geolocation\.clearWatch/, "A leitura do GPS deve ser encerrada ao pausar ou desmontar.");
+assert.match(fleet, /navigator\.geolocation\.getCurrentPosition/, "A permissão inicial do GPS deve ser solicitada pelo clique explícito do técnico.");
+assert.match(fleet, /maximumAge: 0, timeout: 15_000/, "O início deve solicitar uma leitura nova sem exigir sinal perfeito para abrir a sessão.");
+assert.match(fleet, /Tentar conectar GPS/, "O técnico deve poder repetir a conexão depois de ajustar a permissão do navegador.");
+assert.match(fleet, /A jornada continua ativa/, "Uma permissão negada não pode encerrar a jornada operacional.");
+assert.match(fleet, /maximumAge: 0, timeout: 45_000/, "O acompanhamento deve tolerar aquisição GPS mais lenta.");
+const watchStart = fleet.indexOf("const startWatch =");
+const deniedHandlerStart = fleet.indexOf("if (error.code === 1) {", watchStart);
+const deniedHandlerEnd = fleet.indexOf("} else if (error.code === 2)", deniedHandlerStart);
+assert.notEqual(deniedHandlerStart, -1, "O callback de permissão negada deve existir.");
+assert.notEqual(deniedHandlerEnd, -1, "O callback de sinal indisponível deve continuar separado.");
+assert.doesNotMatch(fleet.slice(deniedHandlerStart, deniedHandlerEnd), /stopMyFleetTracking/, "A falta de permissão GPS não deve encerrar automaticamente a sessão do técnico.");
 assert.match(fleet, /document\.visibilityState !== "visible"/, "A coleta deve pausar quando o portal sair de primeiro plano.");
 assert.match(fleet, /document\.addEventListener\("visibilitychange"/, "A coleta deve retomar somente quando o portal voltar a ficar visível.");
 assert.match(fleet, /Autorizo compartilhar minha localização com a administração durante esta jornada/, "A tela deve explicar e coletar consentimento.");

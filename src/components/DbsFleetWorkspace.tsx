@@ -202,6 +202,7 @@ export function DbsFleetEmployeePanel() {
   const [message, setMessage] = useState("Preciso de ajuda. Estou em uma situação de emergência.");
   const [feedback, setFeedback] = useState<{ kind: "ok" | "error" | "info"; text: string } | null>(null);
   const [gpsState, setGpsState] = useState("A localização só é consultada quando o acompanhamento estiver ativo.");
+  const [gpsRetryToken, setGpsRetryToken] = useState(0);
   const lastSentRef = useRef<{ at: number; lat: number; lng: number } | null>(null);
   const status = useQuery({
     queryKey: ["my-dbs-fleet-status"],
@@ -212,10 +213,28 @@ export function DbsFleetEmployeePanel() {
   const sessionId = status.data?.activeSession?.id ?? null;
 
   const start = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (!window.isSecureContext || !navigator.geolocation) {
         throw new Error("O GPS exige conexão HTTPS e permissão de localização neste navegador.");
       }
+
+      // Solicita a permissão dentro do clique explícito do técnico, antes da
+      // chamada ao servidor. Erros transitórios de sinal não impedem iniciar
+      // a sessão: o watch contínuo continuará tentando obter a primeira fix.
+      await new Promise<void>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(
+          () => resolve(),
+          (error) => {
+            if (error.code === 1) {
+              reject(new Error("Permissão de localização negada. Autorize a localização para o DBS Air nas configurações do navegador e toque em “Tentar conectar GPS”."));
+            } else {
+              resolve();
+            }
+          },
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 15_000 },
+        );
+      });
+
       return startMyFleetTracking({ data: { consent: true } });
     },
     onSuccess: async () => {
@@ -310,16 +329,15 @@ export function DbsFleetEmployeePanel() {
         (error) => {
           if (disposed) return;
           if (error.code === 1) {
-            setGpsState("Permissão de localização negada. O acompanhamento será encerrado até você autorizar o GPS no navegador.");
-            void stopMyFleetTracking({ data: { session_id: sessionId } }).then(() => {
-              if (!disposed) return queryClient.invalidateQueries({ queryKey: ["my-dbs-fleet-status"] });
-            }).catch(() => {
-              if (!disposed) setGpsState("Permissão de localização negada. Encerre manualmente o acompanhamento.");
-            });
-          } else if (error.code === 2) setGpsState("Sinal GPS indisponível temporariamente. O acompanhamento tentará novamente.");
+            // Não encerra nem cancela a jornada por uma permissão do navegador.
+            // Depois de liberar a localização nas configurações do aparelho,
+            // o técnico pode tocar em "Tentar conectar GPS" sem refazer a OS.
+            stopWatch();
+            setGpsState("Permissão de localização negada. A jornada continua ativa. Autorize a localização deste site no navegador e toque em “Tentar conectar GPS”.");
+          } else if (error.code === 2) setGpsState("Sinal GPS indisponível temporariamente. O acompanhamento continua tentando; mantenha o portal aberto em local aberto.");
           else setGpsState("O GPS ainda está procurando uma posição. Mantenha o portal aberto.");
         },
-        { enableHighAccuracy: true, maximumAge: 10_000, timeout: 20_000 },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 45_000 },
       );
     };
     const onVisibility = () => {
@@ -336,7 +354,7 @@ export function DbsFleetEmployeePanel() {
       stopWatch();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [sessionId]);
+  }, [sessionId, gpsRetryToken]);
 
   const activeSos = status.data?.openSos ?? [];
   if (status.isLoading) return (
@@ -370,9 +388,18 @@ export function DbsFleetEmployeePanel() {
                   <p className="mt-1 text-[10px] font-bold text-emerald-700">Iniciado às {dateTime(status.data?.activeSession?.started_at)} · encerramento automático na batida de saída.</p>
                 </div>
               </div>
-              <button type="button" onClick={() => stop.mutate()} disabled={stop.isPending} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-300 bg-white px-4 py-2.5 text-xs font-black text-emerald-900 disabled:opacity-50">
-                <Square className="h-3.5 w-3.5" /> {stop.isPending ? "Encerrando…" : "Encerrar acompanhamento"}
-              </button>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setGpsRetryToken((current) => current + 1)}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-300 bg-white px-4 py-2.5 text-xs font-black text-emerald-900"
+                >
+                  <LocateFixed className="h-3.5 w-3.5" /> Tentar conectar GPS
+                </button>
+                <button type="button" onClick={() => stop.mutate()} disabled={stop.isPending} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-300 bg-white px-4 py-2.5 text-xs font-black text-emerald-900 disabled:opacity-50">
+                  <Square className="h-3.5 w-3.5" /> {stop.isPending ? "Encerrando…" : "Encerrar acompanhamento"}
+                </button>
+              </div>
             </div>
           ) : status.data?.eligible ? (
             <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4">

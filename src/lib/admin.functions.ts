@@ -57,12 +57,13 @@ export const setUserStatus = createServerFn({ method: "POST" })
       .eq("id", data.user_id);
     if (upErr) throw new Error(upErr.message);
 
-    await supabaseAdmin.from("audit_log").insert({
+    const { error: auditError } = await supabaseAdmin.from("audit_log").insert({
       actor_user_id: me.id,
       target_user_id: data.user_id,
       action: data.status === "ativo" ? "reactivated_user" : "deactivated_user",
       metadata_json: { at: new Date().toISOString() },
     });
+    if (auditError) console.error("[DBS Air] Falha ao registrar auditoria após alteração de status já concluída.", auditError.message);
     return { ok: true };
   });
 
@@ -138,7 +139,7 @@ export const updateClientUser = createServerFn({ method: "POST" })
       .eq("id", data.user_id);
     if (updateErr) throw new Error(updateErr.message);
 
-    await supabaseAdmin.from("audit_log").insert({
+    const { error: auditError } = await supabaseAdmin.from("audit_log").insert({
       actor_user_id: me.id,
       target_user_id: data.user_id,
       action: "updated_user",
@@ -160,6 +161,7 @@ export const updateClientUser = createServerFn({ method: "POST" })
         at: new Date().toISOString(),
       },
     });
+    if (auditError) console.error("[DBS Air] Falha ao registrar auditoria após edição de usuário já concluída.", auditError.message);
     return { ok: true };
   });
 
@@ -310,7 +312,7 @@ export const createClientUser = createServerFn({ method: "POST" })
       throw new Error(insErr.message);
     }
 
-    await supabaseAdmin.from("audit_log").insert({
+    const { error: auditError } = await supabaseAdmin.from("audit_log").insert({
       actor_user_id: me.id,
       action: "created_user",
       metadata_json: {
@@ -322,6 +324,7 @@ export const createClientUser = createServerFn({ method: "POST" })
         at: new Date().toISOString(),
       },
     });
+    if (auditError) console.error("[DBS Air] Falha ao registrar auditoria após criação de usuário já concluída.", auditError.message);
 
     return { ok: true, email: data.email };
   });
@@ -408,7 +411,7 @@ export const permanentlyRemoveUserAccess = createServerFn({ method: "POST" })
         at: now,
       },
     });
-    if (auditError) throw new Error("Acesso removido, mas o registro de auditoria falhou: " + auditError.message);
+    if (auditError) console.error("[DBS Air] Falha ao registrar auditoria após revogação de acesso já concluída.", auditError.message);
 
     for (const employeeId of employeeIds) {
       const { error: rhAuditError } = await supabaseAdmin.from("rh_audit_log").insert({
@@ -419,7 +422,7 @@ export const permanentlyRemoveUserAccess = createServerFn({ method: "POST" })
         entity_id: target.id,
         after_data: { access_enabled: false, dbs_control_access_enabled: false, history_preserved: true, at: now },
       });
-      if (rhAuditError) throw new Error("Acesso removido, mas a auditoria RH falhou: " + rhAuditError.message);
+      if (rhAuditError) console.error("[DBS Air] Falha ao registrar auditoria RH após revogação já concluída.", { employeeId, error: rhAuditError.message });
     }
 
     return { ok: true, already_blocked: target.status !== "ativo", linked_employee_ids: employeeIds };

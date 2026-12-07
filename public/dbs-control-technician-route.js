@@ -118,7 +118,7 @@
         resolve(value);
       };
       const onMessage = event => {
-        if (event.source !== window.parent || event.data?.type !== 'DBS_CONTROL_ACTIVE_TECHNICIANS_RESULT'
+        if (event.origin !== window.location.origin || event.source !== window.parent || event.data?.type !== 'DBS_CONTROL_ACTIVE_TECHNICIANS_RESULT'
           || String(event.data.requestId || '') !== requestId) return;
         finish(event.data);
       };
@@ -277,7 +277,7 @@
         resolve(value);
       };
       const onMessage = event => {
-        if (event.source !== window.parent || event.data?.type !== 'DBS_CONTROL_TECHNICIAN_LOCATION_RESULT'
+        if (event.origin !== window.location.origin || event.source !== window.parent || event.data?.type !== 'DBS_CONTROL_TECHNICIAN_LOCATION_RESULT'
           || String(event.data.requestId || '') !== requestId) return;
         finish(event.data);
       };
@@ -383,7 +383,7 @@
         reject(error);
       };
       const onMessage = event => {
-        if (event.source !== window.parent || event.data?.type !== 'DBS_CONTROL_SITE_ADDRESS_GEOCODE_RESULT'
+        if (event.origin !== window.location.origin || event.source !== window.parent || event.data?.type !== 'DBS_CONTROL_SITE_ADDRESS_GEOCODE_RESULT'
           || String(event.data.requestId || '') !== requestId) return;
         finish(event.data);
       };
@@ -414,7 +414,7 @@
         resolve(value);
       };
       const onMessage = event => {
-        if (event.source !== window.parent || event.data?.type !== 'DBS_CONTROL_SITE_MAP_COORDINATES_RESULT'
+        if (event.origin !== window.location.origin || event.source !== window.parent || event.data?.type !== 'DBS_CONTROL_SITE_MAP_COORDINATES_RESULT'
           || String(event.data.requestId || '') !== requestId) return;
         finish(event.data);
       };
@@ -1064,7 +1064,7 @@
   }
 
   window.addEventListener('message', function (event) {
-    if (event.source !== window.parent || event.data?.type !== 'DBS_CONTROL_DISPATCH_ROUTE_RESULT') return;
+    if (event.origin !== window.location.origin || event.source !== window.parent || event.data?.type !== 'DBS_CONTROL_DISPATCH_ROUTE_RESULT') return;
     if (String(event.data.requestId || '') !== String(state.requestId || '')) return;
     state.creating = false;
     state.result = event.data;

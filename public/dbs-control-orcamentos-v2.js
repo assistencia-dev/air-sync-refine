@@ -154,7 +154,7 @@
         if (error) reject(error); else resolve(result);
       };
       var onMessage = function (event) {
-        if (event.source !== window.parent || !event.data || event.data.type !== 'DBS_CONTROL_QUOTE_APPROVAL_RESULT'
+        if (event.origin !== window.location.origin || event.source !== window.parent || !event.data || event.data.type !== 'DBS_CONTROL_QUOTE_APPROVAL_RESULT'
             || event.data.requestId !== requestId) return;
         if (!event.data.ok) return finish(new Error(event.data.error || 'A aprovação foi recusada.'));
         finish(null, event.data.result || {});
@@ -163,7 +163,7 @@
         finish(new Error('A aprovação ainda não foi confirmada pelo servidor. Atualize a lista antes de tentar novamente.'));
       }, 30000);
       window.addEventListener('message', onMessage);
-      window.parent.postMessage({ type: 'DBS_CONTROL_APPROVE_QUOTE', quoteNumber: quoteNumber, requestId: requestId }, '*');
+      window.parent.postMessage({ type: 'DBS_CONTROL_APPROVE_QUOTE', quoteNumber: quoteNumber, requestId: requestId }, window.location.origin);
     });
   }
 

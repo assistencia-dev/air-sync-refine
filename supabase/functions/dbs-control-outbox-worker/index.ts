@@ -22,17 +22,8 @@ function bearerToken(request: Request) {
   return value.replace(/^Bearer\s+/i, "").trim();
 }
 
-function jwtRole(token: string) {
-  try {
-    const segment = token.split(".")[1];
-    if (!segment) return null;
-    const normalized = segment.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(segment.length / 4) * 4, "=");
-    const payload = JSON.parse(atob(normalized));
-    return typeof payload?.role === "string" ? payload.role : null;
-  } catch {
-    return null;
-  }
-}
+// SECURITY: keep verify_jwt=true in Supabase Edge Function configuration.
+// This exact-key comparison is defense in depth; never deploy with --no-verify-jwt.
 
 function retryDelaySeconds(attempts: number) {
   return Math.min(3600, Math.max(5, 30 * (2 ** Math.max(0, Math.min(attempts - 1, 6)))));
@@ -65,7 +56,7 @@ Deno.serve(async (request) => {
   }
 
   const token = bearerToken(request);
-  if (jwtRole(token) !== "service_role") {
+  if (!serviceRoleKey || token !== serviceRoleKey) {
     return json({ ok: false, error: "service_role_required" }, 403);
   }
 

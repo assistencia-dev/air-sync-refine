@@ -16,6 +16,8 @@ const offlineLauncher = fs.readFileSync("public/dbs-control-offline-launcher.js"
 const offlineEntry = fs.readFileSync("public/dbs-control-offline.html", "utf8");
 const offlinePackage = fs.readFileSync("src/lib/dbs-control-offline-package.ts", "utf8");
 const offlinePreparation = fs.readFileSync("src/components/DbsControlOfflinePreparation.tsx", "utf8");
+assert.match(offlinePreparation, /relative z-10 flex w-full shrink-0 justify-end/, "O acesso offline deve ocupar uma faixa própria e não sobrepor as funções da OS.");
+assert.doesNotMatch(offlinePreparation, /absolute bottom-3 right-3 z-20/, "O botão offline não pode ficar flutuando sobre os controles do técnico.");
 const pwaWorker = fs.readFileSync("public/sw.js", "utf8");
 const referenceMigration = fs.readFileSync("supabase/migrations/20261028191111_dbs_control_reference_validation.sql", "utf8");
 const syncConflictMigration = fs.readFileSync("supabase/migrations/20261105150000_dbs_control_sync_conflict_classification.sql", "utf8");
@@ -31,7 +33,9 @@ assert.match(migration, /status = 'processing'/i, "O claim precisa marcar o even
 assert.match(migration, /now\(\) - interval '5 minutes'/i, "Locks abandonados precisam ser recuperáveis após perda do worker.");
 assert.match(migration, /o\.attempts >= 8/i, "A fila precisa limitar tentativas antes de marcar um evento como failed.");
 assert.match(migration, /dbs_control_sync_health/, "A saúde da fila precisa ser consultável sem expor a tabela ao cliente.");
-assert.match(worker, /jwtRole\(token\) !== "service_role"/, "O worker precisa rejeitar chamadas sem token service_role.");
+assert.match(worker, /token !== serviceRoleKey/, "O worker deve comparar o Bearer com a chave de serviço exata.");
+assert.match(worker, /verify_jwt=true/, "A validação JWT do gateway precisa permanecer ligada.");
+assert.doesNotMatch(worker, /function jwtRole/, "O worker não pode autorizar pela decodificação não verificada do payload.");
 assert.match(worker, /dbs_control_claim_outbox/, "O worker precisa fazer claim transacional.");
 assert.match(worker, /dbs_control_complete_outbox/, "O worker precisa confirmar ou devolver o evento para retry.");
 assert.match(worker, /dbs_control_sync_metrics/, "O worker precisa registrar métricas estruturadas.");

@@ -1,3 +1,4 @@
+import { isDbsControlAdminRole } from "@/lib/dbs-control-role-policy";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -62,7 +63,7 @@ async function requireDbsControlAdmin(context: { userId: string }) {
 
   if (error) throw new Error(error.message);
   if (!data || data.status !== "ativo") throw new Error("Usuário inativo ou não encontrado.");
-  if (!["SUPER_ADMIN", "ADMIN_OPERACIONAL", "GESTOR_CONTA", "GESTOR_REGIONAL"].includes(data.role_key)) {
+  if (!isDbsControlAdminRole(data.role_key)) {
     throw new Error("Somente administradores do DBS CONTROL podem gerenciar a integração FieldControl.");
   }
 
