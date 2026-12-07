@@ -30,6 +30,17 @@
     });
   };
   const unique = values => uniqueValues(values).join(' · ');
+  const INTERNAL_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const safeDisplay = value => {
+    const raw = text(value);
+    if (!raw || INTERNAL_UUID_RE.test(raw)) return '';
+    // Algumas TAGs antigas guardavam o UUID convertido em Base64.
+    if (raw.length >= 24 && raw.length <= 128 && /^[A-Za-z0-9+/]+={0,2}$/.test(raw) && typeof atob === 'function') {
+      try { if (INTERNAL_UUID_RE.test(atob(raw))) return ''; } catch (_) {}
+    }
+    return raw;
+  };
+  const firstSafe = (...values) => values.map(safeDisplay).find(Boolean) || '';
   const lookup = (rows, id) => has(id) ? list(rows).find(row => String(row.id) === String(id)) || {} : {};
   const formatDate = value => {
     const raw = text(value);
@@ -157,7 +168,7 @@
     refs.forEach(ref => {
       const id = typeof ref === 'object' ? ref.id : ref;
       const master = lookup(state?.equipamentos, id);
-      const row = typeof ref === 'object' ? { ...master, ...ref } : (Object.keys(master).length ? master : { id });
+      const row = typeof ref === 'object' ? { ...master, ...ref } : (Object.keys(master).length ? master : {});
       const key = text(id) || JSON.stringify(row);
       if (!seen.has(key)) { seen.add(key); rows.push(row); }
     });
@@ -385,6 +396,32 @@
     const scheduledAt = formatDate(first(order.dataHora, order.data, order.scheduled_at, order.scheduledAt));
     const completedAt = formatDate(first(order.concluidoEm, order.completed_at, order.completedAt, order.fim));
     const technicianName = first(technician.nome, order.tecnicoNome, order.employeeName, '—');
+    const responsibility = st.responsabilidadeTecnica && typeof st.responsabilidadeTecnica === 'object'
+      ? st.responsabilidadeTecnica
+      : {};
+    const orderDateRaw = first(order.concluidoEm, order.completed_at, order.completedAt, order.data, order.scheduled_at, order.created_at);
+    const orderDate = /^\d{4}-\d{2}-\d{2}/.test(text(orderDateRaw))
+      ? text(orderDateRaw).slice(0, 10)
+      : new Date(orderDateRaw || Date.now()).toISOString().slice(0, 10);
+    const artScope = normalize(responsibility.art_service_scope);
+    const orderTypeNormalized = normalize(osType);
+    const artServiceMatches = artScope === 'todos'
+      || (artScope === 'pmoc' && /pmoc|preventiv/.test(orderTypeNormalized))
+      || (artScope === 'instalacao' && /instal|implant/.test(orderTypeNormalized))
+      || (artScope === 'reforma' && /reform|adequ/.test(orderTypeNormalized));
+    const artClientId = first(responsibility.art_client_id);
+    const artSiteId = first(responsibility.art_site_id);
+    const orderClientId = first(order.clienteId, order.client_id, order.clientId);
+    const orderSiteId = first(order.siteId, order.localId, order.site_id);
+    const artScopeMatches = Boolean(
+      (responsibility.art_applies_globally === true && artScope === 'pmoc' && /pmoc|preventiv/.test(orderTypeNormalized))
+      || (artClientId && String(artClientId) === String(orderClientId) && (!artSiteId || String(artSiteId) === String(orderSiteId)))
+    );
+    const artWithinValidity = (!responsibility.art_valid_from || orderDate >= text(responsibility.art_valid_from))
+      && (!responsibility.art_valid_until || orderDate <= text(responsibility.art_valid_until));
+    const applicableArtNumber = responsibility.art_number && artServiceMatches && artScopeMatches && artWithinValidity
+      ? safeDisplay(responsibility.art_number)
+      : '';
     // Preserve the original customer request independently from the technician's
     // diagnosis/execution. The old fallback let a populated execution report hide
     // the problem description entered when the OS was opened.
@@ -437,10 +474,10 @@
     const rows = equipmentRows.length ? equipmentRows : [{ nome: 'Todos os equipamentos da unidade (Geral)' }];
     rows.forEach(row => {
       const values = [
-        first(row.tag, row.tagNumber, row.patrimonio, row.serial, row.serial_number, row.nome, row.id, '—'),
-        unique([row.tipo, row.marca, row.modelo, row.equipment_type]) || equipmentLabel(row.equipamento),
-        first(row.capacidade, row.btu, row.btus, row.capacity, '—'),
-        unique([row.status, row.situacao, row.ambiente, row.environment]) || 'Vinculado',
+        firstSafe(row.tag, row.tagNumber, row.patrimonio, row.asset_tag, row.assetTag, row.numeroPatrimonio, row.serial, row.serial_number, row.serie, row.nome, row.name, '—'),
+        unique([safeDisplay(row.tipo), safeDisplay(row.marca), safeDisplay(row.modelo), safeDisplay(row.equipment_type)]) || firstSafe(row.equipamento, '—'),
+        firstSafe(row.capacidade, row.btu, row.btus, row.capacity, '—'),
+        unique([safeDisplay(row.status), safeDisplay(row.situacao), safeDisplay(row.ambiente), safeDisplay(row.environment)]) || 'Vinculado',
       ];
       const measures = values.map((value, col) => wrapText(value, columns[col] - 4, 7));
       const height = Math.max(...measures.map(lines => Math.max(1, lines.length))) * 3.15 + 4.4;
@@ -524,39 +561,67 @@
     const classifyChecklist = (value, explicitStatus) => {
       const raw = normalize(explicitStatus ?? value);
       if (raw === 'true' || /conforme|aprovado|ok/.test(raw)) return { label: 'CONFORME', fill: [220, 252, 231], ink: [22, 101, 52] };
-      if (/nao conforme|reprovado|falha|critico/.test(raw)) return { label: 'NÃO CONFORME', fill: [254, 243, 199], ink: [146, 64, 14] };
+      if (raw === 'false' || /nao conforme|reprovado|falha|critico/.test(raw)) return { label: 'NÃO CONFORME', fill: [254, 243, 199], ink: [146, 64, 14] };
       if (/^n\/?a$|nao aplicavel/.test(raw)) return { label: 'N/A', fill: [241, 245, 249], ink: [100, 116, 139] };
       return null;
     };
-    list(order.checklist).forEach(item => {
-      const status = classifyChecklist(item?.concluido, item?.status ?? item?.resultado);
-      if (status) checklistEntries.push({ label: first(item?.titulo, item?.title, item?.descricao, item?.name, 'Item de checklist'), status });
-    });
+    const addChecklistEntry = (label, item) => {
+      const row = item && typeof item === 'object' ? item : { concluido: item };
+      const explicitStatus = first(row.status, row.resultadoStatus, row.statusExecucao);
+      const status = classifyChecklist(row.concluido, explicitStatus || row.resultado);
+      const resultValue = firstSafe(row.execucao, row.execution, row.valorMedido, row.medicao, row.valor, row.resultado, row.result, row.concluido === true ? 'SIM' : row.concluido === false ? 'NÃO' : '');
+      const frequency = firstSafe(row.frequencia, row.frequency, row.periodicidade, row.intervalo, row.frequency_days, '—');
+      if (!status && !resultValue && !explicitStatus) return;
+      checklistEntries.push({
+        label: firstSafe(row.titulo, row.title, row.descricao, row.description, row.name, label, 'Item de checklist'),
+        frequency,
+        result: resultValue || status?.label || '—',
+        status,
+      });
+    };
+    list(order.checklist).forEach(item => addChecklistEntry('', item));
     const technicalChecklist = order.checklistTecnico && typeof order.checklistTecnico === 'object' ? order.checklistTecnico : {};
     Object.entries(technicalChecklist).forEach(([group, values]) => {
       if (!values || typeof values !== 'object' || Array.isArray(values)) return;
-      Object.entries(values).forEach(([label, value]) => {
-        const status = classifyChecklist(value, value?.status ?? value?.resultado);
-        if (status) checklistEntries.push({ label: `${group}: ${label}`, status });
-      });
+      Object.entries(values).forEach(([label, value]) => addChecklistEntry(label, {
+        ...(value && typeof value === 'object' ? value : { concluido: value }),
+        titulo: group + ': ' + label,
+      }));
     });
     if (checklistEntries.length) {
-      drawSectionHeader(nextSectionNumber++, 'Checklist técnico / inspeção PMOC');
-      const gap = 4, cellWidth = (W - 8 - gap * 2) / 3, cellHeight = 13;
-      for (let offset = 0; offset < checklistEntries.length; offset += 3) {
-        if (page.y + cellHeight + 2 > contentBottom) addPage();
-        const rowY = page.y;
-        const rowEntries = checklistEntries.slice(offset, offset + 3);
-        rowEntries.forEach((entry, column) => {
-          const x = M + 4 + column * (cellWidth + gap);
-          doc.setDrawColor(...theme.line); doc.setLineWidth(0.2); doc.roundedRect(x, rowY, cellWidth, cellHeight, 1, 1, 'S');
-          font(5.7, 'normal', theme.ink); doc.text(wrapText(entry.label, cellWidth - 4, 5.7).slice(0, 2), x + 2, rowY + 3.3, { lineHeightFactor: 1.02 });
-          const badge = entry.status, badgeWidth = badge.label === 'NÃO CONFORME' ? 25 : 18;
-          doc.setFillColor(...badge.fill); doc.roundedRect(x + cellWidth - badgeWidth - 2, rowY + 7, badgeWidth, 4.2, 1, 1, 'F');
-          font(4.8, 'bold', badge.ink); doc.text(badge.label, x + cellWidth - badgeWidth / 2 - 2, rowY + 9.9, { align: 'center' });
+      drawSectionHeader(nextSectionNumber++, 'Medições e verificações técnicas');
+      const tableX = M + 4, widths = [101, 27, 62], tableWidth = widths.reduce((sum, width) => sum + width, 0);
+      const drawChecklistHeader = () => {
+        ensureSpace(9);
+        doc.setFillColor(...theme.blueSoft); doc.roundedRect(tableX, page.y, tableWidth, 6, 1, 1, 'F');
+        ['PROCEDIMENTO / VERIFICAÇÃO', 'FREQUÊNCIA', 'EXECUÇÃO / RESULTADO'].forEach((label, index) => {
+          const x = tableX + widths.slice(0, index).reduce((sum, width) => sum + width, 0);
+          font(5.5, 'bold', theme.navy); doc.text(label, x + 2, page.y + 3.8, { maxWidth: widths[index] - 4 });
         });
-        page.y = rowY + cellHeight + 2;
-      }
+        page.y += 8;
+      };
+      drawChecklistHeader();
+      checklistEntries.forEach((entry, index) => {
+        const values = [entry.label, entry.frequency, entry.result];
+        const measures = values.map((value, column) => wrapText(value, widths[column] - 4, 6.5));
+        const rowHeight = Math.max(6, Math.max(...measures.map(value => value.length)) * 3.1 + 2.5);
+        if (page.y + rowHeight > contentBottom) { addPage(); drawChecklistHeader(); }
+        let x = tableX;
+        measures.forEach((value, column) => {
+          font(6.5, 'normal', theme.ink);
+          doc.text(value, x + 2, page.y + 3.1, { lineHeightFactor: 1.05 });
+          x += widths[column];
+        });
+        if (entry.status) {
+          doc.setFillColor(...entry.status.fill);
+          doc.roundedRect(tableX + tableWidth - 24, page.y + 0.7, 22, 3.8, 0.8, 0.8, 'F');
+          font(4.5, 'bold', entry.status.ink);
+          doc.text(entry.status.label, tableX + tableWidth - 13, page.y + 3.35, { align: 'center' });
+        }
+        doc.setDrawColor(...theme.line); doc.setLineWidth(0.18);
+        doc.line(tableX, page.y + rowHeight, tableX + tableWidth, page.y + rowHeight);
+        page.y += rowHeight + (index % 2 ? 0.8 : 1.2);
+      });
       page.y += 1;
     }
 
@@ -571,6 +636,30 @@
       paragraph('Observações do técnico', observations);
     }
 
+    const responsibleName = firstSafe(responsibility.responsible_name, responsibility.responsibleName);
+    const professionalTitle = firstSafe(responsibility.professional_title, responsibility.professionalTitle);
+    const council = firstSafe(responsibility.council);
+    const councilState = firstSafe(responsibility.council_state, responsibility.councilState);
+    const professionalRegistration = firstSafe(responsibility.registration_number, responsibility.registrationNumber);
+    if (responsibleName || applicableArtNumber) {
+      drawSectionHeader(nextSectionNumber++, 'Responsabilidade técnica');
+      inlineRow([
+        { label: 'Responsável técnico', value: responsibleName || '—', width: 78 },
+        { label: 'Qualificação', value: professionalTitle || '—', width: 48 },
+        { label: 'Conselho profissional', value: (council || '—') + (councilState ? '/' + councilState : ''), width: 30 },
+        { label: 'Registro', value: professionalRegistration || '—', width: 34 },
+      ]);
+      if (applicableArtNumber) {
+        inlineRow([
+          { label: 'ART', value: applicableArtNumber, width: 48 },
+          { label: 'Validade inicial', value: formatDate(responsibility.art_valid_from), width: 42 },
+          { label: 'Validade final', value: formatDate(responsibility.art_valid_until), width: 42 },
+          { label: 'Abrangência', value: responsibility.art_service_scope === 'pmoc' ? 'PMOC / preventiva' : responsibility.art_service_scope === 'instalacao' ? 'Instalação' : responsibility.art_service_scope === 'reforma' ? 'Reforma / adequação' : 'Serviços cadastrados', width: 58 },
+        ]);
+        if (has(responsibility.art_scope_description)) paragraph('Serviços ou contrato abrangidos pela ART', responsibility.art_scope_description);
+      }
+    }
+
     drawSectionHeader(nextSectionNumber++, 'Responsáveis e aceite do cliente');
     const signature = await loadImage(signatureSource, 'assinatura do cliente');
     const technicianSignatureSource = first(order.assinaturaTecnico, order.assinatura_tecnico, order.technical_signature, order.technical_signature_url, technician.assinatura, technician.signature, technician.signature_url);
@@ -579,7 +668,7 @@
     ensureSpace(signatureHeight);
     const signatureY = page.y;
     const leftX = M + 4, rightX = M + 99, columnWidth = 87;
-    const technicianRegistration = first(technician.matricula, technician.registration, technician.employee_code, order.matriculaTecnico, employeeUuid, '—');
+    const technicianRegistration = firstSafe(technician.matricula, technician.registration, technician.employee_code, order.matriculaTecnico, '—');
     const technicianRole = first(technician.cargo, technician.position, technician.role, order.cargoTecnico, 'Técnico responsável');
     doc.setDrawColor(...theme.line); doc.setLineWidth(0.22);
     if (technicianSignature) {
@@ -592,7 +681,9 @@
     doc.line(leftX, signatureY + 19, leftX + columnWidth, signatureY + 19);
     font(5.8, 'bold', theme.muted); doc.text('ASSINATURA DO TÉCNICO RESPONSÁVEL', leftX, signatureY + 23);
     font(6.5, 'bold', theme.navy); doc.text(technicianName, leftX, signatureY + 28, { maxWidth: columnWidth });
-    font(5.8, 'normal', theme.muted); doc.text(`Matrícula/ID: ${technicianRegistration}`, leftX, signatureY + 32, { maxWidth: columnWidth });
+    if (technicianRegistration !== '—') {
+      font(5.8, 'normal', theme.muted); doc.text(`Matrícula: ${technicianRegistration}`, leftX, signatureY + 32, { maxWidth: columnWidth });
+    }
     doc.text(`Cargo: ${technicianRole}`, leftX, signatureY + 36, { maxWidth: columnWidth });
 
     if (signature) {
@@ -612,10 +703,10 @@
     page.y = signatureY + signatureHeight;
     if (has(first(order.aceiteObservacao, order.signature_note))) paragraph('Observação do aceite', first(order.aceiteObservacao, order.signature_note));
 
-    drawSectionHeader(nextSectionNumber, 'Rastreabilidade e auditoria');
-    inlineRow([{ label: 'UUID do colaborador', value: employeeUuid, width: 92 }, { label: 'Hash de integridade', value: integrityHash, width: 88 }]);
-    inlineRow([{ label: 'UUID da OS', value: first(order.id, '—'), width: 92 }, { label: 'Versão relacional', value: first(order.version, order.expected_version, '—'), width: 88 }]);
-    inlineRow([{ label: 'Gerado em', value: formatDate(new Date().toISOString()), width: 92 }, { label: 'Fonte', value: 'DBS Control · registro relacional', width: 88 }]);
+    drawSectionHeader(nextSectionNumber, 'Rastreabilidade e histórico do registro');
+    inlineRow([{ label: 'Número da OS', value: protocol, width: 92 }, { label: 'Versão do registro', value: first(order.version, order.expected_version, '—'), width: 88 }]);
+    inlineRow([{ label: 'Responsável pelo atendimento', value: technicianName, width: 92 }, { label: 'Documento gerado em', value: formatDate(new Date().toISOString()), width: 88 }]);
+    inlineRow([{ label: 'Origem do registro', value: 'DBS Control · base compartilhada', width: 180 }]);
 
     const totalPages = doc.internal.getNumberOfPages();
     for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
