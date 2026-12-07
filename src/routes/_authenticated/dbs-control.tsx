@@ -2941,6 +2941,9 @@ function DbsControlPage() {
         .on("postgres_changes", { event: "*", schema: "public", table: "dbs_control_work_order_events" }, () => {
           void refreshLatestCloudState(true);
         })
+        .on("postgres_changes", { event: "*", schema: "public", table: "dbs_control_clients" }, () => {
+          void refreshLatestCloudState(true);
+        })
         .subscribe((status) => {
           if (disposed || subscriptionGeneration !== realtimeSubscriptionGeneration) return;
           logSyncEvent("realtime_status", { status });
