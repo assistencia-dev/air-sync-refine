@@ -181,14 +181,14 @@ export function DbsControlOfflinePreparation({ state, identity, onQueueImported 
 
   return (
     <>
-      <div className="absolute bottom-3 right-3 z-20">
+      <div className="relative z-10 flex w-full shrink-0 justify-end border-t border-slate-200 bg-white px-3 py-2 sm:px-4">
         <button
           type="button"
           onClick={() => { setError(""); setNotice(""); setOpen(true); }}
-          className="rounded-full border border-slate-200 bg-white/95 px-4 py-2.5 text-xs font-bold text-slate-700 shadow-lg backdrop-blur hover:bg-white"
+          className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 shadow-sm hover:bg-slate-50"
           title="Preparar as ordens autorizadas para trabalhar sem internet"
         >
-          <span aria-hidden="true">⇩</span> {hasPackage ? "Desbloquear e sincronizar offline" : "Preparar modo offline"}
+          <span aria-hidden="true">⇩</span> {hasPackage ? "Sincronizar offline" : "Preparar offline"}
         </button>
       </div>
       {open && (
