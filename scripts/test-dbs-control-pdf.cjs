@@ -249,6 +249,11 @@ async function main() {
     status: "Concluída", data: "2027-01-02",
   }, { responsabilidadeTecnica: technicalProfile });
 
+  const serviceInsideValidityClosedLater = await render({
+    id: "os-14", protocolo: "OS-14", clienteId: "client-1", tipo: "PMOC preventiva mensal",
+    status: "Concluída", data: "2026-11-30", concluidoEm: "2027-01-05T12:00:00Z",
+  }, { responsabilidadeTecnica: technicalProfile });
+
   const noInternalIdentifiers = await render({
     id: "3b321a51-f1b1-40c7-8dcf-e860b8e1a492",
     employeeId: "7c13d30f-5d2f-4ef9-bc4a-e0ced60d9ef7",
@@ -310,6 +315,8 @@ async function main() {
     "the PDF must not include another client's ART");
   assert.doesNotMatch(outsideValidityTechnicalOs.text, /ART-2026-009876/,
     "an expired ART must not be attached to the OS");
+  assert.match(serviceInsideValidityClosedLater.text, /ART-2026-009876/,
+    "the service date, not a later administrative close timestamp, determines ART validity");
   assert.doesNotMatch(noInternalIdentifiers.text, /3b321a51-f1b1-40c7-8dcf-e860b8e1a492/);
   assert.doesNotMatch(noInternalIdentifiers.text, /7c13d30f-5d2f-4ef9-bc4a-e0ced60d9ef7/);
   assert.doesNotMatch(noInternalIdentifiers.text, /M2IzMjFhNTEtZjFiMS00MGM3LThkY2YtZTg2MGI4ZTFhNDky/);
@@ -327,6 +334,10 @@ async function main() {
     "somente perfis administrativos podem alterar a responsabilidade técnica");
   assert.match(backendSource, /loadDbsControlTechnicalResponsibility\(scope\.scopeKey\)/,
     "o cadastro deve hidratar a base compartilhada para o técnico e o administrador");
+  assert.match(backendSource, /artClientIds/,
+    "the server must validate that selected ART clients exist and are active");
+  assert.match(backendSource, /artSiteIds/,
+    "the server must validate that each selected unit belongs to the selected client");
   assert.match(responsibilityMigration, /art_records jsonb NOT NULL DEFAULT '\[\]'::jsonb/);
   assert.match(responsibilityMigration, /jsonb_array_length\(art_records\) <= 50/);
   assert.match(responsibilityMigration, /ENABLE ROW LEVEL SECURITY/);
