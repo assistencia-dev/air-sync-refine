@@ -218,6 +218,32 @@ async function main() {
     status: "Concluída", data: "2026-11-30",
   }, { responsabilidadeTecnica: technicalProfile });
 
+  const multiArtProfile = {
+    ...technicalProfile,
+    art_records: [
+      {
+        number: "ART-CLIENTE-2",
+        serviceScope: "pmoc",
+        clientId: "client-2",
+        scopeDescription: "PMOC exclusivo do cliente dois.",
+        validFrom: "2026-01-01",
+        validUntil: "2026-12-31",
+      },
+      {
+        number: "ART-CLIENTE-1",
+        serviceScope: "pmoc",
+        clientId: "client-1",
+        scopeDescription: "PMOC exclusivo do cliente um.",
+        validFrom: "2026-01-01",
+        validUntil: "2026-12-31",
+      },
+    ],
+  };
+  const selectedFromMultipleArts = await render({
+    id: "os-13", protocolo: "OS-13", clienteId: "client-1", tipo: "PMOC preventiva mensal",
+    status: "Concluída", data: "2026-11-30",
+  }, { responsabilidadeTecnica: multiArtProfile });
+
   const outsideValidityTechnicalOs = await render({
     id: "os-12", protocolo: "OS-12", clienteId: "client-1", tipo: "PMOC preventiva mensal",
     status: "Concluída", data: "2027-01-02",
@@ -278,6 +304,10 @@ async function main() {
   assert.match(wrongClientTechnicalOs.text, /Eng\. Mariana Alves/);
   assert.doesNotMatch(wrongClientTechnicalOs.text, /ART-2026-009876/,
     "an ART scoped to another client must not be attached to this OS");
+  assert.match(selectedFromMultipleArts.text, /ART-CLIENTE-1/,
+    "the PDF must choose the ART linked to the order's client from multiple records");
+  assert.doesNotMatch(selectedFromMultipleArts.text, /ART-CLIENTE-2/,
+    "the PDF must not include another client's ART");
   assert.doesNotMatch(outsideValidityTechnicalOs.text, /ART-2026-009876/,
     "an expired ART must not be attached to the OS");
   assert.doesNotMatch(noInternalIdentifiers.text, /3b321a51-f1b1-40c7-8dcf-e860b8e1a492/);
@@ -297,6 +327,8 @@ async function main() {
     "somente perfis administrativos podem alterar a responsabilidade técnica");
   assert.match(backendSource, /loadDbsControlTechnicalResponsibility\(scope\.scopeKey\)/,
     "o cadastro deve hidratar a base compartilhada para o técnico e o administrador");
+  assert.match(responsibilityMigration, /art_records jsonb NOT NULL DEFAULT '\[\]'::jsonb/);
+  assert.match(responsibilityMigration, /jsonb_array_length\(art_records\) <= 50/);
   assert.match(responsibilityMigration, /ENABLE ROW LEVEL SECURITY/);
   assert.match(responsibilityMigration, /REVOKE ALL ON public\.dbs_control_technical_responsibility_profiles FROM PUBLIC, anon, authenticated/);
   assert.match(responsibilityMigration, /GRANT ALL ON public\.dbs_control_technical_responsibility_profiles TO service_role/);
