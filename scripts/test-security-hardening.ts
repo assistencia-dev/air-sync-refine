@@ -29,7 +29,7 @@ assert.deepEqual(parseLoginIdentifier("ClienteX"), { kind: "username", value: "c
 assert.deepEqual(parseLoginIdentifier("Elias"), { kind: "username", value: "elias" });
 assert.deepEqual(parseLoginIdentifier("tecnico_suporte"), { kind: "username", value: "tecnico_suporte" });
 assert.equal(escapePostgrestLikePattern("a%b_c\\d"), "a\\%b\\_c\\\\d");
-for (const input of ["ab", "with space", "not-an-email@", "a@b", "bad\\nname"]) {
+for (const input of ["ab", "with space", "not-an-email@", "a@b", "bad\nname"]) {
   assert.equal(parseLoginIdentifier(input), null, "Invalid login input must be rejected: " + input);
 }
 assert.equal(parseLoginIdentifier("1234567890")?.kind, "username", "10 dígitos podem ser nome de usuário literal, não CPF");
