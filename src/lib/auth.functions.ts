@@ -102,15 +102,15 @@ export const resolveLogin = createServerFn({ method: "POST" })
       .toLocaleLowerCase("en-US");
 
     if (!identity && parsed.kind === "username" && bootstrapUsername && parsed.value === bootstrapUsername) {
-      const bootstrapPassword = process.env.DBS_SUPER_ADMIN_BOOTSTRAP_PASSWORD;
-      if (!bootstrapPassword || bootstrapPassword.length < 12) {
+      const BOOTSTRAP_PASSWORD = process.env.DBS_SUPER_ADMIN_BOOTSTRAP_PASSWORD;
+      if (!BOOTSTRAP_PASSWORD || BOOTSTRAP_PASSWORD.length < 12) {
         throw new Error(INITIAL_ADMIN_CONFIGURATION_ERROR);
       }
-      if (data.password !== bootstrapPassword) throw new Error(INVALID_LOGIN_MESSAGE);
+      if (data.password !== BOOTSTRAP_PASSWORD) throw new Error(INVALID_LOGIN_MESSAGE);
 
       const { data: created, error: createError } = await adminDb.auth.admin.createUser({
         email: BOOTSTRAP_EMAIL,
-        password: bootstrapPassword,
+        password: BOOTSTRAP_PASSWORD,
         email_confirm: true,
         user_metadata: { username: process.env.DBS_SUPER_ADMIN_BOOTSTRAP_USERNAME },
       });
