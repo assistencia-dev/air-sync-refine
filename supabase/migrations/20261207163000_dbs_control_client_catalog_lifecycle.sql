@@ -14,3 +14,17 @@ COMMENT ON COLUMN public.dbs_control_clients.archived_at IS
   'Data de arquivamento lógico do cliente; referências históricas são preservadas.';
 COMMENT ON COLUMN public.dbs_control_clients.deleted_at IS
   'Data de exclusão lógica do cadastro; nenhum vínculo ou histórico é removido.';
+
+-- Habilita o fluxo Realtime de clientes para que as sessões de colaborador
+-- recebam as alterações sem depender de recarregar a aplicação.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'dbs_control_clients'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.dbs_control_clients;
+  END IF;
+END $$;
