@@ -399,7 +399,9 @@
     const responsibility = st.responsabilidadeTecnica && typeof st.responsabilidadeTecnica === 'object'
       ? st.responsabilidadeTecnica
       : {};
-    const orderDateRaw = first(order.concluidoEm, order.completed_at, order.completedAt, order.data, order.scheduled_at, order.created_at);
+    // Para checar a vigência da ART, use a data prevista/real do atendimento.
+    // A data de encerramento pode ser posterior ao dia em que o serviço ocorreu.
+    const orderDateRaw = first(order.dataHora, order.data, order.scheduled_at, order.scheduledAt, order.concluidoEm, order.completed_at, order.completedAt, order.criadoEm, order.created_at);
     const parsedOrderDate = new Date(orderDateRaw || Date.now());
     const orderDate = /^\d{4}-\d{2}-\d{2}/.test(text(orderDateRaw))
       ? text(orderDateRaw).slice(0, 10)
