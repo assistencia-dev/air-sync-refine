@@ -2155,6 +2155,38 @@ export const saveDbsControlTechnicalResponsibilityProfile = createServerFn({ met
       throw new Error("O cadastro foi alterado em outro acesso. Atualize a tela e confira os dados antes de salvar.");
     }
 
+    const artClientIds = [...new Set(data.artRecords.map((record) => record.clientId).filter(Boolean))] as string[];
+    const artSiteIds = [...new Set(data.artRecords.map((record) => record.siteId).filter(Boolean))] as string[];
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (artClientIds.some((id) => !uuidPattern.test(id)) || artSiteIds.some((id) => !uuidPattern.test(id))) {
+      throw new Error("Cliente ou unidade vinculados à ART possuem um identificador inválido. Atualize os cadastros e tente novamente.");
+    }
+    if (artClientIds.length) {
+      const clients = await admin.from("dbs_control_clients")
+        .select("id,status").in("id", artClientIds);
+      if (clients.error) throw new Error("Não foi possível validar os clientes das ARTs: " + clients.error.message);
+      const activeClients = new Set((clients.data ?? [])
+        .filter((row: any) => normalizeDbsStatus(row.status) === "ativo")
+        .map((row: any) => String(row.id)));
+      if (artClientIds.some((id) => !activeClients.has(id))) {
+        throw new Error("Uma das ARTs está vinculada a um cliente inexistente ou inativo. Atualize a seleção antes de salvar.");
+      }
+    }
+    if (artSiteIds.length) {
+      const sites = await admin.from("dbs_control_sites")
+        .select("id,client_id,status").in("id", artSiteIds);
+      if (sites.error) throw new Error("Não foi possível validar as unidades das ARTs: " + sites.error.message);
+      const activeSites = new Map((sites.data ?? [])
+        .filter((row: any) => normalizeDbsStatus(row.status) === "ativo")
+        .map((row: any) => [String(row.id), String(row.client_id)]));
+      for (const record of data.artRecords) {
+        if (!record.siteId) continue;
+        if (activeSites.get(record.siteId) !== record.clientId) {
+          throw new Error("A unidade vinculada à ART " + record.number + " não pertence ao cliente selecionado ou está inativa.");
+        }
+      }
+    }
+
     const primaryArt = data.artRecords[0] ?? null;
     const payload = {
       scope_key: scope.scopeKey,
