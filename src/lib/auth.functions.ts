@@ -63,16 +63,46 @@ async function findBootstrapAuthId(supabaseAdmin: any, email: string) {
   }
 }
 
+async function createResolvedLoginSession(email: string, password: string) {
+  const [{ createClient }, { DBS_SUPABASE_URL, DBS_SUPABASE_PUBLISHABLE_KEY }] = await Promise.all([
+    import("@supabase/supabase-js"),
+    import("@/integrations/supabase/project-config"),
+  ]);
+  if (!DBS_SUPABASE_URL || !DBS_SUPABASE_PUBLISHABLE_KEY) {
+    throw new Error(INVALID_LOGIN_ERROR);
+  }
+
+  const authClient = createClient(DBS_SUPABASE_URL, DBS_SUPABASE_PUBLISHABLE_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  });
+  const { data, error } = await authClient.auth.signInWithPassword({ email, password });
+  if (error || !data.session?.access_token || !data.session?.refresh_token) {
+    throw new Error(INVALID_LOGIN_ERROR);
+  }
+
+  // Return only the session credentials after successful authentication.
+  // Never return the resolved account e-mail to the public login caller.
+  return {
+    access_token: data.session.access_token,
+    refresh_token: data.session.refresh_token,
+  };
+}
+
 /**
- * Resolves a public login identifier using exact, normalized comparisons.
- * E-mail resolution is only returned after an exact identity match; wildcard
- * characters are rejected and rate limits are enforced before any user lookup.
+ * Resolves and authenticates a username, e-mail or CPF without returning an
+ * account e-mail. Exact identity lookup and IP/identifier rate limits run
+ * before Auth sign-in; invalid identities and wrong passwords share one error.
  */
 export const resolveLogin = createServerFn({ method: "POST" })
-  .validator((input: { identifier: string }) => ({
+  .validator((input: { identifier: string; password: string }) => ({
     identifier: typeof input?.identifier === "string" ? input.identifier.trim() : "",
+    password: typeof input?.password === "string" ? input.password : "",
   }))
   .handler(async ({ data }) => {
+    if (!data.identifier || !data.password || data.password.length > 1024) {
+      throw new Error(INVALID_LOGIN_ERROR);
+    }
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const normalized = normalizeLoginIdentifier(data.identifier);
     const rateKey = normalized ? normalized.kind + ":" + normalized.value : "invalid";
@@ -93,7 +123,7 @@ export const resolveLogin = createServerFn({ method: "POST" })
         if (found.status && found.status !== "ativo") {
           throw new Error("Acesso suspenso. Entre em contato com a DBS Air.");
         }
-        return { email: String(found.email) };
+        return createResolvedLoginSession(String(found.email), data.password);
       }
     }
 
@@ -112,6 +142,7 @@ export const resolveLogin = createServerFn({ method: "POST" })
         "A conta inicial não existe. Configure DBS_SUPER_ADMIN_BOOTSTRAP_USERNAME e DBS_SUPER_ADMIN_BOOTSTRAP_PASSWORD no ambiente do servidor (senha mínima de 12 caracteres) antes de usar a inicialização.",
       );
     }
+    if (data.password !== bootstrapPassword) throw new Error(INVALID_LOGIN_ERROR);
 
     const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
       email: BOOTSTRAP_EMAIL,
@@ -140,7 +171,7 @@ export const resolveLogin = createServerFn({ method: "POST" })
       console.error("[auth] Bootstrap administrator profile upsert failed:", profileError.message);
       throw new Error(INVALID_LOGIN_ERROR);
     }
-    return { email: BOOTSTRAP_EMAIL };
+    return createResolvedLoginSession(BOOTSTRAP_EMAIL, data.password);
   });
 
 /** Backwards-compatible profile lookup. Related labels are optional and never gate the role. */
