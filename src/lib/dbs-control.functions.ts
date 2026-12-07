@@ -2249,9 +2249,9 @@ export const getDbsControlCloudState = createServerFn({ method: "GET" })
       });
     }
 
-    if (!data && !hasCanonicalRecords) return null;
-
     const technicalResponsibility = await loadDbsControlTechnicalResponsibility(scope.scopeKey);
+    if (!data && !hasCanonicalRecords && !technicalResponsibility) return null;
+
     const stateWithTechnicalResponsibility = {
       ...hydratedState,
       responsabilidadeTecnica: technicalResponsibility,
