@@ -9,6 +9,10 @@ const mobileShellSource = fs.readFileSync(path.join(__dirname, "../public/dbs-co
 const uxSource = fs.readFileSync(path.join(__dirname, "../public/dbs-control-ux.js"), "utf8");
 const viewerSource = fs.readFileSync(path.join(__dirname, "../public/dbs-control-os-viewer.js"), "utf8");
 
+const backendSource = fs.readFileSync(path.join(__dirname, "../src/lib/dbs-control.functions.ts"), "utf8");
+const routeSource = fs.readFileSync(path.join(__dirname, "../src/routes/_authenticated/dbs-control.tsx"), "utf8");
+const responsibilityMigration = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261207130000_dbs_control_technical_responsibility.sql"), "utf8");
+
 function createPdfDocument() {
   let pages = 1;
   let fontSize = 8;
@@ -282,6 +286,22 @@ async function main() {
   assert.doesNotMatch(noInternalIdentifiers.text, /N2MxM2QzMGYtNWQyZi00ZWY5LWJjNGEtZTBjZWQ2MGQ5ZWY3/);
   assert.match(noInternalIdentifiers.text, /Piso teto/);
   assert.doesNotMatch(noInternalIdentifiers.text, /UUID DO COLABORADOR|UUID DA OS|MATRÍCULA\/ID/);
+
+  assert.match(mobileSource, /id="tab-responsabilidade-tecnica"/,
+    "a administração deve ter uma tela em português para cadastrar a responsabilidade técnica uma única vez");
+  assert.match(mobileSource, /DBS_CONTROL_SAVE_TECHNICAL_RESPONSIBILITY/,
+    "o formulário deve enviar o cadastro para a camada autenticada, não apenas para o navegador");
+  assert.match(routeSource, /saveDbsControlTechnicalResponsibilityProfile/,
+    "a rota autenticada deve mediar o salvamento do cadastro");
+  assert.match(backendSource, /if \(!isDbsControlAdminRole\(user\.role_key\)\)/,
+    "somente perfis administrativos podem alterar a responsabilidade técnica");
+  assert.match(backendSource, /loadDbsControlTechnicalResponsibility\(scope\.scopeKey\)/,
+    "o cadastro deve hidratar a base compartilhada para o técnico e o administrador");
+  assert.match(responsibilityMigration, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(responsibilityMigration, /REVOKE ALL ON public\.dbs_control_technical_responsibility_profiles FROM PUBLIC, anon, authenticated/);
+  assert.match(responsibilityMigration, /GRANT ALL ON public\.dbs_control_technical_responsibility_profiles TO service_role/);
+  assert.doesNotMatch(responsibilityMigration, /\b(DROP|TRUNCATE)\b/i,
+    "a migração é exclusivamente aditiva e não pode remover dados existentes");
 
   const mobileReportFieldCount = (mobileSource.match(/data-testid="technical-report"/g) || []).length;
   const shellReportFieldCount = (mobileShellSource.match(/id="dbs-mob-relato-\$\{o\.id\}"/g) || []).length;
