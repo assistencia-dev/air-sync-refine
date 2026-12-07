@@ -4767,7 +4767,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     <p>Cadastre quantas ARTs forem necessárias, uma por contrato ou escopo. O DBS Air selecionará automaticamente o documento correto para cada OS, respeitando cliente, unidade, tipo de serviço e validade.</p>
                     <div id="dbs-rt-art-list" class="dbs-rt-art-list"></div>
                     <div class="dbs-rt-actions" style="justify-content:flex-start;margin-top:12px">
-                        <button type="button" class="btn btn-secondary" id="dbs-rt-add-art" onclick="adicionarRegistroART()">Adicionar outra ART</button>
+                        <button type="button" class="btn btn-secondary" id="dbs-rt-add-art">Adicionar outra ART</button>
                     </div>
                     <div class="dbs-rt-help" style="margin-top:12px">Importante: a ART não é um número genérico para qualquer atendimento. Cadastre apenas documentos emitidos e vigentes, com a abrangência real. Uma ART de cliente ou unidade não será reutilizada em outro contrato. A opção de abrangência geral deve ser marcada somente quando o documento cobrir, de fato, o PMOC de toda a base.</div>
                 </div>
@@ -12252,7 +12252,6 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 
     const site = makeSelect([{ value: '', label: 'Selecione primeiro o cliente' }], item.siteId || item.art_site_id || '', 'siteId');
     grid.appendChild(makeField('Unidade específica (opcional)', site, false));
-    updateArtSites(card, item.siteId || item.art_site_id || '');
 
     const validFrom = makeInput('date', item.validFrom || item.art_valid_from || '', 'validFrom');
     grid.appendChild(makeField('Início da validade (opcional)', validFrom, false));
@@ -12278,6 +12277,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     grid.appendChild(makeField('Descrição da abrangência formal da ART', description, true));
 
     card.appendChild(grid);
+    updateArtSites(card, item.siteId || item.art_site_id || '');
     client.addEventListener('change', () => updateArtSites(card, ''));
     globalInput.addEventListener('change', () => updateArtScope(card));
     serviceScope.addEventListener('change', () => updateArtScope(card));
@@ -12393,7 +12393,6 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     populate(msg.profile);
     setStatus('Responsabilidade técnica salva na base compartilhada. As próximas OS compatíveis utilizarão os dados cadastrados.', false);
   });
-  refreshClients('');
   const saved = currentProfile();
   if (saved && saved.version) populate(saved);
 })();
