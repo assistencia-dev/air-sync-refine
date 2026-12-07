@@ -143,7 +143,7 @@ export function TicketNotificationListener() {
   if (!profile || toasts.length === 0) return null;
   return (
     <div
-      className="fixed bottom-5 right-5 z-[100] flex w-[min(380px,calc(100vw-2rem))] flex-col gap-3"
+      className="dbs-ticket-notification-stack fixed bottom-5 right-5 z-[100] flex w-[min(380px,calc(100vw-2rem))] flex-col gap-3"
       aria-live="polite"
     >
       {toasts.map((toast) => (
