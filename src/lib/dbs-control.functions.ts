@@ -2530,6 +2530,213 @@ async function persistDbsControlPurchaseDelta(
   return { ...purchase, ...(received.data as Record<string, unknown>), purchase_id: purchaseId };
 }
 
+async function persistDbsControlCollaboratorEquipmentCreates(
+  records: any[],
+  employee: any,
+  collaboratorScope: {
+    baseId?: string | null;
+    baseActive?: boolean;
+    canIssueWorkOrders?: boolean;
+    clientIds?: string[];
+    companyId?: string | null;
+  } | null,
+) {
+  if (!Array.isArray(records) || records.length === 0) {
+    return { equipmentMap: new Map<string, string>(), applied: 0 };
+  }
+
+  const employeeId = String(employee?.id ?? "").trim();
+  const allowedClientIds = new Set((collaboratorScope?.clientIds ?? [])
+    .map((id) => String(id).trim())
+    .filter((id) => DBS_CONTROL_UUID_RE.test(id)));
+
+  if (
+    !employeeId
+    || !collaboratorScope?.baseId
+    || collaboratorScope.baseActive !== true
+    || collaboratorScope.canIssueWorkOrders !== true
+    || allowedClientIds.size === 0
+  ) {
+    throw new Error("DBS_EQUIPMENT_BASE_REQUIRED: o cadastro de equipamento exige uma base ativa, cliente vinculado e permissão de emissão de OS.");
+  }
+
+  const equipmentMap = new Map<string, string>();
+  let applied = 0;
+  const clientStatusById = new Map<string, string>();
+  const siteClientById = new Map<string, string>();
+
+  const normalizeTag = (value: unknown) => String(value ?? "")
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR");
+
+  const normalizeDate = (value: unknown) => {
+    const raw = String(value ?? "").trim();
+    if (!raw) return null;
+    let iso = raw;
+    const br = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (br) iso = br[3] + "-" + br[2] + "-" + br[1];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+      throw new Error("DBS_EQUIPMENT_INVALID_DATE: informe uma data de instalação válida.");
+    }
+    const [year, month, day] = iso.split("-").map(Number);
+    const check = new Date(Date.UTC(year, month - 1, day));
+    if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+      throw new Error("DBS_EQUIPMENT_INVALID_DATE: informe uma data de instalação válida.");
+    }
+    return iso;
+  };
+
+  const equipmentPayload = (record: any, clientId: string, siteId: string | null) => {
+    const tag = String(record?.tag ?? record?.patrimonio ?? record?.codigo ?? record?.tag_code ?? "").trim();
+    if (!tag) throw new Error("DBS_EQUIPMENT_TAG_REQUIRED: informe a TAG do equipamento.");
+    if (tag.length > 120) throw new Error("DBS_EQUIPMENT_TAG_INVALID: a TAG deve ter no máximo 120 caracteres.");
+    // O status não é controlado pelo colaborador; novos ativos entram ativos.
+    return {
+      client_id: clientId,
+      site_id: siteId,
+      tag_code: tag,
+      equipment_type: String(record?.tipo ?? record?.type ?? record?.equipment_type ?? "").trim() || null,
+      brand: String(record?.marca ?? record?.fabricante ?? record?.brand ?? "").trim() || null,
+      model: String(record?.modelo ?? record?.model ?? "").trim() || null,
+      serial_number: String(record?.serie ?? record?.numeroSerie ?? record?.serial_number ?? "").trim() || null,
+      capacity: String(record?.capacidade ?? record?.capacity ?? "").trim() || null,
+      environment: String(record?.ambiente ?? record?.localizacao ?? record?.environment ?? "").trim() || null,
+      installation_date: normalizeDate(record?.dataInstalacao ?? record?.installation_date),
+      // Colaborador pode cadastrar o ativo, mas não pode alterar status.
+      status: "ativo",
+      technical_notes: String(record?.observacoes ?? record?.descricao ?? record?.technical_notes ?? "").trim() || null,
+    };
+  };
+
+  const matchesExisting = (row: any, expected: Record<string, unknown>) =>
+    Object.entries(expected).every(([key, value]) => (row as any)?.[key] === value);
+
+  for (const record of records) {
+    const rawId = String(record?.id ?? "").trim();
+    const clientId = String(record?.clienteId ?? record?.client_id ?? "").trim();
+    const siteRawId = String(record?.siteId ?? record?.localId ?? record?.site_id ?? "").trim();
+
+    if (!DBS_CONTROL_UUID_RE.test(rawId)) {
+      throw new Error("DBS_EQUIPMENT_ID_INVALID: não foi possível identificar o equipamento para sincronizar.");
+    }
+    if (!DBS_CONTROL_UUID_RE.test(clientId) || !allowedClientIds.has(clientId)) {
+      throw new Error("DBS_EQUIPMENT_CLIENT_OUT_OF_SCOPE: o cliente selecionado não pertence à base ativa deste colaborador.");
+    }
+
+    let clientStatus = clientStatusById.get(clientId);
+    if (!clientStatus) {
+      const clientResult = await supabaseAdmin
+        .from("dbs_control_clients")
+        .select("id,status")
+        .eq("id", clientId)
+        .maybeSingle();
+      if (clientResult.error) throw new Error("Falha ao validar o cliente do equipamento: " + clientResult.error.message);
+      if (!clientResult.data) {
+        throw new Error("DBS_EQUIPMENT_CLIENT_NOT_FOUND: o cliente selecionado não foi encontrado na base oficial.");
+      }
+      clientStatus = normalizeDbsStatus(clientResult.data.status);
+      clientStatusById.set(clientId, clientStatus);
+    }
+    if (clientStatus !== "ativo") {
+      throw new Error("DBS_EQUIPMENT_CLIENT_INACTIVE: não é permitido cadastrar equipamento em cliente inativo.");
+    }
+
+    let siteId: string | null = null;
+    if (siteRawId) {
+      if (!DBS_CONTROL_UUID_RE.test(siteRawId)) {
+        throw new Error("DBS_EQUIPMENT_SITE_INVALID: selecione um local cadastrado para este cliente.");
+      }
+      const knownSiteClient = siteClientById.get(siteRawId);
+      if (knownSiteClient) {
+        if (knownSiteClient !== clientId) {
+          throw new Error("DBS_EQUIPMENT_SITE_CLIENT_MISMATCH: o local selecionado pertence a outro cliente.");
+        }
+      } else {
+        const siteResult = await supabaseAdmin
+          .from("dbs_control_sites")
+          .select("id,client_id,status")
+          .eq("id", siteRawId)
+          .maybeSingle();
+        if (siteResult.error) throw new Error("Falha ao validar o local do equipamento: " + siteResult.error.message);
+        if (!siteResult.data || String(siteResult.data.client_id) !== clientId
+          || normalizeDbsStatus(siteResult.data.status) !== "ativo") {
+          throw new Error("DBS_EQUIPMENT_SITE_INVALID: o local não está ativo ou não pertence ao cliente selecionado.");
+        }
+        siteClientById.set(siteRawId, clientId);
+      }
+      siteId = siteRawId;
+    }
+
+    const payload = equipmentPayload(record, clientId, siteId);
+
+    // Retry após resposta perdida: aceitar somente o mesmo registro imutável.
+    // Nunca transformar uma repetição do colaborador em atualização de ativo.
+    const existingResult = await supabaseAdmin
+      .from("dbs_control_equipment")
+      .select("id,client_id,site_id,tag_code,equipment_type,brand,model,serial_number,capacity,environment,installation_date,status,technical_notes")
+      .eq("id", rawId)
+      .maybeSingle();
+    if (existingResult.error) throw new Error("Falha ao verificar equipamento já enviado: " + existingResult.error.message);
+    if (existingResult.data) {
+      if (!matchesExisting(existingResult.data, { id: rawId, ...payload })) {
+        throw new Error("DBS_EQUIPMENT_ID_ALREADY_USED: este identificador já pertence a outro equipamento; nenhum dado existente foi alterado.");
+      }
+      equipmentMap.set(rawId, rawId);
+      invalidateDbsControlHydrationCache();
+      continue;
+    }
+
+    // TAG única por cliente, com comparação sem diferença de maiúsculas.
+    const wantedTag = normalizeTag(payload.tag_code);
+    for (let offset = 0; ; offset += 500) {
+      const tagResult = await supabaseAdmin
+        .from("dbs_control_equipment")
+        .select("id,tag_code")
+        .eq("client_id", clientId)
+        .not("tag_code", "is", null)
+        .order("id", { ascending: true })
+        .range(offset, offset + 499);
+      if (tagResult.error) throw new Error("Falha ao conferir TAGs deste cliente: " + tagResult.error.message);
+      const collision = (tagResult.data ?? []).find((row: any) => normalizeTag(row.tag_code) === wantedTag);
+      if (collision) {
+        throw new Error("DBS_EQUIPMENT_TAG_DUPLICATE: já existe equipamento com esta TAG para este cliente.");
+      }
+      if ((tagResult.data ?? []).length < 500) break;
+    }
+
+    const insertResult = await supabaseAdmin
+      .from("dbs_control_equipment")
+      .insert({ id: rawId, ...payload })
+      .select("id")
+      .single();
+
+    if (insertResult.error || !insertResult.data) {
+      // Se a resposta se perder após o commit, confirmar pelo mesmo UUID.
+      const retryRead = await supabaseAdmin
+        .from("dbs_control_equipment")
+        .select("id,client_id,site_id,tag_code,equipment_type,brand,model,serial_number,capacity,environment,installation_date,status,technical_notes")
+        .eq("id", rawId)
+        .maybeSingle();
+      if (retryRead.error) {
+        throw new Error("Falha ao confirmar o equipamento após a inclusão: " + retryRead.error.message);
+      }
+      if (!retryRead.data || !matchesExisting(retryRead.data, { id: rawId, ...payload })) {
+        throw new Error(insertResult.error?.message ?? "Não foi possível confirmar a inclusão do equipamento na base oficial.");
+      }
+    }
+
+    equipmentMap.set(rawId, rawId);
+    applied += 1;
+    // Invalida após cada inclusão confirmada: se um lote maior falhar depois,
+    // o equipamento já gravado continua visível na próxima hidratação.
+    invalidateDbsControlHydrationCache();
+  }
+
+  return { equipmentMap, applied };
+}
+
 async function persistDbsControlMasterDeltas(
   changes: DbsControlDeltaChanges,
   user: DbsControlUser,
@@ -2849,8 +3056,28 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
     }
     let applied = maps.applied;
 
-    if (user.role_key === "COLABORADOR" && (changes.clientes?.length || changes.sites?.length || changes.locais?.length || changes.equipamentos?.length || changes.servicos?.length || changes.pecas?.length || changes.compras?.length || changes.orcamentos?.length)) {
-      throw new Error("Colaborador só pode enviar deltas de execução das OS atribuídas.");
+    if (user.role_key === "COLABORADOR" && (
+      changes.clientes?.length
+      || changes.sites?.length
+      || changes.locais?.length
+      || changes.servicos?.length
+      || changes.pecas?.length
+      || changes.compras?.length
+      || changes.orcamentos?.length
+    )) {
+      throw new Error("Colaborador só pode cadastrar equipamento na base autorizada e enviar deltas de execução das OS atribuídas.");
+    }
+
+    if (user.role_key === "COLABORADOR" && (changes.equipamentos?.length ?? 0) > 0) {
+      const savedEquipment = await persistDbsControlCollaboratorEquipmentCreates(
+        changes.equipamentos ?? [],
+        collaboratorEmployee,
+        collaboratorScope,
+      );
+      savedEquipment.equipmentMap.forEach((canonicalId, rawId) => {
+        maps.equipmentMap.set(rawId, canonicalId);
+      });
+      applied += savedEquipment.applied;
     }
 
     const appliedPurchases: Array<{ purchase_id: string | null; idempotency_key: string | null }> = [];
