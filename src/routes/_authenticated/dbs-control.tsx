@@ -114,6 +114,21 @@ function dbsControlConflictIsAutoResolvable(conflict: unknown) {
 
 function dbsControlUserFacingSyncMessage(error: unknown) {
   const raw = error instanceof Error ? error.message : String(error ?? "");
+  if (/DBS_EQUIPMENT_BASE_REQUIRED/i.test(raw)) {
+    return "Seu acesso precisa estar vinculado a uma base ativa com permissão para cadastrar equipamentos. Peça à administração para conferir seu vínculo no RH.";
+  }
+  if (/DBS_EQUIPMENT_CLIENT_OUT_OF_SCOPE|DBS_EQUIPMENT_CLIENT_INACTIVE|DBS_EQUIPMENT_CLIENT_NOT_FOUND/i.test(raw)) {
+    return "O cliente selecionado não está disponível na sua base operacional. Confira o cliente autorizado no DBS CONTROL.";
+  }
+  if (/DBS_EQUIPMENT_TAG_DUPLICATE/i.test(raw)) {
+    return "Já existe um equipamento com esta TAG para este cliente. Confira a identificação antes de tentar novamente.";
+  }
+  if (/DBS_EQUIPMENT_TAG_REQUIRED|DBS_EQUIPMENT_TAG_INVALID|DBS_EQUIPMENT_INVALID_DATE|DBS_EQUIPMENT_SITE_INVALID|DBS_EQUIPMENT_SITE_CLIENT_MISMATCH/i.test(raw)) {
+    return raw.split(":").slice(1).join(":").trim() || "Confira os dados do equipamento e tente novamente.";
+  }
+  if (/DBS_EQUIPMENT_ID_ALREADY_USED|DBS_EQUIPMENT_ID_INVALID/i.test(raw)) {
+    return "Não foi possível confirmar a identificação deste equipamento. O cadastro existente foi preservado; atualize a lista antes de tentar novamente.";
+  }
   if (/invalid api key|missing supabase environment|jwt|unauthorized/i.test(raw)) {
     return "A conexão do ambiente precisa ser revisada. Os dados locais continuam preservados.";
   }
@@ -1244,7 +1259,7 @@ function DbsControlPage() {
         // Keep the original intent and idempotency key. Unknown wrapped
         // transport/server errors retry by default; explicit authorization,
         // validation and business conflicts remain visible for review.
-        const explicitPermanent = /invalid api key|missing supabase environment|unauthorized|forbidden|não autorizado|acesso não autorizado|DBS_OS_[A-Z_]+|invalid input syntax|violates .* constraint|not-null constraint/i.test(message);
+        const explicitPermanent = /invalid api key|missing supabase environment|unauthorized|forbidden|não autorizado|acesso não autorizado|DBS_OS_[A-Z_]+|DBS_EQUIPMENT_[A-Z_]+|Colaborador só pode cadastrar equipamento|invalid input syntax|violates .* constraint|not-null constraint/i.test(message);
         const transient = !explicitPermanent || isDbsControlTransientError(err) || /Outra aba está sincronizando/i.test(message);
         const retryDelay = DBS_CONTROL_SYNC_RETRY_DELAYS_MS[Math.min(retryAttemptRef.current, DBS_CONTROL_SYNC_RETRY_DELAYS_MS.length - 1)];
         if (transient) retryAttemptRef.current += 1;
