@@ -22,16 +22,15 @@ function bearerToken(request: Request) {
   return value.replace(/^Bearer\s+/i, "").trim();
 }
 
-function jwtRole(token: string) {
-  try {
-    const segment = token.split(".")[1];
-    if (!segment) return null;
-    const normalized = segment.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(segment.length / 4) * 4, "=");
-    const payload = JSON.parse(atob(normalized));
-    return typeof payload?.role === "string" ? payload.role : null;
-  } catch {
-    return null;
+// Keep the Supabase Edge Function gateway's verify_jwt setting enabled.
+// This exact bearer-key comparison is a second check, never a replacement for JWT verification.
+function constantTimeTokenMatches(token: string, expected: string) {
+  if (!token || !expected || token.length !== expected.length) return false;
+  let mismatch = 0;
+  for (let index = 0; index < token.length; index += 1) {
+    mismatch |= token.charCodeAt(index) ^ expected.charCodeAt(index);
   }
+  return mismatch === 0;
 }
 
 function retryDelaySeconds(attempts: number) {
@@ -65,7 +64,7 @@ Deno.serve(async (request) => {
   }
 
   const token = bearerToken(request);
-  if (jwtRole(token) !== "service_role") {
+  if (!constantTimeTokenMatches(token, serviceRoleKey)) {
     return json({ ok: false, error: "service_role_required" }, 403);
   }
 

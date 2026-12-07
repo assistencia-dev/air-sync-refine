@@ -56,3 +56,10 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+
+## DBS Control outbox worker — autenticação obrigatória
+
+A função Edge `dbs-control-outbox-worker` deve permanecer com a validação JWT do gateway Supabase **ativada** (`verify_jwt = true`). Não configurar a função com `verify_jwt = false` nem contornar a validação do gateway. O código também compara o bearer token recebido com a chave de serviço carregada do ambiente, em comparação de tempo constante; essa checagem é uma segunda barreira e não substitui a validação JWT do gateway.
+
+O worker valida o agregado relacional e confirma/reagenda os eventos da `dbs_control_outbox`. Ele não representa, por si só, uma integração de entrega a um sistema externo. A configuração do projeto Supabase e a publicação da função devem ser feitas apenas após revisão e aprovação explícitas.
