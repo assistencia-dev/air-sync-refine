@@ -482,3 +482,41 @@ body:has(> aside .nav-menu) .brand-header .dbs-control-logo {
     height: 34px;
   }
 }
+
+
+/* Mobile action layout for the embedded legacy workspaces.
+   Keep tab strips horizontally scrollable; only action rows are wrapped. */
+@media (max-width: 767px) {
+  .dbs-operations-page :is(div, section, header).flex:has(> button),
+  body:has(> aside .nav-menu) main :is(div, section, header).flex:has(> button),
+  body:has(.sidebar-brand) main :is(div, section, header).flex:has(> button) {
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: stretch;
+    row-gap: 8px;
+  }
+  .dbs-operations-page :is(div, section, header).flex:has(> button) > button,
+  body:has(> aside .nav-menu) main :is(div, section, header).flex:has(> button) > button,
+  body:has(.sidebar-brand) main :is(div, section, header).flex:has(> button) > button {
+    flex: 1 1 9rem;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+  }
+  body:has(> aside .nav-menu) .osv-bar {
+    flex-wrap: wrap;
+    align-items: stretch;
+  }
+  body:has(> aside .nav-menu) .osv-bar button {
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+  body:has(.sidebar-brand) .approval-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  body:has(.sidebar-brand) .approval-row .approval-action {
+    flex: 1 1 8rem;
+    max-width: 100%;
+  }
+}
