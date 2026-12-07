@@ -20,12 +20,14 @@ CREATE TABLE IF NOT EXISTS public.dbs_control_technical_responsibility_profiles 
   art_scope_description text,
   art_valid_from date,
   art_valid_until date,
+  art_records jsonb NOT NULL DEFAULT '[]'::jsonb,
   version bigint NOT NULL DEFAULT 1 CHECK (version > 0),
   created_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
   updated_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CHECK (art_valid_from IS NULL OR art_valid_until IS NULL OR art_valid_until >= art_valid_from),
+  CHECK (jsonb_typeof(art_records) = 'array' AND jsonb_array_length(art_records) <= 50),
   CHECK (
     art_number IS NULL OR (
       art_service_scope IS NOT NULL
