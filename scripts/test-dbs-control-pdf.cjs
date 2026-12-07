@@ -70,6 +70,7 @@ const context = vm.createContext({
   URLSearchParams,
   fetch: async () => ({ ok: false }),
   btoa: value => Buffer.from(value, "binary").toString("base64"),
+  atob: value => Buffer.from(value, "base64").toString("binary"),
   console,
   setTimeout,
   clearTimeout,
@@ -186,6 +187,55 @@ async function main() {
     trabalhoExecutado: duplicateLegacyReportText,
   });
 
+  const technicalProfile = {
+    version: 1,
+    responsible_name: "Eng. Mariana Alves",
+    professional_title: "Engenheira Mecânica",
+    council: "CREA",
+    council_state: "RJ",
+    registration_number: "2026.123456-D/RJ",
+    art_number: "ART-2026-009876",
+    art_service_scope: "pmoc",
+    art_client_id: "client-1",
+    art_site_id: null,
+    art_applies_globally: false,
+    art_scope_description: "Manutenção preventiva e operação do sistema de climatização do contrato.",
+    art_valid_from: "2026-01-01",
+    art_valid_until: "2026-12-31",
+  };
+  const matchingTechnicalOs = await render({
+    id: "os-10", protocolo: "OS-10", clienteId: "client-1", tipo: "PMOC preventiva mensal",
+    status: "Concluída", data: "2026-11-30",
+    checklist: [{ titulo: "Medir pressão", frequencia: "30 dias", execucao: "66 psi", concluido: true }],
+  }, { responsabilidadeTecnica: technicalProfile });
+
+  const wrongClientTechnicalOs = await render({
+    id: "os-11", protocolo: "OS-11", clienteId: "client-2", tipo: "PMOC preventiva mensal",
+    status: "Concluída", data: "2026-11-30",
+  }, { responsabilidadeTecnica: technicalProfile });
+
+  const outsideValidityTechnicalOs = await render({
+    id: "os-12", protocolo: "OS-12", clienteId: "client-1", tipo: "PMOC preventiva mensal",
+    status: "Concluída", data: "2027-01-02",
+  }, { responsabilidadeTecnica: technicalProfile });
+
+  const noInternalIdentifiers = await render({
+    id: "3b321a51-f1b1-40c7-8dcf-e860b8e1a492",
+    employeeId: "7c13d30f-5d2f-4ef9-bc4a-e0ced60d9ef7",
+    clienteId: "client-1",
+    equipamentos: [{ id: "eq-encoded" }],
+    tipo: "Corretiva",
+    status: "Concluída",
+  }, {
+    equipamentos: [{
+      id: "eq-encoded",
+      tag: "M2IzMjFhNTEtZjFiMS00MGM3LThkY2YtZTg2MGI4ZTFhNDky",
+      nome: "Piso teto",
+      tipo: "Split",
+      ambiente: "N2MxM2QzMGYtNWQyZi00ZWY5LWJjNGEtZTBjZWQ2MGQ5ZWY3",
+    }],
+  });
+
   assert.match(noEquipment.text, /Todos os equipamentos da unidade/);
   assert.match(multipleEquipment.text, /TAG-001/);
   assert.match(multipleEquipment.text, /TAG-002/);
@@ -214,6 +264,25 @@ async function main() {
     "the technician's report must not repeat the same text");
   assert.doesNotMatch(duplicateLegacyReport.text, /DIAGNÓSTICO TÉCNICO|AÇÃO \/ PEÇAS/);
 
+  assert.match(matchingTechnicalOs.text, /RESPONSABILIDADE TÉCNICA/);
+  assert.match(matchingTechnicalOs.text, /Eng\. Mariana Alves/);
+  assert.match(matchingTechnicalOs.text, /CREA\/RJ/);
+  assert.match(matchingTechnicalOs.text, /ART-2026-009876/);
+  assert.match(matchingTechnicalOs.text, /PROCEDIMENTO \/ VERIFICAÇÃO/);
+  assert.match(matchingTechnicalOs.text, /30 dias/);
+  assert.match(matchingTechnicalOs.text, /66 psi/);
+  assert.match(wrongClientTechnicalOs.text, /Eng\. Mariana Alves/);
+  assert.doesNotMatch(wrongClientTechnicalOs.text, /ART-2026-009876/,
+    "an ART scoped to another client must not be attached to this OS");
+  assert.doesNotMatch(outsideValidityTechnicalOs.text, /ART-2026-009876/,
+    "an expired ART must not be attached to the OS");
+  assert.doesNotMatch(noInternalIdentifiers.text, /3b321a51-f1b1-40c7-8dcf-e860b8e1a492/);
+  assert.doesNotMatch(noInternalIdentifiers.text, /7c13d30f-5d2f-4ef9-bc4a-e0ced60d9ef7/);
+  assert.doesNotMatch(noInternalIdentifiers.text, /M2IzMjFhNTEtZjFiMS00MGM3LThkY2YtZTg2MGI4ZTFhNDky/);
+  assert.doesNotMatch(noInternalIdentifiers.text, /N2MxM2QzMGYtNWQyZi00ZWY5LWJjNGEtZTBjZWQ2MGQ5ZWY3/);
+  assert.match(noInternalIdentifiers.text, /Piso teto/);
+  assert.doesNotMatch(noInternalIdentifiers.text, /UUID DO COLABORADOR|UUID DA OS|MATRÍCULA\/ID/);
+
   const mobileReportFieldCount = (mobileSource.match(/data-testid="technical-report"/g) || []).length;
   const shellReportFieldCount = (mobileShellSource.match(/id="dbs-mob-relato-\$\{o\.id\}"/g) || []).length;
   assert.equal(mobileReportFieldCount, 1, "mobile login must expose one canonical technical report field");
@@ -233,7 +302,7 @@ async function main() {
   assert.doesNotMatch(viewerSource, /T\('Diagnóstico'|T\('Trabalho executado'/,
     "OS viewer must present one technical report instead of separate diagnosis/work fields");
 
-  console.log("DBS Control PDF: equipment, checklist, parts, photo evidence, one technical report, legacy fallback and mobile UI scenarios passed.");
+  console.log("DBS Control PDF: equipamentos sem UUID, medições, ART por escopo/validade, assinaturas, evidências e interface móvel aprovados.");
 }
 
 main().catch(error => {
