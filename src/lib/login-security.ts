@@ -12,7 +12,11 @@ export type ParsedLoginIdentifier = {
  */
 export function parseLoginIdentifier(input: string): ParsedLoginIdentifier | null {
   const raw = typeof input === "string" ? input.trim() : "";
-  if (raw.length < 3 || raw.length > 320 || /[\u0000-\u001F\u007F]/u.test(raw)) return null;
+  const hasControlCharacter = [...raw].some((character) => {
+    const code = character.charCodeAt(0);
+    return code <= 0x1f || code === 0x7f;
+  });
+  if (raw.length < 3 || raw.length > 320 || hasControlCharacter) return null;
 
   if (raw.includes("@")) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(raw)) return null;
