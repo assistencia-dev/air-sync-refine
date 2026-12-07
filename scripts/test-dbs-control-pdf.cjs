@@ -239,8 +239,8 @@ async function main() {
   assert.match(noEquipment.text, /Todos os equipamentos da unidade/);
   assert.match(multipleEquipment.text, /TAG-001/);
   assert.match(multipleEquipment.text, /TAG-002/);
-  assert.doesNotMatch(correctiveWithoutChecklist.text, /CHECKLIST TÉCNICO \/ INSPEÇÃO PMOC/);
-  assert.match(preventiveWithChecklist.text, /CHECKLIST TÉCNICO \/ INSPEÇÃO PMOC/);
+  assert.doesNotMatch(correctiveWithoutChecklist.text, /MEDIÇÕES E VERIFICAÇÕES TÉCNICAS/);
+  assert.match(preventiveWithChecklist.text, /MEDIÇÕES E VERIFICAÇÕES TÉCNICAS/);
   assert.match(preventiveWithChecklist.text, /CONFORME/);
   assert.match(preventiveWithChecklist.text, /PEÇAS, MATERIAIS E INSUMOS/);
   assert.match(preventiveWithChecklist.text, /DESCRIÇÃO DA PEÇA\/MATERIAL/);
