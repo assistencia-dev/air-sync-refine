@@ -31,7 +31,9 @@ assert.match(migration, /status = 'processing'/i, "O claim precisa marcar o even
 assert.match(migration, /now\(\) - interval '5 minutes'/i, "Locks abandonados precisam ser recuperáveis após perda do worker.");
 assert.match(migration, /o\.attempts >= 8/i, "A fila precisa limitar tentativas antes de marcar um evento como failed.");
 assert.match(migration, /dbs_control_sync_health/, "A saúde da fila precisa ser consultável sem expor a tabela ao cliente.");
-assert.match(worker, /jwtRole\(token\) !== "service_role"/, "O worker precisa rejeitar chamadas sem token service_role.");
+assert.match(worker, /token !== serviceRoleKey/, "O worker deve comparar o Bearer com a chave de serviço exata.");
+assert.match(worker, /verify_jwt=true/, "A validação JWT do gateway precisa permanecer ligada.");
+assert.doesNotMatch(worker, /function jwtRole/, "O worker não pode autorizar pela decodificação não verificada do payload.");
 assert.match(worker, /dbs_control_claim_outbox/, "O worker precisa fazer claim transacional.");
 assert.match(worker, /dbs_control_complete_outbox/, "O worker precisa confirmar ou devolver o evento para retry.");
 assert.match(worker, /dbs_control_sync_metrics/, "O worker precisa registrar métricas estruturadas.");
