@@ -3597,7 +3597,7 @@ const DBS_INVENTORY_ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN_OPERACIONAL"] as const;
 
 async function requireDbsInventoryAdmin(context: DbsInventoryAdminContext) {
   const user = await requireDbsControlUser(context);
-  if (!isDbsControlAdminRole(user.role_key)) {
+  if (!DBS_INVENTORY_ADMIN_ROLES.includes(user.role_key as (typeof DBS_INVENTORY_ADMIN_ROLES)[number])) {
     throw new Error("Operação de estoque restrita à administração.");
   }
   return user;

@@ -40,7 +40,7 @@ async function consumePublicLoginAttempt(identifierKey: string) {
     hmacHex(secret, "identifier:" + identifierKey),
   ]);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.rpc("dbs_auth_consume_login_attempts", {
+  const { data, error } = await (supabaseAdmin as any).rpc("dbs_auth_consume_login_attempts", {
     p_key_hashes: [ipHash, identifierHash],
     p_max_attempts: 10,
     p_window_seconds: 600,
@@ -70,18 +70,16 @@ async function findBootstrapAuthId(supabaseAdmin: any, email: string) {
  */
 export const resolveLogin = createServerFn({ method: "POST" })
   .validator((input: { identifier: string }) => ({
-    identifier: typeof input?.identifier === "string" ? input.identifier.trim().slice(0, 254) : "",
+    identifier: typeof input?.identifier === "string" ? input.identifier.trim() : "",
   }))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const normalized = normalizeLoginIdentifier(data.identifier);
-    const rateKey = normalized
-      ? normalized.kind + ":" + normalized.value
-      : "invalid:" + String(data.identifier || "").trim().slice(0, 254).toLowerCase();
+    const rateKey = normalized ? normalized.kind + ":" + normalized.value : "invalid";
     await consumePublicLoginAttempt(rateKey);
 
     if (normalized) {
-      const { data: matches, error: lookupError } = await supabaseAdmin.rpc("dbs_auth_resolve_login_identity", {
+      const { data: matches, error: lookupError } = await (supabaseAdmin as any).rpc("dbs_auth_resolve_login_identity", {
         p_kind: normalized.kind,
         p_value: normalized.value,
       });
