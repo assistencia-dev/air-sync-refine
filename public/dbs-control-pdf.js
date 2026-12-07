@@ -404,25 +404,38 @@
     const orderDate = /^\d{4}-\d{2}-\d{2}/.test(text(orderDateRaw))
       ? text(orderDateRaw).slice(0, 10)
       : Number.isNaN(parsedOrderDate.getTime()) ? new Date().toISOString().slice(0, 10) : parsedOrderDate.toISOString().slice(0, 10);
-    const artScope = normalize(responsibility.art_service_scope);
     const orderTypeNormalized = normalize(osType);
-    const artServiceMatches = artScope === 'todos'
-      || (artScope === 'pmoc' && /pmoc|preventiv/.test(orderTypeNormalized))
-      || (artScope === 'instalacao' && /instal|implant/.test(orderTypeNormalized))
-      || (artScope === 'reforma' && /reform|adequ/.test(orderTypeNormalized));
-    const artClientId = first(responsibility.art_client_id);
-    const artSiteId = first(responsibility.art_site_id);
     const orderClientId = first(order.clienteId, order.client_id, order.clientId);
     const orderSiteId = first(order.siteId, order.localId, order.site_id);
-    const artScopeMatches = Boolean(
-      (responsibility.art_applies_globally === true && artScope === 'pmoc' && /pmoc|preventiv/.test(orderTypeNormalized))
-      || (artClientId && String(artClientId) === String(orderClientId) && (!artSiteId || String(artSiteId) === String(orderSiteId)))
-    );
-    const artWithinValidity = (!responsibility.art_valid_from || orderDate >= text(responsibility.art_valid_from))
-      && (!responsibility.art_valid_until || orderDate <= text(responsibility.art_valid_until));
-    const applicableArtNumber = responsibility.art_number && artServiceMatches && artScopeMatches && artWithinValidity
-      ? safeDisplay(responsibility.art_number)
-      : '';
+    const savedArtRecords = Array.isArray(responsibility.art_records) ? responsibility.art_records : Array.isArray(responsibility.artRecords) ? responsibility.artRecords : [];
+    const artRecords = savedArtRecords.length ? savedArtRecords : (responsibility.art_number ? [{
+      number: responsibility.art_number,
+      serviceScope: responsibility.art_service_scope,
+      clientId: responsibility.art_client_id,
+      siteId: responsibility.art_site_id,
+      appliesGlobally: responsibility.art_applies_globally,
+      scopeDescription: responsibility.art_scope_description,
+      validFrom: responsibility.art_valid_from,
+      validUntil: responsibility.art_valid_until,
+    }] : []);
+    const applicableArt = artRecords.find(art => {
+      const artNumber = safeDisplay(art.number || art.art_number);
+      const scope = normalize(art.serviceScope || art.service_scope || art.art_service_scope);
+      const serviceMatches = scope === 'todos'
+        || (scope === 'pmoc' && /pmoc|preventiv/.test(orderTypeNormalized))
+        || (scope === 'instalacao' && /instal|implant/.test(orderTypeNormalized))
+        || (scope === 'reforma' && /reform|adequ/.test(orderTypeNormalized));
+      const artClientId = first(art.clientId, art.client_id, art.art_client_id);
+      const artSiteId = first(art.siteId, art.site_id, art.art_site_id);
+      const appliesGlobally = art.appliesGlobally === true || art.applies_globally === true || art.art_applies_globally === true;
+      const scopeMatches = (appliesGlobally && scope === 'pmoc' && /pmoc|preventiv/.test(orderTypeNormalized))
+        || (artClientId && String(artClientId) === String(orderClientId) && (!artSiteId || String(artSiteId) === String(orderSiteId)));
+      const validFrom = first(art.validFrom, art.valid_from, art.art_valid_from);
+      const validUntil = first(art.validUntil, art.valid_until, art.art_valid_until);
+      const withinValidity = (!validFrom || orderDate >= text(validFrom)) && (!validUntil || orderDate <= text(validUntil));
+      return Boolean(artNumber && serviceMatches && scopeMatches && withinValidity);
+    }) || null;
+    const applicableArtNumber = safeDisplay(applicableArt?.number || applicableArt?.art_number);
     // Preserve the original customer request independently from the technician's
     // diagnosis/execution. The old fallback let a populated execution report hide
     // the problem description entered when the OS was opened.
@@ -648,11 +661,12 @@
       if (applicableArtNumber) {
         inlineRow([
           { label: 'ART', value: applicableArtNumber, width: 42 },
-          { label: 'Validade inicial', value: formatDate(responsibility.art_valid_from), width: 36 },
-          { label: 'Validade final', value: formatDate(responsibility.art_valid_until), width: 36 },
-          { label: 'Abrangência', value: responsibility.art_service_scope === 'pmoc' ? 'PMOC / preventiva' : responsibility.art_service_scope === 'instalacao' ? 'Instalação' : responsibility.art_service_scope === 'reforma' ? 'Reforma / adequação' : 'Serviços cadastrados', width: 66 },
+          { label: 'Validade inicial', value: formatDate(applicableArt?.validFrom || applicableArt?.valid_from || applicableArt?.art_valid_from), width: 36 },
+          { label: 'Validade final', value: formatDate(applicableArt?.validUntil || applicableArt?.valid_until || applicableArt?.art_valid_until), width: 36 },
+          { label: 'Abrangência', value: normalize(applicableArt?.serviceScope || applicableArt?.service_scope || applicableArt?.art_service_scope) === 'pmoc' ? 'PMOC / preventiva' : normalize(applicableArt?.serviceScope || applicableArt?.service_scope || applicableArt?.art_service_scope) === 'instalacao' ? 'Instalação' : normalize(applicableArt?.serviceScope || applicableArt?.service_scope || applicableArt?.art_service_scope) === 'reforma' ? 'Reforma / adequação' : 'Serviços cadastrados', width: 66 },
         ]);
-        if (has(responsibility.art_scope_description)) paragraph('Serviços ou contrato abrangidos pela ART', responsibility.art_scope_description);
+        const artDescription = first(applicableArt?.scopeDescription, applicableArt?.scope_description, applicableArt?.art_scope_description);
+        if (has(artDescription)) paragraph('Serviços ou contrato abrangidos pela ART', artDescription);
       }
     }
 
