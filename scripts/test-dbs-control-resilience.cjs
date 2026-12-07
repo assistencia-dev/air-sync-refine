@@ -16,6 +16,8 @@ const offlineLauncher = fs.readFileSync("public/dbs-control-offline-launcher.js"
 const offlineEntry = fs.readFileSync("public/dbs-control-offline.html", "utf8");
 const offlinePackage = fs.readFileSync("src/lib/dbs-control-offline-package.ts", "utf8");
 const offlinePreparation = fs.readFileSync("src/components/DbsControlOfflinePreparation.tsx", "utf8");
+assert.match(offlinePreparation, /relative z-10 flex w-full shrink-0 justify-end/, "O acesso offline deve ocupar uma faixa própria e não sobrepor as funções da OS.");
+assert.doesNotMatch(offlinePreparation, /absolute bottom-3 right-3 z-20/, "O botão offline não pode ficar flutuando sobre os controles do técnico.");
 const pwaWorker = fs.readFileSync("public/sw.js", "utf8");
 const referenceMigration = fs.readFileSync("supabase/migrations/20261028191111_dbs_control_reference_validation.sql", "utf8");
 const syncConflictMigration = fs.readFileSync("supabase/migrations/20261105150000_dbs_control_sync_conflict_classification.sql", "utf8");
