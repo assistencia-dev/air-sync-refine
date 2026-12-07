@@ -6,6 +6,7 @@ import type { Json } from "@/integrations/supabase/types";
 
 const BOOTSTRAP_USERNAME = "DBSASSISTENCIA123";
 const BOOTSTRAP_EMAIL = "dbsassistencia123@dbsair.internal";
+let loginIdentityFallbackLogged = false;
 async function findBootstrapAuthId(supabaseAdmin: any, email: string): Promise<string | null> {
   for (let page = 1; page <= 1000; page += 1) {
     const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
