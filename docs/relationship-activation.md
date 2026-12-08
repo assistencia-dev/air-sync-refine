@@ -1,6 +1,6 @@
 # Ativação do módulo Relacionamento — DBS Air
 
-Este documento descreve a ativação da implementação da branch `feat/relationship-hub-comercial-20261208`.
+Este documento descreve a ativação da implementação da branch `fix/relationship-chat-support-identity-20261208`.
 A implementação é aditiva. A migração **não deve ser aplicada** até aprovação explícita e validação do PR.
 
 ## Projeto obrigatório
@@ -41,9 +41,9 @@ O Supabase fornece `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` ao runtime das E
 
 ## Migração aditiva
 
-Arquivo: `supabase/migrations/20261208040000_relationship_foundation.sql`
+Arquivos: `supabase/migrations/20261208040000_relationship_foundation.sql` e `supabase/migrations/20261208093000_relationship_chat_identity_support.sql`
 
-A migração cria somente tabelas, índices, funções e triggers com prefixo `relationship_`. Ela não altera nem remove tabelas/linhas do cadastro de clientes, chamados, OS, assinaturas, estoque, Financeiro, RH, Treasury ou Outbox existentes.
+A migração inicial cria somente tabelas, índices, funções e triggers `relationship_*`. A segunda adiciona `portal_user_id`, índices de unicidade para continuidade segura e amplia a notificação de mensagens para incluir clientes autenticados. Nenhuma delas remove tabelas/linhas do cadastro de clientes, chamados, OS, assinaturas, estoque, Financeiro, RH, Treasury ou Outbox operacional.
 
 Aplicar somente após aprovação e confirmação do alvo `gdglototcrehvhkvcqsq`. Não aplicar em outro projeto.
 
@@ -62,12 +62,14 @@ Não desabilite a verificação JWT do Radar nem do despachante.
 2. Confirmar que um envio público gera lead, conversa e mensagem, além de alerta na fila para o Super Admin.
 3. Confirmar que nota interna não aparece no endpoint público e não cria e-mail de resposta.
 4. Confirmar que resposta pública gera link de acesso temporário, com token armazenado apenas como hash e prazo de 30 dias.
-5. Confirmar que a fila mantém falhas e não impede salvar mensagens/leads; testar idempotência e reprocessamento Resend.
-6. Confirmar inscrição de e-mail apenas após opt-in e verificação; cancelamento interrompe campanhas.
-7. Confirmar push somente depois de clique/permissão explícita e consentimento separado.
-8. Confirmar que Radar bloqueia domínios permanentes e exclusões temporárias no servidor, rejeita duplicados e não inventa e-mail/telefone.
-9. Confirmar o vínculo de um lead a um cliente existente sem criar ou alterar o registro de `dbs_control_clients`.
-10. Conferir desktop/mobile e confirmar que Treinamento continua como último item do menu principal.
+5. Confirmar o link de primeiro acesso por e-mail, retomada por e-mail sem novo lead e persistência da conversa no mesmo navegador após confirmação.
+6. Confirmar que clientes autenticados veem somente conversas dos chamados criados por seu próprio usuário; respostas públicas devem aparecer no portal e alertar o Super Admin.
+7. Confirmar que a fila mantém falhas e permite reprocessamento Resend sem duplicar o lead ou a conversa.
+8. Confirmar inscrição de e-mail apenas após opt-in e verificação; cancelamento interrompe campanhas.
+9. Confirmar push somente depois de clique/permissão explícita e consentimento separado.
+10. Confirmar que Radar bloqueia domínios permanentes e exclusões temporárias no servidor, rejeita duplicados e diferencia chave inválida, quota, limite e indisponibilidade da Serper.
+11. Confirmar o vínculo de um lead a um cliente existente sem criar ou alterar o registro de `dbs_control_clients`.
+12. Conferir desktop/mobile e confirmar que Treinamento continua como último item do menu principal.
 
 ## Importante
 
