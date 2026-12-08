@@ -77,6 +77,15 @@ async function ensurePortalRelationshipContact(db: any, profile: any, companyNam
   return created;
 }
 
+async function dispatchClientMessageQueue(db: any) {
+  try {
+    const { error } = await db.functions.invoke("relationship-dispatch", { body: { limit: 100 } });
+    if (error) console.error("[Portal do Cliente] aviso mantido na fila:", error.message);
+  } catch (error) {
+    console.error("[Portal do Cliente] despachante indisponível; aviso mantido na fila:", String(error));
+  }
+}
+
 /** Vincula, de forma idempotente, cada chamado do usuário autenticado a uma conversa privada do portal. */
 export const getMyRelationshipSupportThreads = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
