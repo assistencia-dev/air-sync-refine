@@ -692,7 +692,7 @@ function RelationshipPage() {
                               <p className="break-all text-[11px] font-semibold text-slate-800">{contact.value}</p>
                               <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[9px] text-slate-500">
                                 <span>{contact.sourceLabel || (contact.sourceType === "serper_search" ? "Busca Google / Serper" : "Site da empresa")}</span>
-                                {contact.confidence !== undefined && <span>Confiança da origem: {contact.confidence}%</span>}
+                                {contact.confidence !== undefined && <span>Indicador da fonte: {contact.confidence}%</span>}
                                 {contact.sourceUrl && <a href={contact.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:underline">Ver fonte</a>}
                               </div>
                             </div>
