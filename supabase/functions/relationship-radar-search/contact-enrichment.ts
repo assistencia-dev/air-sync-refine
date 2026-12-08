@@ -51,18 +51,18 @@ export function extractPublicContactMethods(
   sourceUrl = "",
   sourceType = "company_website",
 ): { emails: PublicContactMethod[]; phones: PublicContactMethod[] } {
-  const structuredData = [...value.matchAll(/<script\\b[^>]*type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)]
+  const structuredData = [...value.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
     .map((match) => match[1] ?? "");
-  const contactAttributes = [...value.matchAll(/(?:href|content|data-email|data-phone)\\s*=\\s*(?:"([^"]*)"|'([^']*)')/gi)]
+  const contactAttributes = [...value.matchAll(/(?:href|content|data-email|data-phone)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)]
     .map((match) => match[1] ?? match[2] ?? "");
-  const visibleText = value.replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
-    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+  const visibleText = value.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ");
   const text = decodeHtmlEntities([...contactAttributes, ...structuredData, visibleText].join(" "));
   const emails = Array.from(new Set([...text.matchAll(EMAIL_PATTERN)]
     .map((match) => match[0].replace(/[.,;:]+$/, "").toLowerCase())
-    .filter((email) => !/\\.(?:png|jpe?g|gif|svg|webp|css|js)$/i.test(email))
-    .filter((email) => !/(?:example|sentry|wixpress|wordpress)\\.(?:com|net)$/i.test(email.split("@")[1] ?? ""))));
+    .filter((email) => !/\.(?:png|jpe?g|gif|svg|webp|css|js)$/i.test(email))
+    .filter((email) => !/(?:example|sentry|wixpress|wordpress)\.(?:com|net)$/i.test(email.split("@")[1] ?? ""))));
   const phones = Array.from(new Set((text.match(BRAZIL_PHONE_PATTERN) ?? [])
     .map(normalizeBrazilPhone).filter(Boolean)));
   const confidence = sourceType === "serper_places" ? 92 : sourceType === "serper_search" ? 58 : 86;
