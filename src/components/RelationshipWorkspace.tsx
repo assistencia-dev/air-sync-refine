@@ -8,7 +8,7 @@ import {
   X, Zap,
 } from "lucide-react";
 import {
-  deleteRelationshipBlockedDomain, getRelationshipDeliveryMetrics, getRelationshipOverview, getRelationshipSettings,
+  deleteRelationshipBlockedDomain, listRelationshipDeliveryMetrics, getRelationshipOverview, getRelationshipSettings,
   getRelationshipThread, importRelationshipRadarLeads, listRelationshipBlockedDomains,
   listRelationshipInbox, listRelationshipOperationalTickets, listRelationshipPublications,
   listRelationshipRadarHistory, listRelationshipContacts, publishRelationshipPublication,
