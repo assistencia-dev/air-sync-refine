@@ -80,6 +80,9 @@ assert.match(widget, /relationship_access/, "O visitante deve poder retomar uma 
 assert.match(widget, /relationship_verify/, "O formulário deve processar confirmação de e-mail.");
 assert.match(widget, /relationship_unsubscribe/, "O visitante deve poder cancelar inscrição.");
 assert.match(widget, /Notification\.requestPermission/, "Push só pode ser solicitado por ação explícita do visitante.");
+assert.match(widget, /sessionStorage\.getItem\(CHAT_SESSION_KEY\)/, "A conversa deve sobreviver à atualização da página na mesma sessão.");
+assert.match(widget, /sessionStorage\.setItem\(CHAT_SESSION_KEY/, "O token temporário deve ser preservado apenas na sessão do navegador.");
+assert.ok(widget.indexOf("pushAvailable") < widget.indexOf("Notification.requestPermission"), "O app deve confirmar a configuração VAPID antes de pedir permissão ao navegador.");
 assert.match(worker, /showNotification/, "O service worker deve exibir notificações push.");
 assert.doesNotMatch(widget, /RESEND_API_KEY|SUPABASE_SERVICE_ROLE_KEY|RELATIONSHIP_VAPID_PRIVATE_KEY/, "Segredos privados não podem chegar ao frontend.");
 

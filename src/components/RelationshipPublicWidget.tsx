@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 type ChatMessage = { id: string; sender_type: "visitor" | "admin" | "system"; body: string; created_at: string };
 type CaptureResult = { contactId: string; conversationId: string; conversationToken: string; message: string };
+const CHAT_SESSION_KEY = "dbs.relationship.chat.v1";
 
 function decodeBase64Url(value: string) {
   const padding = "=".repeat((4 - (value.length % 4)) % 4);
@@ -15,7 +16,7 @@ function decodeBase64Url(value: string) {
 export function RelationshipPublicWidget() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [publicConfig, setPublicConfig] = useState<{ chatOnline: boolean; welcomeMessage: string; offlineMessage: string } | null>(null);
+  const [publicConfig, setPublicConfig] = useState<{ chatOnline: boolean; welcomeMessage: string; offlineMessage: string; pushAvailable: boolean } | null>(null);
   const [notice, setNotice] = useState("");
   const [capture, setCapture] = useState<CaptureResult | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -40,10 +41,53 @@ export function RelationshipPublicWidget() {
             chatOnline: data.chatOnline !== false,
             welcomeMessage: String(data.welcomeMessage ?? ""),
             offlineMessage: String(data.offlineMessage ?? ""),
+            pushAvailable: data.pushAvailable === true,
           });
         }
       }).catch(() => undefined);
     return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("relationship_access") || params.has("relationship_verify") || params.has("relationship_unsubscribe")) return;
+    try {
+      const raw = window.sessionStorage.getItem(CHAT_SESSION_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as Partial<CaptureResult>;
+      if (
+        typeof saved.contactId !== "string" ||
+        typeof saved.conversationId !== "string" ||
+        typeof saved.conversationToken !== "string" ||
+        saved.conversationToken.length < 40
+      ) {
+        window.sessionStorage.removeItem(CHAT_SESSION_KEY);
+        return;
+      }
+      const restored: CaptureResult = {
+        contactId: saved.contactId,
+        conversationId: saved.conversationId,
+        conversationToken: saved.conversationToken,
+        message: "Conversa retomada nesta sessão.",
+      };
+      setCapture(restored);
+      setOpen(true);
+      void supabase.functions.invoke("relationship-public-conversation", {
+        body: { action: "list", token: restored.conversationToken },
+      }).then(({ data, error }) => {
+        if (error || !data?.ok) {
+          window.sessionStorage.removeItem(CHAT_SESSION_KEY);
+          setCapture(null);
+          setNotice("Sua sessão anterior expirou. Deixe uma nova mensagem para continuar.");
+          return;
+        }
+        setMessages(Array.isArray(data.messages) ? data.messages : []);
+      }).catch(() => {
+        setNotice("Não foi possível recuperar a conversa nesta sessão.");
+      });
+    } catch {
+      window.sessionStorage.removeItem(CHAT_SESSION_KEY);
+    }
   }, []);
 
   useEffect(() => {
@@ -84,12 +128,14 @@ export function RelationshipPublicWidget() {
         setNotice("Este link de conversa expirou ou não está mais disponível.");
         return;
       }
-      setCapture({
+      const resumedCapture = {
         contactId: data.contactId,
         conversationId: data.conversationId,
         conversationToken: accessToken,
         message: "Conversa retomada.",
-      });
+      };
+      setCapture(resumedCapture);
+      try { window.sessionStorage.setItem(CHAT_SESSION_KEY, JSON.stringify(resumedCapture)); } catch { /* session storage may be unavailable */ }
       setMessages(Array.isArray(data.messages) ? data.messages : []);
       setNotice("Você voltou à conversa com a DBS.");
     }).catch(() => {
@@ -131,12 +177,14 @@ export function RelationshipPublicWidget() {
         : "Não foi possível enviar agora. Revise os dados e tente novamente.");
       return;
     }
-    setCapture({
+    const nextCapture = {
       contactId: data.contactId,
       conversationId: data.conversationId,
       conversationToken: data.conversationToken,
       message: data.message ?? "Mensagem enviada à DBS.",
-    });
+    };
+    setCapture(nextCapture);
+    try { window.sessionStorage.setItem(CHAT_SESSION_KEY, JSON.stringify(nextCapture)); } catch { /* session storage may be unavailable */ }
     setNotice(data.message ?? "Mensagem enviada à DBS.");
     setMessage("");
     if (consentEmail) setNotice((data.message ?? "Mensagem enviada à DBS.") + " Enviaremos uma confirmação para seu e-mail.");
@@ -186,12 +234,12 @@ export function RelationshipPublicWidget() {
       if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
         throw new Error("Seu navegador não oferece notificações push.");
       }
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") throw new Error("A permissão de notificações não foi concedida.");
       const { data: config, error: configError } = await supabase.functions.invoke("relationship-public-config", { method: "GET" });
       if (configError || !config?.pushAvailable || !config?.vapidPublicKey) {
         throw new Error("Notificações ainda não estão configuradas neste portal.");
       }
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") throw new Error("A permissão de notificações não foi concedida.");
       const registration = await navigator.serviceWorker.register("/relationship-push/sw.js", { scope: "/relationship-push/" });
       const subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
@@ -275,11 +323,15 @@ export function RelationshipPublicWidget() {
             <div className="flex min-h-0 flex-1 flex-col">
               <div className="space-y-2 border-b border-slate-100 bg-emerald-50 px-4 py-3">
                 <p className="flex items-center gap-2 text-xs font-semibold text-emerald-800"><CheckCircle2 className="h-4 w-4" />{notice || capture.message}</p>
-                <button type="button" onClick={enablePush} disabled={pushBusy}
-                  className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3 text-xs font-semibold text-emerald-800 disabled:opacity-60">
-                  {pushBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Bell className="h-3.5 w-3.5" />}
-                  Ativar notificações neste dispositivo
-                </button>
+                {publicConfig?.pushAvailable ? (
+                  <button type="button" onClick={enablePush} disabled={pushBusy}
+                    className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3 text-xs font-semibold text-emerald-800 disabled:opacity-60">
+                    {pushBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Bell className="h-3.5 w-3.5" />}
+                    Ativar notificações neste dispositivo
+                  </button>
+                ) : (
+                  <p className="text-[10px] text-emerald-700/80">Notificações por dispositivo ainda não estão habilitadas neste portal.</p>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-1 border-b border-slate-200 bg-white px-3 py-2">
                 <button type="button" onClick={() => setActiveView("conversation")}
