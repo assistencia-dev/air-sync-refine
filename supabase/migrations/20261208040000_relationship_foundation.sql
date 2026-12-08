@@ -399,7 +399,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $$
 declare
   v_thread public.relationship_conversations%rowtype;
   v_contact public.relationship_contacts%rowtype;
