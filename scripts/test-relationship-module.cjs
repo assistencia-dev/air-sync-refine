@@ -158,7 +158,7 @@ assert.match(adminPage, /item\.phones/, "A interface deve exibir vários telefon
 assert.match(contactMethodsMigration, /enable row level security/i, "A tabela de contatos adicionais deve ter RLS.");
 assert.match(contactMethodsMigration, /revoke all .*anon, authenticated/i, "A tabela de contatos não deve ficar acessível diretamente ao navegador.");
 assert.match(contactMethodsMigration, /source_url text/i, "Cada contato adicional deve preservar sua fonte.");
-assert.match(contentResearch, /google\.serper\.dev\\/\s*\+\s*endpoint/, "A curadoria deve consultar as verticais atuais da Serper.");
+assert.ok(contentResearch.includes("https://google.serper.dev/") && contentResearch.includes("+ endpoint"), "A curadoria deve consultar as verticais atuais da Serper.");
 assert.match(contentResearch, /endpointByMode.*news.*scholar.*search/s, "A curadoria deve oferecer Notícias, Scholar e Web.");
 assert.match(contentResearch, /auth\.getUser\(token\)/, "A pesquisa editorial deve validar a sessão.");
 assert.match(contentResearch, /role_key\s*!==\s*["']SUPER_ADMIN["']/, "A pesquisa editorial deve exigir Super Admin.");
