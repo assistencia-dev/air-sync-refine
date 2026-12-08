@@ -38,6 +38,8 @@ export function RelationshipPublicWidget() {
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
   const [consentEmail, setConsentEmail] = useState(false);
+  const [formMode, setFormMode] = useState<"new" | "resume" | "sent">("new");
+  const [resumeEmail, setResumeEmail] = useState("");
   const [pushBusy, setPushBusy] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -61,7 +63,7 @@ export function RelationshipPublicWidget() {
     const params = new URLSearchParams(window.location.search);
     if (params.has("relationship_access") || params.has("relationship_verify") || params.has("relationship_unsubscribe")) return;
     try {
-      const raw = window.sessionStorage.getItem(CHAT_SESSION_KEY);
+      const raw = window.localStorage.getItem(CHAT_SESSION_KEY) ?? window.sessionStorage.getItem(CHAT_SESSION_KEY);
       if (!raw) return;
       const saved = JSON.parse(raw) as Partial<CaptureResult>;
       if (
@@ -80,6 +82,7 @@ export function RelationshipPublicWidget() {
         message: "Conversa retomada nesta sessão.",
       };
       setCapture(restored);
+      try { window.localStorage.setItem(CHAT_SESSION_KEY, JSON.stringify(restored)); window.sessionStorage.removeItem(CHAT_SESSION_KEY); } catch { /* storage unavailable */ }
       setOpen(true);
       void supabase.functions.invoke("relationship-public-conversation", {
         body: { action: "list", token: restored.conversationToken },
@@ -144,7 +147,7 @@ export function RelationshipPublicWidget() {
         message: "Conversa retomada.",
       };
       setCapture(resumedCapture);
-      try { window.sessionStorage.setItem(CHAT_SESSION_KEY, JSON.stringify(resumedCapture)); } catch { /* session storage may be unavailable */ }
+      try { window.localStorage.setItem(CHAT_SESSION_KEY, JSON.stringify(resumedCapture)); } catch { /* session storage may be unavailable */ }
       setMessages(Array.isArray(data.messages) ? data.messages : []);
       setNotice("Você voltou à conversa com a DBS.");
     }).catch(() => {
@@ -181,9 +184,13 @@ export function RelationshipPublicWidget() {
     });
     setBusy(false);
     if (error || !data?.ok || !data.contactId || !data.conversationToken) {
-      setNotice(data?.error === "rate_limited"
-        ? "Recebemos muitas tentativas deste dispositivo. Tente novamente mais tarde."
-        : "Não foi possível enviar agora. Revise os dados e tente novamente.");
+      setNotice(await functionFailureMessage(error, data, "Não foi possível enviar agora. Tente novamente."));
+      return;
+    }
+    if (data.awaitingEmail === true) {
+      setFormMode("sent");
+      setNotice(data.message || "Enviamos um link seguro para seu e-mail. Confirme para abrir sua conversa com a DBS.");
+      setMessage("");
       return;
     }
     const nextCapture = {
@@ -193,10 +200,26 @@ export function RelationshipPublicWidget() {
       message: data.message ?? "Mensagem enviada à DBS.",
     };
     setCapture(nextCapture);
-    try { window.sessionStorage.setItem(CHAT_SESSION_KEY, JSON.stringify(nextCapture)); } catch { /* session storage may be unavailable */ }
+    try { window.localStorage.setItem(CHAT_SESSION_KEY, JSON.stringify(nextCapture)); } catch { /* session storage may be unavailable */ }
     setNotice(data.message ?? "Mensagem enviada à DBS.");
     setMessage("");
     if (consentEmail) setNotice((data.message ?? "Mensagem enviada à DBS.") + " Enviaremos uma confirmação para seu e-mail.");
+  }
+
+  async function submitResume(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setNotice("");
+    const { data, error } = await supabase.functions.invoke("relationship-public-intake", {
+      body: { action: "request_access", email: resumeEmail.trim().toLowerCase() },
+    });
+    setBusy(false);
+    if (error || !data?.ok) {
+      setNotice(await functionFailureMessage(error, data, "Não foi possível solicitar o acesso agora."));
+      return;
+    }
+    setFormMode("sent");
+    setNotice(data.message || "Se houver uma conversa vinculada a este e-mail, enviaremos um link seguro.");
   }
 
   async function openNotifications() {
