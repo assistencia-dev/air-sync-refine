@@ -8,6 +8,7 @@ import { createTicket, listMyTickets, reopenTicket } from "@/lib/tickets.functio
 import { BrandLogo } from "@/components/BrandLogo";
 import { TicketAttachments } from "@/components/TicketAttachments";
 import { ClientRelationshipChat } from "@/components/ClientRelationshipChat";
+import { ClientRelationshipPublications } from "@/components/ClientRelationshipPublications";
 
 export const Route = createFileRoute("/_authenticated/portal")({
   head: () => ({ meta: [{ title: "Portal DBS Air" }, { name: "robots", content: "noindex" }] }),
@@ -338,6 +339,7 @@ function PortalPage() {
             </table>
           </div>
         </section>
+        <section className="lg:col-span-5"><ClientRelationshipPublications /></section>
         <section className="lg:col-span-5"><ClientRelationshipChat /></section>
       </main>
     </div>
