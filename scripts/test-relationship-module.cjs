@@ -131,6 +131,7 @@ assert.match(visitorFunction, /SUPABASE_SERVICE_ROLE_KEY/, "A chave administrati
 assert.doesNotMatch(visitorFunction, /insert\([^)]*user_agent|\.from\([^)]*\)\.insert\([^)]*ip_address/i, "IP e User-Agent bruto não devem ser persistidos.");
 assert.match(visitorTracker, /Aceitar análise/, "O consentimento deve oferecer opção clara de aceitar.");
 assert.match(visitorTracker, /Somente essenciais/, "O consentimento deve oferecer recusa efetiva.");
+assert.match(visitorTracker, /histórico poderá ser associado à conversa/, "A associação futura com o atendimento deve estar informada no consentimento.");
 assert.match(visitorTracker, /data-visitor-event/, "O tracker deve reconhecer a intenção de abrir o chat.");
 assert.match(visitorTracker, /window\.addEventListener\("storage"/, "A retirada do consentimento deve sincronizar entre abas.");
 assert.match(visitorTracker, /SESSION_VISITOR_KEY/, "Uma nova autorização em outra aba deve iniciar uma sessão ligada ao visitante correto.");
