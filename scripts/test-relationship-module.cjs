@@ -81,6 +81,21 @@ assert.match(radar, /role_key\s*!==\s*["']SUPER_ADMIN["']/, "O Radar deve exigir
 assert.match(publicConfig, /Deno\.serve\(async\s*\(request\)/, "A configuração pública deve usar handler assíncrono.");
 assert.match(publicConfig, /access-control-allow-methods.*GET.*POST.*OPTIONS/, "O CORS da configuração deve aceitar a consulta GET.");
 assert.match(widget, /relationship_access/, "O visitante deve poder retomar uma conversa por link.");
+assert.match(widget, /request_access/, "O visitante deve solicitar retomada usando somente o e-mail.");
+assert.match(intake, /action === "request_access"/, "A retomada localiza conversas existentes sem criar lead.");
+assert.match(intake, /enqueueConversationAccess/, "A confirmação do e-mail deve usar um link seguro.");
+assert.match(intake, /awaitingEmail: true/, "O primeiro envio não libera a conversa antes da confirmação do e-mail.");
+assert.match(radar, /search_api_key_invalid/, "O Radar deve identificar uma chave Serper inválida.");
+assert.match(radar, /search_quota_exhausted/, "O Radar deve diferenciar falta de cota do provedor.");
+assert.match(chatIdentityMigration, /portal_user_id/, "O contato deve ser associado à identidade autenticada do portal.");
+assert.match(chatIdentityMigration, /relationship_active_website_chat_contact_unique_idx/, "Deve existir unicidade de conversa comercial ativa por contato.");
+assert.match(chatIdentityMigration, /new.sender_type in/, "Mensagens de clientes autenticados também devem alertar a Inbox.");
+assert.match(clientFunctions, /created_by_user_id/, "A conversa deve verificar o dono autenticado do chamado.");
+assert.match(clientFunctions, /sender_type: "client"/, "A mensagem autenticada deve ser identificada como cliente.");
+assert.match(clientFunctions, /thread_type: "support_link"/, "Cada chamado deve ter conversa de suporte.");
+assert.match(clientPortalChat, /Fale com a DBS/, "O Portal deve apresentar o canal de comunicação.");
+assert.match(portalRoute, /ClientRelationshipChat/, "O canal deve ser montado no Portal do Cliente.");
+
 assert.match(widget, /relationship_verify/, "O formulário deve processar confirmação de e-mail.");
 assert.match(widget, /relationship_unsubscribe/, "O visitante deve poder cancelar inscrição.");
 assert.match(widget, /Notification\.requestPermission/, "Push só pode ser solicitado por ação explícita do visitante.");
