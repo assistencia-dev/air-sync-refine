@@ -48,7 +48,19 @@ function cleanText(value: unknown, maxLength = 100) {
 function safePath(value: unknown) {
   const raw = cleanText(value, 300);
   if (!raw || !raw.startsWith("/")) return "/";
-  return raw.split("?")[0].split("#")[0] || "/";
+  const pathname = raw.split("?")[0].split("#")[0] || "/";
+  const segments = pathname.split("/").map((segment) => {
+    let decoded = segment;
+    try { decoded = decodeURIComponent(segment); } catch { /* keep the encoded segment */ }
+    if (
+      decoded.length > 64 ||
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(decoded) ||
+      /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(decoded) ||
+      /\+?\d[\d(). -]{6,}\d/.test(decoded)
+    ) return ":id";
+    return segment;
+  });
+  return segments.join("/").slice(0, 300) || "/";
 }
 
 function safeHost(value: unknown) {
@@ -72,6 +84,12 @@ function validBrowser(value: unknown) {
   return ["chrome", "edge", "firefox", "safari", "opera", "other"].includes(String(value))
     ? String(value)
     : "other";
+}
+
+function safeCampaign(value: unknown) {
+  const cleaned = cleanText(value, 100);
+  if (!cleaned || cleaned.includes("@") || /\+?\d[\d(). -]{7,}\d/.test(cleaned)) return null;
+  return cleaned;
 }
 
 function validUuid(value: unknown) {
@@ -134,9 +152,9 @@ Deno.serve(async (request) => {
   const sessionHash = await hmac("session:" + input.sessionId);
   const path = safePath(input.path);
   const referrerHost = action === "session_start" ? safeHost(input.referrerHost) : null;
-  const utmSource = action === "session_start" ? cleanText(input.utmSource, 100) : null;
-  const utmMedium = action === "session_start" ? cleanText(input.utmMedium, 100) : null;
-  const utmCampaign = action === "session_start" ? cleanText(input.utmCampaign, 100) : null;
+  const utmSource = action === "session_start" ? safeCampaign(input.utmSource) : null;
+  const utmMedium = action === "session_start" ? safeCampaign(input.utmMedium) : null;
+  const utmCampaign = action === "session_start" ? safeCampaign(input.utmCampaign) : null;
   const deviceClass = action === "session_start" ? validDevice(input.deviceClass) : "unknown";
   const browserFamily = action === "session_start" ? validBrowser(input.browserFamily) : "other";
   const intentType = action === "contact_intent" && ["whatsapp", "chat_widget"].includes(String(input.intentType))
