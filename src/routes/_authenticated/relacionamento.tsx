@@ -402,7 +402,7 @@ function RelationshipPage() {
           {section === "inbox" && (
             <section className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-3">
-                <div><h2 className="text-xl font-black text-slate-950">Inbox unificada</h2><p className="mt-1 text-sm text-slate-500">Conversas do site, respostas e notas internas.</p></div>
+                <div><h2 className="text-xl font-black text-slate-950">Inbox unificada</h2><p className="mt-1 text-sm text-slate-500">Conversas do site, chamados de clientes, respostas e notas internas.</p></div>
                 <span className="text-xs text-slate-500">Atualização automática a cada 12 segundos</span>
               </div>
               <div className="grid min-h-[620px] gap-4 xl:grid-cols-[310px_minmax(0,1fr)_260px]">
@@ -431,14 +431,14 @@ function RelationshipPage() {
                           </div>
                           <p className="mt-1 truncate text-[11px] text-slate-500">{thread.latest_message?.body || thread.subject}</p>
                           <div className="mt-2 flex items-center justify-between">
-                            <span className="text-[9px] font-semibold uppercase tracking-wide text-blue-700">{thread.source_type === "website_chat" ? "Site" : thread.thread_type}</span>
+                            <span className="text-[9px] font-semibold uppercase tracking-wide text-blue-700">{thread.source_type === "website_chat" ? "Site" : thread.thread_type === "support_link" ? "Chamado de cliente" : thread.thread_type}</span>
                             <span className={"rounded-full px-2 py-0.5 text-[9px] font-bold " + (thread.status === "closed" ? "bg-slate-100 text-slate-500" : thread.status === "waiting_dbs" ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700")}>{thread.status === "waiting_dbs" ? "Aguardando DBS" : thread.status === "waiting_contact" ? "Aguardando contato" : thread.status === "closed" ? "Encerrada" : "Aberta"}</span>
                           </div>
                         </button>
                       );
                     })}
                     {inbox.isLoading && <div className="p-5 text-xs text-slate-500">Carregando conversas...</div>}
-                    {!inbox.isLoading && !visibleInbox.length && <div className="p-6 text-center text-xs text-slate-500">{inboxFilter === "support" ? "Nenhuma conversa de suporte está vinculada a esta Inbox. Os chamados operacionais atuais continuam no módulo próprio." : "Ainda não há conversas. O chat público pode receber o primeiro contato."}</div>}
+                    {!inbox.isLoading && !visibleInbox.length && <div className="p-6 text-center text-xs text-slate-500">{inboxFilter === "support" ? "Nenhuma conversa de suporte está vinculada a esta Inbox. Os chamados aparecem aqui vinculados ao protocolo; o histórico e o status operacional permanecem no módulo de chamados." : "Ainda não há conversas. O chat público pode receber o primeiro contato."}</div>}
                   </div>
                 </div>
 
@@ -458,7 +458,7 @@ function RelationshipPage() {
                             (item.visibility === "internal" ? "mx-auto border border-amber-200 bg-amber-50 text-amber-950" :
                               item.sender_type === "admin" ? "ml-auto bg-[#E9F1FF] text-slate-900" : "mr-auto border border-slate-200 bg-white text-slate-800")}>
                             <p className="mb-1 flex items-center gap-2 text-[9px] font-bold uppercase tracking-wide opacity-60">
-                              {item.visibility === "internal" ? "Nota interna · somente DBS" : item.sender_type === "admin" ? "DBS Air" : "Visitante"}
+                              {item.visibility === "internal" ? "Nota interna · somente DBS" : item.sender_type === "admin" ? "DBS Air" : item.sender_type === "client" ? "Cliente no portal" : "Visitante"}
                               <span>{formatDate(item.created_at)}</span>
                             </p>
                             <p className="whitespace-pre-wrap break-words text-sm leading-5">{item.body}</p>
