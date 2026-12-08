@@ -47,6 +47,18 @@ O Supabase fornece `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` ao runtime das E
 - O enriquecimento aceita somente HTTPS, limita cada página a 384 KiB e 4 segundos, não envia formulários nem tenta acessar áreas autenticadas.
 - Telefones e e-mails são sugestões extraídas de fontes públicas e permanecem identificados como não verificados. A equipe deve confirmar o contato antes de iniciar campanhas.
 
+## Vários contatos por empresa (Radar comercial)
+
+A migration adicional `20261208150000_relationship_contact_methods.sql` cria a tabela privada `relationship_contact_methods`. Ela armazena vários e-mails e telefones ligados à mesma empresa, com tipo de fonte, URL de evidência, indicador de confiança e data de descoberta. O campo primário antigo `relationship_contacts.email/phone` permanece para compatibilidade com o CRM; a nova tabela complementa, não substitui, esses campos.
+
+Fontes identificadas:
+- `serper_search`: dado visível no resultado de pesquisa;
+- `serper_places`: telefone público de perfil local do Google;
+- `company_website`: dado extraído do site e de páginas públicas de contato;
+- `manual`: dado corrigido/informado pela equipe.
+
+O indicador de confiança descreve a natureza da fonte, não verifica se o endereço recebe e-mail. Todo contato importado continua marcado como público e não verificado; a equipe deve conferir antes de qualquer abordagem. A tabela só concede acesso ao papel interno de serviço e não fica acessível diretamente ao navegador.
+
 ## Migração aditiva
 
 Arquivos: `supabase/migrations/20261208040000_relationship_foundation.sql` e `supabase/migrations/20261208093000_relationship_chat_identity_support.sql`
