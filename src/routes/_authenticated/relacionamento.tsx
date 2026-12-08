@@ -642,6 +642,19 @@ function RelationshipPage() {
                       <p className="mt-1 truncate text-xs text-slate-500">{lead.full_name} · {lead.email || "Sem e-mail"} · {lead.phone || "Sem telefone"}</p>
                       {lead.website && <a href={lead.website} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[10px] text-blue-700 hover:underline">{lead.website}<ArrowUpRight className="h-3 w-3" /></a>}
                       {lead.search_keyword && <p className="mt-1 text-[10px] text-slate-400">Radar: {lead.search_keyword} · {lead.search_location || "Sem região"}</p>}
+                      {(lead.contactMethods ?? []).length > 0 && (
+                        <div className="mt-2 space-y-1 rounded-lg bg-slate-50 p-2">
+                          {(lead.contactMethods ?? []).map((method: any) => (
+                            <div key={method.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px]">
+                              {method.method_type === "email"
+                                ? <a href={"mailto:" + method.value} className="break-all font-semibold text-blue-700">{method.value}</a>
+                                : <a href={"tel:" + method.value} className="font-semibold text-slate-700">{method.value}</a>}
+                              <span className="text-slate-500">{method.source_label || method.source_type}</span>
+                              {method.source_url && <a href={method.source_url} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Ver origem</a>}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                     <div className="space-y-1">
                       <select value={lead.funnel_status} onChange={(e) => updateLead.mutate({ id: lead.id, funnelStatus: e.target.value, leadScore: lead.lead_score, internalNotes: lead.internal_notes, lifecycleStatus: lead.lifecycle_status })} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700">
