@@ -78,7 +78,7 @@ async function enqueueConversationAccess(conversationId: string, email: string, 
     token_hash: await sha256(accessToken),
     expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
   }).select("id").single();
-  if (linkError || !link) return { ok: false, error: "conversation_access_link_failed" };
+  if (linkError || !link) return { ok: false, sent: false, error: "conversation_access_link_failed" };
   const { error: queueError } = await supabase.from("relationship_email_outbox").insert({
     event_type: "conversation_reply",
     recipient_email: email,
@@ -92,7 +92,7 @@ async function enqueueConversationAccess(conversationId: string, email: string, 
       access_token: accessToken,
     },
   });
-  if (queueError) return { ok: false, error: "conversation_access_email_queue_failed" };
+  if (queueError) return { ok: false, sent: false, error: "conversation_access_email_queue_failed" };
   await dispatchPending();
   const { data: delivery } = await supabase.from("relationship_email_outbox").select("status,last_error")
     .eq("idempotency_key", "conversation-access/" + link.id).maybeSingle();
