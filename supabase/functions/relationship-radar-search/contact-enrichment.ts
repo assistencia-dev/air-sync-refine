@@ -1,5 +1,5 @@
 const EMAIL_PATTERN = /[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+/gi;
-const BRAZIL_PHONE_PATTERN = /(?:\+?55[\s().-]*)?(?:\(?[1-9][0-9]\)?[\s.-]*)?(?:9[0-9]{4}|[2-5][0-9]{3})[\s.-]?[0-9]{4}/g;
+const BRAZIL_PHONE_PATTERN = /(?:0(?:800|300)[\s.-]?[0-9]{7}|(?:4004|3003)[\s.-]?[0-9]{4}|(?:\+?55[\s().-]*)?(?:\(?[1-9][0-9]\)?[\s.-]*)?(?:9[0-9]{4}|[2-5][0-9]{3})[\s.-]?[0-9]{4})/g;
 const CONTACT_HINT = /contato|contact|fale[-_\s]?conosco|atendimento|sac|sobre[-_\s]?nos/i;
 const MAX_HTML_BYTES = 384 * 1024;
 const PAGE_TIMEOUT_MS = 4_000;
@@ -28,6 +28,7 @@ function normalizeBrazilPhone(value: string): string {
   let digits = value.replace(/\D/g, "");
   if (digits.startsWith("55") && (digits.length === 12 || digits.length === 13)) digits = digits.slice(2);
   if (digits.length === 11 && /^(?:0800|0300)\d{7}$/.test(digits)) return digits;
+  if (digits.length === 8 && /^(?:4004|3003)\d{4}$/.test(digits)) return digits;
   if (digits.length !== 10 && digits.length !== 11) return "";
   if (digits.slice(0, 2) === "00") return "";
   const subscriber = digits.slice(2);
