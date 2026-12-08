@@ -231,7 +231,7 @@ export function RelationshipVisitorTracker() {
             )}
           </div>
           <p className="mt-2 text-xs leading-5 text-slate-600">
-            Com sua autorização, medimos páginas visitadas, origem da visita, tipo de dispositivo e cliques em contato. Isso ajuda a entender o interesse nos serviços. Não coletamos nome nesta etapa, localização GPS, câmera, microfone ou contatos do aparelho.
+            Com sua autorização, medimos páginas visitadas, origem da visita, tipo de dispositivo e cliques em contato. Se depois você iniciar um atendimento, esse histórico poderá ser associado à conversa. Não coletamos nome para permitir a navegação, localização GPS, câmera, microfone ou contatos do aparelho. Você pode retirar a autorização e solicitar a exclusão do histórico em Privacidade.
           </p>
           <p className="mt-2 text-[10px] leading-4 text-slate-500">
             A opção “Somente essenciais” mantém o site e o atendimento funcionando sem análise de navegação. Você pode alterar esta escolha em Privacidade.
