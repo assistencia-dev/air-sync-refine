@@ -7,6 +7,7 @@ import { getMyProfile } from "@/lib/admin-profile.functions";
 import { createTicket, listMyTickets, reopenTicket } from "@/lib/tickets.functions";
 import { BrandLogo } from "@/components/BrandLogo";
 import { TicketAttachments } from "@/components/TicketAttachments";
+import { RelationshipPublicWidget } from "@/components/RelationshipPublicWidget";
 
 export const Route = createFileRoute("/_authenticated/portal")({
   head: () => ({ meta: [{ title: "Portal DBS Air" }, { name: "robots", content: "noindex" }] }),
@@ -338,6 +339,13 @@ function PortalPage() {
           </div>
         </section>
       </main>
+      {profile.data && !["SUPER_ADMIN", "ADMIN_OPERACIONAL", "COLABORADOR", "FINANCEIRO_LEITURA", "FINANCEIRO_OPERADOR"].includes(profile.data.role_key) && (
+        <RelationshipPublicWidget customerIdentity={{
+          name: profile.data.full_name,
+          email: profile.data.email,
+          company: company?.trade_name ?? company?.legal_name ?? undefined,
+        }} />
+      )}
     </div>
   );
 }
