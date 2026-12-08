@@ -168,6 +168,9 @@ assert.match(adminPage, /Leitura original:/, "Os rascunhos devem preservar a fon
 assert.match(adminPage, /audience: "subscribers"/, "O rascunho editorial deve priorizar os inscritos confirmados.");
 assert.match(adminPage, /sendEmail: false/, "A pesquisa nunca deve disparar campanha sem revisão humana.");
 assert.match(adminPage, /Abrir fonte original/, "Cada referência deve ter acesso ao material original.");
+assert.match(adminFunctions, /contactMethods: methodsByContact/, "A ficha do CRM deve carregar os contatos adicionais salvos.");
+assert.match(adminPage, /lead\.contactMethods/, "O CRM deve exibir os contatos adicionais importados.");
+assert.match(adminPage, /Ver origem/, "O CRM deve manter o link da origem de cada contato.");
 assert.match(adminFunctions, /email_verified_at/ , "Os disparos continuam restritos a inscrições confirmadas.");
 
 
