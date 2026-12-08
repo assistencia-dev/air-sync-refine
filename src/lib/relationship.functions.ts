@@ -296,7 +296,7 @@ export const importRadarLeads = createServerFn({ method: "POST" })
     }
     const normalizeMethods = (raw: unknown, fallback: string, methodType: "email" | "phone") => {
       const rows = Array.isArray(raw) ? raw.slice(0, 12) : [];
-      if (!rows.length && fallback) rows.push({ value: fallback, sourceType: "manual", sourceLabel: "Preenchido manualmente" });
+      if (fallback) rows.push({ value: fallback, sourceType: "manual", sourceLabel: "Preenchido manualmente" });
       const seen = new Set<string>();
       return rows.map((entry: any) => {
         const value = String(entry?.value ?? "").trim().slice(0, methodType === "email" ? 254 : 40);
