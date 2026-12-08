@@ -1,3 +1,14 @@
+
+assert.match(radarEnrichment, /extractPublicContactMethods/, "O Radar deve extrair múltiplos meios de contato.");
+assert.match(radarEnrichment, /emails: PublicContactMethod\[\]/, "O enriquecimento deve retornar listas de e-mails.");
+assert.match(radarEnrichment, /phones: PublicContactMethod\[\]/, "O enriquecimento deve retornar listas de telefones.");
+assert.match(radar, /emails: contacts\.emails, phones: contacts\.phones/, "A busca deve manter todos os contatos públicos encontrados.");
+assert.match(adminFunctions, /relationship_contact_methods/, "A importação deve persistir os contatos e suas fontes.");
+assert.match(adminPage, /item\.emails/, "A interface deve exibir vários e-mails por empresa.");
+assert.match(adminPage, /item\.phones/, "A interface deve exibir vários telefones por empresa.");
+assert.match(contactMethodsMigration, /enable row level security/i, "A tabela de contatos adicionais deve ter RLS.");
+assert.match(contactMethodsMigration, /revoke all .*anon, authenticated/i, "A tabela de contatos não deve ficar acessível diretamente ao navegador.");
+assert.match(contactMethodsMigration, /source_url text/i, "Cada contato adicional deve preservar sua fonte.");
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
 
@@ -26,6 +37,7 @@ const clientFunctions = read("src/lib/relationship-client.functions.ts");
 const clientPortalChat = read("src/components/ClientRelationshipChat.tsx");
 const clientPortalPublications = read("src/components/ClientRelationshipPublications.tsx");
 const chatIdentityMigration = read("supabase/migrations/20261208093000_relationship_chat_identity_support.sql");
+const contactMethodsMigration = read("supabase/migrations/20261208150000_relationship_contact_methods.sql");
 
 const createdTables = [...migration.matchAll(/create table if not exists public\.(relationship_[a-z_]+)/g)].map((match) => match[1]);
 const arrayStart = migration.indexOf("tables text[]");
