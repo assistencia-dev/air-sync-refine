@@ -45,10 +45,19 @@ export const Route = createFileRoute("/_authenticated/relacionamento")({
 });
 
 type Section = "inbox" | "leads" | "radar" | "publications" | "notifications" | "settings";
+type RadarContactMethod = {
+  value: string; sourceUrl?: string; sourceType?: string; sourceLabel?: string; confidence?: number;
+};
 type RadarResult = {
   id: string; company: string; website: string; domain: string; email: string; phone: string;
+  emails?: RadarContactMethod[]; phones?: RadarContactMethod[];
   contextSnippet: string; searchKeyword: string; searchLocation: string; sourceUrl: string;
   position: number; blocked?: boolean; emailSourceUrl?: string; phoneSourceUrl?: string;
+};
+type TechnicalResearchResult = {
+  id: string; title: string; url: string; snippet: string; publisher: string;
+  publishedAt: string; domain: string; authors: string; citedBy: string;
+  mode: "news" | "scholar" | "web";
 };
 const sections: Array<{ id: Section; label: string; icon: typeof Inbox; description: string }> = [
   { id: "inbox", label: "Inbox", icon: Inbox, description: "Conversas e atendimentos" },
@@ -158,6 +167,13 @@ function RelationshipPage() {
     audience: "all", targetContactId: "", sendEmail: false, sendPush: false,
   });
   const [publishNotice, setPublishNotice] = useState("");
+  const [researchQuery, setResearchQuery] = useState("refrigeração industrial eficiência energética manutenção preventiva");
+  const [researchMode, setResearchMode] = useState<"news" | "scholar" | "web">("news");
+  const [researchRange, setResearchRange] = useState("month");
+  const [researchResults, setResearchResults] = useState<TechnicalResearchResult[]>([]);
+  const [selectedResearchIds, setSelectedResearchIds] = useState<string[]>([]);
+  const [researchBusy, setResearchBusy] = useState(false);
+  const [researchNotice, setResearchNotice] = useState("");
   const [settingsForm, setSettingsForm] = useState({ chatOnline: true, welcomeMessage: "", offlineMessage: "" });
   const [settingsNotice, setSettingsNotice] = useState("");
 
@@ -267,7 +283,8 @@ function RelationshipPage() {
         excludedDomains: temporaryExcluded,
         results: radarResults.filter((item) => selectedRadar.includes(item.id)).map((item) => ({
           company: item.company, website: item.website, domain: item.domain, email: item.email,
-          phone: item.phone, contextSnippet: item.contextSnippet, sourceUrl: item.sourceUrl,
+          phone: item.phone, emails: item.emails ?? [], phones: item.phones ?? [],
+          contextSnippet: item.contextSnippet, sourceUrl: item.sourceUrl,
         })),
       },
     }),
@@ -350,6 +367,64 @@ function RelationshipPage() {
     } finally {
       setRadarBusy(false);
     }
+  }
+
+  async function searchTechnicalContent(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (researchQuery.trim().length < 3) return;
+    setResearchBusy(true);
+    setResearchNotice("");
+    setSelectedResearchIds([]);
+    try {
+      const { data, error } = await supabase.functions.invoke("relationship-content-research", {
+        body: { query: researchQuery.trim(), mode: researchMode, timeRange: researchRange, limit: 8 },
+      });
+      if (error || !data?.ok) throw new Error(data?.message || data?.error || error?.message || "Falha na pesquisa de conteúdo.");
+      setResearchResults(data.results ?? []);
+      setResearchNotice(
+        (data.resultsCount ?? data.results?.length ?? 0) + " referência(s) encontradas. " +
+        (data.providerCredits ? "Créditos informados pela Serper: " + data.providerCredits + ". " : "") +
+        "Abra as fontes e revise antes de publicar."
+      );
+    } catch (error) {
+      setResearchNotice(await displayRadarError(error));
+    } finally {
+      setResearchBusy(false);
+    }
+  }
+
+  function prepareTechnicalDigest() {
+    const chosen = researchResults.filter((item) => selectedResearchIds.includes(item.id));
+    if (!chosen.length) return;
+    const sourceBlocks = chosen.map((item, index) => [
+      (index + 1) + ". " + item.title,
+      item.snippet ? "Resumo localizado: " + item.snippet.slice(0, 420) : "",
+      "Fonte: " + (item.publisher || item.domain) + (item.publishedAt ? " · " + item.publishedAt : ""),
+      "Leitura original: " + item.url,
+    ].filter(Boolean).join("\n"));
+    const body = [
+      "RADAR TÉCNICO DBS AIR",
+      "",
+      "Esta edição reúne referências públicas sobre refrigeração, climatização e eficiência. Os trechos abaixo são resumos dos resultados de pesquisa; consulte os materiais originais para confirmar dados, contexto e recomendações antes do envio.",
+      "",
+      ...sourceBlocks,
+      "",
+      "Conteúdo editorial DBS Air. As referências são de seus respectivos autores e veículos.",
+    ].join("\n");
+    const first = chosen[0];
+    setPublicationForm({
+      title: "Radar técnico DBS Air: refrigeração e climatização",
+      summary: chosen.slice(0, 3).map((item) => item.title).join(" · ").slice(0, 500),
+      body: body.slice(0, 12000),
+      ctaText: "Consultar fonte original",
+      ctaUrl: first.url,
+      audience: "subscribers",
+      targetContactId: "",
+      sendEmail: false,
+      sendPush: false,
+    });
+    setPublishNotice("Rascunho preparado com " + chosen.length + " fonte(s). Revise o conteúdo antes de salvar ou enviar.");
+    setSelectedResearchIds([]);
   }
 
   function selectRadarResult(item: RadarResult, checked: boolean) {
@@ -567,6 +642,19 @@ function RelationshipPage() {
                       <p className="mt-1 truncate text-xs text-slate-500">{lead.full_name} · {lead.email || "Sem e-mail"} · {lead.phone || "Sem telefone"}</p>
                       {lead.website && <a href={lead.website} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[10px] text-blue-700 hover:underline">{lead.website}<ArrowUpRight className="h-3 w-3" /></a>}
                       {lead.search_keyword && <p className="mt-1 text-[10px] text-slate-400">Radar: {lead.search_keyword} · {lead.search_location || "Sem região"}</p>}
+                      {(lead.contactMethods ?? []).length > 0 && (
+                        <div className="mt-2 space-y-1 rounded-lg bg-slate-50 p-2">
+                          {(lead.contactMethods ?? []).map((method: any) => (
+                            <div key={method.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px]">
+                              {method.method_type === "email"
+                                ? <a href={"mailto:" + method.value} className="break-all font-semibold text-blue-700">{method.value}</a>
+                                : <a href={"tel:" + method.value} className="font-semibold text-slate-700">{method.value}</a>}
+                              <span className="text-slate-500">{method.source_label || method.source_type}</span>
+                              {method.source_url && <a href={method.source_url} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Ver origem</a>}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                     <div className="space-y-1">
                       <select value={lead.funnel_status} onChange={(e) => updateLead.mutate({ id: lead.id, funnelStatus: e.target.value, leadScore: lead.lead_score, internalNotes: lead.internal_notes, lifecycleStatus: lead.lifecycle_status })} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700">
@@ -680,18 +768,37 @@ function RelationshipPage() {
                         {item.sourceUrl && <p className="mt-1 break-all text-[10px] text-slate-400">Fonte: {item.sourceUrl}</p>}
                       </div>
                       <div className="space-y-2">
-                        <label className="block text-[10px] font-semibold text-slate-500">E-mail público localizado (não verificado)
-                          <input value={item.email} onChange={(e) => setRadarResults((current) => current.map((row) => row.id === item.id ? { ...row, email: e.target.value } : row))} placeholder="Preencher manualmente" className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2 text-xs text-slate-900" />
-                        </label>
-                        <label className="block text-[10px] font-semibold text-slate-500">Telefone público localizado (não verificado)
-                          <input value={item.phone} onChange={(e) => setRadarResults((current) => current.map((row) => row.id === item.id ? { ...row, phone: e.target.value } : row))} className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2 text-xs text-slate-900" />
-                        </label>
-                        {(item.emailSourceUrl || item.phoneSourceUrl) && (
-                          <div className="space-y-1 text-[9px] text-slate-400">
-                            {item.emailSourceUrl && <p>E-mail: página pública do site</p>}
-                            {item.phoneSourceUrl && <p>Telefone: {item.phoneSourceUrl === "Google Perfil da Empresa" ? "perfil local do Google" : "site público"}</p>}
-                          </div>
-                        )}
+                        <div className="space-y-1.5">
+                          <p className="text-[10px] font-semibold text-slate-500">E-mails públicos encontrados ({item.emails?.length ?? (item.email ? 1 : 0)})</p>
+                          {(item.emails ?? (item.email ? [{ value: item.email, sourceUrl: item.emailSourceUrl, sourceType: "company_website" }] : [])).map((contact, index) => (
+                            <div key={contact.value + index} className="rounded-lg bg-slate-50 px-2 py-1.5">
+                              <p className="break-all text-[11px] font-semibold text-slate-800">{contact.value}</p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[9px] text-slate-500">
+                                <span>{contact.sourceLabel || (contact.sourceType === "serper_search" ? "Busca Google / Serper" : "Site da empresa")}</span>
+                                {contact.confidence !== undefined && <span>Indicador da fonte: {contact.confidence}%</span>}
+                                {contact.sourceUrl && <a href={contact.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:underline">Ver fonte</a>}
+                              </div>
+                            </div>
+                          ))}
+                          <label className="block text-[10px] font-semibold text-slate-500">E-mail principal / correção manual
+                            <input value={item.email} onChange={(e) => setRadarResults((current) => current.map((row) => row.id === item.id ? { ...row, email: e.target.value } : row))} placeholder="Preencher manualmente" className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2 text-xs text-slate-900" />
+                          </label>
+                        </div>
+                        <div className="space-y-1.5">
+                          <p className="text-[10px] font-semibold text-slate-500">Telefones públicos encontrados ({item.phones?.length ?? (item.phone ? 1 : 0)})</p>
+                          {(item.phones ?? (item.phone ? [{ value: item.phone, sourceUrl: item.phoneSourceUrl, sourceType: "company_website" }] : [])).map((contact, index) => (
+                            <div key={contact.value + index} className="rounded-lg bg-slate-50 px-2 py-1.5">
+                              <p className="text-[11px] font-semibold text-slate-800">{contact.value}</p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[9px] text-slate-500">
+                                <span>{contact.sourceLabel || (contact.sourceType === "serper_places" ? "Google Perfil da Empresa" : "Site da empresa")}</span>
+                                {contact.sourceUrl && <a href={contact.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:underline">Ver fonte</a>}
+                              </div>
+                            </div>
+                          ))}
+                          <label className="block text-[10px] font-semibold text-slate-500">Telefone principal / correção manual
+                            <input value={item.phone} onChange={(e) => setRadarResults((current) => current.map((row) => row.id === item.id ? { ...row, phone: e.target.value } : row))} className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2 text-xs text-slate-900" />
+                          </label>
+                        </div>
                       </div>
                     </div>
                   );
@@ -728,7 +835,52 @@ function RelationshipPage() {
           {section === "publications" && (
             <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
               <div className="space-y-4">
-                <div><h2 className="text-xl font-black">Publicações e comunicados</h2><p className="mt-1 text-sm text-slate-500">A DBS publica uma novidade e escolhe quem deve recebê-la.</p></div>
+                <div><h2 className="text-xl font-black">Publicações e comunicados</h2><p className="mt-1 text-sm text-slate-500">Pesquise notícias e estudos técnicos, prepare uma edição e escolha quem deve recebê-la.</p></div>
+                <section className="space-y-3 rounded-2xl border border-blue-100 bg-blue-50/50 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div><h3 className="text-sm font-bold text-slate-900">Pesquisa de conteúdo técnico</h3><p className="text-[10px] text-slate-500">Serper News, Scholar e Web · uma vertical por consulta</p></div>
+                    <span className="rounded-full bg-white px-2.5 py-1 text-[9px] font-bold text-blue-700">1 consulta Serper por busca</span>
+                  </div>
+                  <form onSubmit={searchTechnicalContent} className="grid gap-2 md:grid-cols-[minmax(0,1fr)_150px_130px_auto]">
+                    <label className="text-[10px] font-semibold text-slate-600">Tema / palavra-chave
+                      <input value={researchQuery} onChange={(e) => setResearchQuery(e.target.value)} minLength={3} maxLength={240} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900" placeholder="Ex.: gases refrigerantes, eficiência energética" />
+                    </label>
+                    <label className="text-[10px] font-semibold text-slate-600">Tipo de fonte
+                      <select value={researchMode} onChange={(e) => setResearchMode(e.target.value as "news" | "scholar" | "web")} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800">
+                        <option value="news">Notícias recentes</option><option value="scholar">Artigos acadêmicos</option><option value="web">Sites e guias técnicos</option>
+                      </select>
+                    </label>
+                    <label className="text-[10px] font-semibold text-slate-600">Período
+                      <select value={researchRange} onChange={(e) => setResearchRange(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800">
+                        <option value="week">Última semana</option><option value="month">Último mês</option><option value="year">Último ano</option><option value="day">Últimas 24 horas</option>
+                      </select>
+                    </label>
+                    <button disabled={researchBusy} className="inline-flex min-h-10 items-center justify-center gap-2 self-end rounded-lg bg-[#1769D1] px-3 text-xs font-bold text-white disabled:opacity-50">
+                      {researchBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}Pesquisar
+                    </button>
+                  </form>
+                  <p className="text-[10px] text-slate-500">Sugestão: busque por “refrigeração industrial”, “fluido refrigerante”, “eficiência energética”, “qualidade do ar interior” ou “manutenção preditiva”. A busca traz títulos, trechos e links; não copia artigos completos.</p>
+                  {researchNotice && <p role="status" className="rounded-lg bg-white p-2.5 text-xs text-blue-900">{researchNotice}</p>}
+                  {researchResults.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-bold text-slate-800">{researchResults.length} referência(s) encontradas</p>
+                        <button type="button" onClick={prepareTechnicalDigest} disabled={!selectedResearchIds.length} className="min-h-9 rounded-lg bg-[#102B4C] px-3 text-[10px] font-bold text-white disabled:opacity-40">Preparar rascunho ({selectedResearchIds.length})</button>
+                      </div>
+                      {researchResults.map((item) => (
+                        <article key={item.id} className="flex gap-2 rounded-xl border border-slate-200 bg-white p-3">
+                          <input type="checkbox" checked={selectedResearchIds.includes(item.id)} onChange={(e) => setSelectedResearchIds((current) => e.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600" aria-label={"Selecionar fonte " + item.title} />
+                          <div className="min-w-0">
+                            <h4 className="text-xs font-bold leading-5 text-slate-900">{item.title}</h4>
+                            <p className="mt-1 text-[10px] text-slate-500">{item.publisher || item.domain}{item.publishedAt ? " · " + item.publishedAt : ""}{item.authors ? " · " + item.authors : ""}</p>
+                            {item.snippet && <p className="mt-1 text-[11px] leading-5 text-slate-600">{item.snippet}</p>}
+                            <a href={item.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 break-all text-[10px] font-semibold text-blue-700 hover:underline">Abrir fonte original <ArrowUpRight className="h-3 w-3" /></a>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
                 <form onSubmit={(event) => { event.preventDefault(); savePublication.mutate(false); }} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                   <label className="block text-[11px] font-semibold text-slate-600">Título<input required minLength={3} maxLength={180} value={publicationForm.title} onChange={(e) => setPublicationForm({ ...publicationForm, title: e.target.value })} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900" /></label>
                   <label className="block text-[11px] font-semibold text-slate-600">Resumo para notificações<input maxLength={500} value={publicationForm.summary} onChange={(e) => setPublicationForm({ ...publicationForm, summary: e.target.value })} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900" /></label>

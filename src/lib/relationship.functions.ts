@@ -153,7 +153,22 @@ export const listRelationshipLeads = createServerFn({ method: "GET" })
     if (data.search) query = query.or("full_name.ilike.%" + data.search.replace(/[%_]/g, "") + "%,company_name.ilike.%" + data.search.replace(/[%_]/g, "") + "%,email.ilike.%" + data.search.replace(/[%_]/g, "") + "%");
     const { data: rows, error } = await query;
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    const contacts = rows ?? [];
+    if (!contacts.length) return contacts;
+    const { data: methods, error: methodsError } = await db.from("relationship_contact_methods")
+      .select("id,contact_id,method_type,value,source_type,source_url,source_label,confidence,last_seen_at")
+      .in("contact_id", contacts.map((item: any) => item.id));
+    if (methodsError) throw new Error(methodsError.message);
+    const methodsByContact = new Map<string, any[]>();
+    for (const method of methods ?? []) {
+      const current = methodsByContact.get(method.contact_id) ?? [];
+      current.push(method);
+      methodsByContact.set(method.contact_id, current);
+    }
+    return contacts.map((contact: any) => ({
+      ...contact,
+      contactMethods: methodsByContact.get(contact.id) ?? [],
+    }));
   });
 
 export const createRelationshipLead = createServerFn({ method: "POST" })
@@ -294,6 +309,28 @@ export const importRadarLeads = createServerFn({ method: "POST" })
     if (!Array.isArray(input?.results) || input.results.length < 1 || input.results.length > 30) {
       throw new Error("Selecione de 1 a 30 resultados para importar.");
     }
+    const normalizeMethods = (raw: unknown, fallback: string, methodType: "email" | "phone") => {
+      const rows = Array.isArray(raw) ? raw.slice(0, 12) : [];
+      if (fallback) rows.push({ value: fallback, sourceType: "manual", sourceLabel: "Preenchido manualmente" });
+      const seen = new Set<string>();
+      return rows.flatMap((entry: any) => {
+        const value = String(entry?.value ?? "").trim().slice(0, methodType === "email" ? 254 : 40);
+        const normalized = methodType === "email" ? value.toLowerCase() : value.replace(/\D/g, "");
+        if (!value || seen.has(normalized)) return [];
+        seen.add(normalized);
+        const rawUrl = String(entry?.sourceUrl ?? "").trim();
+        const sourceUrl = /^https?:\/\//i.test(rawUrl) ? validateWebUrl(rawUrl) : null;
+        const sourceType = ["serper_search", "serper_places", "company_website", "manual"].includes(String(entry?.sourceType))
+          ? String(entry.sourceType) : "company_website";
+        return [{
+          value,
+          sourceUrl,
+          sourceType,
+          sourceLabel: String(entry?.sourceLabel ?? "").trim().slice(0, 120) || null,
+          confidence: Math.max(0, Math.min(100, Math.trunc(Number(entry?.confidence ?? 70) || 70))),
+        }];
+      });
+    };
     return {
       keyword: String(input.keyword ?? "").slice(0, 180),
       location: String(input.location ?? "").slice(0, 120),
@@ -302,13 +339,16 @@ export const importRadarLeads = createServerFn({ method: "POST" })
       results: input.results.map((item) => {
         const company = String(item.company ?? "Empresa não identificada").trim().slice(0, 160);
         const website = validateWebUrl(String(item.website ?? ""));
-        const email = String(item.email ?? "").trim().toLowerCase().slice(0, 254);
-        const phone = String(item.phone ?? "").trim().slice(0, 40);
-        if (!website && !email && !phone) throw new Error("O resultado precisa ter site, e-mail ou telefone para ser importado.");
+        const emails = normalizeMethods(item.emails, String(item.email ?? "").trim().toLowerCase(), "email");
+        const phones = normalizeMethods(item.phones, String(item.phone ?? "").trim(), "phone");
+        if (!website && !emails.length && !phones.length) throw new Error("O resultado precisa ter site, e-mail ou telefone para ser importado.");
+        const sourceRaw = String(item.sourceUrl ?? item.website ?? "").trim();
         return {
-          company, website, email, phone,
+          company, website, emails, phones,
+          email: emails[0]?.value ?? "",
+          phone: phones[0]?.value ?? "",
           context: String(item.contextSnippet ?? "").trim().slice(0, 1200),
-          sourceUrl: validateWebUrl(String(item.sourceUrl ?? item.website ?? "")),
+          sourceUrl: /^https?:\/\//i.test(sourceRaw) ? validateWebUrl(sourceRaw) : null,
           domain: normalizeDomain(String(item.website ?? "")),
         };
       }),
@@ -319,28 +359,80 @@ export const importRadarLeads = createServerFn({ method: "POST" })
     const { data: blockedRows, error: blockedError } = await db.from("relationship_blocked_domains").select("domain_normalized");
     if (blockedError) throw new Error(blockedError.message);
     const blocked = (blockedRows ?? []).map((item: any) => item.domain_normalized);
-    const report = { imported: 0, duplicates: 0, blocked: 0, invalid: 0, insertedIds: [] as string[] };
+    const report = { imported: 0, enrichedExisting: 0, duplicates: 0, blocked: 0, invalid: 0, insertedIds: [] as string[] };
+
+    const saveMethods = async (contactId: string, methods: Array<any>, methodType: "email" | "phone") => {
+      if (!methods.length) return;
+      const rows = methods.map((method) => ({
+        contact_id: contactId,
+        method_type: methodType,
+        value: method.value,
+        source_type: method.sourceType,
+        source_url: method.sourceUrl,
+        source_label: method.sourceLabel,
+        confidence: method.confidence,
+        last_seen_at: new Date().toISOString(),
+      }));
+      const { error } = await db.from("relationship_contact_methods")
+        .upsert(rows, { onConflict: "contact_id,method_type,value_normalized" });
+      if (error) throw new Error("Não foi possível salvar as fontes dos contatos: " + error.message);
+    };
+
     for (const item of data.results) {
-      if (!item.website && !item.email && !item.phone) { report.invalid++; continue; }
-      if (item.domain && (blockedMatch(item.domain, blocked) || blockedMatch(item.domain, data.excludedDomains))) { report.blocked++; continue; }
-      if (item.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(item.email)) item.email = "";
+      if (!item.website && !item.emails.length && !item.phones.length) { report.invalid++; continue; }
+      if (item.domain && (blockedMatch(item.domain, blocked) || blockedMatch(item.domain, data.excludedDomains))) {
+        report.blocked++;
+        continue;
+      }
+
+      // Prefer matching by company domain so a new public contact method enriches
+      // the existing company instead of creating a duplicate CRM card.
+      let existingContact: { id: string; email?: string | null; phone?: string | null } | null = null;
+      if (item.domain) {
+        const found = await db.from("relationship_contacts").select("id,email,phone")
+          .eq("website_domain", item.domain).limit(1).maybeSingle();
+        if (found.error) throw new Error(found.error.message);
+        existingContact = found.data ?? null;
+      }
+
+      if (existingContact) {
+        const patch: Record<string, unknown> = { last_activity_at: new Date().toISOString() };
+        if (!existingContact.email && item.email) {
+          const conflict = await db.from("relationship_contacts").select("id")
+            .eq("email_normalized", item.email).neq("id", existingContact.id).limit(1);
+          if (conflict.error) throw new Error(conflict.error.message);
+          if (!conflict.data?.length) patch.email = item.email;
+        }
+        if (!existingContact.phone && item.phone) patch.phone = item.phone;
+        const { error: updateError } = await db.from("relationship_contacts")
+          .update(patch).eq("id", existingContact.id);
+        if (updateError) throw new Error(updateError.message);
+        await saveMethods(existingContact.id, item.emails, "email");
+        await saveMethods(existingContact.id, item.phones, "phone");
+        report.enrichedExisting++;
+        report.insertedIds.push(existingContact.id);
+        continue;
+      }
+
+      // A contact already associated with another company must not be silently
+      // reassigned based on a matching email or phone.
       let duplicate = false;
-      if (item.email) {
-        const found = await db.from("relationship_contacts").select("id").eq("email_normalized", item.email).limit(1);
+      for (const method of item.emails) {
+        const found = await db.from("relationship_contacts").select("id")
+          .eq("email_normalized", method.value.toLowerCase()).limit(1);
         if (found.error) throw new Error(found.error.message);
-        duplicate = Boolean(found.data?.length);
+        if (found.data?.length) { duplicate = true; break; }
       }
-      if (!duplicate && item.domain) {
-        const found = await db.from("relationship_contacts").select("id").eq("website_domain", item.domain).limit(1);
-        if (found.error) throw new Error(found.error.message);
-        duplicate = Boolean(found.data?.length);
-      }
-      if (!duplicate && item.phone) {
-        const found = await db.from("relationship_contacts").select("id").eq("phone", item.phone).limit(1);
-        if (found.error) throw new Error(found.error.message);
-        duplicate = Boolean(found.data?.length);
+      if (!duplicate) {
+        for (const method of item.phones) {
+          const found = await db.from("relationship_contacts").select("id")
+            .eq("phone", method.value).limit(1);
+          if (found.error) throw new Error(found.error.message);
+          if (found.data?.length) { duplicate = true; break; }
+        }
       }
       if (duplicate) { report.duplicates++; continue; }
+
       const { data: inserted, error } = await db.from("relationship_contacts").insert({
         full_name: item.company, email: item.email || null, website: item.website,
         company_name: item.company, phone: item.phone || null,
@@ -352,6 +444,8 @@ export const importRadarLeads = createServerFn({ method: "POST" })
         if (error.code === "23505") { report.duplicates++; continue; }
         throw new Error(error.message);
       }
+      await saveMethods(inserted.id, item.emails, "email");
+      await saveMethods(inserted.id, item.phones, "phone");
       report.imported++;
       report.insertedIds.push(inserted.id);
     }

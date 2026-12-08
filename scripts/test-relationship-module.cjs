@@ -1,3 +1,4 @@
+
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
 
@@ -19,6 +20,7 @@ const intake = read("supabase/functions/relationship-public-intake/index.ts");
 const conversation = read("supabase/functions/relationship-public-conversation/index.ts");
 const radar = read("supabase/functions/relationship-radar-search/index.ts");
 const radarEnrichment = read("supabase/functions/relationship-radar-search/contact-enrichment.ts");
+const contentResearch = read("supabase/functions/relationship-content-research/index.ts");
 const publicConfig = read("supabase/functions/relationship-public-config/index.ts");
 const dispatcher = read("supabase/functions/relationship-dispatch/index.ts");
 const worker = read("public/relationship-push/sw.js");
@@ -26,6 +28,7 @@ const clientFunctions = read("src/lib/relationship-client.functions.ts");
 const clientPortalChat = read("src/components/ClientRelationshipChat.tsx");
 const clientPortalPublications = read("src/components/ClientRelationshipPublications.tsx");
 const chatIdentityMigration = read("supabase/migrations/20261208093000_relationship_chat_identity_support.sql");
+const contactMethodsMigration = read("supabase/migrations/20261208150000_relationship_contact_methods.sql");
 
 const createdTables = [...migration.matchAll(/create table if not exists public\.(relationship_[a-z_]+)/g)].map((match) => match[1]);
 const arrayStart = migration.indexOf("tables text[]");
@@ -62,8 +65,8 @@ assert.match(adminFunctions, /linkRelationshipLeadToClient/, "O CRM deve permiti
 assert.match(adminPage, /Vincular a cliente existente/, "A interface deve oferecer o vínculo ao cadastro de cliente.");
 assert.match(adminPage, /excludedDomains:\s*temporaryExcluded/, "Exclusões temporárias do Radar devem chegar ao servidor.");
 assert.match(adminFunctions, /blockedMatch\(item\.domain,\s*data\.excludedDomains\)/, "O servidor deve revalidar domínios excluídos.");
-assert.match(adminFunctions, /!website && !email && !phone/, "O CRM pode importar fichas locais sem site quando houver e-mail ou telefone.");
-assert.match(adminFunctions, /eq\("phone", item\.phone\)/, "A importação deve conferir duplicidade por telefone.");
+assert.match(adminFunctions, /!website && !emails\.length && !phones\.length/, "O CRM pode importar fichas locais sem site quando houver e-mail ou telefone.");
+assert.match(adminFunctions, /eq\("phone", method\.value\)/, "A importação deve conferir duplicidade por telefone.");
 assert.match(adminPage, /Site não informado no perfil local/, "O Radar deve informar quando o perfil local não publica um site.");
 assert.match(adminPage, /inboxFilter/, "A Inbox deve permitir separar comercial e suporte.");
 
@@ -144,5 +147,31 @@ assert.match(widget, /localStorage\.setItem\(CHAT_SESSION_KEY/, "O token tempor�
 assert.ok(widget.indexOf("pushAvailable") < widget.indexOf("Notification.requestPermission"), "O app deve confirmar a configuração VAPID antes de pedir permissão ao navegador.");
 assert.match(worker, /showNotification/, "O service worker deve exibir notificações push.");
 assert.doesNotMatch(widget, /RESEND_API_KEY|SUPABASE_SERVICE_ROLE_KEY|RELATIONSHIP_VAPID_PRIVATE_KEY/, "Segredos privados não podem chegar ao frontend.");
+
+assert.match(radarEnrichment, /extractPublicContactMethods/, "O Radar deve extrair múltiplos meios de contato.");
+assert.match(radarEnrichment, /emails: PublicContactMethod\[\]/, "O enriquecimento deve retornar listas de e-mails.");
+assert.match(radarEnrichment, /phones: PublicContactMethod\[\]/, "O enriquecimento deve retornar listas de telefones.");
+assert.match(radar, /emails: contacts\.emails, phones: contacts\.phones/, "A busca deve manter todos os contatos públicos encontrados.");
+assert.match(adminFunctions, /relationship_contact_methods/, "A importação deve persistir os contatos e suas fontes.");
+assert.match(adminPage, /item\.emails/, "A interface deve exibir vários e-mails por empresa.");
+assert.match(adminPage, /item\.phones/, "A interface deve exibir vários telefones por empresa.");
+assert.match(contactMethodsMigration, /enable row level security/i, "A tabela de contatos adicionais deve ter RLS.");
+assert.match(contactMethodsMigration, /revoke all .*anon, authenticated/i, "A tabela de contatos não deve ficar acessível diretamente ao navegador.");
+assert.match(contactMethodsMigration, /source_url text/i, "Cada contato adicional deve preservar sua fonte.");
+assert.ok(contentResearch.includes("https://google.serper.dev/") && contentResearch.includes("+ endpoint"), "A curadoria deve consultar as verticais atuais da Serper.");
+assert.match(contentResearch, /endpointByMode.*news.*scholar.*search/s, "A curadoria deve oferecer Notícias, Scholar e Web.");
+assert.match(contentResearch, /auth\.getUser\(token\)/, "A pesquisa editorial deve validar a sessão.");
+assert.match(contentResearch, /role_key\s*!==\s*["']SUPER_ADMIN["']/, "A pesquisa editorial deve exigir Super Admin.");
+assert.match(contentResearch, /providerCredits/, "A curadoria deve devolver os créditos informados pelo provedor, quando disponíveis.");
+assert.match(adminPage, /relationship-content-research/, "A publicação deve pesquisar conteúdo técnico.");
+assert.match(adminPage, /Leitura original:/, "Os rascunhos devem preservar a fonte original.");
+assert.match(adminPage, /audience: "subscribers"/, "O rascunho editorial deve priorizar os inscritos confirmados.");
+assert.match(adminPage, /sendEmail: false/, "A pesquisa nunca deve disparar campanha sem revisão humana.");
+assert.match(adminPage, /Abrir fonte original/, "Cada referência deve ter acesso ao material original.");
+assert.match(adminFunctions, /contactMethods: methodsByContact/, "A ficha do CRM deve carregar os contatos adicionais salvos.");
+assert.match(adminPage, /lead\.contactMethods/, "O CRM deve exibir os contatos adicionais importados.");
+assert.match(adminPage, /Ver origem/, "O CRM deve manter o link da origem de cada contato.");
+assert.match(adminFunctions, /email_verified_at/ , "Os disparos continuam restritos a inscrições confirmadas.");
+
 
 console.log("Relacionamento DBS Air: RLS, Super Admin, chat público, privacidade, Resend, Radar, push e navegação verificados.");

@@ -47,6 +47,26 @@ O Supabase fornece `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` ao runtime das E
 - O enriquecimento aceita somente HTTPS, limita cada página a 384 KiB e 4 segundos, não envia formulários nem tenta acessar áreas autenticadas.
 - Telefones e e-mails são sugestões extraídas de fontes públicas e permanecem identificados como não verificados. A equipe deve confirmar o contato antes de iniciar campanhas.
 
+## Pesquisa de conteúdo técnico e newsletter
+
+A Edge Function `relationship-content-research` reutiliza a mesma `SEARCH_API_KEY` da Serper e consulta uma vertical por ação: `/news`, `/scholar` ou `/search`. O resultado contém título, trecho, veículo/autor, data e URL original. Uma pesquisa usa uma chamada da Serper; a resposta informa os créditos do provedor quando disponíveis. A pesquisa não copia páginas completas nem cria afirmações técnicas sem fonte.
+
+A tela de Publicações permite selecionar referências e preparar um rascunho editorial com links para os materiais originais. O rascunho começa com o envio desativado e o público "Inscritos ativos"; o Super Admin precisa abrir as fontes, revisar e decidir quando publicar.
+
+A fila existente do Resend só enfileira campanhas para inscrições de e-mail ativas, verificadas e com consentimento `email_marketing` concedido. Os e-mails públicos do Radar são contatos de prospecção separados e não são inscritos automaticamente. A pesquisa/seleção de conteúdo ainda não agenda sozinha uma rotina recorrente; a publicação aprovada pode disparar a campanha pelo fluxo atual.
+
+## Vários contatos por empresa (Radar comercial)
+
+A migration adicional `20261208150000_relationship_contact_methods.sql` cria a tabela privada `relationship_contact_methods`. Ela armazena vários e-mails e telefones ligados à mesma empresa, com tipo de fonte, URL de evidência, indicador de confiança e data de descoberta. O campo primário antigo `relationship_contacts.email/phone` permanece para compatibilidade com o CRM; a nova tabela complementa, não substitui, esses campos.
+
+Fontes identificadas:
+- `serper_search`: dado visível no resultado de pesquisa;
+- `serper_places`: telefone público de perfil local do Google;
+- `company_website`: dado extraído do site e de páginas públicas de contato;
+- `manual`: dado corrigido/informado pela equipe.
+
+O indicador de confiança descreve a natureza da fonte, não verifica se o endereço recebe e-mail. Todo contato importado continua marcado como público e não verificado; a equipe deve conferir antes de qualquer abordagem. A tabela só concede acesso ao papel interno de serviço e não fica acessível diretamente ao navegador.
+
 ## Migração aditiva
 
 Arquivos: `supabase/migrations/20261208040000_relationship_foundation.sql` e `supabase/migrations/20261208093000_relationship_chat_identity_support.sql`

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   extractPublicEmailsAndPhones,
+  extractPublicContactMethods,
   findPublicContactPageUrls,
 } from "../supabase/functions/relationship-radar-search/contact-enrichment.ts";
 
@@ -28,6 +29,25 @@ const fromObfuscated = extractPublicEmailsAndPhones(
 );
 assert.equal(fromObfuscated.email, "comercial@arcondicionado.com.br");
 assert.equal(fromObfuscated.phone, "2122224444");
+
+const multipleContacts = extractPublicContactMethods(
+  '<a href="mailto:comercial@empresa.com.br">Comercial</a>' +
+  '<a href="mailto:vendas@empresa.com.br">Vendas</a>' +
+  '<p>Telefone: (21) 3333-4444 · WhatsApp: (21) 98888-7777</p>',
+  "https://empresa.com.br/contato",
+  "company_website",
+);
+assert.deepEqual(multipleContacts.emails.map((item) => item.value), [
+  "comercial@empresa.com.br",
+  "vendas@empresa.com.br",
+]);
+assert.deepEqual(multipleContacts.phones.map((item) => item.value), [
+  "2133334444",
+  "21988887777",
+]);
+assert.ok(multipleContacts.emails.every((item) =>
+  item.sourceUrl === "https://empresa.com.br/contato" && item.sourceType === "company_website"
+));
 
 const fromTollFree = extractPublicEmailsAndPhones("<p>Central: 0800 123 4567 · Vendas: 4004-1234</p>");
 assert.equal(fromTollFree.phone, "08001234567");
