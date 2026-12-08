@@ -202,6 +202,12 @@ export const startPublicRelationshipConversation = createServerFn({ method: "POS
       contact = inserted;
     }
 
+    const recentSince = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    const { count: recentThreads, error: rateError } = await supabaseAdmin.from("relationship_threads")
+      .select("id", { count: "exact", head: true }).eq("contact_id", contact.id).gte("created_at", recentSince);
+    if (rateError) console.error("[Relationship] Falha na verificação de frequência do chat:", rateError.message);
+    if ((recentThreads ?? 0) >= 5) throw new Error("Recebemos várias mensagens recentes deste e-mail. Aguarde alguns minutos para enviar outra conversa.");
+
     const subject = data.company ? `Contato pelo site — ${data.company}` : "Novo contato pelo site DBS Air";
     const { data: thread, error: threadError } = await supabaseAdmin.from("relationship_threads").insert({
       contact_id: contact.id,
@@ -273,6 +279,11 @@ export const replyPublicRelationshipConversation = createServerFn({ method: "POS
       .maybeSingle();
     if (error || !thread) throw new Error("Conversa não encontrada. Reabra o chat para iniciar um novo contato.");
     if (thread.status === "resolved") throw new Error("Esta conversa foi encerrada. Inicie um novo contato.");
+    const recentSince = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    const { count: recentMessages, error: rateError } = await supabaseAdmin.from("relationship_messages")
+      .select("id", { count: "exact", head: true }).eq("thread_id", thread.id).gte("created_at", recentSince);
+    if (rateError) console.error("[Relationship] Falha na verificação de frequência de mensagens:", rateError.message);
+    if ((recentMessages ?? 0) >= 15) throw new Error("Você enviou várias mensagens em sequência. Aguarde alguns minutos.");
     const { data: contact } = await supabaseAdmin.from("relationship_contacts").select("full_name").eq("id", thread.contact_id).maybeSingle();
     const { error: insertError } = await supabaseAdmin.from("relationship_messages").insert({
       thread_id: thread.id, sender_type: "visitor", sender_name: contact?.full_name ?? "Visitante", body: data.message,
