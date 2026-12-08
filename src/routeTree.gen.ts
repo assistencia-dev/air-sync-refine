@@ -23,6 +23,7 @@ import { Route as AuthenticatedFinanceiroAcompanhamentoRouteImport } from './rou
 import { Route as AuthenticatedFolhaPontoRouteImport } from './routes/_authenticated/folha-ponto'
 import { Route as AuthenticatedPassageRouteImport } from './routes/_authenticated/passage'
 import { Route as AuthenticatedPortalRouteImport } from './routes/_authenticated/portal'
+import { Route as AuthenticatedRelacionamentoRouteImport } from './routes/_authenticated/relacionamento'
 import { Route as AuthenticatedRhRouteImport } from './routes/_authenticated/rh'
 import { Route as AuthenticatedTreasuryRouteImport } from './routes/_authenticated/treasury'
 import { Route as AuthenticatedTreinamentoRouteImport } from './routes/_authenticated/treinamento'
@@ -101,6 +102,11 @@ const AuthenticatedPortalRoute = AuthenticatedPortalRouteImport.update({
   path: '/portal',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedRelacionamentoRoute = AuthenticatedRelacionamentoRouteImport.update({
+  id: '/relacionamento',
+  path: '/relacionamento',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedRhRoute = AuthenticatedRhRouteImport.update({
   id: '/rh',
   path: '/rh',
@@ -129,6 +135,7 @@ const AdminRhDashboardRoute = AdminRhDashboardRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
+  '/relacionamento': typeof AuthenticatedRelacionamentoRoute
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/site': typeof SiteRoute
@@ -149,6 +156,7 @@ export interface FileRoutesByFullPath {
   '/admin/rh-dashboard': typeof AdminRhDashboardRoute
 }
 export interface FileRoutesByTo {
+  '/relacionamento': typeof AuthenticatedRelacionamentoRoute
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/site': typeof SiteRoute
@@ -184,6 +192,7 @@ export interface FileRoutesById {
   '/_authenticated/folha-ponto': typeof AuthenticatedFolhaPontoRoute
   '/_authenticated/passage': typeof AuthenticatedPassageRoute
   '/_authenticated/portal': typeof AuthenticatedPortalRoute
+  '/_authenticated/relacionamento': typeof AuthenticatedRelacionamentoRoute
   '/_authenticated/rh': typeof AuthenticatedRhRoute
   '/_authenticated/treasury': typeof AuthenticatedTreasuryRoute
   '/_authenticated/treinamento': typeof AuthenticatedTreinamentoRoute
@@ -193,6 +202,7 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/relacionamento'
     | '/'
     | '/login'
     | '/site'
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/admin/rh-dashboard'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/relacionamento'
     | '/'
     | '/login'
     | '/site'
@@ -247,6 +258,7 @@ export interface FileRouteTypes {
     | '/_authenticated/folha-ponto'
     | '/_authenticated/passage'
     | '/_authenticated/portal'
+    | '/_authenticated/relacionamento'
     | '/_authenticated/rh'
     | '/_authenticated/treasury'
     | '/_authenticated/treinamento'
@@ -362,6 +374,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPortalRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/relacionamento': {
+      id: '/_authenticated/relacionamento'
+      path: '/relacionamento'
+      fullPath: '/relacionamento'
+      preLoaderRoute: typeof AuthenticatedRelacionamentoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/rh': {
       id: '/_authenticated/rh'
       path: '/rh'
@@ -411,6 +430,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedFolhaPontoRoute: typeof AuthenticatedFolhaPontoRoute
   AuthenticatedPassageRoute: typeof AuthenticatedPassageRoute
   AuthenticatedPortalRoute: typeof AuthenticatedPortalRoute
+  AuthenticatedRelacionamentoRoute: typeof AuthenticatedRelacionamentoRoute
   AuthenticatedRhRoute: typeof AuthenticatedRhRoute
   AuthenticatedTreasuryRoute: typeof AuthenticatedTreasuryRoute
   AuthenticatedTreinamentoRoute: typeof AuthenticatedTreinamentoRoute
@@ -429,6 +449,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedFolhaPontoRoute: AuthenticatedFolhaPontoRoute,
   AuthenticatedPassageRoute: AuthenticatedPassageRoute,
   AuthenticatedPortalRoute: AuthenticatedPortalRoute,
+  AuthenticatedRelacionamentoRoute: AuthenticatedRelacionamentoRoute,
   AuthenticatedRhRoute: AuthenticatedRhRoute,
   AuthenticatedTreasuryRoute: AuthenticatedTreasuryRoute,
   AuthenticatedTreinamentoRoute: AuthenticatedTreinamentoRoute,

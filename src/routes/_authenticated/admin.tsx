@@ -6,6 +6,7 @@ import {
   CircleDot,
   GraduationCap,
   Landmark,
+  MessagesSquare,
   LogOut,
   Pencil,
   RefreshCw,
@@ -154,6 +155,14 @@ function AdminPage() {
               <Landmark className="h-4 w-4" /> Financeiro
             </button>
           )}
+          {isSuperAdmin && (
+            <button
+              onClick={() => navigate({ to: "/relacionamento" })}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold text-white/65 transition hover:bg-white/10 hover:text-white"
+            >
+              <MessagesSquare className="h-4 w-4" /> Relacionamento
+            </button>
+          )}
           {(profile.data?.role_key === "SUPER_ADMIN" || profile.data?.role_key === "ADMIN_OPERACIONAL" || NATIVE_ADMIN_USERNAMES.has(profile.data?.username ?? "")) && (
             <button
               onClick={() => navigate({ to: "/treinamento" })}
@@ -209,6 +218,7 @@ function AdminPage() {
       <MobileAdminNavigation
         active={requestedTab === "passage" ? "people" : requestedTab === "users" ? "more" : "home"}
         currentPage={tab === "tickets" ? "tickets" : tab === "users" ? "users" : "people"}
+        isSuperAdmin={isSuperAdmin}
       />
     </div>
   );
