@@ -121,19 +121,20 @@ Deno.serve(async (request) => {
         placesLookupAvailable = true;
         for (const [index, raw] of places.entries()) {
           const place = raw as Record<string, unknown>;
-          const website = typeof place.website === "string" ? place.website : "";
-          if (!/^https?:\/\//i.test(website)) continue;
+          const website = typeof place.website === "string" && /^https?:\/\//i.test(place.website) ? place.website : "";
           const domain = normalizeDomain(website);
-          if (!domain) continue;
           const rawPhone = typeof place.phoneNumber === "string"
             ? place.phoneNumber
             : typeof place.phone === "string" ? place.phone : "";
           let phoneDigits = rawPhone.replace(/\D/g, "");
           if (phoneDigits.startsWith("55") && (phoneDigits.length === 12 || phoneDigits.length === 13)) phoneDigits = phoneDigits.slice(2);
           const phone = phoneDigits.length === 10 || phoneDigits.length === 11 ? phoneDigits : "";
+          const title = String(place.title ?? "Empresa local").trim().slice(0, 240);
+          if (!website && !phone) continue;
+          const key = domain || ("place-phone:" + phone + ":" + title.toLowerCase());
           const address = typeof place.address === "string" ? place.address.slice(0, 300) : "";
           const category = typeof place.category === "string" ? place.category.slice(0, 100) : "";
-          const existing = byDomain.get(domain);
+          const existing = byDomain.get(key);
           if (existing) {
             if (!existing.phone && phone) {
               existing.phone = phone;
@@ -148,9 +149,9 @@ Deno.serve(async (request) => {
             }
             continue;
           }
-          byDomain.set(domain, {
+          byDomain.set(key, {
             id: "places-" + index + "-" + crypto.randomUUID(),
-            company: String(place.title ?? "Empresa local").slice(0, 240),
+            company: title,
             website, domain, email: "", phone,
             emailSourceUrl: "", phoneSourceUrl: phone ? "Google Perfil da Empresa" : "",
             contextSnippet: [category, address].filter(Boolean).join(" · ").slice(0, 1200),
