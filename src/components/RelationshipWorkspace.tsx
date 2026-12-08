@@ -8,7 +8,7 @@ import {
   X, Zap,
 } from "lucide-react";
 import {
-  deleteRelationshipBlockedDomain, getRelationshipOverview, getRelationshipSettings,
+  deleteRelationshipBlockedDomain, getRelationshipDeliveryMetrics, getRelationshipOverview, getRelationshipSettings,
   getRelationshipThread, importRelationshipRadarLeads, listRelationshipBlockedDomains,
   listRelationshipInbox, listRelationshipOperationalTickets, listRelationshipPublications,
   listRelationshipRadarHistory, listRelationshipContacts, publishRelationshipPublication,
@@ -98,6 +98,7 @@ export function RelationshipWorkspace() {
   const history = useQuery({ queryKey: ["relationship-radar-history"], queryFn: () => listRelationshipRadarHistory(), enabled: tab === "radar" });
   const blockedDomains = useQuery({ queryKey: ["relationship-blocked-domains"], queryFn: () => listRelationshipBlockedDomains(), enabled: tab === "radar" });
   const publications = useQuery({ queryKey: ["relationship-publications"], queryFn: () => listRelationshipPublications(), enabled: tab === "publications" || tab === "notifications" });
+  const deliveryMetrics = useQuery({ queryKey: ["relationship-delivery-metrics"], queryFn: () => listRelationshipDeliveryMetrics(), enabled: tab === "notifications" });
   const tickets = useQuery({ queryKey: ["relationship-operational-tickets"], queryFn: () => listRelationshipOperationalTickets(), enabled: tab === "tickets" });
   const settings = useQuery({
     queryKey: ["relationship-settings"],
@@ -420,7 +421,20 @@ export function RelationshipWorkspace() {
         <div className="grid gap-4 md:grid-cols-2">
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><Bell className="h-6 w-6 text-blue-600"/><h2 className="mt-3 font-bold text-slate-900">Rede de notificações</h2><p className="mt-1 text-sm text-slate-600">Acompanhe as pessoas que optaram por e-mail ou notificações neste dispositivo. Autorizações são independentes e podem ser revogadas pelo usuário.</p><div className="mt-4 rounded-lg bg-slate-50 p-3"><strong className="text-2xl text-slate-900">{overview.data?.subscribers ?? 0}</strong><p className="text-xs text-slate-500">contatos com consentimento de e-mail registrado</p></div></section>
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><Mail className="h-6 w-6 text-blue-600"/><h2 className="mt-3 font-bold text-slate-900">Fila de e-mails</h2><p className="mt-1 text-sm text-slate-600">Falhas e pendências são preservadas na fila. A gravação de leads e mensagens não depende da entrega do e-mail.</p><div className="mt-4 flex items-center justify-between gap-3"><div><strong className="text-2xl text-slate-900">{overview.data?.pendingEmails ?? 0}</strong><p className="text-xs text-slate-500">pendente(s) ou com falha</p></div><button type="button" disabled={retryEmails.isPending} onClick={() => retryEmails.mutate()} className="min-h-10 rounded-lg bg-blue-600 px-3 text-xs font-bold text-white disabled:opacity-50">{retryEmails.isPending ? "Processando…" : "Tentar novamente"}</button></div></section>
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:col-span-2"><h2 className="font-bold text-slate-900">Publicações recentes</h2><div className="mt-3 grid gap-2 md:grid-cols-2">{(publications.data ?? []).slice(0,6).map((item: any) => <div key={item.id} className="rounded-lg border border-slate-100 p-3"><strong className="text-sm">{item.title}</strong><p className="mt-1 text-xs text-slate-500">{item.status === "published" ? "Publicado" : "Rascunho"} · {formatDate(item.published_at ?? item.created_at)}</p></div>)}</div></section>
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:col-span-2">
+            <h2 className="font-bold text-slate-900">Publicações e acompanhamento de leitura</h2>
+            <div className="mt-3 divide-y divide-slate-100">
+              {(publications.data ?? []).slice(0,8).map((item: any) => {
+                const metrics = (deliveryMetrics.data as any)?.[item.id] ?? { inApp: 0, read: 0, emailSent: 0, emailFailed: 0, pushSent: 0, pushFailed: 0 };
+                const rate = metrics.inApp ? Math.round(metrics.read / metrics.inApp * 100) : 0;
+                return <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div><strong className="text-sm text-slate-900">{item.title}</strong><p className="mt-1 text-xs text-slate-500">{item.status === "published" ? "Publicado" : "Rascunho"} · {formatDate(item.published_at ?? item.created_at)}</p></div>
+                  <div className="flex flex-wrap gap-3 text-[11px] text-slate-600"><span>Portal: {metrics.read}/{metrics.inApp} lidas ({rate}%)</span><span>E-mail: {metrics.emailSent} entregues</span><span>Push: {metrics.pushSent} enviados</span>{(metrics.emailFailed + metrics.pushFailed) > 0 && <span className="font-bold text-rose-700">{metrics.emailFailed + metrics.pushFailed} falhas</span>}</div>
+                </div>;
+              })}
+            </div>
+            {deliveryMetrics.isLoading && <p className="mt-3 text-xs text-slate-500">Carregando métricas…</p>}
+          </section>
         </div>
       )}
 
