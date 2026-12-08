@@ -298,23 +298,23 @@ export const importRadarLeads = createServerFn({ method: "POST" })
       const rows = Array.isArray(raw) ? raw.slice(0, 12) : [];
       if (fallback) rows.push({ value: fallback, sourceType: "manual", sourceLabel: "Preenchido manualmente" });
       const seen = new Set<string>();
-      return rows.map((entry: any) => {
+      return rows.flatMap((entry: any) => {
         const value = String(entry?.value ?? "").trim().slice(0, methodType === "email" ? 254 : 40);
         const normalized = methodType === "email" ? value.toLowerCase() : value.replace(/\D/g, "");
-        if (!value || seen.has(normalized)) return null;
+        if (!value || seen.has(normalized)) return [];
         seen.add(normalized);
         const rawUrl = String(entry?.sourceUrl ?? "").trim();
         const sourceUrl = /^https?:\/\//i.test(rawUrl) ? validateWebUrl(rawUrl) : null;
         const sourceType = ["serper_search", "serper_places", "company_website", "manual"].includes(String(entry?.sourceType))
           ? String(entry.sourceType) : "company_website";
-        return {
+        return [{
           value,
           sourceUrl,
           sourceType,
           sourceLabel: String(entry?.sourceLabel ?? "").trim().slice(0, 120) || null,
           confidence: Math.max(0, Math.min(100, Math.trunc(Number(entry?.confidence ?? 70) || 70))),
-        };
-      }).filter(Boolean);
+        }];
+      });
     };
     return {
       keyword: String(input.keyword ?? "").slice(0, 180),
