@@ -405,14 +405,19 @@ export const createRelationshipPublication = createServerFn({ method: "POST" })
     const { data: contacts, error: contactsError } = await contactQuery.limit(2000);
     if (contactsError) throw new Error(contactsError.message);
     const contactRows = contacts ?? [];
+    let createdNotifications: Array<{ id: string; contact_id: string }> = [];
     if (contactRows.length) {
-      const { error } = await db.from("relationship_notifications").insert(contactRows.map((contact: any) => ({
-        publication_id: publication.id, contact_id: contact.id,
-        title: data.title, body: data.summary || data.body,
-        cta_text: data.ctaText || null, cta_url: data.ctaUrl,
-      })));
+      const { data: notificationRows, error } = await db.from("relationship_notifications")
+        .insert(contactRows.map((contact: any) => ({
+          publication_id: publication.id, contact_id: contact.id,
+          title: data.title, body: data.summary || data.body,
+          cta_text: data.ctaText || null, cta_url: data.ctaUrl,
+        })))
+        .select("id,contact_id");
       if (error) throw new Error(error.message);
+      createdNotifications = notificationRows ?? [];
     }
+    const notificationIdByContact = new Map(createdNotifications.map((item) => [item.contact_id, item.id]));
     const ids = contactRows.map((contact: any) => contact.id);
     if (!ids.length) return { id: publication.id, notificationCount: 0, emailQueued: 0, pushQueued: 0 };
 
@@ -454,7 +459,13 @@ export const createRelationshipPublication = createServerFn({ method: "POST" })
       const jobs = (pushSubs ?? []).filter((sub: any) => consentSet.has(sub.contact_id + ":browser_push"))
         .map((sub: any) => ({
           subscription_id: sub.id, idempotency_key: "campaign-push/" + publication.id + "/" + sub.id,
-          payload: { title: data.title, body: data.summary || data.body.slice(0, 180), url: data.ctaUrl || "/site" },
+          payload: {
+            title: data.title,
+            body: data.summary || data.body.slice(0, 180),
+            url: notificationIdByContact.has(sub.contact_id)
+              ? "/site?relationship_notification=" + encodeURIComponent(notificationIdByContact.get(sub.contact_id)!)
+              : "/site",
+          },
         }));
       if (jobs.length) {
         const { error: queueError } = await db.from("relationship_push_outbox").upsert(jobs, { onConflict: "idempotency_key", ignoreDuplicates: true });

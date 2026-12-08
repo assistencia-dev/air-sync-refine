@@ -19,6 +19,64 @@ async function currentPortalClient(context: { userId: string }) {
   return { db, profile, companyName };
 }
 
+async function ensurePortalRelationshipContact(db: any, profile: any, companyName: string | null) {
+  const { data: linked, error: linkedError } = await db.from("relationship_contacts")
+    .select("id").eq("portal_user_id", profile.id).maybeSingle();
+  if (linkedError) throw new Error("Não foi possível localizar seu cadastro de relacionamento.");
+  if (linked) return linked;
+
+  const email = String(profile.email ?? "").trim().toLowerCase();
+  if (email) {
+    const { data: byEmail, error: emailError } = await db.from("relationship_contacts")
+      .select("id,portal_user_id").eq("email_normalized", email).maybeSingle();
+    if (emailError) throw new Error("Não foi possível localizar seu cadastro pelo e-mail.");
+    if (byEmail?.portal_user_id && byEmail.portal_user_id !== profile.id) {
+      throw new Error("Este cadastro já está vinculado a outro acesso do Portal. Entre em contato com a DBS.");
+    }
+    if (byEmail) {
+      const { data: claimed, error: claimError } = await db.from("relationship_contacts")
+        .update({
+          portal_user_id: profile.id,
+          lifecycle_status: "customer",
+          last_activity_at: new Date().toISOString(),
+        })
+        .eq("id", byEmail.id)
+        .is("portal_user_id", null)
+        .select("id").maybeSingle();
+      if (claimError && claimError.code !== "23505") {
+        throw new Error("Não foi possível vincular seu cadastro ao Portal.");
+      }
+      if (claimed) return claimed;
+      const { data: raced, error: racedError } = await db.from("relationship_contacts")
+        .select("id").eq("portal_user_id", profile.id).maybeSingle();
+      if (racedError || !raced) {
+        throw new Error("Seu cadastro já está vinculado a outro acesso. Contate a DBS.");
+      }
+      return raced;
+    }
+  }
+
+  const fullName = String(profile.full_name ?? "").trim().slice(0, 160);
+  const { data: created, error: createError } = await db.from("relationship_contacts").insert({
+    portal_user_id: profile.id,
+    full_name: fullName.length >= 2 ? fullName : "Cliente DBS",
+    email: email || null,
+    company_name: companyName,
+    lifecycle_status: "customer",
+    funnel_status: "won",
+    source_type: "manual",
+  }).select("id").single();
+  if (createError || !created) {
+    if (createError?.code === "23505") {
+      const { data: raced, error: racedError } = await db.from("relationship_contacts")
+        .select("id").eq("portal_user_id", profile.id).maybeSingle();
+      if (!racedError && raced) return raced;
+    }
+    throw new Error("Não foi possível preparar seu canal de notícias da DBS.");
+  }
+  return created;
+}
+
 async function dispatchClientMessageQueue(db: any) {
   try {
     const { error } = await db.functions.invoke("relationship-dispatch", { body: { limit: 100 } });
@@ -40,55 +98,7 @@ export const getMyRelationshipSupportThreads = createServerFn({ method: "GET" })
     if (ticketError) throw new Error("Não foi possível carregar seus chamados para o atendimento: " + ticketError.message);
     if (!tickets?.length) return [];
 
-    const email = String(profile.email ?? "").trim().toLowerCase();
-    const { data: initialContact, error: contactError } = await db.from("relationship_contacts")
-      .select("id").eq("portal_user_id", profile.id).maybeSingle();
-    if (contactError) throw new Error("Não foi possível localizar seu cadastro de relacionamento.");
-    let contact = initialContact;
-
-    if (!contact && email) {
-      const byEmail = await db.from("relationship_contacts")
-        .select("id").eq("email_normalized", email).maybeSingle();
-      if (byEmail.error) throw new Error("Não foi possível localizar seu cadastro pelo e-mail.");
-      contact = byEmail.data;
-    }
-
-    if (contact) {
-      const { error } = await db.from("relationship_contacts").update({
-        portal_user_id: profile.id,
-        lifecycle_status: "customer",
-        last_activity_at: new Date().toISOString(),
-      }).eq("id", contact.id);
-      if (error && error.code !== "23505") throw new Error("Não foi possível vincular seu cadastro ao portal.");
-      if (error?.code === "23505") {
-        const linked = await db.from("relationship_contacts").select("id")
-          .eq("portal_user_id", profile.id).maybeSingle();
-        if (linked.error || !linked.data) throw new Error("Seu cadastro já está vinculado a outro acesso. Contate a DBS.");
-        contact = linked.data;
-      }
-    } else {
-      const { data: created, error } = await db.from("relationship_contacts").insert({
-        portal_user_id: profile.id,
-        full_name: String(profile.full_name ?? "Cliente DBS").trim().slice(0, 160) || "Cliente DBS",
-        email: email || null,
-        company_name: companyName,
-        lifecycle_status: "customer",
-        funnel_status: "won",
-        source_type: "manual",
-      }).select("id").single();
-      if (error || !created) {
-        if (error?.code === "23505") {
-          const linked = await db.from("relationship_contacts").select("id")
-            .eq("portal_user_id", profile.id).maybeSingle();
-          if (linked.error || !linked.data) throw new Error("Não foi possível concluir o vínculo seguro do seu cadastro.");
-          contact = linked.data;
-        } else {
-          throw new Error("Não foi possível preparar seu canal de atendimento.");
-        }
-      } else {
-        contact = created;
-      }
-    }
+    const contact = await ensurePortalRelationshipContact(db, profile, companyName);
 
     const ticketIds = tickets.map((ticket: any) => ticket.id);
     const { data: existingRows, error: threadError } = await db.from("relationship_conversations")
@@ -149,6 +159,63 @@ export const getMyRelationshipSupportThreads = createServerFn({ method: "GET" })
         latestMessage: latestByConversation.get(thread.id) ?? null,
       };
     });
+  });
+
+/** Lista apenas comunicados publicados destinados ao cliente autenticado. */
+export const getMyRelationshipPublications = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { db, profile, companyName } = await currentPortalClient(context);
+    const contact = await ensurePortalRelationshipContact(db, profile, companyName);
+    const { data: notifications, error } = await db.from("relationship_notifications")
+      .select("id,publication_id,title,body,cta_text,cta_url,created_at")
+      .eq("contact_id", contact.id)
+      .order("created_at", { ascending: false }).limit(50);
+    if (error) throw new Error("Não foi possível carregar as notificações da DBS.");
+
+    const notificationRows = notifications ?? [];
+    if (!notificationRows.length) return [];
+    const notificationIds = notificationRows.map((item: any) => item.id);
+    const publicationIds = [...new Set(notificationRows.map((item: any) => item.publication_id).filter(Boolean))];
+    const [publicationResult, readResult] = await Promise.all([
+      publicationIds.length
+        ? db.from("relationship_publications")
+          .select("id,title,summary,body,cta_text,cta_url,published_at,status")
+          .in("id", publicationIds).eq("status", "published")
+        : Promise.resolve({ data: [], error: null }),
+      db.from("relationship_notification_reads").select("notification_id")
+        .eq("contact_id", contact.id).in("notification_id", notificationIds),
+    ]);
+    if (publicationResult.error) throw new Error("Não foi possível carregar os artigos publicados.");
+    if (readResult.error) throw new Error("Não foi possível consultar a leitura das notificações.");
+    const publicationById = new Map((publicationResult.data ?? []).map((item: any) => [item.id, item]));
+    const readIds = new Set((readResult.data ?? []).map((item: any) => item.notification_id));
+    return notificationRows.map((item: any) => ({
+      ...item,
+      isRead: readIds.has(item.id),
+      publication: item.publication_id ? publicationById.get(item.publication_id) ?? null : null,
+    }));
+  });
+
+/** Marca como lida somente uma notificação pertencente ao contato do usuário autenticado. */
+export const markMyRelationshipNotificationRead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { notificationId: string }) => {
+    if (!/^[0-9a-f-]{36}$/i.test(input?.notificationId ?? "")) throw new Error("Notificação inválida.");
+    return { notificationId: input.notificationId };
+  })
+  .handler(async ({ context, data }) => {
+    const { db, profile, companyName } = await currentPortalClient(context);
+    const contact = await ensurePortalRelationshipContact(db, profile, companyName);
+    const { data: owned, error: ownedError } = await db.from("relationship_notifications")
+      .select("id").eq("id", data.notificationId).eq("contact_id", contact.id).maybeSingle();
+    if (ownedError || !owned) throw new Error("Esta notificação não pertence ao seu cadastro.");
+    const { error } = await db.from("relationship_notification_reads").insert({
+      notification_id: data.notificationId,
+      contact_id: contact.id,
+    });
+    if (error && error.code !== "23505") throw new Error("Não foi possível registrar a leitura.");
+    return { ok: true };
   });
 
 async function ownedTicketConversation(db: any, profileId: string, conversationId: string) {

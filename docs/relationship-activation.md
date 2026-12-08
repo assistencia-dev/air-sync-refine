@@ -62,14 +62,18 @@ Não desabilite a verificação JWT do Radar nem do despachante.
 2. Confirmar que um envio público gera lead, conversa e mensagem, além de alerta na fila para o Super Admin.
 3. Confirmar que nota interna não aparece no endpoint público e não cria e-mail de resposta.
 4. Confirmar que resposta pública gera link de acesso temporário, com token armazenado apenas como hash e prazo de 30 dias.
-5. Confirmar o link de primeiro acesso por e-mail, retomada por e-mail sem novo lead e persistência da conversa no mesmo navegador após confirmação.
-6. Confirmar que clientes autenticados veem somente conversas dos chamados criados por seu próprio usuário; respostas públicas devem aparecer no portal e alertar o Super Admin.
-7. Confirmar que a fila mantém falhas e permite reprocessamento Resend sem duplicar o lead ou a conversa.
-8. Confirmar inscrição de e-mail apenas após opt-in e verificação; cancelamento interrompe campanhas.
-9. Confirmar push somente depois de clique/permissão explícita e consentimento separado.
-10. Confirmar que Radar bloqueia domínios permanentes e exclusões temporárias no servidor, rejeita duplicados e diferencia chave inválida, quota, limite e indisponibilidade da Serper.
-11. Confirmar o vínculo de um lead a um cliente existente sem criar ou alterar o registro de `dbs_control_clients`.
-12. Conferir desktop/mobile e confirmar que Treinamento continua como último item do menu principal.
+5. Confirmar que o Portal do Cliente lista apenas avisos destinados ao cadastro autenticado e abre o conteúdo integral do artigo publicado.
+6. Confirmar que o cliente consegue marcar o aviso como lido e que a contagem de não lidas é atualizada.
+7. Confirmar que um push abre o aviso e artigo correspondentes; quando o site já estiver aberto, a aba existente deve navegar para o conteúdo.
+8. Confirmar que cliente não consegue consultar artigo por ID de notificação pertencente a outro contato nem conteúdo em rascunho/arquivado.
+9. Confirmar o link de primeiro acesso por e-mail, retomada por e-mail sem novo lead e persistência da conversa no mesmo navegador após confirmação.
+10. Confirmar que clientes autenticados veem somente conversas dos chamados criados por seu próprio usuário; respostas públicas devem aparecer no portal e alertar o Super Admin.
+11. Confirmar que a fila mantém falhas e permite reprocessamento Resend sem duplicar o lead ou a conversa.
+12. Confirmar inscrição de e-mail apenas após opt-in e verificação; cancelamento interrompe campanhas.
+13. Confirmar push somente depois de clique/permissão explícita e consentimento separado.
+14. Confirmar que Radar bloqueia domínios permanentes e exclusões temporárias no servidor, rejeita duplicados e diferencia chave inválida, quota, limite e indisponibilidade da Serper.
+15. Confirmar o vínculo de um lead a um cliente existente sem criar ou alterar o registro de `dbs_control_clients`.
+16. Conferir desktop/mobile e confirmar que Treinamento continua como último item do menu principal.
 
 ## Importante
 

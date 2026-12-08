@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Bell, CheckCircle2, Loader2, MessageCircle, Send, ShieldCheck, X } from "lucide-react";
+import { ArrowLeft, Bell, BookOpen, CheckCircle2, ExternalLink, Loader2, MessageCircle, Send, ShieldCheck, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 async function functionFailureMessage(error: unknown, data: any, fallback: string) {
@@ -12,6 +12,7 @@ async function functionFailureMessage(error: unknown, data: any, fallback: strin
 }
 
 type ChatMessage = { id: string; sender_type: "visitor" | "admin" | "system"; body: string; created_at: string };
+type PublicArticle = { id: string; title: string; summary: string | null; body: string; cta_text: string | null; cta_url: string | null; published_at: string | null; status: string };
 type CaptureResult = { contactId: string; conversationId: string; conversationToken: string; message: string };
 const CHAT_SESSION_KEY = "dbs.relationship.chat.v1";
 
@@ -29,7 +30,9 @@ export function RelationshipPublicWidget() {
   const [notice, setNotice] = useState("");
   const [capture, setCapture] = useState<CaptureResult | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [notifications, setNotifications] = useState<Array<{ id: string; title: string; body: string; cta_text?: string | null; cta_url?: string | null; created_at: string; isRead: boolean }>>([]);
+  const [notifications, setNotifications] = useState<Array<{ id: string; publication_id?: string | null; title: string; body: string; cta_text?: string | null; cta_url?: string | null; created_at: string; isRead: boolean }>>([]);
+  const [selectedArticle, setSelectedArticle] = useState<PublicArticle | null>(null);
+  const [articleBusy, setArticleBusy] = useState(false);
   const [activeView, setActiveView] = useState<"conversation" | "news">("conversation");
   const [reply, setReply] = useState("");
   const [name, setName] = useState("");
@@ -43,6 +46,7 @@ export function RelationshipPublicWidget() {
   const [resumeEmail, setResumeEmail] = useState("");
   const [pushBusy, setPushBusy] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const conversationToken = capture?.conversationToken;
 
   useEffect(() => {
     let active = true;
@@ -253,6 +257,7 @@ export function RelationshipPublicWidget() {
   async function openNotifications() {
     if (!capture) return;
     setActiveView("news");
+    setSelectedArticle(null);
     const { data, error } = await supabase.functions.invoke("relationship-public-conversation", {
       body: { action: "list_notifications", token: capture.conversationToken },
     });
@@ -269,6 +274,23 @@ export function RelationshipPublicWidget() {
       body: { action: "mark_notification_read", token: capture.conversationToken, notificationId },
     });
     if (!error) setNotifications((current) => current.map((item) => item.id === notificationId ? { ...item, isRead: true } : item));
+  }
+
+  async function openNotificationArticle(notificationId: string) {
+    if (!capture) return;
+    setArticleBusy(true);
+    setSelectedArticle(null);
+    const { data, error } = await supabase.functions.invoke("relationship-public-conversation", {
+      body: { action: "get_notification_article", token: capture.conversationToken, notificationId },
+    });
+    setArticleBusy(false);
+    if (error || !data?.ok || !data.publication) {
+      setNotice("Este artigo não está mais disponível. Atualize as novidades ou fale com a DBS.");
+      return;
+    }
+    setSelectedArticle(data.publication as PublicArticle);
+    await markNotificationRead(notificationId);
+    setNotice("");
   }
 
   async function submitReply(event: FormEvent<HTMLFormElement>) {
@@ -316,6 +338,38 @@ export function RelationshipPublicWidget() {
       setPushBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (!conversationToken) return;
+    const params = new URLSearchParams(window.location.search);
+    const notificationId = params.get("relationship_notification");
+    if (!notificationId) return;
+    params.delete("relationship_notification");
+    const suffix = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (suffix ? "?" + suffix : "") + window.location.hash);
+    let active = true;
+    setOpen(true);
+    setActiveView("news");
+    void (async () => {
+      setArticleBusy(true);
+      const { data, error } = await supabase.functions.invoke("relationship-public-conversation", {
+        body: { action: "get_notification_article", token: conversationToken, notificationId },
+      });
+      if (!active) return;
+      setArticleBusy(false);
+      if (error || !data?.ok || !data.publication) {
+        setNotice("Este artigo não está mais disponível. Abra as novidades para atualizar a lista.");
+        return;
+      }
+      setSelectedArticle(data.publication as PublicArticle);
+      const { error: readError } = await supabase.functions.invoke("relationship-public-conversation", {
+        body: { action: "mark_notification_read", token: conversationToken, notificationId },
+      });
+      if (!active) return;
+      if (!readError) setNotifications((current) => current.map((item) => item.id === notificationId ? { ...item, isRead: true } : item));
+    })();
+    return () => { active = false; };
+  }, [conversationToken]);
 
   return (
     <>
@@ -435,22 +489,49 @@ export function RelationshipPublicWidget() {
                 <div ref={endRef}/>
               </div>
               ) : (
-                <div className="min-h-[220px] flex-1 space-y-3 overflow-y-auto p-4">
-                  {notifications.map((item) => (
-                    <article key={item.id} className={"rounded-xl border p-3 " + (item.isRead ? "border-slate-200 bg-white" : "border-blue-200 bg-blue-50/60")}>
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-xs font-bold text-slate-900">{item.title}</h3>
-                        {!item.isRead && <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[9px] font-bold text-white">Nova</span>}
+                <div className="min-h-[220px] flex-1 overflow-y-auto p-4">
+                  {selectedArticle ? (
+                    <article>
+                      <button type="button" onClick={() => setSelectedArticle(null)}
+                        className="mb-4 inline-flex min-h-8 items-center gap-2 text-xs font-bold text-blue-700 hover:underline">
+                        <ArrowLeft className="h-3.5 w-3.5" /> Voltar às novidades
+                      </button>
+                      <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold text-blue-700">
+                        <BookOpen className="h-3.5 w-3.5" /> Artigo DBS Air
+                        {selectedArticle.published_at && <span className="text-slate-400">· {new Date(selectedArticle.published_at).toLocaleDateString("pt-BR")}</span>}
                       </div>
-                      <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-slate-700">{item.body}</p>
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[10px] text-slate-400">{new Date(item.created_at).toLocaleDateString("pt-BR")}</span>
-                        {!item.isRead && <button type="button" onClick={() => void markNotificationRead(item.id)} className="text-[10px] font-bold text-blue-700 hover:underline">Marcar como lida</button>}
-                        {item.cta_url && <a href={item.cta_url} target="_blank" rel="noopener noreferrer" className="text-[10px] font-bold text-blue-700 hover:underline">{item.cta_text || "Saiba mais"} ↗</a>}
-                      </div>
+                      <h3 className="text-base font-bold leading-6 text-slate-950">{selectedArticle.title}</h3>
+                      {selectedArticle.summary && <p className="mt-2 text-xs leading-5 text-slate-600">{selectedArticle.summary}</p>}
+                      <div className="mt-4 whitespace-pre-wrap break-words text-xs leading-6 text-slate-800">{selectedArticle.body}</div>
+                      {selectedArticle.cta_url && <a href={selectedArticle.cta_url} target="_blank" rel="noopener noreferrer"
+                        className="mt-5 inline-flex min-h-9 items-center gap-2 rounded-lg bg-blue-600 px-3 text-xs font-bold text-white">
+                        {selectedArticle.cta_text || "Saiba mais"} <ExternalLink className="h-3.5 w-3.5" />
+                      </a>}
                     </article>
-                  ))}
-                  {!notifications.length && <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">Ainda não há novidades para você.</div>}
+                  ) : articleBusy ? (
+                    <div className="flex items-center justify-center gap-2 p-8 text-xs text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Abrindo artigo...</div>
+                  ) : (
+                    <div className="space-y-3">
+                      {notifications.map((item) => (
+                        <article key={item.id} className={"rounded-xl border p-3 " + (item.isRead ? "border-slate-200 bg-white" : "border-blue-200 bg-blue-50/60")}>
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="text-xs font-bold text-slate-900">{item.title}</h3>
+                            {!item.isRead && <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[9px] font-bold text-white">Nova</span>}
+                          </div>
+                          <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-slate-700">{item.body}</p>
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[10px] text-slate-400">{new Date(item.created_at).toLocaleDateString("pt-BR")}</span>
+                            {item.publication_id && <button type="button" onClick={() => void openNotificationArticle(item.id)} className="inline-flex min-h-8 items-center gap-1 text-[10px] font-bold text-blue-700 hover:underline">
+                              <BookOpen className="h-3 w-3" /> Ler artigo
+                            </button>}
+                            {!item.isRead && <button type="button" onClick={() => void markNotificationRead(item.id)} className="text-[10px] font-bold text-slate-600 hover:underline">Marcar como lida</button>}
+                            {item.cta_url && <a href={item.cta_url} target="_blank" rel="noopener noreferrer" className="text-[10px] font-bold text-blue-700 hover:underline">{item.cta_text || "Saiba mais"} ↗</a>}
+                          </div>
+                        </article>
+                      ))}
+                      {!notifications.length && <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">Ainda não há novidades para você.</div>}
+                    </div>
+                  )}
                 </div>
               )}
               {activeView === "conversation" && (
