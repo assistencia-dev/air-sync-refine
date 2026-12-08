@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -143,7 +143,7 @@ export function RelationshipWorkspace() {
       data: {
         keyword,
         results: radarResults.filter((item) => selectedRadar.includes(item.website)),
-        temporaryExclusions,
+        temporaryExclusions: temporaryExclusions.split(",").map((item) => item.trim()).filter(Boolean),
       },
     }),
     onSuccess: (result: any) => {
@@ -195,12 +195,20 @@ export function RelationshipWorkspace() {
     onError: (error) => setFeedback(error instanceof Error ? error.message : "Falha ao atualizar lead."),
   });
 
-  if (settings.data && !welcomeMessage && !offlineMessage) {
-    // The server response is used only to initialise the editable settings once.
-    if (welcomeMessage === "") setWelcomeMessage(settings.data.welcome_message ?? "");
-    if (offlineMessage === "") setOfflineMessage(settings.data.business_hours_message ?? "");
+  useEffect(() => {
+    if (!settings.data) return;
+    setWelcomeMessage(settings.data.welcome_message ?? "");
+    setOfflineMessage(settings.data.business_hours_message ?? "");
     setSettingsChatOnline(settings.data.chat_online !== false);
-  }
+  }, [settings.data]);
+  useEffect(() => {
+    const allowed = new Set(radarResults.filter((item) => {
+      const domain = domainOf(item.domain || item.website);
+      return !permanentBlocked.some((blocked) => matchesDomain(domain, blocked))
+        && !temporaryBlocked.some((blocked) => matchesDomain(domain, blocked));
+    }).map((item) => item.website));
+    setSelectedRadar((current) => current.filter((website) => allowed.has(website)));
+  }, [radarResults, permanentBlocked, temporaryBlocked]);
 
   const changeTab = (next: Tab) => { setTab(next); setFeedback(""); };
   const blockedWebsiteSet = (item: RadarResult) => blockedResults.includes(item);
