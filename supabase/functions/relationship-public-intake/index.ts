@@ -90,7 +90,7 @@ async function enqueueConversationAccess(conversationId: string, email: string, 
     event_type: "conversation_reply",
     recipient_email: email,
     subject: "Acesse sua conversa com a DBS Air",
-    idempotency_key: "conversation-access/" + link.id,
+    idempotency_key: "conversation-access/" + access.linkId,
     payload: {
       access_purpose: "email_access",
       contact_name: name,
