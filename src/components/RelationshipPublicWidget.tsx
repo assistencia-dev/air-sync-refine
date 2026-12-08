@@ -88,6 +88,7 @@ export function RelationshipPublicWidget() {
         body: { action: "list", token: restored.conversationToken },
       }).then(({ data, error }) => {
         if (error || !data?.ok) {
+          window.localStorage.removeItem(CHAT_SESSION_KEY);
           window.sessionStorage.removeItem(CHAT_SESSION_KEY);
           setCapture(null);
           setNotice("Sua sessão anterior expirou. Deixe uma nova mensagem para continuar.");
@@ -98,6 +99,7 @@ export function RelationshipPublicWidget() {
         setNotice("Não foi possível recuperar a conversa nesta sessão.");
       });
     } catch {
+      window.localStorage.removeItem(CHAT_SESSION_KEY);
       window.sessionStorage.removeItem(CHAT_SESSION_KEY);
     }
   }, []);
