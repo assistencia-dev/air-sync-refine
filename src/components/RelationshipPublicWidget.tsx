@@ -190,6 +190,19 @@ export function RelationshipPublicWidget() {
       setNotice(await functionFailureMessage(error, data, "Não foi possível enviar agora. Tente novamente."));
       return;
     }
+    if (data.contactId && data.conversationId && data.conversationToken) {
+      const nextCapture = {
+        contactId: data.contactId,
+        conversationId: data.conversationId,
+        conversationToken: data.conversationToken,
+        message: data.message ?? "Mensagem enviada à DBS.",
+      };
+      setCapture(nextCapture);
+      try { window.localStorage.setItem(CHAT_SESSION_KEY, JSON.stringify(nextCapture)); } catch { /* storage unavailable */ }
+      setNotice(data.message ?? "Mensagem enviada à DBS.");
+      setMessage("");
+      return;
+    }
     if (data.received === true && !data.awaitingEmail) {
       setEmailLinkSent(false);
       setFormMode("sent");
