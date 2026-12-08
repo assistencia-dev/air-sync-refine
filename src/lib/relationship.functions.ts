@@ -714,14 +714,22 @@ export const publishRelationshipPublication = createServerFn({ method: "POST" })
     if (publication.status === "published") return { ok: true, alreadyPublished: true };
     await db.from("relationship_publications").update({ status: "published", published_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", publication.id);
 
-    let contactQuery = db.from("relationship_contacts").select("id,email,full_name,source_type,linked_client_id,linked_user_id").eq("email_opt_in", true).not("email", "is", null).limit(1000);
+    let contactQuery = db.from("relationship_contacts").select("id,email,full_name,source_type,linked_client_id,linked_user_id,email_opt_in").limit(2000);
     if (publication.audience === "leads") contactQuery = contactQuery.is("linked_client_id", null).is("linked_user_id", null);
     if (publication.audience === "clients") contactQuery = contactQuery.or("linked_client_id.not.is.null,linked_user_id.not.is.null");
+    if (publication.audience === "subscribers") contactQuery = contactQuery.eq("email_opt_in", true);
     const { data: contacts, error: contactsError } = await contactQuery;
     if (contactsError) throw new Error(contactsError.message);
+    let inAppCreated = 0;
     let queued = 0;
     for (const contact of contacts ?? []) {
-      if (!contact.email || !EMAIL_RE.test(contact.email)) continue;
+      const { error: inAppError } = await db.from("relationship_publication_deliveries").upsert({
+        publication_id: publication.id, contact_id: contact.id, channel: "in_app", status: "sent", sent_at: new Date().toISOString(),
+      }, { onConflict: "publication_id,contact_id,channel", ignoreDuplicates: true });
+      if (!inAppError) inAppCreated += 1;
+
+      // E-mail de campanha exige opt-in afirmativo; o lead do Radar nunca recebe campanha por padrão.
+      if (!contact.email_opt_in || !contact.email || !EMAIL_RE.test(contact.email)) continue;
       const { error: reserveError } = await db.from("relationship_publication_deliveries").upsert({
         publication_id: publication.id, contact_id: contact.id, channel: "email", status: "pending",
       }, { onConflict: "publication_id,contact_id,channel", ignoreDuplicates: true });
@@ -729,22 +737,16 @@ export const publishRelationshipPublication = createServerFn({ method: "POST" })
       const { data: existing } = await db.from("relationship_publication_deliveries")
         .select("id,status").eq("publication_id", publication.id).eq("contact_id", contact.id).eq("channel", "email").maybeSingle();
       if (existing?.status === "sent") continue;
-      const content = `${publication.body}\n\n${publication.cta_text ? `${publication.cta_text}: ${publication.cta_url}` : ""}`;
+      const content = `${publication.body}\\n\\n${publication.cta_text ? `${publication.cta_text}: ${publication.cta_url}` : ""}`;
       const queuedEmail = await queueEmail(db, {
-        to: contact.email,
-        subject: publication.title,
+        to: contact.email, subject: publication.title,
         html: htmlEmail(publication.title, content, publication.cta_text, publication.cta_url),
-        kind: "publication",
-        contactId: contact.id,
-        publicationId: publication.id,
+        kind: "publication", contactId: contact.id, publicationId: publication.id,
       });
-      if (queuedEmail.queued) {
-        // A entrega real é confirmada pela Edge Function após a resposta do Resend.
-        queued += 1;
-      }
+      if (queuedEmail.queued) queued += 1;
     }
     const pushResult = await dispatchPush(publication.id);
-    return { ok: true, emailQueued: queued, push: pushResult };
+    return { ok: true, inAppCreated, emailQueued: queued, push: pushResult };
   });
 
 export const retryRelationshipEmailOutbox = createServerFn({ method: "POST" })
@@ -851,4 +853,60 @@ export const getPublicRelationshipConversation = createServerFn({ method: "GET" 
       .order("created_at", { ascending: true }).limit(150);
     if (messagesError) throw new Error(messagesError.message);
     return { ...thread, messages: messages ?? [] };
+  });
+
+/** Notificações internas do portal: disponíveis somente para contatos vinculados ao usuário autenticado. */
+export const listMyRelationshipNotifications = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db: any = supabaseAdmin;
+    const { data: user } = await db.from("users").select("id,status").eq("auth_id", context.userId).maybeSingle();
+    if (!user || user.status !== "ativo") throw new Error("Sessão inválida.");
+    const { data: contacts, error: contactError } = await db.from("relationship_contacts").select("id").eq("linked_user_id", user.id);
+    if (contactError) throw new Error(contactError.message);
+    const ids = (contacts ?? []).map((item: any) => item.id);
+    if (!ids.length) return [];
+    const { data, error } = await db.from("relationship_publication_deliveries")
+      .select("id,status,read_at,sent_at,relationship_publications!inner(id,title,body,cta_text,cta_url,published_at)")
+      .in("contact_id", ids).eq("channel", "in_app").order("sent_at", { ascending: false }).limit(100);
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const markMyRelationshipNotificationRead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { deliveryId: string }) => { if (!input?.deliveryId) throw new Error("Notificação inválida."); return input; })
+  .handler(async ({ context, data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db: any = supabaseAdmin;
+    const { data: user } = await db.from("users").select("id,status").eq("auth_id", context.userId).maybeSingle();
+    if (!user || user.status !== "ativo") throw new Error("Sessão inválida.");
+    const { data: contacts } = await db.from("relationship_contacts").select("id").eq("linked_user_id", user.id);
+    const ids = (contacts ?? []).map((item: any) => item.id);
+    if (!ids.length) throw new Error("Notificação não encontrada.");
+    const { data: updated, error } = await db.from("relationship_publication_deliveries")
+      .update({ status: "read", read_at: new Date().toISOString() }).eq("id", data.deliveryId).eq("channel", "in_app").in("contact_id", ids).select("id").maybeSingle();
+    if (error || !updated) throw new Error(error?.message ?? "Notificação não encontrada.");
+    return { ok: true };
+  });
+
+export const listRelationshipDeliveryMetrics = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { db } = await requireSuperAdmin(context);
+    const { data, error } = await db.from("relationship_publication_deliveries")
+      .select("publication_id,channel,status,read_at").order("created_at", { ascending: false }).limit(10000);
+    if (error) throw new Error(error.message);
+    const grouped: Record<string, { inApp: number; read: number; emailSent: number; emailFailed: number; pushSent: number; pushFailed: number }> = {};
+    for (const item of data ?? []) {
+      const row = grouped[item.publication_id] ?? { inApp: 0, read: 0, emailSent: 0, emailFailed: 0, pushSent: 0, pushFailed: 0 };
+      if (item.channel === "in_app") { row.inApp += 1; if (item.status === "read" || item.read_at) row.read += 1; }
+      if (item.channel === "email" && item.status === "sent") row.emailSent += 1;
+      if (item.channel === "email" && item.status === "failed") row.emailFailed += 1;
+      if (item.channel === "push" && item.status === "sent") row.pushSent += 1;
+      if (item.channel === "push" && item.status === "failed") row.pushFailed += 1;
+      grouped[item.publication_id] = row;
+    }
+    return grouped;
   });
