@@ -29,6 +29,11 @@ async function sha256(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+async function visitorHmac(value: string) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(SERVICE_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(signature)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 function randomToken() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32))).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -260,6 +265,15 @@ Deno.serve(async (request) => {
     }).select("id").single();
     if (createError || !created) return response({ ok: false, error: "lead_creation_failed" }, 500, origin);
     contactId = created.id;
+  }
+
+  const visitorId = String(input.visitorId ?? "");
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(visitorId)) {
+    const visitorHash = await visitorHmac("visitor:" + visitorId);
+    const { error: visitorLinkError } = await supabase.from("relationship_visitor_sessions")
+      .update({ identified_contact_id: contactId })
+      .eq("visitor_hash", visitorHash);
+    if (visitorLinkError) console.warn("[relationship] optional visitor-to-contact link failed", visitorLinkError.message);
   }
 
   const { data: settings } = await supabase.from("relationship_settings")
