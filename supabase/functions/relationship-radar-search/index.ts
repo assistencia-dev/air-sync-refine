@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.110.8";
-import { enrichPublicWebsiteContacts, extractPublicEmailsAndPhones } from "./contact-enrichment.ts";
+import { enrichPublicWebsiteContacts, extractPublicContactMethods } from "./contact-enrichment.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -26,6 +26,18 @@ function normalizeDomain(value: string) {
     const candidate = value.startsWith("http") ? value : "https://" + value;
     return new URL(candidate).hostname.toLowerCase().replace(/^www\./, "");
   } catch { return ""; }
+}
+
+function mergeContactMethods(current: unknown, incoming: Array<Record<string, unknown>>) {
+  const values = Array.isArray(current) ? current as Array<Record<string, unknown>> : [];
+  const seen = new Set(values.map((item) => String(item.value ?? "").trim().toLowerCase()).filter(Boolean));
+  for (const item of incoming) {
+    const value = String(item.value ?? "").trim().toLowerCase();
+    if (!value || seen.has(value)) continue;
+    values.push({ ...item, value });
+    seen.add(value);
+  }
+  return values;
 }
 
 Deno.serve(async (request) => {
@@ -92,12 +104,14 @@ Deno.serve(async (request) => {
     const domain = normalizeDomain(url);
     if (!domain) continue;
     const snippet = typeof item.snippet === "string" ? item.snippet.slice(0, 1200) : "";
-    const contacts = extractPublicEmailsAndPhones(String(item.title ?? "") + " " + snippet);
+    const contacts = extractPublicContactMethods(String(item.title ?? "") + " " + snippet, url, "serper_search");
     byDomain.set(domain, {
       id: String(index) + "-" + crypto.randomUUID(),
       company: String(item.title ?? "Resultado sem título").slice(0, 240),
-      website: url, domain, email: contacts.email, phone: contacts.phone,
-      emailSourceUrl: contacts.email ? url : "", phoneSourceUrl: contacts.phone ? url : "",
+      website: url, domain,
+      email: contacts.emails[0]?.value ?? "", phone: contacts.phones[0]?.value ?? "",
+      emails: contacts.emails, phones: contacts.phones,
+      emailSourceUrl: contacts.emails[0]?.sourceUrl ?? "", phoneSourceUrl: contacts.phones[0]?.sourceUrl ?? "",
       contextSnippet: snippet, searchKeyword: keyword, searchLocation: location,
       sourceUrl: url, position: Number(item.position ?? index + 1),
     });
@@ -134,11 +148,19 @@ Deno.serve(async (request) => {
           const key = domain || ("place-phone:" + phone + ":" + title.toLowerCase());
           const address = typeof place.address === "string" ? place.address.slice(0, 300) : "";
           const category = typeof place.category === "string" ? place.category.slice(0, 100) : "";
+          const placeSourceUrl = typeof place.link === "string" && /^https?:\/\//i.test(place.link)
+            ? place.link
+            : typeof place.url === "string" && /^https?:\/\//i.test(place.url) ? place.url : "";
+          const placePhones = phone ? [{
+            value: phone, sourceUrl: placeSourceUrl, sourceType: "serper_places",
+            sourceLabel: "Google Perfil da Empresa", confidence: 92,
+          }] : [];
           const existing = byDomain.get(key);
           if (existing) {
+            existing.phones = mergeContactMethods(existing.phones, placePhones);
             if (!existing.phone && phone) {
               existing.phone = phone;
-              existing.phoneSourceUrl = "Google Perfil da Empresa";
+              existing.phoneSourceUrl = placeSourceUrl || "Google Perfil da Empresa";
             }
             if (!existing.company || String(existing.company).length > String(place.title ?? "").length) {
               existing.company = String(place.title ?? existing.company).slice(0, 240);
@@ -153,7 +175,8 @@ Deno.serve(async (request) => {
             id: "places-" + index + "-" + crypto.randomUUID(),
             company: title,
             website, domain, email: "", phone,
-            emailSourceUrl: "", phoneSourceUrl: phone ? "Google Perfil da Empresa" : "",
+            emails: [], phones: placePhones,
+            emailSourceUrl: "", phoneSourceUrl: phone ? (placeSourceUrl || "Google Perfil da Empresa") : "",
             contextSnippet: [category, address].filter(Boolean).join(" · ").slice(0, 1200),
             searchKeyword: keyword, searchLocation: location,
             sourceUrl: website, position: Number(place.position ?? limit + index + 1),
@@ -169,7 +192,9 @@ Deno.serve(async (request) => {
 
   const results = [...byDomain.values()]
     .sort((a, b) => {
-      const score = (item: Record<string, unknown>) => Number(Boolean(item.email)) + Number(Boolean(item.phone));
+      const score = (item: Record<string, unknown>) =>
+        (Array.isArray(item.emails) ? item.emails.length : Number(Boolean(item.email))) +
+        (Array.isArray(item.phones) ? item.phones.length : Number(Boolean(item.phone)));
       return score(b) - score(a) || Number(a.position ?? 999) - Number(b.position ?? 999);
     })
     .slice(0, limit);
@@ -184,6 +209,8 @@ Deno.serve(async (request) => {
     const batch = websitesToEnrich.slice(offset, offset + 4);
     await Promise.all(batch.map(async (item) => {
       const contact = await enrichPublicWebsiteContacts(String(item.website));
+      item.emails = mergeContactMethods(item.emails, contact.emails);
+      item.phones = mergeContactMethods(item.phones, contact.phones);
       if (!item.email && contact.email) {
         item.email = contact.email;
         item.emailSourceUrl = contact.emailSourceUrl;
@@ -209,5 +236,8 @@ Deno.serve(async (request) => {
     ...item,
     blocked: blockedDomains.some((domain: string) => item.domain === domain || String(item.domain).endsWith("." + domain)),
   }));
-  return json({ ok: true, searchId: search.id, keyword, location, results: marked, contactsFound: { emails: marked.filter((item: Record<string, unknown>) => Boolean(item.email)).length, phones: marked.filter((item: Record<string, unknown>) => Boolean(item.phone)).length }, placesLookupAvailable, durationMs: Date.now() - started }, 200, origin);
+  return json({ ok: true, searchId: search.id, keyword, location, results: marked, contactsFound: {
+    emails: marked.reduce((total: number, item: Record<string, unknown>) => total + (Array.isArray(item.emails) ? item.emails.length : Number(Boolean(item.email))), 0),
+    phones: marked.reduce((total: number, item: Record<string, unknown>) => total + (Array.isArray(item.phones) ? item.phones.length : Number(Boolean(item.phone))), 0),
+  }, placesLookupAvailable, durationMs: Date.now() - started }, 200, origin);
 });
