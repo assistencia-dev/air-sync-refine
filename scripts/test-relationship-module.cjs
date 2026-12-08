@@ -62,7 +62,11 @@ assert.match(adminPage, /excludedDomains:\s*temporaryExcluded/, "Exclusões temp
 assert.match(adminFunctions, /blockedMatch\(item\.domain,\s*data\.excludedDomains\)/, "O servidor deve revalidar domínios excluídos.");
 assert.match(adminPage, /inboxFilter/, "A Inbox deve permitir separar comercial e suporte.");
 
-assert.match(intake, /RELATIONSHIP_RATE_LIMIT_SALT/, "A captação deve exigir segredo de rate limit.");
+assert.match(intake, /RELATIONSHIP_RATE_LIMIT_SALT/, "A captação deve aceitar segredo de rate limit dedicado.");
+assert.match(intake, /configuredSalt\.length >= 32 \? configuredSalt : SERVICE_KEY/, "O rate limit deve usar um segredo do servidor como fallback seguro.");
+assert.match(intake, /function hasEmailDeliveryConfig\(\)/, "O envio de e-mail deve ser opcional para receber a primeira mensagem.");
+assert.match(intake, /received: true/, "A captação deve confirmar o recebimento mesmo sem e-mail de acesso.");
+assert.match(intake, /emailLinkSent/, "A interface deve distinguir o recebimento da mensagem do envio do link seguro.");
 assert.match(intake, /company_website/, "A captação deve ter honeypot.");
 assert.match(intake, /token_hash/, "O link temporário de confirmação deve ser armazenado somente como hash.");
 assert.match(conversation, /relationship_conversation_access_links/, "A conversa deve aceitar links temporários.");
@@ -82,9 +86,11 @@ assert.match(publicConfig, /Deno\.serve\(async\s*\(request\)/, "A configuração
 assert.match(publicConfig, /access-control-allow-methods.*GET.*POST.*OPTIONS/, "O CORS da configuração deve aceitar a consulta GET.");
 assert.match(widget, /relationship_access/, "O visitante deve poder retomar uma conversa por link.");
 assert.match(widget, /request_access/, "O visitante deve solicitar retomada usando somente o e-mail.");
+assert.match(widget, /data\.received === true && !data\.awaitingEmail/, "O cliente deve ver a confirmação de recebimento quando o e-mail não está configurado.");
+assert.match(widget, /Mensagem recebida pela DBS/, "A tela não deve informar falsamente que o link foi enviado.");
 assert.match(intake, /action === "request_access"/, "A retomada localiza conversas existentes sem criar lead.");
 assert.match(intake, /enqueueConversationAccess/, "A confirmação do e-mail deve usar um link seguro.");
-assert.match(intake, /awaitingEmail: true/, "O primeiro envio não libera a conversa antes da confirmação do e-mail.");
+assert.match(intake, /awaitingEmail: emailLinkSent/, "A retomada por link permanece condicionada ao envio real do e-mail.");
 assert.match(radar, /search_api_key_invalid/, "O Radar deve identificar uma chave Serper inválida.");
 assert.match(radar, /search_quota_exhausted/, "O Radar deve diferenciar falta de cota do provedor.");
 assert.match(chatIdentityMigration, /portal_user_id/, "O contato deve ser associado à identidade autenticada do portal.");
