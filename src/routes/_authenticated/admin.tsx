@@ -115,17 +115,8 @@ function AdminPage() {
       className="admin-mobile-shell dbs-admin-shell min-h-screen bg-[#f4f7f6]"
       style={{ fontFamily: "'Inter',system-ui,sans-serif" }}
     >
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-[#0B2745] px-5 py-6 text-white shadow-[12px_0_36px_rgba(16,43,59,.16)] lg:flex">
-        <div className="flex items-center gap-3 px-2">
-          <BrandLogo frameClassName="rounded-lg px-2 py-1" imageClassName="h-9 w-auto max-w-[155px] object-contain" />
-          <div>
-            <strong className="block text-sm tracking-tight">DBS Control</strong>
-            <span className="text-[9px] font-bold uppercase tracking-[.18em] text-white/55">
-              Operações
-            </span>
-          </div>
-        </div>
-        <p className="mb-3 mt-12 px-2 text-[9px] font-bold uppercase tracking-[.18em] text-white/40">
+      <aside className="fixed bottom-0 left-0 top-[72px] z-30 hidden w-64 flex-col bg-[#0B2745] px-5 py-6 text-white shadow-[12px_0_36px_rgba(16,43,59,.16)] lg:flex">
+        <p className="mb-3 mt-2 px-2 text-[9px] font-bold uppercase tracking-[.18em] text-white/40">
           Área de trabalho
         </p>
         <nav className="space-y-1">
@@ -181,16 +172,16 @@ function AdminPage() {
           </p>
         </div>
       </aside>
-      <header className="border-b border-slate-200 bg-white/90 shadow-sm backdrop-blur lg:pl-64">
+      <header className="relative z-40 border-b border-slate-200 bg-white/90 shadow-sm backdrop-blur">
         <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 lg:px-8">
           <div className="flex items-center gap-3">
-            <BrandLogo frameClassName="lg:hidden rounded-lg px-2 py-1" imageClassName="h-8 w-auto max-w-[150px] object-contain" />
-            <span
-              className="text-xs font-bold uppercase tracking-widest inline-flex items-center gap-1.5"
-              style={{ color: "#0284C7" }}
-            >
-              <Shield className="w-3.5 h-3.5" /> Painel Administrativo
-            </span>
+            <BrandLogo frameClassName="rounded-lg px-2 py-1" imageClassName="h-9 w-auto max-w-[150px] object-contain" />
+            <div className="min-w-0">
+              <strong className="block text-base font-bold tracking-tight text-slate-900">DBS Air</strong>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-primary">
+                <Shield className="w-3.5 h-3.5" /> Painel Administrativo
+              </span>
+            </div>
           </div>
           <div className="flex items-center gap-4">
             <span className="text-sm font-semibold text-slate-700 hidden sm:inline">
