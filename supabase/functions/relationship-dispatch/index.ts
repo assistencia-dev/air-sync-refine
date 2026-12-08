@@ -58,11 +58,15 @@ function renderEmail(event: Record<string, any>) {
     return { to: ADMIN_EMAIL, subject: event.subject, html: emailTemplate("Nova mensagem de visitante", content, "Alerta interno do DBS Air.") };
   }
   if (type === "conversation_reply") {
+    const accessPurpose = payload.access_purpose === "email_access";
     const content = "<p>Olá, " + escapeHtml(payload.contact_name || "tudo bem?") + ".</p>" +
-      "<p>A equipe DBS Air respondeu sua conversa <b>" + escapeHtml(payload.subject || "") + "</b>:</p>" +
+      (accessPurpose
+        ? "<p>Para confirmar que este e-mail é seu e abrir a conversa com a DBS Air, use o botão abaixo.</p>"
+        : "<p>A equipe DBS Air respondeu sua conversa <b>" + escapeHtml(payload.subject || "") + "</b>:</p>") +
       paragraph(payload.message) +
-      "<p><a href='" + SITE_URL + "/site?relationship_access=" + encodeURIComponent(String(payload.access_token || "")) + "' style='display:inline-block;padding:12px 18px;background:#1769d1;color:#fff;text-decoration:none;border-radius:8px'>Continuar conversa com a DBS</a></p>";
-    return { to: event.recipient_email, subject: event.subject, html: emailTemplate("A DBS Air respondeu", content, "Você recebeu este e-mail porque entrou em contato com a DBS Air.") };
+      "<p><a href='" + SITE_URL + "/site?relationship_access=" + encodeURIComponent(String(payload.access_token || "")) + "' style='display:inline-block;padding:12px 18px;background:#1769d1;color:#fff;text-decoration:none;border-radius:8px'>" +
+      (accessPurpose ? "Confirmar e abrir conversa" : "Continuar conversa com a DBS") + "</a></p>";
+    return { to: event.recipient_email, subject: event.subject, html: emailTemplate(accessPurpose ? "Acesse sua conversa com a DBS" : "A DBS Air respondeu", content, "Você recebeu este e-mail porque entrou em contato com a DBS Air.") };
   }
   if (type === "email_verification") {
     const content = "<p>Olá, " + escapeHtml(payload.name || "") + ".</p><p>Confirme seu endereço para receber novidades e comunicados da DBS Air.</p>" +

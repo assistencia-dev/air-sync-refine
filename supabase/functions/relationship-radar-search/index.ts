@@ -68,8 +68,17 @@ Deno.serve(async (request) => {
   }
   if (!external.ok) {
     const providerStatus = external.status;
-    console.error("[relationship-radar] provider error", providerStatus);
-    return json({ ok: false, error: providerStatus === 429 ? "search_rate_limited" : "search_provider_error" }, providerStatus === 429 ? 429 : 502, origin);
+    const known: Record<number, { code: string; message: string }> = {
+      401: { code: "search_api_key_invalid", message: "A Serper recusou a SEARCH_API_KEY. Confira se a chave está correta e ativa nos Secrets do Supabase." },
+      403: { code: "search_api_key_forbidden", message: "A chave Serper não tem permissão para esta busca. Confira a conta e as permissões do provedor." },
+      402: { code: "search_quota_exhausted", message: "A cota ou os créditos da conta Serper foram esgotados." },
+      429: { code: "search_rate_limited", message: "O limite de buscas da Serper foi atingido. Aguarde e tente novamente." },
+    };
+    const item = known[providerStatus];
+    const code = item?.code ?? (providerStatus >= 500 ? "search_provider_unavailable" : "search_provider_error");
+    const message = item?.message ?? "O provedor de pesquisa respondeu com erro (HTTP " + providerStatus + ").";
+    console.error("[relationship-radar] provider error", { status: providerStatus, code });
+    return json({ ok: false, error: code, message, providerStatus }, providerStatus === 429 ? 429 : 502, origin);
   }
 
   const data = await external.json();

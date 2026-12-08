@@ -78,6 +78,30 @@ function formatDate(value?: string | null) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(date);
 }
+async function displayRadarError(error: unknown, data?: unknown) {
+  let payload = data as any;
+  const context = (error as any)?.context;
+  if (context instanceof Response) {
+    try { payload = await context.clone().json(); } catch { /* empty response */ }
+  }
+  const messages: Record<string, string> = {
+    search_api_key_missing: "A SEARCH_API_KEY não está cadastrada nos Secrets do Supabase.",
+    search_api_key_invalid: "A Serper recusou a SEARCH_API_KEY. Confira se a chave está correta e ativa.",
+    search_api_key_forbidden: "A chave Serper não tem permissão para usar este serviço.",
+    search_quota_exhausted: "A cota ou os créditos da conta Serper acabaram.",
+    search_rate_limited: "O limite de buscas da Serper foi atingido. Aguarde e tente novamente.",
+    search_provider_unavailable: "O serviço Serper está temporariamente indisponível.",
+    search_history_save_failed: "A pesquisa foi concluída, mas não foi possível salvar o histórico no DBS Air.",
+    origin_not_allowed: "O domínio atual não está autorizado a chamar o Radar. Confira RELATIONSHIP_ALLOWED_ORIGINS nos Secrets do Supabase.",
+    service_unavailable: "A Edge Function do Radar está sem configuração ou indisponível no Supabase.",
+    keyword_required: "Informe uma palavra-chave com pelo menos dois caracteres.",
+    unauthorized: "Sua sessão expirou. Entre novamente no DBS Air.",
+    super_admin_required: "O Radar está disponível somente para o Super Admin.",
+  };
+  const code = String(payload?.error ?? "");
+  return messages[code] || String(payload?.message ?? (error instanceof Error ? error.message : "")) || "Não foi possível concluir a busca.";
+}
+
 function displayError(error: unknown) {
   return error instanceof Error ? error.message : "Não foi possível concluir a operação.";
 }
@@ -314,7 +338,7 @@ function RelationshipPage() {
       setRadarNotice((data.results?.length ?? 0) + " resultado(s) encontrados.");
       await invalidate(["relationship-radar-admin"]);
     } catch (error) {
-      setRadarNotice(displayError(error) + ". Verifique SEARCH_API_KEY e a Edge Function.");
+      setRadarNotice(await displayRadarError(error));
     } finally {
       setRadarBusy(false);
     }
@@ -402,7 +426,7 @@ function RelationshipPage() {
           {section === "inbox" && (
             <section className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-3">
-                <div><h2 className="text-xl font-black text-slate-950">Inbox unificada</h2><p className="mt-1 text-sm text-slate-500">Conversas do site, respostas e notas internas.</p></div>
+                <div><h2 className="text-xl font-black text-slate-950">Inbox unificada</h2><p className="mt-1 text-sm text-slate-500">Conversas do site, chamados de clientes, respostas e notas internas.</p></div>
                 <span className="text-xs text-slate-500">Atualização automática a cada 12 segundos</span>
               </div>
               <div className="grid min-h-[620px] gap-4 xl:grid-cols-[310px_minmax(0,1fr)_260px]">
@@ -431,14 +455,14 @@ function RelationshipPage() {
                           </div>
                           <p className="mt-1 truncate text-[11px] text-slate-500">{thread.latest_message?.body || thread.subject}</p>
                           <div className="mt-2 flex items-center justify-between">
-                            <span className="text-[9px] font-semibold uppercase tracking-wide text-blue-700">{thread.source_type === "website_chat" ? "Site" : thread.thread_type}</span>
+                            <span className="text-[9px] font-semibold uppercase tracking-wide text-blue-700">{thread.source_type === "website_chat" ? "Site" : thread.thread_type === "support_link" ? "Chamado de cliente" : thread.thread_type}</span>
                             <span className={"rounded-full px-2 py-0.5 text-[9px] font-bold " + (thread.status === "closed" ? "bg-slate-100 text-slate-500" : thread.status === "waiting_dbs" ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700")}>{thread.status === "waiting_dbs" ? "Aguardando DBS" : thread.status === "waiting_contact" ? "Aguardando contato" : thread.status === "closed" ? "Encerrada" : "Aberta"}</span>
                           </div>
                         </button>
                       );
                     })}
                     {inbox.isLoading && <div className="p-5 text-xs text-slate-500">Carregando conversas...</div>}
-                    {!inbox.isLoading && !visibleInbox.length && <div className="p-6 text-center text-xs text-slate-500">{inboxFilter === "support" ? "Nenhuma conversa de suporte está vinculada a esta Inbox. Os chamados operacionais atuais continuam no módulo próprio." : "Ainda não há conversas. O chat público pode receber o primeiro contato."}</div>}
+                    {!inbox.isLoading && !visibleInbox.length && <div className="p-6 text-center text-xs text-slate-500">{inboxFilter === "support" ? "Nenhuma conversa de suporte está vinculada a esta Inbox. Os chamados aparecem aqui vinculados ao protocolo; o histórico e o status operacional permanecem no módulo de chamados." : "Ainda não há conversas. O chat público pode receber o primeiro contato."}</div>}
                   </div>
                 </div>
 
@@ -458,7 +482,7 @@ function RelationshipPage() {
                             (item.visibility === "internal" ? "mx-auto border border-amber-200 bg-amber-50 text-amber-950" :
                               item.sender_type === "admin" ? "ml-auto bg-[#E9F1FF] text-slate-900" : "mr-auto border border-slate-200 bg-white text-slate-800")}>
                             <p className="mb-1 flex items-center gap-2 text-[9px] font-bold uppercase tracking-wide opacity-60">
-                              {item.visibility === "internal" ? "Nota interna · somente DBS" : item.sender_type === "admin" ? "DBS Air" : "Visitante"}
+                              {item.visibility === "internal" ? "Nota interna · somente DBS" : item.sender_type === "admin" ? "DBS Air" : item.sender_type === "client" ? "Cliente no portal" : "Visitante"}
                               <span>{formatDate(item.created_at)}</span>
                             </p>
                             <p className="whitespace-pre-wrap break-words text-sm leading-5">{item.body}</p>
