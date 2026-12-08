@@ -41,7 +41,10 @@ async function hmac(value: string) {
 
 function cleanText(value: unknown, maxLength = 100) {
   if (typeof value !== "string") return null;
-  const cleaned = value.trim().replace(/[\u0000-\u001f\u007f]/g, "").slice(0, maxLength);
+  const cleaned = Array.from(value.trim())
+    .filter((character) => character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127)
+    .join("")
+    .slice(0, maxLength);
   return cleaned || null;
 }
 
