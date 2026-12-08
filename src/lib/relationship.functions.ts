@@ -46,15 +46,28 @@ function escapeHtml(value: unknown) {
   })[char] ?? char);
 }
 
-function htmlEmail(title: string, body: string, ctaText?: string | null, ctaUrl?: string | null) {
+function htmlEmail(title: string, body: string, ctaText?: string | null, ctaUrl?: string | null, unsubscribeUrl?: string | null) {
   const safeTitle = escapeHtml(title);
   const safeBody = escapeHtml(body).replace(/\n/g, "<br>");
   const button = ctaText && ctaUrl && /^https:\/\//i.test(ctaUrl)
     ? `<p style="margin:28px 0"><a href="${escapeHtml(ctaUrl)}" style="background:#1769D1;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:700">${escapeHtml(ctaText)}</a></p>`
     : "";
-  return `<!doctype html><html><body style="margin:0;background:#F8FAFC;font-family:Arial,sans-serif;color:#172B4D"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:28px 12px"><tr><td align="center"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:30px"><tr><td><div style="font-size:12px;font-weight:700;letter-spacing:2px;color:#1769D1">DBS AIR</div><h1 style="font-size:22px;margin:16px 0;color:#172B4D">${safeTitle}</h1><div style="font-size:15px;line-height:1.7;color:#475569">${safeBody}</div>${button}<p style="margin-top:30px;font-size:12px;color:#94A3B8">Mensagem automática do DBS Air · Relacionamento</p></td></tr></table></td></tr></table></body></html>`;
+  const unsubscribe = unsubscribeUrl && /^https:\/\//i.test(unsubscribeUrl) ? `<p style="margin-top:12px;font-size:11px;color:#64748B">Você pode <a href="${escapeHtml(unsubscribeUrl)}" style="color:#2563EB">cancelar o recebimento de novidades por e-mail</a>.</p>` : "";
+  return `<!doctype html><html><body style="margin:0;background:#F8FAFC;font-family:Arial,sans-serif;color:#172B4D"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:28px 12px"><tr><td align="center"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:30px"><tr><td><div style="font-size:12px;font-weight:700;letter-spacing:2px;color:#1769D1">DBS AIR</div><h1 style="font-size:22px;margin:16px 0;color:#172B4D">${safeTitle}</h1><div style="font-size:15px;line-height:1.7;color:#475569">${safeBody}</div>${button}${unsubscribe}<p style="margin-top:30px;font-size:12px;color:#94A3B8">Mensagem automática do DBS Air · Relacionamento</p></td></tr></table></td></tr></table></body></html>`;
 }
 
+async function createEmailUnsubscribeSignature(email: string) {
+  const secret = process.env.RELATIONSHIP_INTERNAL_SECRET;
+  if (!secret) return null;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(email));
+  return Array.from(new Uint8Array(signature)).map((value) => value.toString(16).padStart(2, "0")).join("");
+}
+async function createEmailUnsubscribeUrl(email: string) {
+  const signature = await createEmailUnsubscribeSignature(email);
+  if (!signature) return null;
+  return `https://air-sync-refine.lovable.app/relationship-unsubscribe?email=${encodeURIComponent(email)}&signature=${signature}`;
+}
 async function hashToken(token: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   return Array.from(new Uint8Array(digest)).map((value) => value.toString(16).padStart(2, "0")).join("");
@@ -740,7 +753,7 @@ export const publishRelationshipPublication = createServerFn({ method: "POST" })
       const content = `${publication.body}\\n\\n${publication.cta_text ? `${publication.cta_text}: ${publication.cta_url}` : ""}`;
       const queuedEmail = await queueEmail(db, {
         to: contact.email, subject: publication.title,
-        html: htmlEmail(publication.title, content, publication.cta_text, publication.cta_url),
+        html: htmlEmail(publication.title, content, publication.cta_text, publication.cta_url, await createEmailUnsubscribeUrl(contact.email)),
         kind: "publication", contactId: contact.id, publicationId: publication.id,
       });
       if (queuedEmail.queued) queued += 1;
@@ -909,4 +922,23 @@ export const listRelationshipDeliveryMetrics = createServerFn({ method: "GET" })
       grouped[item.publication_id] = row;
     }
     return grouped;
+  });
+
+export const unsubscribeRelationshipEmail = createServerFn({ method: "POST" })
+  .validator((input: { email: string; signature: string }) => {
+    const email = normalizeEmail(input?.email);
+    const signature = String(input?.signature ?? "").toLowerCase();
+    if (!email || !/^[a-f0-9]{64}$/.test(signature)) throw new Error("Link de cancelamento inválido.");
+    return { email, signature };
+  })
+  .handler(async ({ data }) => {
+    const expected = await createEmailUnsubscribeSignature(data.email);
+    if (!expected || expected !== data.signature) throw new Error("Link de cancelamento inválido ou expirado.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db: any = supabaseAdmin;
+    const { error } = await db.from("relationship_contacts").update({
+      email_opt_in: false, email_opt_in_at: null, email_opt_in_source: null, updated_at: new Date().toISOString(),
+    }).eq("email_normalized", data.email);
+    if (error) throw new Error("Não foi possível atualizar sua preferência de e-mail.");
+    return { ok: true };
   });
