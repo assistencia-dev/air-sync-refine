@@ -401,7 +401,7 @@ function RelationshipPage() {
       item.snippet ? "Resumo localizado: " + item.snippet.slice(0, 420) : "",
       "Fonte: " + (item.publisher || item.domain) + (item.publishedAt ? " · " + item.publishedAt : ""),
       "Leitura original: " + item.url,
-    ].filter(Boolean).join("\\n"));
+    ].filter(Boolean).join("\n"));
     const body = [
       "RADAR TÉCNICO DBS AIR",
       "",
@@ -410,7 +410,7 @@ function RelationshipPage() {
       ...sourceBlocks,
       "",
       "Conteúdo editorial DBS Air. As referências são de seus respectivos autores e veículos.",
-    ].join("\\n");
+    ].join("\n");
     const first = chosen[0];
     setPublicationForm({
       title: "Radar técnico DBS Air: refrigeração e climatização",
