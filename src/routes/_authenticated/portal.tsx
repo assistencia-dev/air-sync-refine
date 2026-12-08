@@ -340,7 +340,7 @@ function PortalPage() {
           </div>
         </section>
       </main>
-      {profile.data && !["SUPER_ADMIN", "ADMIN_OPERACIONAL", "COLABORADOR", "FINANCEIRO_LEITURA", "FINANCEIRO_OPERADOR"].includes(profile.data.role_key) && (
+      {profile.data && ["GESTOR_CONTA", "GESTOR_REGIONAL", "CLIENTE_PF"].includes(profile.data.role_key) && (
         <>
           <RelationshipPortalNotifications />
           <RelationshipPublicWidget customerIdentity={{
