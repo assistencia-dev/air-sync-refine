@@ -32,8 +32,12 @@ async function sha256(value: string) {
 function randomToken() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32))).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+function hasEmailDeliveryConfig() {
+  return Boolean(Deno.env.get("RESEND_API_KEY") && Deno.env.get("RELATIONSHIP_FROM_EMAIL"));
+}
+
 async function dispatchPending() {
-  if (!SERVICE_KEY || !SUPABASE_URL) return;
+  if (!SERVICE_KEY || !SUPABASE_URL || !hasEmailDeliveryConfig()) return;
   try {
     const result = await fetch(SUPABASE_URL + "/functions/v1/relationship-dispatch", {
       method: "POST",
@@ -52,7 +56,10 @@ async function dispatchPending() {
 }
 
 async function enforceRateLimit(request: Request, purpose: string, limit: number) {
-  const salt = Deno.env.get("RELATIONSHIP_RATE_LIMIT_SALT") ?? "";
+  // The project service key is already a private runtime secret. Use it as a
+  // safe fallback so an optional dedicated salt never blocks customer intake.
+  const configuredSalt = Deno.env.get("RELATIONSHIP_RATE_LIMIT_SALT") ?? "";
+  const salt = configuredSalt.length >= 32 ? configuredSalt : SERVICE_KEY;
   if (salt.length < 32) return { ok: false, status: 503, error: "rate_limit_secret_missing" };
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const ipHash = await sha256(salt + ":" + purpose + ":" + forwarded);
@@ -64,19 +71,26 @@ async function enforceRateLimit(request: Request, purpose: string, limit: number
   return { ok: true, status: 200, error: "" };
 }
 
-async function enqueueConversationAccess(conversationId: string, email: string, name: string) {
+async function createConversationAccessLink(conversationId: string) {
   const accessToken = randomToken();
-  const { data: link, error: linkError } = await supabase.from("relationship_conversation_access_links").insert({
+  const { data: link, error } = await supabase.from("relationship_conversation_access_links").insert({
     conversation_id: conversationId,
     token_hash: await sha256(accessToken),
     expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
   }).select("id").single();
-  if (linkError || !link) return { ok: false, error: "conversation_access_link_failed" };
+  if (error || !link) return { ok: false, token: "", linkId: "", error: "conversation_access_link_failed" };
+  return { ok: true, token: accessToken, linkId: String(link.id), error: "" };
+}
+
+async function enqueueConversationAccess(conversationId: string, email: string, name: string) {
+  const access = await createConversationAccessLink(conversationId);
+  if (!access.ok) return { ok: false, sent: false, token: "", error: access.error };
+  const accessToken = access.token;
   const { error: queueError } = await supabase.from("relationship_email_outbox").insert({
     event_type: "conversation_reply",
     recipient_email: email,
     subject: "Acesse sua conversa com a DBS Air",
-    idempotency_key: "conversation-access/" + link.id,
+    idempotency_key: "conversation-access/" + access.linkId,
     payload: {
       access_purpose: "email_access",
       contact_name: name,
@@ -85,15 +99,15 @@ async function enqueueConversationAccess(conversationId: string, email: string, 
       access_token: accessToken,
     },
   });
-  if (queueError) return { ok: false, error: "conversation_access_email_queue_failed" };
+  if (queueError) return { ok: false, sent: false, token: accessToken, error: "conversation_access_email_queue_failed" };
   await dispatchPending();
   const { data: delivery } = await supabase.from("relationship_email_outbox").select("status,last_error")
-    .eq("idempotency_key", "conversation-access/" + link.id).maybeSingle();
+    .eq("idempotency_key", "conversation-access/" + access.linkId).maybeSingle();
   if (delivery?.status === "failed") {
     console.error("[relationship] access email delivery failed", String(delivery.last_error ?? "unknown").slice(0, 200));
-    return { ok: false, error: "email_delivery_failed" };
+    return { ok: false, sent: false, token: accessToken, error: "email_delivery_failed" };
   }
-  return { ok: true, error: "" };
+  return { ok: true, sent: delivery?.status === "sent", token: accessToken, error: "" };
 }
 
 Deno.serve(async (request) => {
@@ -214,10 +228,6 @@ Deno.serve(async (request) => {
 
   if (action !== "capture_lead") return response({ ok: false, error: "unsupported_action" }, 400, origin);
   if (String(input.company_website ?? "").trim()) return response({ ok: true, accepted: true }, 202, origin);
-  if (!Deno.env.get("RESEND_API_KEY") || !Deno.env.get("RELATIONSHIP_FROM_EMAIL")) {
-    return response({ ok: false, error: "email_delivery_not_configured" }, 503, origin);
-  }
-
   const name = String(input.name ?? "").trim().slice(0, 160);
   const email = String(input.email ?? "").trim().toLowerCase().slice(0, 254);
   const company = String(input.company ?? "").trim().slice(0, 180);
@@ -286,13 +296,24 @@ Deno.serve(async (request) => {
     status: settings?.chat_online === false ? "waiting_dbs" : "open",
     last_message_at: new Date().toISOString(),
   }).eq("id", conversation.id);
-  const accessQueued = await enqueueConversationAccess(conversation.id, email, name);
-  if (!accessQueued.ok) {
-    console.error("[relationship] initial access email queue failed", accessQueued.error);
-    return response({ ok: false, error: accessQueued.error }, 500, origin);
+  let emailLinkSent = false;
+  let conversationToken = "";
+  if (hasEmailDeliveryConfig()) {
+    const accessQueued = await enqueueConversationAccess(conversation.id, email, name);
+    emailLinkSent = accessQueued.ok && accessQueued.sent === true;
+    if (!emailLinkSent) {
+      // Open a private browser session instead of losing the customer's message
+      // when the mail provider is unavailable or temporarily rejects delivery.
+      conversationToken = accessQueued.token || "";
+      console.error("[relationship] secure email link unavailable; using browser session", accessQueued.error || "email_not_confirmed_sent");
+    }
+  } else {
+    const access = await createConversationAccessLink(conversation.id);
+    conversationToken = access.ok ? access.token : "";
+    if (!access.ok) console.error("[relationship] browser session creation failed", access.error);
   }
 
-  if (emailOptIn) {
+  if (emailOptIn && hasEmailDeliveryConfig()) {
     const now = new Date().toISOString();
     await supabase.from("relationship_contact_consents").upsert({
       contact_id: contactId, channel: "email_marketing", granted: true, consented_at: now,
@@ -327,8 +348,16 @@ Deno.serve(async (request) => {
 
   await dispatchPending();
   return response({
-    ok: true, awaitingEmail: true,
+    ok: true,
+    received: true,
+    awaitingEmail: emailLinkSent,
+    emailLinkSent,
+    ...(emailLinkSent || !conversationToken ? {} : { contactId, conversationId: conversation.id, conversationToken }),
     chatOnline: settings?.chat_online !== false,
-    message: "Sua mensagem foi recebida. Enviamos um link seguro para " + email + ". Confirme o e-mail para abrir e continuar a conversa com a DBS.",
+    message: emailLinkSent
+      ? "Sua mensagem foi recebida. Enviamos um link seguro para " + email + ". Confirme o e-mail para abrir e continuar a conversa com a DBS."
+      : conversationToken
+        ? "Sua mensagem foi recebida. Você já pode continuar a conversa nesta janela, e a equipe DBS poderá respondê-la pelo Relacionamento."
+        : "Sua mensagem foi recebida pela DBS. Nossa equipe já pode consultá-la no Relacionamento e retornará pelos contatos informados.",
   }, 200, origin);
 });

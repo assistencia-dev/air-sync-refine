@@ -39,6 +39,7 @@ export function RelationshipPublicWidget() {
   const [message, setMessage] = useState("");
   const [consentEmail, setConsentEmail] = useState(false);
   const [formMode, setFormMode] = useState<"new" | "resume" | "sent">("new");
+  const [emailLinkSent, setEmailLinkSent] = useState(true);
   const [resumeEmail, setResumeEmail] = useState("");
   const [pushBusy, setPushBusy] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -185,14 +186,39 @@ export function RelationshipPublicWidget() {
       },
     });
     setBusy(false);
-    if (error || !data?.ok || (!data.awaitingEmail && (!data.contactId || !data.conversationToken))) {
+    if (error || !data?.ok) {
       setNotice(await functionFailureMessage(error, data, "Não foi possível enviar agora. Tente novamente."));
       return;
     }
+    if (data.contactId && data.conversationId && data.conversationToken) {
+      const nextCapture = {
+        contactId: data.contactId,
+        conversationId: data.conversationId,
+        conversationToken: data.conversationToken,
+        message: data.message ?? "Mensagem enviada à DBS.",
+      };
+      setCapture(nextCapture);
+      try { window.localStorage.setItem(CHAT_SESSION_KEY, JSON.stringify(nextCapture)); } catch { /* storage unavailable */ }
+      setNotice(data.message ?? "Mensagem enviada à DBS.");
+      setMessage("");
+      return;
+    }
+    if (data.received === true && !data.awaitingEmail) {
+      setEmailLinkSent(false);
+      setFormMode("sent");
+      setNotice(data.message || "Sua mensagem foi recebida pela DBS. Nossa equipe retornará pelos contatos informados.");
+      setMessage("");
+      return;
+    }
     if (data.awaitingEmail === true) {
+      setEmailLinkSent(true);
       setFormMode("sent");
       setNotice(data.message || "Enviamos um link seguro para seu e-mail. Confirme para abrir sua conversa com a DBS.");
       setMessage("");
+      return;
+    }
+    if (!data.contactId || !data.conversationToken) {
+      setNotice("A DBS recebeu a solicitação, mas não foi possível abrir a conversa neste navegador.");
       return;
     }
     const nextCapture = {
@@ -316,12 +342,20 @@ export function RelationshipPublicWidget() {
             formMode === "sent" ? (
               <div className="space-y-4 p-5">
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900">
-                  <p className="font-bold">Confira seu e-mail</p>
+                  <p className="font-bold">{emailLinkSent ? "Confira seu e-mail" : "Mensagem recebida pela DBS"}</p>
                   <p className="mt-1">{notice}</p>
-                  <p className="mt-2 text-xs">Depois da confirmação, este navegador lembrará a conversa. Você não precisará preencher seus dados novamente.</p>
+                  {emailLinkSent ? (
+                    <p className="mt-2 text-xs">Depois da confirmação, este navegador lembrará a conversa. Você não precisará preencher seus dados novamente.</p>
+                  ) : (
+                    <p className="mt-2 text-xs">O atendimento já foi registrado. Se precisar complementar, envie outra mensagem usando o mesmo e-mail.</p>
+                  )}
                 </div>
-                <button type="button" onClick={() => { setResumeEmail(email || resumeEmail); setFormMode("resume"); setNotice(""); }} className="min-h-10 w-full rounded-lg border border-slate-300 px-3 text-xs font-bold">Solicitar outro link</button>
-                <button type="button" onClick={() => { setFormMode("new"); setNotice(""); }} className="min-h-9 w-full text-xs font-semibold text-blue-700">Voltar</button>
+                {emailLinkSent ? (
+                  <button type="button" onClick={() => { setResumeEmail(email || resumeEmail); setFormMode("resume"); setNotice(""); }} className="min-h-10 w-full rounded-lg border border-slate-300 px-3 text-xs font-bold">Solicitar outro link</button>
+                ) : (
+                  <button type="button" onClick={() => { setFormMode("new"); setNotice(""); }} className="min-h-10 w-full rounded-lg border border-slate-300 px-3 text-xs font-bold">Enviar outra mensagem</button>
+                )}
+                <button type="button" onClick={() => { setFormMode("new"); setNotice(""); }} className="min-h-9 w-full text-xs font-semibold text-blue-700">Voltar ao atendimento</button>
               </div>
             ) : formMode === "resume" ? (
               <form onSubmit={submitResume} className="space-y-4 p-5">
