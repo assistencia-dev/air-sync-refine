@@ -64,8 +64,8 @@ assert.match(adminFunctions, /linkRelationshipLeadToClient/, "O CRM deve permiti
 assert.match(adminPage, /Vincular a cliente existente/, "A interface deve oferecer o vínculo ao cadastro de cliente.");
 assert.match(adminPage, /excludedDomains:\s*temporaryExcluded/, "Exclusões temporárias do Radar devem chegar ao servidor.");
 assert.match(adminFunctions, /blockedMatch\(item\.domain,\s*data\.excludedDomains\)/, "O servidor deve revalidar domínios excluídos.");
-assert.match(adminFunctions, /!website && !email && !phone/, "O CRM pode importar fichas locais sem site quando houver e-mail ou telefone.");
-assert.match(adminFunctions, /eq\("phone", item\.phone\)/, "A importação deve conferir duplicidade por telefone.");
+assert.match(adminFunctions, /!website && !emails\.length && !phones\.length/, "O CRM pode importar fichas locais sem site quando houver e-mail ou telefone.");
+assert.match(adminFunctions, /eq\("phone", method\.value\)/, "A importação deve conferir duplicidade por telefone.");
 assert.match(adminPage, /Site não informado no perfil local/, "O Radar deve informar quando o perfil local não publica um site.");
 assert.match(adminPage, /inboxFilter/, "A Inbox deve permitir separar comercial e suporte.");
 
