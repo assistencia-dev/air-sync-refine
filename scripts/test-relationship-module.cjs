@@ -1,14 +1,4 @@
 
-assert.match(radarEnrichment, /extractPublicContactMethods/, "O Radar deve extrair múltiplos meios de contato.");
-assert.match(radarEnrichment, /emails: PublicContactMethod\[\]/, "O enriquecimento deve retornar listas de e-mails.");
-assert.match(radarEnrichment, /phones: PublicContactMethod\[\]/, "O enriquecimento deve retornar listas de telefones.");
-assert.match(radar, /emails: contacts\.emails, phones: contacts\.phones/, "A busca deve manter todos os contatos públicos encontrados.");
-assert.match(adminFunctions, /relationship_contact_methods/, "A importação deve persistir os contatos e suas fontes.");
-assert.match(adminPage, /item\.emails/, "A interface deve exibir vários e-mails por empresa.");
-assert.match(adminPage, /item\.phones/, "A interface deve exibir vários telefones por empresa.");
-assert.match(contactMethodsMigration, /enable row level security/i, "A tabela de contatos adicionais deve ter RLS.");
-assert.match(contactMethodsMigration, /revoke all .*anon, authenticated/i, "A tabela de contatos não deve ficar acessível diretamente ao navegador.");
-assert.match(contactMethodsMigration, /source_url text/i, "Cada contato adicional deve preservar sua fonte.");
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
 
@@ -156,5 +146,16 @@ assert.match(widget, /localStorage\.setItem\(CHAT_SESSION_KEY/, "O token tempor�
 assert.ok(widget.indexOf("pushAvailable") < widget.indexOf("Notification.requestPermission"), "O app deve confirmar a configuração VAPID antes de pedir permissão ao navegador.");
 assert.match(worker, /showNotification/, "O service worker deve exibir notificações push.");
 assert.doesNotMatch(widget, /RESEND_API_KEY|SUPABASE_SERVICE_ROLE_KEY|RELATIONSHIP_VAPID_PRIVATE_KEY/, "Segredos privados não podem chegar ao frontend.");
+
+assert.match(radarEnrichment, /extractPublicContactMethods/, "O Radar deve extrair múltiplos meios de contato.");
+assert.match(radarEnrichment, /emails: PublicContactMethod\[\]/, "O enriquecimento deve retornar listas de e-mails.");
+assert.match(radarEnrichment, /phones: PublicContactMethod\[\]/, "O enriquecimento deve retornar listas de telefones.");
+assert.match(radar, /emails: contacts\.emails, phones: contacts\.phones/, "A busca deve manter todos os contatos públicos encontrados.");
+assert.match(adminFunctions, /relationship_contact_methods/, "A importação deve persistir os contatos e suas fontes.");
+assert.match(adminPage, /item\.emails/, "A interface deve exibir vários e-mails por empresa.");
+assert.match(adminPage, /item\.phones/, "A interface deve exibir vários telefones por empresa.");
+assert.match(contactMethodsMigration, /enable row level security/i, "A tabela de contatos adicionais deve ter RLS.");
+assert.match(contactMethodsMigration, /revoke all .*anon, authenticated/i, "A tabela de contatos não deve ficar acessível diretamente ao navegador.");
+assert.match(contactMethodsMigration, /source_url text/i, "Cada contato adicional deve preservar sua fonte.");
 
 console.log("Relacionamento DBS Air: RLS, Super Admin, chat público, privacidade, Resend, Radar, push e navegação verificados.");
