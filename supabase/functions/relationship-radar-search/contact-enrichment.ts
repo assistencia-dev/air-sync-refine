@@ -27,6 +27,7 @@ function decodeHtmlEntities(value: string): string {
 function normalizeBrazilPhone(value: string): string {
   let digits = value.replace(/\D/g, "");
   if (digits.startsWith("55") && (digits.length === 12 || digits.length === 13)) digits = digits.slice(2);
+  if (digits.length === 11 && /^(?:0800|0300)\d{7}$/.test(digits)) return digits;
   if (digits.length !== 10 && digits.length !== 11) return "";
   if (digits.slice(0, 2) === "00") return "";
   const subscriber = digits.slice(2);
@@ -52,9 +53,11 @@ function publicHttpsUrl(value: string, base?: string): URL | null {
   try {
     const url = base ? new URL(value, base) : new URL(value);
     const hostname = url.hostname.toLowerCase();
+    if (url.protocol === "http:") url.protocol = "https:";
     if (url.protocol !== "https:" || url.username || url.password) return null;
-    if (!hostname.includes(".") || hostname.endsWith(".") || /^(?:localhost|.*\.(?:local|internal|test|invalid))$/.test(hostname)) return null;
+    if (!hostname.includes(".") || hostname.endsWith(".") || /^(?:localhost|.*\.localhost|.*\.(?:local|internal|test|invalid))$/.test(hostname)) return null;
     if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(hostname) || hostname.includes(":")) return null;
+    if (/(?:^|\.)(?:nip\.io|sslip\.io|xip\.io)$/.test(hostname)) return null;
     if (url.port && url.port !== "443") return null;
     url.hash = "";
     return url;
