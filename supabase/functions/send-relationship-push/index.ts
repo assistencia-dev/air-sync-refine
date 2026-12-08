@@ -56,6 +56,9 @@ Deno.serve(async (request) => {
       const { error: reserveError } = await db.from("relationship_publication_deliveries")
         .upsert({ ...delivery, status: "pending" }, { onConflict: "publication_id,contact_id,channel", ignoreDuplicates: true });
       if (reserveError) console.error(JSON.stringify({ event: "push_delivery_reserve_failed", contactId: sub.contact_id, error: reserveError.message }));
+      const { data: priorDelivery } = await db.from("relationship_publication_deliveries")
+        .select("status").eq("publication_id", publicationId).eq("contact_id", sub.contact_id).eq("channel", "push").maybeSingle();
+      if (priorDelivery?.status === "sent" || priorDelivery?.status === "read") continue;
 
       try {
         await webpush.sendNotification({
