@@ -671,9 +671,13 @@ function RelationshipPage() {
                       <div className="pt-1"><input type="checkbox" checked={selectedRadar.includes(item.id)} disabled={permanentBlocked || temporaryBlocked} onChange={(e) => selectRadarResult(item, e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-blue-600 disabled:opacity-40" aria-label={"Selecionar " + item.company} /></div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-bold text-slate-900">{item.company}</h3>{permanentBlocked && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[9px] font-bold text-rose-700">Domínio bloqueado</span>}{temporaryBlocked && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-700">Excluído nesta busca</span>}</div>
-                        <a href={item.website} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex max-w-full items-center gap-1 break-all text-[11px] text-blue-700 hover:underline">{item.domain}<ArrowUpRight className="h-3 w-3 shrink-0" /></a>
+                        {item.website ? (
+                          <a href={item.website} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex max-w-full items-center gap-1 break-all text-[11px] text-blue-700 hover:underline">{item.domain || item.website}<ArrowUpRight className="h-3 w-3 shrink-0" /></a>
+                        ) : (
+                          <p className="mt-1 text-[10px] font-medium text-slate-500">Site não informado no perfil local · importação disponível com telefone</p>
+                        )}
                         <p className="mt-2 text-xs leading-5 text-slate-600">{item.contextSnippet || "Sem trecho contextual no resultado."}</p>
-                        <p className="mt-1 text-[10px] text-slate-400">Fonte: {item.sourceUrl}</p>
+                        {item.sourceUrl && <p className="mt-1 break-all text-[10px] text-slate-400">Fonte: {item.sourceUrl}</p>}
                       </div>
                       <div className="space-y-2">
                         <label className="block text-[10px] font-semibold text-slate-500">E-mail público localizado (não verificado)
