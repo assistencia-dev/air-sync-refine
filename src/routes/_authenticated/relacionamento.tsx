@@ -11,6 +11,7 @@ import { MobileAdminNavigation } from "@/components/MobileAdminNavigation";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyProfile } from "@/lib/admin-profile.functions";
 import {
+  getRelationshipVisitorAnalytics,
   addRelationshipBlockedDomain,
   createRelationshipLead,
   createRelationshipPublication,
@@ -44,7 +45,7 @@ export const Route = createFileRoute("/_authenticated/relacionamento")({
   component: RelationshipPage,
 });
 
-type Section = "inbox" | "leads" | "radar" | "publications" | "notifications" | "settings";
+type Section = "inbox" | "leads" | "radar" | "publications" | "visitors" | "notifications" | "settings";
 type RadarResult = {
   id: string; company: string; website: string; domain: string; email: string; phone: string;
   contextSnippet: string; searchKeyword: string; searchLocation: string; sourceUrl: string;
@@ -55,6 +56,7 @@ const sections: Array<{ id: Section; label: string; icon: typeof Inbox; descript
   { id: "leads", label: "Pipeline comercial", icon: UsersRound, description: "Empresas e oportunidades" },
   { id: "radar", label: "Radar de Leads", icon: Radar, description: "Descobrir empresas" },
   { id: "publications", label: "Publicações", icon: Megaphone, description: "Novidades e comunicados" },
+  { id: "visitors", label: "Visitantes do Site", icon: Activity, description: "Acessos e interesse no site" },
   { id: "notifications", label: "Notificações", icon: Bell, description: "Envios e entregas" },
   { id: "settings", label: "Configurações", icon: Settings2, description: "Canais de relacionamento" },
 ];
@@ -189,6 +191,11 @@ function RelationshipPage() {
   const publications = useQuery({ queryKey: ["relationship-publications"], queryFn: () => listRelationshipPublications(), enabled: profile.data?.role_key === "SUPER_ADMIN" });
   const queue = useQuery({ queryKey: ["relationship-queue"], queryFn: () => getRelationshipQueueStatus(), enabled: profile.data?.role_key === "SUPER_ADMIN", refetchInterval: 20000 });
   const settings = useQuery({ queryKey: ["relationship-settings"], queryFn: () => getRelationshipSettings(), enabled: profile.data?.role_key === "SUPER_ADMIN" });
+  const visitorAnalytics = useQuery({
+    queryKey: ["relationship-visitor-analytics"],
+    queryFn: () => getRelationshipVisitorAnalytics(),
+    enabled: profile.data?.role_key === "SUPER_ADMIN" && section === "visitors",
+  });
 
   const visibleInbox = useMemo(() => (inbox.data ?? []).filter((thread: any) => {
     if (inboxFilter === "commercial") return thread.thread_type === "commercial" || thread.thread_type === "relationship";
@@ -749,6 +756,86 @@ function RelationshipPage() {
                   {!publications.data?.length && <p className="text-xs text-slate-500">Nenhuma publicação cadastrada.</p>}
                 </div>
               </aside>
+            </section>
+          )}
+
+          {section === "visitors" && (
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-black text-slate-950">Visitantes do Site</h2>
+                  <p className="mt-1 text-sm text-slate-500">Entenda a origem e o interesse dos visitantes sem exigir nome ou e-mail para entrar no site.</p>
+                </div>
+                <span className="rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-[10px] font-semibold text-blue-800">Últimos 30 dias · somente opt-in</span>
+              </div>
+              <div className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs leading-5 text-blue-900">
+                Os números abaixo consideram apenas navegadores que aceitaram a análise. Visitantes que escolheram “Somente essenciais” não entram nas estatísticas.
+              </div>
+              {visitorAnalytics.isLoading ? (
+                <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500"><Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />Carregando visitantes...</div>
+              ) : visitorAnalytics.isError ? (
+                <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">{displayError(visitorAnalytics.error)}</div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+                    <StatCard label="Visitantes únicos" value={visitorAnalytics.data?.uniqueVisitors ?? 0} detail="Navegadores pseudonimizados" icon={UsersRound} />
+                    <StatCard label="Sessões" value={visitorAnalytics.data?.sessions ?? 0} detail="Visitas registradas" icon={Activity} />
+                    <StatCard label="Páginas vistas" value={visitorAnalytics.data?.pageViews ?? 0} detail="Total nas sessões aceitas" icon={Building2} />
+                    <StatCard label="Com intenção" value={visitorAnalytics.data?.intentVisitors ?? 0} detail="Clicaram em WhatsApp ou chat" icon={MessageCircle} />
+                    <StatCard label="Identificados" value={visitorAnalytics.data?.identifiedContacts ?? 0} detail="Contato enviado depois da visita" icon={UsersRound} />
+                  </div>
+                  <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="border-b border-slate-100 p-4">
+                      <h3 className="text-sm font-bold text-slate-900">Atividade recente</h3>
+                      <p className="mt-1 text-[11px] text-slate-500">Até 100 sessões mais recentes, sem exibir identificadores de navegação.</p>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="min-w-[850px] w-full text-left text-xs">
+                        <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
+                          <tr>
+                            <th className="px-4 py-3 font-semibold">Última visita</th>
+                            <th className="px-4 py-3 font-semibold">Páginas / interesse</th>
+                            <th className="px-4 py-3 font-semibold">Origem</th>
+                            <th className="px-4 py-3 font-semibold">Dispositivo</th>
+                            <th className="px-4 py-3 font-semibold">Contato</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {(visitorAnalytics.data?.recentSessions ?? []).map((session: any) => (
+                            <tr key={session.id} className="align-top">
+                              <td className="px-4 py-3 whitespace-nowrap text-slate-600">{formatDate(session.last_seen_at)}</td>
+                              <td className="px-4 py-3">
+                                <p className="max-w-[240px] truncate font-semibold text-slate-800">{session.last_path}</p>
+                                <p className="mt-1 max-w-[260px] text-[10px] leading-4 text-slate-500">Entrou em {session.landing_path} · {(session.visited_paths ?? []).join(" · ")}</p>
+                                <p className="mt-1 text-[10px] text-slate-500">{session.page_views} página(s) · {session.contact_intent ? "demonstrou interesse" : "sem clique de contato"}</p>
+                                {session.contact_intent_type && <p className="mt-1 text-[10px] text-blue-700">{session.contact_intent_type === "whatsapp" ? "WhatsApp" : "Chat do site"}</p>}
+                              </td>
+                              <td className="px-4 py-3">
+                                <p className="font-semibold text-slate-700">{session.utm_source || session.referrer_host || "Acesso direto"}</p>
+                                {session.utm_campaign && <p className="mt-1 max-w-[180px] truncate text-[10px] text-slate-500">{session.utm_campaign}</p>}
+                                <p className="mt-1 text-[10px] text-slate-400">{session.utm_medium || ""}</p>
+                              </td>
+                              <td className="px-4 py-3 text-slate-600">{session.device_class} · {session.browser_family}</td>
+                              <td className="px-4 py-3">
+                                {session.contact_name ? (
+                                  <><p className="font-semibold text-slate-800">{session.contact_name}</p><p className="mt-1 text-[10px] text-slate-500">{session.company_name || "Empresa não informada"}</p></>
+                                ) : <span className="text-slate-400">Ainda não identificado</span>}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {!visitorAnalytics.data?.recentSessions?.length && (
+                        <div className="p-8 text-center">
+                          <Activity className="mx-auto h-8 w-8 text-slate-300" />
+                          <p className="mt-2 text-sm font-semibold text-slate-700">Nenhuma visita com análise autorizada ainda</p>
+                          <p className="mt-1 text-xs text-slate-500">Quando alguém aceitar a análise, as sessões aparecerão aqui.</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
             </section>
           )}
 

@@ -24,6 +24,9 @@ const worker = read("public/relationship-push/sw.js");
 const clientFunctions = read("src/lib/relationship-client.functions.ts");
 const clientPortalChat = read("src/components/ClientRelationshipChat.tsx");
 const chatIdentityMigration = read("supabase/migrations/20261208093000_relationship_chat_identity_support.sql");
+const visitorMigration = read("supabase/migrations/20261208123000_relationship_visitor_analytics.sql");
+const visitorTracker = read("src/components/RelationshipVisitorTracker.tsx");
+const visitorFunction = read("supabase/functions/relationship-visitor-tracking/index.ts");
 
 const createdTables = [...migration.matchAll(/create table if not exists public\.(relationship_[a-z_]+)/g)].map((match) => match[1]);
 const arrayStart = migration.indexOf("tables text[]");
@@ -115,4 +118,29 @@ assert.ok(widget.indexOf("pushAvailable") < widget.indexOf("Notification.request
 assert.match(worker, /showNotification/, "O service worker deve exibir notificações push.");
 assert.doesNotMatch(widget, /RESEND_API_KEY|SUPABASE_SERVICE_ROLE_KEY|RELATIONSHIP_VAPID_PRIVATE_KEY/, "Segredos privados não podem chegar ao frontend.");
 
-console.log("Relacionamento DBS Air: RLS, Super Admin, chat público, privacidade, Resend, Radar, push e navegação verificados.");
+assert.match(visitorMigration, /create table if not exists public\.relationship_visitor_sessions/i, "A camada de visitantes deve usar tabela própria e aditiva.");
+assert.match(visitorMigration, /enable row level security/i, "A tabela de visitantes deve ter RLS.");
+assert.match(visitorMigration, /revoke all on table public\.relationship_visitor_sessions from public, anon, authenticated/i, "O público não pode consultar dados de visitantes diretamente.");
+assert.match(visitorMigration, /grant select, insert, update, delete on table public\.relationship_visitor_sessions to service_role/i, "Somente o serviço do servidor deve acessar sessões.");
+assert.match(visitorMigration, /security invoker/i, "As funções de visitantes não devem elevar privilégios.");
+assert.match(visitorMigration, /relationship_visitor_analytics_summary/i, "O painel deve ter resumo de analytics restrito ao servidor.");
+assert.doesNotMatch(visitorMigration, /\b(?:drop\s+(?:table|column|function)|truncate)\b/i, "A nova migração não pode remover objetos ou dados.");
+assert.match(visitorFunction, /HMAC/, "Os identificadores de visitante devem ser pseudonimizados com chave do servidor.");
+assert.match(visitorFunction, /relationship_visitor_record_event/, "Os eventos devem ser gravados por função de banco com transação.");
+assert.match(visitorFunction, /SUPABASE_SERVICE_ROLE_KEY/, "A chave administrativa só pode existir na Edge Function.");
+assert.doesNotMatch(visitorFunction, /insert\([^)]*user_agent|\.from\([^)]*\)\.insert\([^)]*ip_address/i, "IP e User-Agent bruto não devem ser persistidos.");
+assert.match(visitorTracker, /Aceitar análise/, "O consentimento deve oferecer opção clara de aceitar.");
+assert.match(visitorTracker, /Somente essenciais/, "O consentimento deve oferecer recusa efetiva.");
+assert.match(visitorTracker, /histórico poderá ser associado à conversa/, "A associação futura com o atendimento deve estar informada no consentimento.");
+assert.match(visitorTracker, /data-visitor-event/, "O tracker deve reconhecer a intenção de abrir o chat.");
+assert.match(visitorTracker, /window\.addEventListener\("storage"/, "A retirada do consentimento deve sincronizar entre abas.");
+assert.match(visitorTracker, /SESSION_VISITOR_KEY/, "Uma nova autorização em outra aba deve iniciar uma sessão ligada ao visitante correto.");
+assert.match(visitorTracker, /utmCampaign/, "O tracker deve registrar apenas parâmetros de campanha permitidos.");
+assert.doesNotMatch(visitorTracker, /geolocation|getCurrentPosition|getUserMedia|Notification\.requestPermission|mediaDevices/i, "A análise não pode pedir GPS, câmera, microfone ou notificações.");
+assert.match(widget, /getOptedInVisitorId/, "O chat deve associar histórico somente quando a análise estiver autorizada.");
+assert.match(intake, /visitorHmac\("visitor:" \+ visitorId\)/, "O servidor deve associar o contato ao hash de visitante, nunca ao ID bruto.");
+assert.match(adminPage, /Visitantes do Site/, "O Relacionamento deve incluir a área Visitantes do Site.");
+assert.match(adminFunctions, /relationship_visitor_analytics_summary/, "O resumo deve passar pela função de servidor autenticada.");
+assert.match(publicIndex, /<RelationshipVisitorTracker\s*\/>/, "O rastreador deve estar montado na landing pública.");
+
+console.log("Relacionamento DBS Air: chat, Radar, RLS, consentimento, rastreamento pseudônimo e painel de visitantes verificados.");

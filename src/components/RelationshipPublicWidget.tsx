@@ -14,6 +14,16 @@ async function functionFailureMessage(error: unknown, data: any, fallback: strin
 type ChatMessage = { id: string; sender_type: "visitor" | "admin" | "system"; body: string; created_at: string };
 type CaptureResult = { contactId: string; conversationId: string; conversationToken: string; message: string };
 const CHAT_SESSION_KEY = "dbs.relationship.chat.v1";
+const ANALYTICS_CONSENT_KEY = "dbs.relationship.analytics-consent.v1";
+const ANALYTICS_VISITOR_KEY = "dbs.relationship.visitor.v1";
+function getOptedInVisitorId() {
+  try {
+    if (window.localStorage.getItem(ANALYTICS_CONSENT_KEY) !== "accepted") return null;
+    return window.localStorage.getItem(ANALYTICS_VISITOR_KEY);
+  } catch {
+    return null;
+  }
+}
 
 function decodeBase64Url(value: string) {
   const padding = "=".repeat((4 - (value.length % 4)) % 4);
@@ -181,6 +191,7 @@ export function RelationshipPublicWidget() {
     const { data, error } = await supabase.functions.invoke("relationship-public-intake", {
       body: {
         action: "capture_lead", name, email, company, phone, message, consentEmail,
+        visitorId: getOptedInVisitorId(),
         sourceUrl: window.location.href,
         company_website: (event.currentTarget.elements.namedItem("company_website") as HTMLInputElement | null)?.value ?? "",
       },
@@ -319,7 +330,7 @@ export function RelationshipPublicWidget() {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen((value) => !value)}
+      <button type="button" data-visitor-event="chat_open" onClick={() => setOpen((value) => !value)}
         className="fixed bottom-5 right-5 z-[80] inline-flex min-h-14 items-center gap-3 rounded-full bg-[#1769D1] px-5 text-sm font-bold text-white shadow-[0_12px_35px_rgba(23,105,209,.35)] transition hover:-translate-y-0.5 hover:bg-[#1259B7]"
         aria-expanded={open} aria-label={open ? "Fechar conversa com a DBS" : "Conversar com a DBS"}>
         {open ? <X className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
