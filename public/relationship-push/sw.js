@@ -14,11 +14,18 @@ self.addEventListener("push", (event) => {
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = new URL(event.notification.data?.url || "/site", self.location.origin).href;
+  const requested = new URL(event.notification.data?.url || "/site", self.location.origin);
+  const target = (requested.origin === self.location.origin ? requested : new URL("/site", self.location.origin)).href;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const existing = windows.find((client) => client.url === target);
-    if (existing) return existing.focus();
+    const existing = windows.find((client) => {
+      const current = new URL(client.url);
+      return current.origin === self.location.origin && current.pathname === "/site";
+    });
+    if (existing) {
+      const navigated = typeof existing.navigate === "function" ? await existing.navigate(target) : existing;
+      return (navigated || existing).focus();
+    }
     return self.clients.openWindow(target);
   })());
 });
