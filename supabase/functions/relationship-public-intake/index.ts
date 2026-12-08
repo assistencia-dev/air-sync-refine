@@ -147,7 +147,7 @@ Deno.serve(async (request) => {
 
   if (action === "request_access") {
     const email = String(input.email ?? "").trim().toLowerCase().slice(0, 254);
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return response({ ok: false, error: "invalid_email" }, 400, origin);
     }
     if (!Deno.env.get("RESEND_API_KEY") || !Deno.env.get("RELATIONSHIP_FROM_EMAIL")) {
