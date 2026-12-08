@@ -46,6 +46,7 @@ export function RelationshipPublicWidget() {
   const [resumeEmail, setResumeEmail] = useState("");
   const [pushBusy, setPushBusy] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const conversationToken = capture?.conversationToken;
 
   useEffect(() => {
     let active = true;
@@ -256,6 +257,7 @@ export function RelationshipPublicWidget() {
   async function openNotifications() {
     if (!capture) return;
     setActiveView("news");
+    setSelectedArticle(null);
     const { data, error } = await supabase.functions.invoke("relationship-public-conversation", {
       body: { action: "list_notifications", token: capture.conversationToken },
     });
@@ -338,7 +340,7 @@ export function RelationshipPublicWidget() {
   }
 
   useEffect(() => {
-    if (!capture?.conversationToken) return;
+    if (!conversationToken) return;
     const params = new URLSearchParams(window.location.search);
     const notificationId = params.get("relationship_notification");
     if (!notificationId) return;
@@ -351,7 +353,7 @@ export function RelationshipPublicWidget() {
     void (async () => {
       setArticleBusy(true);
       const { data, error } = await supabase.functions.invoke("relationship-public-conversation", {
-        body: { action: "get_notification_article", token: capture.conversationToken, notificationId },
+        body: { action: "get_notification_article", token: conversationToken, notificationId },
       });
       if (!active) return;
       setArticleBusy(false);
@@ -361,13 +363,13 @@ export function RelationshipPublicWidget() {
       }
       setSelectedArticle(data.publication as PublicArticle);
       const { error: readError } = await supabase.functions.invoke("relationship-public-conversation", {
-        body: { action: "mark_notification_read", token: capture.conversationToken, notificationId },
+        body: { action: "mark_notification_read", token: conversationToken, notificationId },
       });
       if (!active) return;
       if (!readError) setNotifications((current) => current.map((item) => item.id === notificationId ? { ...item, isRead: true } : item));
     })();
     return () => { active = false; };
-  }, [capture?.conversationToken]);
+  }, [conversationToken]);
 
   return (
     <>
