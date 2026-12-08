@@ -5,12 +5,18 @@ async function currentPortalClient(context: { userId: string }) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const db = supabaseAdmin as any;
   const { data: profile, error } = await db.from("users")
-    .select("id,auth_id,full_name,email,status")
+    .select("id,auth_id,full_name,email,status,company_id")
     .eq("auth_id", context.userId).maybeSingle();
   if (error || !profile || profile.status !== "ativo") {
     throw new Error("Seu acesso ao portal está inativo ou não foi encontrado. Entre em contato com a DBS.");
   }
-  return { db, profile };
+  let companyName: string | null = null;
+  if (profile.company_id) {
+    const { data: company } = await db.from("companies")
+      .select("trade_name,legal_name").eq("id", profile.company_id).maybeSingle();
+    companyName = String(company?.trade_name ?? company?.legal_name ?? "").trim() || null;
+  }
+  return { db, profile, companyName };
 }
 
 async function dispatchClientMessageQueue(db: any) {
@@ -26,7 +32,7 @@ async function dispatchClientMessageQueue(db: any) {
 export const getMyRelationshipSupportThreads = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { db, profile } = await currentPortalClient(context);
+    const { db, profile, companyName } = await currentPortalClient(context);
     const { data: tickets, error: ticketError } = await db.from("tickets")
       .select("id,protocol_number,occurrence_type,status,description,created_at,closed_at")
       .eq("created_by_user_id", profile.id)
@@ -65,6 +71,7 @@ export const getMyRelationshipSupportThreads = createServerFn({ method: "GET" })
         portal_user_id: profile.id,
         full_name: String(profile.full_name ?? "Cliente DBS").trim().slice(0, 160) || "Cliente DBS",
         email: email || null,
+        company_name: companyName,
         lifecycle_status: "customer",
         funnel_status: "won",
         source_type: "manual",
