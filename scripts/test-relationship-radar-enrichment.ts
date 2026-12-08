@@ -16,6 +16,13 @@ const fromMobile = extractPublicEmailsAndPhones(
 assert.equal(fromMobile.email, "vendas@exemplo-clima.com.br");
 assert.equal(fromMobile.phone, "11988887777");
 
+const fromStructuredData = extractPublicEmailsAndPhones(
+  '<a href="mailto:contato@empresa.com.br">E-mail</a><a href="tel:+55(21)98888-1111">Ligar</a>' +
+  '<script type="application/ld+json">{"@type":"LocalBusiness","email":"vendas@empresa.com.br","telephone":"+55 21 3333-4444"}</script>',
+);
+assert.equal(fromStructuredData.email, "contato@empresa.com.br");
+assert.equal(fromStructuredData.phone, "21988881111");
+
 const fromObfuscated = extractPublicEmailsAndPhones(
   "<p>comercial [at] arcondicionado [dot] com.br</p><p>21 2222-4444</p>",
 );
