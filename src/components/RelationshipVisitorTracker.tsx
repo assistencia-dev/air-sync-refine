@@ -87,6 +87,16 @@ export function RelationshipVisitorTracker() {
   }, []);
 
   useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== CONSENT_KEY) return;
+      const next = event.newValue === "accepted" || event.newValue === "essential" ? event.newValue : null;
+      setConsent(next);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  useEffect(() => {
     if (!ready || consent !== "accepted") return;
     let visitorId: string;
     let sessionId: string;
@@ -143,9 +153,18 @@ export function RelationshipVisitorTracker() {
   }
 
   async function chooseEssentials() {
-    let withdrawalError = false;
     let visitorId: string | null = null;
-    try { visitorId = window.localStorage.getItem(VISITOR_KEY); } catch { /* storage unavailable */ }
+    try {
+      visitorId = window.localStorage.getItem(VISITOR_KEY);
+      window.localStorage.setItem(CONSENT_KEY, "essential");
+      window.sessionStorage.removeItem(SESSION_KEY);
+      setConsent("essential");
+    } catch {
+      setNotice("Não foi possível salvar sua preferência neste navegador.");
+      return;
+    }
+
+    let withdrawalError = false;
     if (visitorId) {
       try {
         const { error } = await supabase.functions.invoke("relationship-visitor-tracking", {
@@ -156,17 +175,16 @@ export function RelationshipVisitorTracker() {
         withdrawalError = true;
       }
     }
+
     try {
-      window.localStorage.setItem(CONSENT_KEY, "essential");
-      window.sessionStorage.removeItem(SESSION_KEY);
       if (!withdrawalError) window.localStorage.removeItem(VISITOR_KEY);
-      setConsent("essential");
       setNotice(withdrawalError
-        ? "A coleta foi interrompida neste navegador, mas a exclusão do histórico salvo não foi confirmada. Tente novamente abaixo para concluir a exclusão."
+        ? "A coleta foi interrompida imediatamente, mas a exclusão do histórico salvo não foi confirmada. Tente novamente para concluir a exclusão."
         : "");
       setShowPreferences(withdrawalError);
     } catch {
-      setNotice("Não foi possível salvar sua preferência neste navegador.");
+      setNotice("Sua preferência foi aplicada, mas não foi possível limpar os dados locais deste navegador.");
+      setShowPreferences(true);
     }
   }
 
