@@ -128,7 +128,7 @@ CREATE TABLE IF NOT EXISTS public.relationship_publication_deliveries (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   publication_id uuid NOT NULL REFERENCES public.relationship_publications(id) ON DELETE CASCADE,
   contact_id uuid REFERENCES public.relationship_contacts(id) ON DELETE SET NULL,
-  channel text NOT NULL CHECK (channel IN ('email', 'push')),
+  channel text NOT NULL CHECK (channel IN ('email', 'push', 'in_app')),
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sent', 'failed', 'read')),
   sent_at timestamptz,
   read_at timestamptz,
