@@ -23,6 +23,7 @@ const dispatcher = read("supabase/functions/relationship-dispatch/index.ts");
 const worker = read("public/relationship-push/sw.js");
 const clientFunctions = read("src/lib/relationship-client.functions.ts");
 const clientPortalChat = read("src/components/ClientRelationshipChat.tsx");
+const clientPortalPublications = read("src/components/ClientRelationshipPublications.tsx");
 const chatIdentityMigration = read("supabase/migrations/20261208093000_relationship_chat_identity_support.sql");
 
 const createdTables = [...migration.matchAll(/create table if not exists public\.(relationship_[a-z_]+)/g)].map((match) => match[1]);
@@ -105,6 +106,22 @@ assert.match(clientFunctions, /sender_type: "client"/, "A mensagem autenticada d
 assert.match(clientFunctions, /thread_type: "support_link"/, "Cada chamado deve ter conversa de suporte.");
 assert.match(clientPortalChat, /Fale com a DBS/, "O Portal deve apresentar o canal de comunicação.");
 assert.match(portalRoute, /ClientRelationshipChat/, "O canal deve ser montado no Portal do Cliente.");
+assert.match(portalRoute, /ClientRelationshipPublications/, "O Portal deve exibir notícias e artigos publicados.");
+assert.match(clientFunctions, /getMyRelationshipPublications/, "O Portal deve consultar os comunicados do cliente no servidor.");
+assert.match(clientFunctions, /markMyRelationshipNotificationRead/, "O Portal deve registrar a leitura da notificação.");
+assert.match(clientFunctions, /eq\("contact_id", contact\.id\)/, "A consulta deve restringir notificações ao contato autenticado.");
+assert.match(clientFunctions, /eq\("status", "published"\)/, "O leitor não deve expor rascunhos ou artigos arquivados.");
+assert.match(clientPortalPublications, /Ler artigo/, "O cliente deve ter ação explícita para abrir o artigo.");
+assert.match(clientPortalPublications, /selected\.publication\?\.body/, "O leitor do Portal deve renderizar o corpo integral do artigo.");
+assert.match(clientPortalPublications, /relationship_notification/, "O Portal deve aceitar links diretos para uma notificação específica.");
+assert.match(conversation, /get_notification_article/, "O chat público deve oferecer leitura segura do artigo.");
+assert.match(conversation, /\.eq\("contact_id", thread\.contact_id\)/, "O endpoint público deve validar que a notificação pertence ao contato do token.");
+assert.match(conversation, /\.eq\("status", "published"\)/, "O endpoint público deve retornar somente artigos publicados.");
+assert.match(widget, /get_notification_article/, "O widget deve abrir o artigo completo associado ao aviso.");
+assert.match(widget, /relationship_notification/, "O widget deve processar o link direto vindo do push.");
+assert.match(adminFunctions, /notificationIdByContact/, "A publicação deve mapear a notificação individual de cada contato.");
+assert.match(adminFunctions, /relationship_notification=/, "O push deve abrir a notificação/artigo correspondente.");
+assert.match(worker, /existing\.navigate\(target\)/, "O clique do push deve navegar a aba já aberta até o artigo.");
 
 assert.match(widget, /relationship_verify/, "O formulário deve processar confirmação de e-mail.");
 assert.match(widget, /relationship_unsubscribe/, "O visitante deve poder cancelar inscrição.");
