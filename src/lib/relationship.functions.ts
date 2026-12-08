@@ -755,10 +755,12 @@ export const publishRelationshipPublication = createServerFn({ method: "POST" })
     let inAppCreated = 0;
     let queued = 0;
     for (const contact of contacts ?? []) {
-      const { error: inAppError } = await db.from("relationship_publication_deliveries").upsert({
-        publication_id: publication.id, contact_id: contact.id, channel: "in_app", status: "sent", sent_at: new Date().toISOString(),
-      }, { onConflict: "publication_id,contact_id,channel", ignoreDuplicates: true });
-      if (!inAppError) inAppCreated += 1;
+      if (contact.linked_user_id) {
+        const { error: inAppError } = await db.from("relationship_publication_deliveries").upsert({
+          publication_id: publication.id, contact_id: contact.id, channel: "in_app", status: "sent", sent_at: new Date().toISOString(),
+        }, { onConflict: "publication_id,contact_id,channel", ignoreDuplicates: true });
+        if (!inAppError) inAppCreated += 1;
+      }
 
       // E-mail de campanha exige opt-in afirmativo; o lead do Radar nunca recebe campanha por padrão.
       if (!contact.email_opt_in || !contact.email || !EMAIL_RE.test(contact.email)) continue;
