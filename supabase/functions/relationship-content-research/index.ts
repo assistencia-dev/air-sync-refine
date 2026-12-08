@@ -23,7 +23,7 @@ function json(body: Record<string, unknown>, status = 200, origin = "") {
 }
 
 function cleanText(value: unknown, limit: number) {
-  return typeof value === "string" ? value.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, limit) : "";
+  return typeof value === "string" ? value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, limit) : "";
 }
 
 function safeHttpUrl(value: unknown) {
@@ -43,7 +43,7 @@ Deno.serve(async (request) => {
   if (origin && !allowedOrigins.includes(origin)) return json({ ok: false, error: "origin_not_allowed" }, 403, origin);
   if (!SUPABASE_URL || !SERVICE_KEY) return json({ ok: false, error: "service_unavailable" }, 503, origin);
 
-  const token = (request.headers.get("authorization") ?? "").replace(/^Bearer\\s+/i, "").trim();
+  const token = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return json({ ok: false, error: "unauthorized" }, 401, origin);
   const { data: authData, error: authError } = await supabase.auth.getUser(token);
   if (authError || !authData.user) return json({ ok: false, error: "unauthorized" }, 401, origin);
@@ -114,7 +114,7 @@ Deno.serve(async (request) => {
     seen.add(url);
     const sourceRecord = item.source && typeof item.source === "object"
       ? item.source as Record<string, unknown> : null;
-    const domain = (() => { try { return new URL(url).hostname.replace(/^www\\./, ""); } catch { return ""; } })();
+    const domain = (() => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } })();
     return [{
       id: mode + "-" + index + "-" + url,
       title,
@@ -124,7 +124,7 @@ Deno.serve(async (request) => {
       publishedAt: cleanText(item.date ?? item.published ?? item.year, 80),
       domain,
       authors: cleanText(item.authors, 300),
-      citedBy: cleanText(item.citedBy?.toString?.() ?? "", 80),
+      citedBy: cleanText(String(item.citedBy ?? ""), 80),
       mode,
     }];
   }).slice(0, limit);
