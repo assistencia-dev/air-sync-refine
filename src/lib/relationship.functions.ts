@@ -300,7 +300,7 @@ export const importRadarLeads = createServerFn({ method: "POST" })
       excludedDomains: (Array.isArray(input.excludedDomains) ? input.excludedDomains : [])
         .slice(0, 100).map((value) => normalizeDomain(String(value))).filter(Boolean),
       results: input.results.map((item) => {
-        const company = String(item.company ?? "Empresa não identificada").trim().slice(0, 240);
+        const company = String(item.company ?? "Empresa não identificada").trim().slice(0, 160);
         const website = validateWebUrl(String(item.website ?? ""));
         const email = String(item.email ?? "").trim().toLowerCase().slice(0, 254);
         const phone = String(item.phone ?? "").trim().slice(0, 40);
