@@ -2,6 +2,15 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Bell, CheckCircle2, Loader2, MessageCircle, Send, ShieldCheck, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
+async function functionFailureMessage(error: unknown, data: any, fallback: string) {
+  const context = (error as any)?.context;
+  let payload = data ?? null;
+  if (context instanceof Response) { try { payload = await context.clone().json(); } catch { /* empty */ } }
+  const code = String(payload?.error ?? "");
+  const messages: Record<string, string> = { rate_limit_secret_missing: "Falta configurar a proteção antispam do chat no Supabase.", rate_limit_unavailable: "A proteção de segurança do chat está indisponível.", rate_limited: "Muitas tentativas. Aguarde e tente novamente.", email_delivery_not_configured: "O envio do link seguro ainda não está configurado.", email_delivery_failed: "A mensagem foi salva, mas o link de acesso não foi enviado.", origin_not_allowed: "Este domínio não está autorizado para usar o chat." };
+  return messages[code] || String(payload?.message ?? (error instanceof Error ? error.message : "")) || fallback;
+}
+
 type ChatMessage = { id: string; sender_type: "visitor" | "admin" | "system"; body: string; created_at: string };
 type CaptureResult = { contactId: string; conversationId: string; conversationToken: string; message: string };
 const CHAT_SESSION_KEY = "dbs.relationship.chat.v1";
