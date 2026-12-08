@@ -4,7 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.110.8";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const allowedOrigins = (Deno.env.get("RELATIONSHIP_ALLOWED_ORIGINS") ??
-  "https://air-sync-refine.lovable.app,http://localhost:5173,http://localhost:3000")
+  "https://air-sync-refine.lovable.app")
   .split(",").map((value) => value.trim()).filter(Boolean);
 const supabase = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -108,8 +108,8 @@ Deno.serve(async (request) => {
   if (thread.status === "closed") return json({ ok: false, error: "conversation_closed" }, 409, origin);
   const message = String(input.message ?? "").trim().slice(0, 12000);
   if (message.length < 1) return json({ ok: false, error: "message_required" }, 400, origin);
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  const rateHash = await sha256("conversation:" + tokenHash + ":" + forwarded);
+  // Rate-limit by the unguessable conversation token, not caller-controlled IP headers.
+  const rateHash = await sha256("conversation:" + tokenHash);
   const { data: allowed, error: rateError } = await supabase.rpc("relationship_consume_intake_limit", {
     p_ip_hash: rateHash, p_limit: 30, p_window_minutes: 60,
   });

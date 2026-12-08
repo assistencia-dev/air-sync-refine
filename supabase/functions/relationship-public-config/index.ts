@@ -6,7 +6,7 @@ const supabase = createClient(
   { auth: { autoRefreshToken: false, persistSession: false } },
 );
 const allowedOrigins = (Deno.env.get("RELATIONSHIP_ALLOWED_ORIGINS") ??
-  "https://air-sync-refine.lovable.app,http://localhost:5173,http://localhost:3000")
+  "https://air-sync-refine.lovable.app")
   .split(",").map((value) => value.trim()).filter(Boolean);
 Deno.serve(async (request) => {
   const origin = request.headers.get("origin") ?? "";

@@ -23,7 +23,7 @@ Nunca coloque esses valores em arquivos versionados, prompts públicos ou no fro
 | `RELATIONSHIP_FROM_EMAIL` | Remetente pertencente a um domínio verificado no Resend |
 | `RELATIONSHIP_ADMIN_EMAIL` | Caixa que recebe novos contatos e mensagens de visitantes |
 | `RELATIONSHIP_SITE_URL` | URL pública oficial, sem barra final |
-| `RELATIONSHIP_ALLOWED_ORIGINS` | Origens exatas separadas por vírgula (site Lovable e domínio público aprovado) |
+| `RELATIONSHIP_ALLOWED_ORIGINS` | Origens exatas separadas por vírgula (por padrão apenas o domínio Lovable oficial; inclua outros domínios apenas se aprovados) |
 | `RELATIONSHIP_RATE_LIMIT_SALT` | Segredo aleatório forte usado para gerar hash do IP no limite de captação |
 | `SEARCH_API_KEY` | Chave privada do Serper.dev para o Radar de Leads |
 | `RELATIONSHIP_VAPID_PUBLIC_KEY` | Chave pública VAPID, entregue ao navegador |

@@ -5,7 +5,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const SITE_URL = (Deno.env.get("RELATIONSHIP_SITE_URL") ?? "https://air-sync-refine.lovable.app").replace(/\/+$/, "");
 const allowedOrigins = (Deno.env.get("RELATIONSHIP_ALLOWED_ORIGINS") ??
-  "https://air-sync-refine.lovable.app,http://localhost:5173,http://localhost:3000")
+  "https://air-sync-refine.lovable.app")
   .split(",").map((value) => value.trim()).filter(Boolean);
 const supabase = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },

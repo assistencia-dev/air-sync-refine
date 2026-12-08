@@ -64,6 +64,10 @@ assert.match(intake, /conversationTokenHash/, "O token inicial da conversa deve 
 assert.match(conversation, /relationship_conversation_access_links/, "A conversa deve aceitar links temporários.");
 assert.match(conversation, /\.eq\(["']visibility["'],\s*["']public["']\)/, "O endpoint público só pode retornar mensagens públicas.");
 assert.match(conversation, /p_limit:\s*30/, "Mensagens públicas precisam de rate limit.");
+assert.match(conversation, /Rate-limit by the unguessable conversation token/, "O limite da conversa não pode depender de IP enviado pelo cliente.");
+for (const source of [intake, conversation, radar, publicConfig]) {
+  assert.doesNotMatch(source, /http:\/\/localhost/, "Origens de desenvolvimento não devem estar habilitadas por padrão em produção.");
+}
 assert.match(dispatcher, /RESEND_API_KEY/, "O Resend deve usar Secret no servidor.");
 assert.match(dispatcher, /Idempotency-Key/, "Envios Resend devem ser idempotentes.");
 assert.match(dispatcher, /relationship_email_outbox/, "E-mails devem usar fila persistente.");
