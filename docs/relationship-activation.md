@@ -9,6 +9,10 @@ A implementação é aditiva. A migração **não deve ser aplicada** até aprov
 - URL do site publicada: `https://air-sync-refine.lovable.app`
 - Não altere `src/integrations/supabase/project-config.ts`, arquivos de ambiente, nem `supabase/config.toml`.
 
+## Segredo SSR do aplicativo
+
+As funções administrativas do módulo também executam no servidor TanStack do portal e reutilizam o cliente seguro já existente. Esse runtime precisa ter `DBS_SUPABASE_SERVICE_ROLE_KEY` configurado como Secret do servidor no ambiente de hospedagem do portal (valor do projeto canônico). Não use prefixo `VITE_` e nunca disponibilize essa chave ao navegador. Caso esse Secret já esteja configurado para os módulos administrativos atuais, não é necessário criar outro.
+
 ## Secrets necessários (configurar diretamente no Supabase)
 
 Nunca coloque esses valores em arquivos versionados, prompts públicos ou no frontend.
