@@ -22,6 +22,9 @@ const fromObfuscated = extractPublicEmailsAndPhones(
 assert.equal(fromObfuscated.email, "comercial@arcondicionado.com.br");
 assert.equal(fromObfuscated.phone, "2122224444");
 
+const fromTollFree = extractPublicEmailsAndPhones("<p>Central: 0800 123 4567 · Vendas: 4004-1234</p>");
+assert.equal(fromTollFree.phone, "08001234567");
+
 const pages = findPublicContactPageUrls(
   '<a href="/fale-conosco">Fale conosco</a><a href="https://outro-dominio.example/contato">Contato externo</a>',
   "https://empresa.com.br/",
