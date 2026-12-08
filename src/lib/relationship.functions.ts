@@ -291,7 +291,10 @@ export const replyPublicRelationshipConversation = createServerFn({ method: "POS
     if (insertError) throw new Error("Não foi possível enviar a mensagem.");
     await supabaseAdmin.from("relationship_threads").update({ last_message_at: new Date().toISOString(), status: "open" }).eq("id", thread.id);
     const adminEmail = process.env.RELATIONSHIP_ADMIN_EMAIL;
-    if (adminEmail && EMAIL_RE.test(adminEmail)) {
+    const recentEmailSince = new Date(Date.now() - 90 * 1000).toISOString();
+    const { count: recentAlerts } = await supabaseAdmin.from("relationship_email_outbox")
+      .select("id", { count: "exact", head: true }).eq("thread_id", thread.id).eq("message_kind", "new_lead").gte("created_at", recentEmailSince);
+    if (adminEmail && EMAIL_RE.test(adminEmail) && (recentAlerts ?? 0) === 0) {
       await queueEmail(supabaseAdmin, {
         to: adminEmail,
         subject: "Nova mensagem no Relacionamento DBS Air",
@@ -485,6 +488,10 @@ export const sendRelationshipAdminMessage = createServerFn({ method: "POST" })
 
     let emailQueued = false;
     if (!data.internalNote && contact?.email && EMAIL_RE.test(contact.email)) {
+      const recentEmailSince = new Date(Date.now() - 90 * 1000).toISOString();
+      const { count: recentReplies } = await db.from("relationship_email_outbox")
+        .select("id", { count: "exact", head: true }).eq("thread_id", thread.id).eq("message_kind", "thread_reply").gte("created_at", recentEmailSince);
+      if ((recentReplies ?? 0) === 0) {
       const queued = await queueEmail(db, {
         to: contact.email,
         subject: `A DBS respondeu sua conversa — ${thread.subject}`,
@@ -494,6 +501,7 @@ export const sendRelationshipAdminMessage = createServerFn({ method: "POST" })
         threadId: thread.id,
       });
       emailQueued = queued.queued;
+      }
     }
     return { ok: true, emailQueued };
   });
