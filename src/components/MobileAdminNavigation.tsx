@@ -10,6 +10,7 @@ import {
   Landmark,
   LogOut,
   Menu,
+  MessageSquareText,
   Users,
   Wrench,
   X,
@@ -17,12 +18,13 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 
 type AdminArea = "home" | "operation" | "people" | "finance" | "more";
-type NavigationPage = "tickets" | "users" | "people" | "finance" | "training";
+type NavigationPage = "tickets" | "users" | "people" | "finance" | "relationship" | "training";
 
 type Props = {
   active?: AdminArea;
   financePath?: "/treasury" | "/financeiro-acompanhamento";
   currentPage?: NavigationPage;
+  showRelationship?: boolean;
 };
 
 const primaryItems: Array<{ id: AdminArea; label: string; icon: typeof LayoutDashboard }> = [
@@ -36,7 +38,7 @@ const primaryItems: Array<{ id: AdminArea; label: string; icon: typeof LayoutDas
  * Navegação administrativa exclusiva para telas pequenas.
  * O colaborador usa outro shell; este componente não altera dados nem permissões.
  */
-export function MobileAdminNavigation({ active = "home", financePath = "/treasury", currentPage }: Props) {
+export function MobileAdminNavigation({ active = "home", financePath = "/treasury", currentPage, showRelationship = false }: Props) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
@@ -82,6 +84,11 @@ export function MobileAdminNavigation({ active = "home", financePath = "/treasur
   const goUsers = () => {
     setOpen(false);
     void navigate({ to: "/admin", search: { tab: "users" } });
+  };
+
+  const goRelationship = () => {
+    setOpen(false);
+    void navigate({ to: "/admin", search: { tab: "relationship" } });
   };
 
   const goTraining = () => {
@@ -154,6 +161,11 @@ export function MobileAdminNavigation({ active = "home", financePath = "/treasur
                 <span><strong>Financeiro</strong><small>Ledger, caixa e acompanhamento</small></span>
                 <ChevronRight className="ml-auto h-4 w-4 text-slate-400" />
               </button>
+              {showRelationship && <button type="button" onClick={goRelationship} className="admin-mobile-menu-item" aria-current={currentPage === "relationship" ? "page" : undefined}>
+                <span className="admin-mobile-menu-icon bg-blue-50 text-blue-700"><MessageSquareText className="h-5 w-5" /></span>
+                <span><strong>Relacionamento</strong><small>Inbox, captação e oportunidades</small></span>
+                <ChevronRight className="ml-auto h-4 w-4 text-slate-400" />
+              </button>}
               <button type="button" onClick={goTraining} className="admin-mobile-menu-item" aria-current={currentPage === "training" ? "page" : undefined}>
                 <span className="admin-mobile-menu-icon bg-cyan-50 text-cyan-700"><BookOpen className="h-5 w-5" /></span>
                 <span><strong>Dúvidas e treinamento</strong><small>POP e orientações operacionais</small></span>
