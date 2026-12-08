@@ -32,6 +32,7 @@ export function RelationshipPublicWidget({ customerIdentity }: Props) {
   const [email, setEmail] = useState(customerIdentity?.email ?? "");
   const [company, setCompany] = useState(customerIdentity?.company ?? "");
   const [phone, setPhone] = useState("");
+  const [honeypot, setHoneypot] = useState("");
   const [subject, setSubject] = useState("Dúvida sobre serviços DBS");
   const [firstMessage, setFirstMessage] = useState("");
   const [emailOptIn, setEmailOptIn] = useState(false);
@@ -76,7 +77,7 @@ export function RelationshipPublicWidget({ customerIdentity }: Props) {
 
   const startPublic = useMutation({
     mutationFn: () => startPublicRelationshipConversation({
-      data: { name, email, company, phone, message: firstMessage, emailOptIn },
+      data: { name, email, company, phone, message: firstMessage, emailOptIn, website: honeypot },
     }),
     onSuccess: (result: any) => {
       setPublicToken(result.accessToken);
@@ -170,7 +171,7 @@ export function RelationshipPublicWidget({ customerIdentity }: Props) {
             </div>
           </>}
           <label className="block text-xs font-semibold text-slate-700">{authenticated ? "Mensagem" : "Como podemos ajudar?"}<textarea value={firstMessage} onChange={(event) => setFirstMessage(event.target.value)} rows={4} maxLength={4000} placeholder="Escreva sua dúvida ou conte o que sua empresa precisa…" className="mt-1.5 block w-full rounded-lg border border-slate-300 p-3 text-sm font-normal"/></label>
-          <input type="text" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" name="website" />
+          <input type="text" tabIndex={-1} autoComplete="off" aria-hidden="true" value={honeypot} onChange={(event) => setHoneypot(event.target.value)} className="pointer-events-none absolute -left-[10000px] h-px w-px opacity-0" name="website" />
           {feedback && <p role="alert" className="rounded-lg bg-rose-50 p-2.5 text-xs text-rose-700">{feedback}</p>}
           <button type="button" disabled={!firstMessage.trim() || (!authenticated && (!name.trim() || !email.trim())) || startPublic.isPending || startCustomer.isPending || settings.data?.chat_online === false}
             onClick={() => authenticated ? startCustomer.mutate() : startPublic.mutate()}
