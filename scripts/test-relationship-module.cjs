@@ -1,0 +1,89 @@
+const fs = require("node:fs");
+const assert = require("node:assert/strict");
+
+function read(path) {
+  return fs.readFileSync(path, "utf8");
+}
+
+const migration = read("supabase/migrations/20261208040000_relationship_foundation.sql");
+const publicIndex = read("src/routes/index.tsx");
+const siteRoute = read("src/routes/site.tsx");
+const adminRoute = read("src/routes/_authenticated/admin.tsx");
+const mobileNavigation = read("src/components/MobileAdminNavigation.tsx");
+const routeTree = read("src/routeTree.gen.ts");
+const adminFunctions = read("src/lib/relationship.functions.ts");
+const adminPage = read("src/routes/_authenticated/relacionamento.tsx");
+const widget = read("src/components/RelationshipPublicWidget.tsx");
+const intake = read("supabase/functions/relationship-public-intake/index.ts");
+const conversation = read("supabase/functions/relationship-public-conversation/index.ts");
+const radar = read("supabase/functions/relationship-radar-search/index.ts");
+const publicConfig = read("supabase/functions/relationship-public-config/index.ts");
+const dispatcher = read("supabase/functions/relationship-dispatch/index.ts");
+const worker = read("public/relationship-push/sw.js");
+
+const createdTables = [...migration.matchAll(/create table if not exists public\.(relationship_[a-z_]+)/g)].map((match) => match[1]);
+const arrayStart = migration.indexOf("tables text[]");
+const arrayEnd = migration.indexOf("begin\n  foreach t", arrayStart);
+assert.ok(arrayStart >= 0 && arrayEnd > arrayStart, "A lista central de RLS deve existir.");
+const securedTables = [...migration.slice(arrayStart, arrayEnd).matchAll(/'(relationship_[a-z_]+)'/g)].map((match) => match[1]);
+assert.deepEqual([...securedTables].sort(), [...createdTables].sort(), "Todas as tabelas relationship_* devem receber RLS.");
+assert.equal(new Set(createdTables).size, createdTables.length, "A migração não deve repetir nomes de tabelas.");
+assert.match(migration, /enable row level security/i, "RLS deve ser habilitado.");
+assert.match(migration, /relationship_super_admin_all/, "A política central de Super Admin deve existir.");
+assert.match(migration, /current_role_key\(\)/, "A política deve consultar o papel efetivo do usuário.");
+assert.match(migration, /t,\s*'SUPER_ADMIN',\s*'SUPER_ADMIN'/, "A política deve limitar leitura e escrita ao papel SUPER_ADMIN.");
+assert.match(migration, /relationship_email_verifications/, "Tokens de verificação precisam estar sob RLS.");
+assert.match(migration, /relationship_conversation_access_links/, "Links temporários de conversa precisam estar sob RLS.");
+assert.doesNotMatch(migration, /\b(?:drop\s+(?:table|column|function)|truncate)\b/i, "A migração não pode remover estruturas ou dados.");
+assert.match(migration, /extensions\.digest/, "Hash de acesso temporário deve usar SHA-256 no banco.");
+assert.match(migration, /relationship_consume_intake_limit/, "A captação deve ter rate limit persistente.");
+
+assert.match(publicIndex, /import\s+\{\s*RelationshipPublicWidget\s*\}\s+from\s+["']@\/components\/RelationshipPublicWidget["']/, "O chat deve ser importado no site público.");
+assert.match(publicIndex, /<RelationshipPublicWidget\s*\/>/, "O chat deve estar montado no site público.");
+assert.match(siteRoute, /component:\s*Index/, "A rota /site deve usar o site público que contém o chat.");
+assert.match(routeTree, /AuthenticatedRelacionamentoRoute/, "A rota autenticada deve estar registrada.");
+assert.match(adminRoute, /isSuperAdmin\s*&&[\s\S]{0,500}Relacionamento/, "O menu desktop deve restringir Relacionamento ao Super Admin.");
+assert.ok(
+  adminRoute.indexOf('navigate({ to: "/relacionamento" })') < adminRoute.indexOf('navigate({ to: "/treinamento" })'),
+  "Relacionamento deve ficar antes de Treinamento no menu desktop.",
+);
+assert.match(mobileNavigation, /isSuperAdmin\s*&&[\s\S]{0,500}Relacionamento/, "O menu mobile deve restringir Relacionamento ao Super Admin.");
+assert.ok(mobileNavigation.indexOf("goRelationship") < mobileNavigation.indexOf("goTraining"), "Treinamento deve continuar depois de Relacionamento no menu mobile.");
+
+assert.match(adminFunctions, /profile\.role_key\s*!==\s*["']SUPER_ADMIN["']/, "As funções de servidor devem validar o Super Admin.");
+assert.match(adminFunctions, /profile\.status\s*!==\s*["']ativo["']/, "As funções de servidor devem exigir uma conta ativa.");
+assert.match(adminFunctions, /linkRelationshipLeadToClient/, "O CRM deve permitir vincular um lead a um cliente já existente.");
+assert.match(adminPage, /Vincular a cliente existente/, "A interface deve oferecer o vínculo ao cadastro de cliente.");
+assert.match(adminPage, /excludedDomains:\s*temporaryExcluded/, "Exclusões temporárias do Radar devem chegar ao servidor.");
+assert.match(adminFunctions, /blockedMatch\(item\.domain,\s*data\.excludedDomains\)/, "O servidor deve revalidar domínios excluídos.");
+assert.match(adminPage, /inboxFilter/, "A Inbox deve permitir separar comercial e suporte.");
+
+assert.match(intake, /RELATIONSHIP_RATE_LIMIT_SALT/, "A captação deve exigir segredo de rate limit.");
+assert.match(intake, /company_website/, "A captação deve ter honeypot.");
+assert.match(intake, /conversationTokenHash/, "O token inicial da conversa deve ser armazenado como hash.");
+assert.match(conversation, /relationship_conversation_access_links/, "A conversa deve aceitar links temporários.");
+assert.match(conversation, /\.eq\(["']visibility["'],\s*["']public["']\)/, "O endpoint público só pode retornar mensagens públicas.");
+assert.match(conversation, /p_limit:\s*30/, "Mensagens públicas precisam de rate limit.");
+assert.match(conversation, /Rate-limit by the unguessable conversation token/, "O limite da conversa não pode depender de IP enviado pelo cliente.");
+for (const source of [intake, conversation, radar, publicConfig]) {
+  assert.doesNotMatch(source, /http:\/\/localhost/, "Origens de desenvolvimento não devem estar habilitadas por padrão em produção.");
+}
+assert.match(dispatcher, /RESEND_API_KEY/, "O Resend deve usar Secret no servidor.");
+assert.match(dispatcher, /Idempotency-Key/, "Envios Resend devem ser idempotentes.");
+assert.match(dispatcher, /relationship_email_outbox/, "E-mails devem usar fila persistente.");
+assert.match(dispatcher, /RELATIONSHIP_VAPID_PRIVATE_KEY/, "A chave privada VAPID deve permanecer no worker.");
+assert.match(radar, /auth\.getUser\(token\)/, "O Radar deve validar a sessão.");
+assert.match(radar, /role_key\s*!==\s*["']SUPER_ADMIN["']/, "O Radar deve exigir Super Admin.");
+assert.match(publicConfig, /Deno\.serve\(async\s*\(request\)/, "A configuração pública deve usar handler assíncrono.");
+assert.match(publicConfig, /access-control-allow-methods.*GET.*POST.*OPTIONS/, "O CORS da configuração deve aceitar a consulta GET.");
+assert.match(widget, /relationship_access/, "O visitante deve poder retomar uma conversa por link.");
+assert.match(widget, /relationship_verify/, "O formulário deve processar confirmação de e-mail.");
+assert.match(widget, /relationship_unsubscribe/, "O visitante deve poder cancelar inscrição.");
+assert.match(widget, /Notification\.requestPermission/, "Push só pode ser solicitado por ação explícita do visitante.");
+assert.match(widget, /sessionStorage\.getItem\(CHAT_SESSION_KEY\)/, "A conversa deve sobreviver à atualização da página na mesma sessão.");
+assert.match(widget, /sessionStorage\.setItem\(CHAT_SESSION_KEY/, "O token temporário deve ser preservado apenas na sessão do navegador.");
+assert.ok(widget.indexOf("pushAvailable") < widget.indexOf("Notification.requestPermission"), "O app deve confirmar a configuração VAPID antes de pedir permissão ao navegador.");
+assert.match(worker, /showNotification/, "O service worker deve exibir notificações push.");
+assert.doesNotMatch(widget, /RESEND_API_KEY|SUPABASE_SERVICE_ROLE_KEY|RELATIONSHIP_VAPID_PRIVATE_KEY/, "Segredos privados não podem chegar ao frontend.");
+
+console.log("Relacionamento DBS Air: RLS, Super Admin, chat público, privacidade, Resend, Radar, push e navegação verificados.");

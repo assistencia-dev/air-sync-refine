@@ -12,6 +12,7 @@ jobs:
           bun-version: latest
       - run: bun install --frozen-lockfile
       - run: node scripts/test-dbs-control.cjs
+      - run: bun run test:relationship
       - run: node scripts/test-dbs-control-resilience.cjs
       - run: node scripts/test-dbs-control-offline.cjs
       - run: node scripts/test-dbs-control-offline-package.cjs

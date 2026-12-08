@@ -1,0 +1,74 @@
+# Ativação do módulo Relacionamento — DBS Air
+
+Este documento descreve a ativação da implementação da branch `feat/relationship-hub-comercial-20261208`.
+A implementação é aditiva. A migração **não deve ser aplicada** até aprovação explícita e validação do PR.
+
+## Projeto obrigatório
+
+- Supabase canônico: `gdglototcrehvhkvcqsq`
+- URL do site publicada: `https://air-sync-refine.lovable.app`
+- Não altere `src/integrations/supabase/project-config.ts`, arquivos de ambiente, nem `supabase/config.toml`.
+
+## Segredo SSR do aplicativo
+
+As funções administrativas do módulo também executam no servidor TanStack do portal e reutilizam o cliente seguro já existente. Esse runtime precisa ter `DBS_SUPABASE_SERVICE_ROLE_KEY` configurado como Secret do servidor no ambiente de hospedagem do portal (valor do projeto canônico). Não use prefixo `VITE_` e nunca disponibilize essa chave ao navegador. Caso esse Secret já esteja configurado para os módulos administrativos atuais, não é necessário criar outro.
+
+## Secrets necessários (configurar diretamente no Supabase)
+
+Nunca coloque esses valores em arquivos versionados, prompts públicos ou no frontend.
+
+| Secret | Uso |
+|---|---|
+| `RESEND_API_KEY` | Chave privada da API do Resend, lida somente por `relationship-dispatch` |
+| `RELATIONSHIP_FROM_EMAIL` | Remetente pertencente a um domínio verificado no Resend |
+| `RELATIONSHIP_ADMIN_EMAIL` | Caixa que recebe novos contatos e mensagens de visitantes |
+| `RELATIONSHIP_SITE_URL` | URL pública oficial, sem barra final |
+| `RELATIONSHIP_ALLOWED_ORIGINS` | Origens exatas separadas por vírgula (por padrão apenas o domínio Lovable oficial; inclua outros domínios apenas se aprovados) |
+| `RELATIONSHIP_RATE_LIMIT_SALT` | Segredo aleatório forte usado para gerar hash do IP no limite de captação |
+| `SEARCH_API_KEY` | Chave privada do Serper.dev para o Radar de Leads |
+| `RELATIONSHIP_VAPID_PUBLIC_KEY` | Chave pública VAPID, entregue ao navegador |
+| `RELATIONSHIP_VAPID_PRIVATE_KEY` | Chave privada VAPID, usada somente por `relationship-dispatch` |
+| `RELATIONSHIP_VAPID_SUBJECT` | Identificação de contato do operador Push, normalmente `mailto:` com endereço monitorado |
+
+O Supabase fornece `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` ao runtime das Edge Functions. Não copie a service role key para o frontend.
+
+## Pré-requisitos externos
+
+1. No Resend, verificar o domínio/remetente e publicar os registros DNS SPF e DKIM recomendados pelo provedor; publicar também política DMARC apropriada ao domínio.
+2. Criar uma chave de API do Serper.dev para o Radar. O Radar só pesquisa quando `SEARCH_API_KEY` existe.
+3. Gerar um par VAPID (por exemplo, com `npx web-push generate-vapid-keys`) e guardar a chave privada somente nos Secrets. Push permanece desabilitado até existir um par válido.
+4. Escolher a caixa do Super Admin que receberá alertas e informar em `RELATIONSHIP_ADMIN_EMAIL`.
+
+## Migração aditiva
+
+Arquivo: `supabase/migrations/20261208040000_relationship_foundation.sql`
+
+A migração cria somente tabelas, índices, funções e triggers com prefixo `relationship_`. Ela não altera nem remove tabelas/linhas do cadastro de clientes, chamados, OS, assinaturas, estoque, Financeiro, RH, Treasury ou Outbox existentes.
+
+Aplicar somente após aprovação e confirmação do alvo `gdglototcrehvhkvcqsq`. Não aplicar em outro projeto.
+
+## Edge Functions
+
+Deploy no projeto Supabase canônico somente após aprovação:
+
+- Com autenticação JWT desabilitada no gateway porque são endpoints públicos com validação própria: `relationship-public-intake`, `relationship-public-conversation`, `relationship-public-config`. O acesso a conversas exige token aleatório de alta entropia; e-mail/push requerem consentimento; captação tem honeypot e rate limit.
+- Manter verificação JWT habilitada: `relationship-radar-search` e `relationship-dispatch`. O Radar confere o usuário autenticado e o papel `SUPER_ADMIN`; o despachante só aceita Super Admin ou chamada interna com service role.
+
+Não desabilite a verificação JWT do Radar nem do despachante.
+
+## Validação antes de liberar
+
+1. Confirmar migração e RLS em todas as tabelas `relationship_*`; leitura/escrita de usuários comuns deve ser negada.
+2. Confirmar que um envio público gera lead, conversa e mensagem, além de alerta na fila para o Super Admin.
+3. Confirmar que nota interna não aparece no endpoint público e não cria e-mail de resposta.
+4. Confirmar que resposta pública gera link de acesso temporário, com token armazenado apenas como hash e prazo de 30 dias.
+5. Confirmar que a fila mantém falhas e não impede salvar mensagens/leads; testar idempotência e reprocessamento Resend.
+6. Confirmar inscrição de e-mail apenas após opt-in e verificação; cancelamento interrompe campanhas.
+7. Confirmar push somente depois de clique/permissão explícita e consentimento separado.
+8. Confirmar que Radar bloqueia domínios permanentes e exclusões temporárias no servidor, rejeita duplicados e não inventa e-mail/telefone.
+9. Confirmar o vínculo de um lead a um cliente existente sem criar ou alterar o registro de `dbs_control_clients`.
+10. Conferir desktop/mobile e confirmar que Treinamento continua como último item do menu principal.
+
+## Importante
+
+Código na branch não significa que o portal publicado já esteja ativo. A migração, deploy das Edge Functions e configuração de Secrets são etapas separadas. Nenhuma delas foi executada por esta implementação.
