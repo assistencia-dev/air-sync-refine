@@ -521,3 +521,24 @@ export const retryRelationshipQueue = createServerFn({ method: "POST" })
     await dispatchRelationshipQueue(db);
     return { emailQueued: emails.data?.length ?? 0, pushQueued: pushes.data?.length ?? 0 };
   });
+
+
+export const getRelationshipVisitorAnalytics = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { db } = await relationshipAdmin(context);
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const { data, error } = await db.rpc("relationship_visitor_analytics_summary", {
+      p_since: since,
+      p_limit: 100,
+    });
+    if (error) throw new Error(error.message);
+    return data ?? {
+      uniqueVisitors: 0,
+      sessions: 0,
+      pageViews: 0,
+      intentVisitors: 0,
+      identifiedContacts: 0,
+      recentSessions: [],
+    };
+  });
