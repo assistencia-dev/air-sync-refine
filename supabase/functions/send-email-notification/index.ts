@@ -38,7 +38,7 @@ Deno.serve(async (request) => {
 
     const { data: row, error: readError } = await db
       .from("relationship_email_outbox")
-      .select("id,to_email,subject,html_body,idempotency_key,status,attempts")
+      .select("id,to_email,subject,html_body,idempotency_key,status,attempts,publication_id,contact_id")
       .eq("id", outboxId)
       .maybeSingle();
 
@@ -77,6 +77,7 @@ Deno.serve(async (request) => {
       await db.from("relationship_email_outbox")
         .update({ status: "failed", last_error: message, updated_at: new Date().toISOString() })
         .eq("id", outboxId);
+      if (row.publication_id && row.contact_id) await db.from("relationship_publication_deliveries").update({ status: "failed", error_message: message }).eq("publication_id", row.publication_id).eq("contact_id", row.contact_id).eq("channel", "email");
       console.error(JSON.stringify({ event: "relationship_email_send_failed", outboxId, status: response.status, message }));
       return json({ ok: false, error: "resend_delivery_failed", message }, 502);
     }
@@ -90,6 +91,11 @@ Deno.serve(async (request) => {
         updated_at: new Date().toISOString(),
       })
       .eq("id", outboxId);
+    if (row.publication_id && row.contact_id) {
+      await db.from("relationship_publication_deliveries")
+        .update({ status: "sent", sent_at: new Date().toISOString(), error_message: null })
+        .eq("publication_id", row.publication_id).eq("contact_id", row.contact_id).eq("channel", "email");
+    }
 
     return json({ ok: true, status: "sent", resendId: result?.id ?? null });
   } catch (error) {
