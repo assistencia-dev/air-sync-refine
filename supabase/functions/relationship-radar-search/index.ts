@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.110.8";
+import { enrichPublicWebsiteContacts, extractPublicEmailsAndPhones } from "./contact-enrichment.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -83,20 +84,115 @@ Deno.serve(async (request) => {
 
   const data = await external.json();
   const organic = Array.isArray(data?.organic) ? data.organic : [];
-  const results = organic.map((item: Record<string, unknown>, index: number) => {
+  const byDomain = new Map<string, Record<string, unknown>>();
+  for (const [index, raw] of organic.entries()) {
+    const item = raw as Record<string, unknown>;
     const url = typeof item.link === "string" ? item.link : "";
+    if (!/^https?:\/\//i.test(url)) continue;
+    const domain = normalizeDomain(url);
+    if (!domain) continue;
     const snippet = typeof item.snippet === "string" ? item.snippet.slice(0, 1200) : "";
-    const combined = String(item.title ?? "") + " " + snippet;
-    const email = combined.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] ?? "";
-    const phone = combined.match(/(?:\+?55\s?)?(?:\(?\d{2}\)?\s?)?(?:9\d{4}|\d{4})[-.\s]?\d{4}/)?.[0] ?? "";
-    return {
+    const contacts = extractPublicEmailsAndPhones(String(item.title ?? "") + " " + snippet);
+    byDomain.set(domain, {
       id: String(index) + "-" + crypto.randomUUID(),
       company: String(item.title ?? "Resultado sem título").slice(0, 240),
-      website: url, domain: normalizeDomain(url), email, phone,
+      website: url, domain, email: contacts.email, phone: contacts.phone,
+      emailSourceUrl: contacts.email ? url : "", phoneSourceUrl: contacts.phone ? url : "",
       contextSnippet: snippet, searchKeyword: keyword, searchLocation: location,
       sourceUrl: url, position: Number(item.position ?? index + 1),
-    };
-  }).filter((item: Record<string, unknown>) => item.website.startsWith("https://") || item.website.startsWith("http://"));
+    });
+  }
+
+  // Local Places returns public business phone numbers and websites. It is only
+  // called when the user supplied a region, so broad national research uses one
+  // provider query while localized research adds one Serper credit for Places.
+  let placesLookupAvailable = false;
+  if (location) {
+    try {
+      const placesResponse = await fetch("https://google.serper.dev/places", {
+        method: "POST",
+        headers: { "X-API-KEY": SEARCH_API_KEY, "content-type": "application/json" },
+        body: JSON.stringify({ q: query, num: limit, gl: "br", hl: "pt-br", location }),
+        signal: AbortSignal.timeout(18000),
+      });
+      if (placesResponse.ok) {
+        const placesData = await placesResponse.json();
+        const places = Array.isArray(placesData?.places) ? placesData.places : [];
+        placesLookupAvailable = true;
+        for (const [index, raw] of places.entries()) {
+          const place = raw as Record<string, unknown>;
+          const website = typeof place.website === "string" ? place.website : "";
+          if (!/^https?:\/\//i.test(website)) continue;
+          const domain = normalizeDomain(website);
+          if (!domain) continue;
+          const rawPhone = typeof place.phoneNumber === "string"
+            ? place.phoneNumber
+            : typeof place.phone === "string" ? place.phone : "";
+          let phoneDigits = rawPhone.replace(/\D/g, "");
+          if (phoneDigits.startsWith("55") && (phoneDigits.length === 12 || phoneDigits.length === 13)) phoneDigits = phoneDigits.slice(2);
+          const phone = phoneDigits.length === 10 || phoneDigits.length === 11 ? phoneDigits : "";
+          const address = typeof place.address === "string" ? place.address.slice(0, 300) : "";
+          const category = typeof place.category === "string" ? place.category.slice(0, 100) : "";
+          const existing = byDomain.get(domain);
+          if (existing) {
+            if (!existing.phone && phone) {
+              existing.phone = phone;
+              existing.phoneSourceUrl = "Google Perfil da Empresa";
+            }
+            if (!existing.company || String(existing.company).length > String(place.title ?? "").length) {
+              existing.company = String(place.title ?? existing.company).slice(0, 240);
+            }
+            if (address || category) {
+              const detail = [category, address].filter(Boolean).join(" · ");
+              existing.contextSnippet = [String(existing.contextSnippet ?? ""), detail].filter(Boolean).join(" | ").slice(0, 1200);
+            }
+            continue;
+          }
+          byDomain.set(domain, {
+            id: "places-" + index + "-" + crypto.randomUUID(),
+            company: String(place.title ?? "Empresa local").slice(0, 240),
+            website, domain, email: "", phone,
+            emailSourceUrl: "", phoneSourceUrl: phone ? "Google Perfil da Empresa" : "",
+            contextSnippet: [category, address].filter(Boolean).join(" · ").slice(0, 1200),
+            searchKeyword: keyword, searchLocation: location,
+            sourceUrl: website, position: Number(place.position ?? limit + index + 1),
+          });
+        }
+      } else {
+        console.warn("[relationship-radar] Places lookup unavailable", { status: placesResponse.status });
+      }
+    } catch (error) {
+      console.warn("[relationship-radar] Places request failed; keeping web results", String(error));
+    }
+  }
+
+  const results = [...byDomain.values()]
+    .sort((a, b) => {
+      const score = (item: Record<string, unknown>) => Number(Boolean(item.email)) + Number(Boolean(item.phone));
+      return score(b) - score(a) || Number(a.position ?? 999) - Number(b.position ?? 999);
+    })
+    .slice(0, limit);
+
+  // Visit only a small, bounded number of public company sites. The helper
+  // accepts HTTPS hosts only, limits HTML bytes/time, and follows same-host
+  // contact links only. It never submits forms or attempts authenticated pages.
+  const websitesToEnrich = results
+    .filter((item) => Boolean(item.website) && (!item.email || !item.phone))
+    .slice(0, 8);
+  for (let offset = 0; offset < websitesToEnrich.length; offset += 4) {
+    const batch = websitesToEnrich.slice(offset, offset + 4);
+    await Promise.all(batch.map(async (item) => {
+      const contact = await enrichPublicWebsiteContacts(String(item.website));
+      if (!item.email && contact.email) {
+        item.email = contact.email;
+        item.emailSourceUrl = contact.emailSourceUrl;
+      }
+      if (!item.phone && contact.phone) {
+        item.phone = contact.phone;
+        item.phoneSourceUrl = contact.phoneSourceUrl;
+      }
+    }));
+  }
 
   const { data: search, error: historyError } = await supabase.from("relationship_radar_searches").insert({
     keyword, location: location || null, results_count: results.length, created_by: profile.id,
@@ -112,5 +208,5 @@ Deno.serve(async (request) => {
     ...item,
     blocked: blockedDomains.some((domain: string) => item.domain === domain || String(item.domain).endsWith("." + domain)),
   }));
-  return json({ ok: true, searchId: search.id, keyword, location, results: marked, durationMs: Date.now() - started }, 200, origin);
+  return json({ ok: true, searchId: search.id, keyword, location, results: marked, contactsFound: { emails: marked.filter((item: Record<string, unknown>) => Boolean(item.email)).length, phones: marked.filter((item: Record<string, unknown>) => Boolean(item.phone)).length }, placesLookupAvailable, durationMs: Date.now() - started }, 200, origin);
 });
