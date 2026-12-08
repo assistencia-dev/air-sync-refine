@@ -69,7 +69,7 @@ Deno.serve(async (request) => {
   if (action === "list_notifications") {
     if (!thread.contact_id) return json({ ok: true, notifications: [] }, 200, origin);
     const { data: notifications, error } = await supabase.from("relationship_notifications")
-      .select("id,title,body,cta_text,cta_url,created_at")
+      .select("id,publication_id,title,body,cta_text,cta_url,created_at")
       .eq("contact_id", thread.contact_id).order("created_at", { ascending: false }).limit(50);
     if (error) return json({ ok: false, error: "notifications_unavailable" }, 500, origin);
     const ids = (notifications ?? []).map((item: { id: string }) => item.id);
@@ -84,6 +84,30 @@ Deno.serve(async (request) => {
         ...item, isRead: readIds.has(String(item.id)),
       })),
     }, 200, origin);
+  }
+  if (action === "get_notification_article") {
+    const notificationId = String(input.notificationId ?? "");
+    if (!/^[0-9a-f-]{36}$/i.test(notificationId)) {
+      return json({ ok: false, error: "invalid_notification" }, 400, origin);
+    }
+    if (!thread.contact_id) return json({ ok: false, error: "notification_not_found" }, 404, origin);
+    const { data: owned, error: ownedError } = await supabase.from("relationship_notifications")
+      .select("id,publication_id")
+      .eq("id", notificationId)
+      .eq("contact_id", thread.contact_id)
+      .maybeSingle();
+    if (ownedError || !owned?.publication_id) {
+      return json({ ok: false, error: "notification_not_found" }, 404, origin);
+    }
+    const { data: publication, error: publicationError } = await supabase.from("relationship_publications")
+      .select("id,title,summary,body,cta_text,cta_url,published_at,status")
+      .eq("id", owned.publication_id)
+      .eq("status", "published")
+      .maybeSingle();
+    if (publicationError || !publication) {
+      return json({ ok: false, error: "article_not_available" }, 404, origin);
+    }
+    return json({ ok: true, publication }, 200, origin);
   }
   if (action === "mark_notification_read") {
     const notificationId = String(input.notificationId ?? "");
