@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { RelationshipPublicWidget } from "@/components/RelationshipPublicWidget";
+import { RelationshipVisitorTracker } from "@/components/RelationshipVisitorTracker";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Portal Operacional | DBS AIR" }, { name: "description", content: "Acesso ao portal operacional DBS AIR." }, { property: "og:title", content: "Portal Operacional | DBS AIR" }, { property: "og:description", content: "Acesso ao portal operacional DBS AIR." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -588,6 +589,7 @@ export function Index() {
         </div>
       </footer>
       <RelationshipPublicWidget />
+      <RelationshipVisitorTracker />
     </div>
   );
 }
