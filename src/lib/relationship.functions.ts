@@ -153,7 +153,22 @@ export const listRelationshipLeads = createServerFn({ method: "GET" })
     if (data.search) query = query.or("full_name.ilike.%" + data.search.replace(/[%_]/g, "") + "%,company_name.ilike.%" + data.search.replace(/[%_]/g, "") + "%,email.ilike.%" + data.search.replace(/[%_]/g, "") + "%");
     const { data: rows, error } = await query;
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    const contacts = rows ?? [];
+    if (!contacts.length) return contacts;
+    const { data: methods, error: methodsError } = await db.from("relationship_contact_methods")
+      .select("id,contact_id,method_type,value,source_type,source_url,source_label,confidence,last_seen_at")
+      .in("contact_id", contacts.map((item: any) => item.id));
+    if (methodsError) throw new Error(methodsError.message);
+    const methodsByContact = new Map<string, any[]>();
+    for (const method of methods ?? []) {
+      const current = methodsByContact.get(method.contact_id) ?? [];
+      current.push(method);
+      methodsByContact.set(method.contact_id, current);
+    }
+    return contacts.map((contact: any) => ({
+      ...contact,
+      contactMethods: methodsByContact.get(contact.id) ?? [],
+    }));
   });
 
 export const createRelationshipLead = createServerFn({ method: "POST" })
