@@ -45,7 +45,7 @@ export function extractPublicEmailsAndPhones(value: string): { email: string; ph
   const visibleText = value.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ");
-  const text = decodeHtmlEntities([visibleText, ...structuredData, ...contactAttributes].join(" "));
+  const text = decodeHtmlEntities([...contactAttributes, ...structuredData, visibleText].join(" "));
   const emails = [...text.matchAll(EMAIL_PATTERN)]
     .map((match) => match[0].replace(/[.,;:]+$/, "").toLowerCase())
     .filter((email) => !/\.(?:png|jpe?g|gif|svg|webp|css|js)$/i.test(email))
