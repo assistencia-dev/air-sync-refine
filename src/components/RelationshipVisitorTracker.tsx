@@ -62,9 +62,11 @@ function pageMetadata() {
 
 async function sendVisitorEvent(body: Record<string, unknown>) {
   try {
-    await supabase.functions.invoke("relationship-visitor-tracking", { body });
+    const { error } = await supabase.functions.invoke("relationship-visitor-tracking", { body });
+    return !error;
   } catch {
     // Analytics must never interrupt the public site or the customer chat.
+    return false;
   }
 }
 
@@ -102,11 +104,13 @@ export function RelationshipVisitorTracker() {
     }
 
     const metadata = pageMetadata();
-    const isNewSession = !window.sessionStorage.getItem(SESSION_KEY + ".started:" + sessionId);
+    const startedKey = SESSION_KEY + ".started:" + sessionId;
+    const isNewSession = !window.sessionStorage.getItem(startedKey);
     if (isNewSession) {
-      window.sessionStorage.setItem(SESSION_KEY + ".started:" + sessionId, "1");
       void sendVisitorEvent({
         action: "session_start", visitorId, sessionId, consentVersion: CONSENT_VERSION, ...metadata,
+      }).then((saved) => {
+        if (saved) window.sessionStorage.setItem(startedKey, "1");
       });
     } else {
       void sendVisitorEvent({ action: "page_view", visitorId, sessionId, ...metadata });
@@ -139,20 +143,17 @@ export function RelationshipVisitorTracker() {
   }
 
   async function chooseEssentials() {
-    const previousChoice = consent;
     let withdrawalError = false;
-    if (previousChoice === "accepted") {
-      let visitorId: string | null = null;
-      try { visitorId = window.localStorage.getItem(VISITOR_KEY); } catch { /* storage unavailable */ }
-      if (visitorId) {
-        try {
-          const { error } = await supabase.functions.invoke("relationship-visitor-tracking", {
-            body: { action: "withdraw", visitorId },
-          });
-          withdrawalError = Boolean(error);
-        } catch {
-          withdrawalError = true;
-        }
+    let visitorId: string | null = null;
+    try { visitorId = window.localStorage.getItem(VISITOR_KEY); } catch { /* storage unavailable */ }
+    if (visitorId) {
+      try {
+        const { error } = await supabase.functions.invoke("relationship-visitor-tracking", {
+          body: { action: "withdraw", visitorId },
+        });
+        withdrawalError = Boolean(error);
+      } catch {
+        withdrawalError = true;
       }
     }
     try {
@@ -161,9 +162,9 @@ export function RelationshipVisitorTracker() {
       if (!withdrawalError) window.localStorage.removeItem(VISITOR_KEY);
       setConsent("essential");
       setNotice(withdrawalError
-        ? "A coleta foi interrompida neste navegador, mas a exclusão do histórico salvo não foi confirmada. Abra Privacidade novamente para tentar excluir."
+        ? "A coleta foi interrompida neste navegador, mas a exclusão do histórico salvo não foi confirmada. Tente novamente abaixo para concluir a exclusão."
         : "");
-      setShowPreferences(false);
+      setShowPreferences(withdrawalError);
     } catch {
       setNotice("Não foi possível salvar sua preferência neste navegador.");
     }
