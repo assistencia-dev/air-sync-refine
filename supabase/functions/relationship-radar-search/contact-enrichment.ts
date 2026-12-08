@@ -1,6 +1,6 @@
-const EMAIL_PATTERN = /[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+/gi;
-const BRAZIL_PHONE_PATTERN = /(?:\\+?55[\\s().-]*)?(?:\\(?[1-9][0-9]\\)?[\\s.-]*)?(?:9[0-9]{4}|[2-5][0-9]{3})[\\s.-]?[0-9]{4}/g;
-const CONTACT_HINT = /contato|contact|fale[-_\\s]?conosco|atendimento|sac|sobre[-_\\s]?nos/i;
+const EMAIL_PATTERN = /[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+/gi;
+const BRAZIL_PHONE_PATTERN = /(?:\+?55[\s().-]*)?(?:\(?[1-9][0-9]\)?[\s.-]*)?(?:9[0-9]{4}|[2-5][0-9]{3})[\s.-]?[0-9]{4}/g;
+const CONTACT_HINT = /contato|contact|fale[-_\s]?conosco|atendimento|sac|sobre[-_\s]?nos/i;
 const MAX_HTML_BYTES = 384 * 1024;
 const PAGE_TIMEOUT_MS = 4_000;
 
@@ -13,19 +13,19 @@ export type ExtractedContactDetails = {
 
 function decodeHtmlEntities(value: string): string {
   return value
-    .replace(/&#(\\d+);?/g, (_, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&#(\d+);?/g, (_, code: string) => String.fromCodePoint(Number(code)))
     .replace(/&#x([0-9a-f]+);?/gi, (_, code: string) => String.fromCodePoint(Number.parseInt(code, 16)))
     .replace(/&commat;/gi, "@")
     .replace(/&period;/gi, ".")
     .replace(/&plus;/gi, "+")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
-    .replace(/\\s*(?:\\[at\\]|\\(at\\)|\\s+at\\s+)\\s*/gi, "@")
-    .replace(/\\s*(?:\\[dot\\]|\\(dot\\)|\\s+dot\\s+)\\s*/gi, ".");
+    .replace(/\s*(?:\[at\]|\(at\)|\s+at\s+)\s*/gi, "@")
+    .replace(/\s*(?:\[dot\]|\(dot\)|\s+dot\s+)\s*/gi, ".");
 }
 
 function normalizeBrazilPhone(value: string): string {
-  let digits = value.replace(/\\D/g, "");
+  let digits = value.replace(/\D/g, "");
   if (digits.startsWith("55") && (digits.length === 12 || digits.length === 13)) digits = digits.slice(2);
   if (digits.length !== 10 && digits.length !== 11) return "";
   if (digits.slice(0, 2) === "00") return "";
@@ -36,13 +36,13 @@ function normalizeBrazilPhone(value: string): string {
 }
 
 export function extractPublicEmailsAndPhones(value: string): { email: string; phone: string } {
-  const text = decodeHtmlEntities(value.replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
-    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+  const text = decodeHtmlEntities(value.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " "));
   const emails = [...text.matchAll(EMAIL_PATTERN)]
     .map((match) => match[0].replace(/[.,;:]+$/, "").toLowerCase())
-    .filter((email) => !/\\.(?:png|jpe?g|gif|svg|webp|css|js)$/i.test(email))
-    .filter((email) => !/(?:example|sentry|wixpress|wordpress)\\.(?:com|net)$/i.test(email.split("@")[1] ?? ""));
+    .filter((email) => !/\.(?:png|jpe?g|gif|svg|webp|css|js)$/i.test(email))
+    .filter((email) => !/(?:example|sentry|wixpress|wordpress)\.(?:com|net)$/i.test(email.split("@")[1] ?? ""));
   const phoneMatches = text.match(BRAZIL_PHONE_PATTERN) ?? [];
   const phones = phoneMatches.map(normalizeBrazilPhone).filter(Boolean);
   return { email: emails[0] ?? "", phone: phones[0] ?? "" };
@@ -53,8 +53,8 @@ function publicHttpsUrl(value: string, base?: string): URL | null {
     const url = base ? new URL(value, base) : new URL(value);
     const hostname = url.hostname.toLowerCase();
     if (url.protocol !== "https:" || url.username || url.password) return null;
-    if (!hostname.includes(".") || hostname.endsWith(".") || /^(?:localhost|.*\\.(?:local|internal|test|invalid))$/.test(hostname)) return null;
-    if (/^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(hostname) || hostname.includes(":")) return null;
+    if (!hostname.includes(".") || hostname.endsWith(".") || /^(?:localhost|.*\.(?:local|internal|test|invalid))$/.test(hostname)) return null;
+    if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(hostname) || hostname.includes(":")) return null;
     if (url.port && url.port !== "443") return null;
     url.hash = "";
     return url;
@@ -68,13 +68,13 @@ export function findPublicContactPageUrls(html: string, baseUrl: string, maxPage
   if (!base || maxPages < 1) return [];
   const candidates: string[] = [];
   const seen = new Set<string>([base.toString()]);
-  const anchorPattern = /<a\\b[^>]*href=(?:"([^"]*)"|'([^']*)'|([^>\\s]+))[^>]*>([\\s\\S]*?)<\\/a>/gi;
+  const anchorPattern = /<a\b[^>]*href=(?:"([^"]*)"|'([^']*)'|([^>\s]+))[^>]*>([\s\S]*?)<\/a>/gi;
   for (const match of html.matchAll(anchorPattern)) {
     const href = match[1] ?? match[2] ?? match[3] ?? "";
     const label = (match[4] ?? "").replace(/<[^>]+>/g, " ");
     if (!CONTACT_HINT.test(href) && !CONTACT_HINT.test(label)) continue;
     const target = publicHttpsUrl(href, base.toString());
-    if (!target || target.hostname.replace(/^www\\./, "") !== base.hostname.replace(/^www\\./, "")) continue;
+    if (!target || target.hostname.replace(/^www\./, "") !== base.hostname.replace(/^www\./, "")) continue;
     const normalized = target.toString();
     if (!seen.has(normalized)) {
       seen.add(normalized);
@@ -111,13 +111,13 @@ async function fetchLimitedHtml(url: URL): Promise<string> {
       const location = response.headers.get("location");
       if (location) {
         const redirect = publicHttpsUrl(location, url.toString());
-        if (redirect && redirect.hostname.replace(/^www\\./, "") === url.hostname.replace(/^www\\./, "")) {
+        if (redirect && redirect.hostname.replace(/^www\./, "") === url.hostname.replace(/^www\./, "")) {
           return await fetchRedirectHtml(redirect);
         }
       }
       return "";
     }
-    if (!response.ok || !/^(?:text\\/html|application\\/xhtml\\+xml)/i.test(response.headers.get("content-type") ?? "")) return "";
+    if (!response.ok || !/^(?:text\/html|application\/xhtml\+xml)/i.test(response.headers.get("content-type") ?? "")) return "";
     const declaredLength = Number(response.headers.get("content-length") ?? 0);
     if (declaredLength > MAX_HTML_BYTES || !response.body) return "";
     const reader = response.body.getReader();
@@ -158,7 +158,7 @@ async function fetchRedirectHtml(url: URL): Promise<string> {
         "user-agent": "DBSAirLeadRadar/1.0 (+https://air-sync-refine.lovable.app)",
       },
     });
-    if (!response.ok || !/^(?:text\\/html|application\\/xhtml\\+xml)/i.test(response.headers.get("content-type") ?? "")) return "";
+    if (!response.ok || !/^(?:text\/html|application\/xhtml\+xml)/i.test(response.headers.get("content-type") ?? "")) return "";
     const declaredLength = Number(response.headers.get("content-length") ?? 0);
     if (declaredLength > MAX_HTML_BYTES || !response.body) return "";
     const reader = response.body.getReader();
