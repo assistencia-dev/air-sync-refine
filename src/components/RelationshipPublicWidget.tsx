@@ -72,7 +72,7 @@ export function RelationshipPublicWidget() {
         typeof saved.conversationToken !== "string" ||
         saved.conversationToken.length < 40
       ) {
-        window.sessionStorage.removeItem(CHAT_SESSION_KEY);
+        window.localStorage.removeItem(CHAT_SESSION_KEY); window.sessionStorage.removeItem(CHAT_SESSION_KEY);
         return;
       }
       const restored: CaptureResult = {
