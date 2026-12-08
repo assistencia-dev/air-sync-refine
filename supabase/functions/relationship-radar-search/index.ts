@@ -128,7 +128,7 @@ Deno.serve(async (request) => {
             : typeof place.phone === "string" ? place.phone : "";
           let phoneDigits = rawPhone.replace(/\D/g, "");
           if (phoneDigits.startsWith("55") && (phoneDigits.length === 12 || phoneDigits.length === 13)) phoneDigits = phoneDigits.slice(2);
-          const phone = phoneDigits.length === 10 || phoneDigits.length === 11 ? phoneDigits : "";
+          const phone = phoneDigits.length === 10 || phoneDigits.length === 11 || (phoneDigits.length === 8 && /^(?:4004|3003)\\d{4}$/.test(phoneDigits)) ? phoneDigits : "";
           const title = String(place.title ?? "Empresa local").trim().slice(0, 240);
           if (!website && !phone) continue;
           const key = domain || ("place-phone:" + phone + ":" + title.toLowerCase());
