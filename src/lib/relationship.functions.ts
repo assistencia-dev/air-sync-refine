@@ -343,7 +343,7 @@ export const startAuthenticatedRelationshipConversation = createServerFn({ metho
     const { data: user, error: userError } = await supabaseAdmin.from("users")
       .select("id,full_name,email,company_id,role_key,status")
       .eq("auth_id", context.userId).maybeSingle();
-    if (userError || !user || user.status !== "ativo" || user.role_key === "SUPER_ADMIN" || user.role_key === "ADMIN_OPERACIONAL") throw new Error("Perfil de cliente inválido.");
+    if (userError || !user || user.status !== "ativo" || !["GESTOR_CONTA", "GESTOR_REGIONAL", "CLIENTE_PF"].includes(user.role_key)) throw new Error("Somente usuários de clientes ativos podem iniciar conversas pelo portal.");
     const email = normalizeEmail(user.email);
     if (!email) throw new Error("Seu cadastro não possui e-mail válido. Atualize seus dados com a DBS.");
     let { data: contact } = await supabaseAdmin.from("relationship_contacts")
