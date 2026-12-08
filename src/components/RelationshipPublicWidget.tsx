@@ -183,7 +183,7 @@ export function RelationshipPublicWidget() {
       },
     });
     setBusy(false);
-    if (error || !data?.ok || !data.contactId || !data.conversationToken) {
+    if (error || !data?.ok || (!data.awaitingEmail && (!data.contactId || !data.conversationToken))) {
       setNotice(await functionFailureMessage(error, data, "Não foi possível enviar agora. Tente novamente."));
       return;
     }
