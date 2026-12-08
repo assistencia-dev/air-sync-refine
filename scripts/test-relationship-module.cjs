@@ -64,7 +64,7 @@ assert.match(adminPage, /inboxFilter/, "A Inbox deve permitir separar comercial 
 
 assert.match(intake, /RELATIONSHIP_RATE_LIMIT_SALT/, "A captação deve exigir segredo de rate limit.");
 assert.match(intake, /company_website/, "A captação deve ter honeypot.");
-assert.match(intake, /conversationTokenHash/, "O token inicial da conversa deve ser armazenado como hash.");
+assert.match(intake, /token_hash/, "O link temporário de confirmação deve ser armazenado somente como hash.");
 assert.match(conversation, /relationship_conversation_access_links/, "A conversa deve aceitar links temporários.");
 assert.match(conversation, /\.eq\(["']visibility["'],\s*["']public["']\)/, "O endpoint público só pode retornar mensagens públicas.");
 assert.match(conversation, /p_limit:\s*30/, "Mensagens públicas precisam de rate limit.");
