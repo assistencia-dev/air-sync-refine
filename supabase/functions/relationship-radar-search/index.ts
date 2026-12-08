@@ -8,7 +8,7 @@ const supabase = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 const allowedOrigins = (Deno.env.get("RELATIONSHIP_ALLOWED_ORIGINS") ??
-  "https://air-sync-refine.lovable.app,https://dbsair.com.br,https://www.dbsair.com.br,http://localhost:5173,http://localhost:3000")
+  "https://air-sync-refine.lovable.app,http://localhost:5173,http://localhost:3000")
   .split(",").map((value) => value.trim()).filter(Boolean);
 function json(body: Record<string, unknown>, status = 200, origin = "") {
   const allowed = allowedOrigins.includes(origin) ? origin : allowedOrigins[0] ?? "https://air-sync-refine.lovable.app";

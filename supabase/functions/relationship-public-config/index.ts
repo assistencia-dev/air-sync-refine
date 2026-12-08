@@ -6,15 +6,15 @@ const supabase = createClient(
   { auth: { autoRefreshToken: false, persistSession: false } },
 );
 const allowedOrigins = (Deno.env.get("RELATIONSHIP_ALLOWED_ORIGINS") ??
-  "https://air-sync-refine.lovable.app,https://dbsair.com.br,https://www.dbsair.com.br,http://localhost:5173,http://localhost:3000")
+  "https://air-sync-refine.lovable.app,http://localhost:5173,http://localhost:3000")
   .split(",").map((value) => value.trim()).filter(Boolean);
-Deno.serve((request) => {
+Deno.serve(async (request) => {
   const origin = request.headers.get("origin") ?? "";
   const headers = {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
     "access-control-allow-origin": allowedOrigins.includes(origin) ? origin : (allowedOrigins[0] ?? "https://air-sync-refine.lovable.app"),
-    "access-control-allow-methods": "GET, OPTIONS",
+    "access-control-allow-methods": "GET, POST, OPTIONS",
     "access-control-allow-headers": "authorization, apikey, content-type, x-client-info",
     "vary": "Origin",
   };

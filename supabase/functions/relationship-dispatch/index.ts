@@ -9,7 +9,7 @@ const ADMIN_EMAIL = Deno.env.get("RELATIONSHIP_ADMIN_EMAIL") ?? "";
 const SITE_URL = (Deno.env.get("RELATIONSHIP_SITE_URL") ?? "https://air-sync-refine.lovable.app").replace(/\/+$/, "");
 const VAPID_PUBLIC = Deno.env.get("RELATIONSHIP_VAPID_PUBLIC_KEY") ?? "";
 const VAPID_PRIVATE = Deno.env.get("RELATIONSHIP_VAPID_PRIVATE_KEY") ?? "";
-const VAPID_SUBJECT = Deno.env.get("RELATIONSHIP_VAPID_SUBJECT") ?? "mailto:contato@dbsair.com.br";
+const VAPID_SUBJECT = Deno.env.get("RELATIONSHIP_VAPID_SUBJECT") ?? "";
 const supabase = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -157,7 +157,7 @@ async function dispatchEmail(limit: number) {
 }
 
 async function dispatchPush(limit: number) {
-  if (!VAPID_PUBLIC || !VAPID_PRIVATE) return { selected: 0, sent: 0, failed: 0, skipped: "vapid_not_configured" };
+  if (!VAPID_PUBLIC || !VAPID_PRIVATE || !VAPID_SUBJECT) return { selected: 0, sent: 0, failed: 0, skipped: "vapid_not_configured" };
   const module = await import("npm:web-push@3.6.7");
   const webPush = module.default ?? module;
   webPush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE);

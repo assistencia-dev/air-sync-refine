@@ -903,7 +903,7 @@ assert.match(route, /table: "dbs_control_clients"[\s\S]*?refreshLatestCloudState
 assert.match(cloudFunctions, /archived_at,deleted_at,updated_at/, "A hidratação canônica deve transportar o ciclo de vida dos clientes.");
 assert.ok(["contact_name: row.contact_name", "address: row.address", "archived_at: row.archived_at", "deleted_at: row.deleted_at"].every((fragment) => cloudFunctions.includes(fragment)), "Endereço, contato e status de arquivamento devem chegar ao cliente web.");
 assert.ok(["address: String(client?.endereco", "contact_name: String(client?.contato", "archived_at: client?.archived_at", "deleted_at: client?.deleted_at"].every((fragment) => cloudFunctions.includes(fragment)), "Edição e arquivamento devem persistir na base relacional.");
-const clientLifecycleMigration = fs.readFileSync("supabase/migrations/20261207163000_dbs_control_client_catalog_lifecycle.sql", "utf8");
+const clientLifecycleMigration = fs.readFileSync("supabase/migrations/20261207191232_dbs_control_client_catalog_lifecycle.sql", "utf8");
 assert.match(clientLifecycleMigration, /ADD COLUMN IF NOT EXISTS address text[\s\S]*?archived_at timestamptz[\s\S]*?deleted_at timestamptz/, "A migração deve adicionar campos de cliente sem apagar dados.");
 assert.doesNotMatch(clientLifecycleMigration, /DROP\s+(?:TABLE|COLUMN)|TRUNCATE/i, "A migração não pode remover tabelas, colunas ou dados.");
 console.log("DBS CONTROL clientes: filtros, CRUD lógico, campos e sincronização Realtime verificados.");
