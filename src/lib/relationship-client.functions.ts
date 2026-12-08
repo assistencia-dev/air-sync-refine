@@ -35,9 +35,10 @@ export const getMyRelationshipSupportThreads = createServerFn({ method: "GET" })
     if (!tickets?.length) return [];
 
     const email = String(profile.email ?? "").trim().toLowerCase();
-    const { data: contact, error: contactError } = await db.from("relationship_contacts")
+    const { data: initialContact, error: contactError } = await db.from("relationship_contacts")
       .select("id").eq("portal_user_id", profile.id).maybeSingle();
     if (contactError) throw new Error("Não foi possível localizar seu cadastro de relacionamento.");
+    let contact = initialContact;
 
     if (!contact && email) {
       const byEmail = await db.from("relationship_contacts")
