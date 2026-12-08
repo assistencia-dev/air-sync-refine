@@ -299,15 +299,19 @@ export const importRadarLeads = createServerFn({ method: "POST" })
       location: String(input.location ?? "").slice(0, 120),
       excludedDomains: (Array.isArray(input.excludedDomains) ? input.excludedDomains : [])
         .slice(0, 100).map((value) => normalizeDomain(String(value))).filter(Boolean),
-      results: input.results.map((item) => ({
-        company: String(item.company ?? "Empresa não identificada").trim().slice(0, 240),
-        website: validateWebUrl(String(item.website ?? "")),
-        email: String(item.email ?? "").trim().toLowerCase().slice(0, 254),
-        phone: String(item.phone ?? "").trim().slice(0, 40),
-        context: String(item.contextSnippet ?? "").trim().slice(0, 1200),
-        sourceUrl: validateWebUrl(String(item.sourceUrl ?? item.website ?? "")),
-        domain: normalizeDomain(String(item.website ?? "")),
-      })),
+      results: input.results.map((item) => {
+        const company = String(item.company ?? "Empresa não identificada").trim().slice(0, 240);
+        const website = validateWebUrl(String(item.website ?? ""));
+        const email = String(item.email ?? "").trim().toLowerCase().slice(0, 254);
+        const phone = String(item.phone ?? "").trim().slice(0, 40);
+        if (!website && !email && !phone) throw new Error("O resultado precisa ter site, e-mail ou telefone para ser importado.");
+        return {
+          company, website, email, phone,
+          context: String(item.contextSnippet ?? "").trim().slice(0, 1200),
+          sourceUrl: validateWebUrl(String(item.sourceUrl ?? item.website ?? "")),
+          domain: normalizeDomain(String(item.website ?? "")),
+        };
+      }),
     };
   })
   .handler(async ({ context, data }) => {
@@ -317,8 +321,8 @@ export const importRadarLeads = createServerFn({ method: "POST" })
     const blocked = (blockedRows ?? []).map((item: any) => item.domain_normalized);
     const report = { imported: 0, duplicates: 0, blocked: 0, invalid: 0, insertedIds: [] as string[] };
     for (const item of data.results) {
-      if (!item.website || !item.domain) { report.invalid++; continue; }
-      if (blockedMatch(item.domain, blocked) || blockedMatch(item.domain, data.excludedDomains)) { report.blocked++; continue; }
+      if (!item.website && !item.email && !item.phone) { report.invalid++; continue; }
+      if (item.domain && (blockedMatch(item.domain, blocked) || blockedMatch(item.domain, data.excludedDomains))) { report.blocked++; continue; }
       if (item.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(item.email)) item.email = "";
       let duplicate = false;
       if (item.email) {
@@ -328,6 +332,11 @@ export const importRadarLeads = createServerFn({ method: "POST" })
       }
       if (!duplicate && item.domain) {
         const found = await db.from("relationship_contacts").select("id").eq("website_domain", item.domain).limit(1);
+        if (found.error) throw new Error(found.error.message);
+        duplicate = Boolean(found.data?.length);
+      }
+      if (!duplicate && item.phone) {
+        const found = await db.from("relationship_contacts").select("id").eq("phone", item.phone).limit(1);
         if (found.error) throw new Error(found.error.message);
         duplicate = Boolean(found.data?.length);
       }
