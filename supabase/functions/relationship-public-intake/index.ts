@@ -71,14 +71,21 @@ async function enforceRateLimit(request: Request, purpose: string, limit: number
   return { ok: true, status: 200, error: "" };
 }
 
-async function enqueueConversationAccess(conversationId: string, email: string, name: string) {
+async function createConversationAccessLink(conversationId: string) {
   const accessToken = randomToken();
-  const { data: link, error: linkError } = await supabase.from("relationship_conversation_access_links").insert({
+  const { data: link, error } = await supabase.from("relationship_conversation_access_links").insert({
     conversation_id: conversationId,
     token_hash: await sha256(accessToken),
     expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
   }).select("id").single();
-  if (linkError || !link) return { ok: false, sent: false, error: "conversation_access_link_failed" };
+  if (error || !link) return { ok: false, token: "", linkId: "", error: "conversation_access_link_failed" };
+  return { ok: true, token: accessToken, linkId: String(link.id), error: "" };
+}
+
+async function enqueueConversationAccess(conversationId: string, email: string, name: string) {
+  const access = await createConversationAccessLink(conversationId);
+  if (!access.ok) return { ok: false, sent: false, token: "", error: access.error };
+  const accessToken = access.token;
   const { error: queueError } = await supabase.from("relationship_email_outbox").insert({
     event_type: "conversation_reply",
     recipient_email: email,
@@ -92,15 +99,15 @@ async function enqueueConversationAccess(conversationId: string, email: string, 
       access_token: accessToken,
     },
   });
-  if (queueError) return { ok: false, sent: false, error: "conversation_access_email_queue_failed" };
+  if (queueError) return { ok: false, sent: false, token: accessToken, error: "conversation_access_email_queue_failed" };
   await dispatchPending();
   const { data: delivery } = await supabase.from("relationship_email_outbox").select("status,last_error")
-    .eq("idempotency_key", "conversation-access/" + link.id).maybeSingle();
+    .eq("idempotency_key", "conversation-access/" + access.linkId).maybeSingle();
   if (delivery?.status === "failed") {
     console.error("[relationship] access email delivery failed", String(delivery.last_error ?? "unknown").slice(0, 200));
-    return { ok: false, sent: false, error: "email_delivery_failed" };
+    return { ok: false, sent: false, token: accessToken, error: "email_delivery_failed" };
   }
-  return { ok: true, sent: delivery?.status === "sent", error: "" };
+  return { ok: true, sent: delivery?.status === "sent", token: accessToken, error: "" };
 }
 
 Deno.serve(async (request) => {
@@ -290,12 +297,20 @@ Deno.serve(async (request) => {
     last_message_at: new Date().toISOString(),
   }).eq("id", conversation.id);
   let emailLinkSent = false;
+  let conversationToken = "";
   if (hasEmailDeliveryConfig()) {
     const accessQueued = await enqueueConversationAccess(conversation.id, email, name);
     emailLinkSent = accessQueued.ok && accessQueued.sent === true;
     if (!emailLinkSent) {
-      console.error("[relationship] secure access link is unavailable; intake message was retained", accessQueued.error || "email_not_confirmed_sent");
+      // Open a private browser session instead of losing the customer's message
+      // when the mail provider is unavailable or temporarily rejects delivery.
+      conversationToken = accessQueued.token || "";
+      console.error("[relationship] secure email link unavailable; using browser session", accessQueued.error || "email_not_confirmed_sent");
     }
+  } else {
+    const access = await createConversationAccessLink(conversation.id);
+    conversationToken = access.ok ? access.token : "";
+    if (!access.ok) console.error("[relationship] browser session creation failed", access.error);
   }
 
   if (emailOptIn && hasEmailDeliveryConfig()) {
@@ -337,9 +352,12 @@ Deno.serve(async (request) => {
     received: true,
     awaitingEmail: emailLinkSent,
     emailLinkSent,
+    ...(emailLinkSent || !conversationToken ? {} : { contactId, conversationId: conversation.id, conversationToken }),
     chatOnline: settings?.chat_online !== false,
     message: emailLinkSent
       ? "Sua mensagem foi recebida. Enviamos um link seguro para " + email + ". Confirme o e-mail para abrir e continuar a conversa com a DBS."
-      : "Sua mensagem foi recebida pela DBS. Nossa equipe já pode consultá-la no Relacionamento e retornará pelos contatos informados.",
+      : conversationToken
+        ? "Sua mensagem foi recebida. Você já pode continuar a conversa nesta janela, e a equipe DBS poderá respondê-la pelo Relacionamento."
+        : "Sua mensagem foi recebida pela DBS. Nossa equipe já pode consultá-la no Relacionamento e retornará pelos contatos informados.",
   }, 200, origin);
 });
