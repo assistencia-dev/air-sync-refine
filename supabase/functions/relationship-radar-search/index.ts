@@ -203,7 +203,7 @@ Deno.serve(async (request) => {
   // accepts HTTPS hosts only, limits HTML bytes/time, and follows same-host
   // contact links only. It never submits forms or attempts authenticated pages.
   const websitesToEnrich = results
-    .filter((item) => Boolean(item.website) && (!item.email || !item.phone))
+    .filter((item) => Boolean(item.website))
     .slice(0, 8);
   for (let offset = 0; offset < websitesToEnrich.length; offset += 4) {
     const batch = websitesToEnrich.slice(offset, offset + 4);
