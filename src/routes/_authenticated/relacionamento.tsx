@@ -78,6 +78,27 @@ function formatDate(value?: string | null) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(date);
 }
+async function displayRadarError(error: unknown, data?: unknown) {
+  let payload = data as any;
+  const context = (error as any)?.context;
+  if (context instanceof Response) {
+    try { payload = await context.clone().json(); } catch { /* empty response */ }
+  }
+  const messages: Record<string, string> = {
+    search_api_key_missing: "A SEARCH_API_KEY não está cadastrada nos Secrets do Supabase.",
+    search_api_key_invalid: "A Serper recusou a SEARCH_API_KEY. Confira se a chave está correta e ativa.",
+    search_api_key_forbidden: "A chave Serper não tem permissão para usar este serviço.",
+    search_quota_exhausted: "A cota ou os créditos da conta Serper acabaram.",
+    search_rate_limited: "O limite de buscas da Serper foi atingido. Aguarde e tente novamente.",
+    search_provider_unavailable: "O serviço Serper está temporariamente indisponível.",
+    search_history_save_failed: "A busca ocorreu, mas não foi possível salvar o histórico no DBS Air.",
+    unauthorized: "Sua sessão expirou. Entre novamente no DBS Air.",
+    super_admin_required: "O Radar está disponível somente para o Super Admin.",
+  };
+  const code = String(payload?.error ?? "");
+  return messages[code] || String(payload?.message ?? (error instanceof Error ? error.message : "")) || "Não foi possível concluir a busca.";
+}
+
 function displayError(error: unknown) {
   return error instanceof Error ? error.message : "Não foi possível concluir a operação.";
 }
@@ -314,7 +335,7 @@ function RelationshipPage() {
       setRadarNotice((data.results?.length ?? 0) + " resultado(s) encontrados.");
       await invalidate(["relationship-radar-admin"]);
     } catch (error) {
-      setRadarNotice(displayError(error) + ". Verifique SEARCH_API_KEY e a Edge Function.");
+      setRadarNotice(await displayRadarError(error));
     } finally {
       setRadarBusy(false);
     }
