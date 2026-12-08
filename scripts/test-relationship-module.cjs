@@ -18,6 +18,7 @@ const widget = read("src/components/RelationshipPublicWidget.tsx");
 const intake = read("supabase/functions/relationship-public-intake/index.ts");
 const conversation = read("supabase/functions/relationship-public-conversation/index.ts");
 const radar = read("supabase/functions/relationship-radar-search/index.ts");
+const radarEnrichment = read("supabase/functions/relationship-radar-search/contact-enrichment.ts");
 const publicConfig = read("supabase/functions/relationship-public-config/index.ts");
 const dispatcher = read("supabase/functions/relationship-dispatch/index.ts");
 const worker = read("public/relationship-push/sw.js");
@@ -61,6 +62,9 @@ assert.match(adminFunctions, /linkRelationshipLeadToClient/, "O CRM deve permiti
 assert.match(adminPage, /Vincular a cliente existente/, "A interface deve oferecer o vínculo ao cadastro de cliente.");
 assert.match(adminPage, /excludedDomains:\s*temporaryExcluded/, "Exclusões temporárias do Radar devem chegar ao servidor.");
 assert.match(adminFunctions, /blockedMatch\(item\.domain,\s*data\.excludedDomains\)/, "O servidor deve revalidar domínios excluídos.");
+assert.match(adminFunctions, /!website && !email && !phone/, "O CRM pode importar fichas locais sem site quando houver e-mail ou telefone.");
+assert.match(adminFunctions, /eq\("phone", item\.phone\)/, "A importação deve conferir duplicidade por telefone.");
+assert.match(adminPage, /Site não informado no perfil local/, "O Radar deve informar quando o perfil local não publica um site.");
 assert.match(adminPage, /inboxFilter/, "A Inbox deve permitir separar comercial e suporte.");
 
 assert.match(intake, /RELATIONSHIP_RATE_LIMIT_SALT/, "A captação deve aceitar segredo de rate limit dedicado.");
@@ -98,6 +102,15 @@ assert.match(intake, /enqueueConversationAccess/, "A confirmação do e-mail dev
 assert.match(intake, /awaitingEmail: emailLinkSent/, "A retomada por link permanece condicionada ao envio real do e-mail.");
 assert.match(radar, /search_api_key_invalid/, "O Radar deve identificar uma chave Serper inválida.");
 assert.match(radar, /search_quota_exhausted/, "O Radar deve diferenciar falta de cota do provedor.");
+assert.match(radar, /google\.serper\.dev\/places/, "O Radar deve consultar perfis locais para localizar telefones públicos.");
+assert.match(radar, /phoneNumber/, "O Radar deve importar telefone estruturado dos perfis locais.");
+assert.match(radar, /enrichPublicWebsiteContacts/, "O Radar deve procurar contatos nos sites públicos das empresas.");
+assert.match(radar, /\.slice\(0,\s*8\)/, "A busca deve limitar o número de sites enriquecidos por execução.");
+assert.match(radarEnrichment, /MAX_HTML_BYTES/, "A leitura de sites deve limitar o volume de HTML.");
+assert.match(radarEnrichment, /PAGE_TIMEOUT_MS/, "A leitura de sites deve ter tempo máximo por página.");
+assert.match(radarEnrichment, /redirect:\s*"manual"/, "O enriquecimento deve validar redirecionamentos de sites.");
+assert.match(radarEnrichment, /findPublicContactPageUrls/, "O Radar deve procurar páginas públicas de contato.");
+assert.doesNotMatch(radarEnrichment, /method:\s*["']POST["']/, "O enriquecimento não deve enviar formulários a sites externos.");
 assert.match(chatIdentityMigration, /portal_user_id/, "O contato deve ser associado à identidade autenticada do portal.");
 assert.match(chatIdentityMigration, /relationship_active_website_chat_contact_unique_idx/, "Deve existir unicidade de conversa comercial ativa por contato.");
 assert.match(chatIdentityMigration, /new.sender_type in/, "Mensagens de clientes autenticados também devem alertar a Inbox.");

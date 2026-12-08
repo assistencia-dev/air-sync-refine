@@ -39,6 +39,14 @@ O Supabase fornece `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` ao runtime das E
 3. Gerar um par VAPID (por exemplo, com `npx web-push generate-vapid-keys`) e guardar a chave privada somente nos Secrets. Push permanece desabilitado até existir um par válido.
 4. Escolher a caixa do Super Admin que receberá alertas e informar em `RELATIONSHIP_ADMIN_EMAIL`.
 
+## Enriquecimento do Radar de Leads
+
+- A busca web continua usando a API de pesquisa do Serper.
+- Quando a pesquisa contém uma região, o Radar também consulta o endpoint Places para obter telefones e sites de perfis locais. Essa segunda chamada consome um crédito adicional do Serper por pesquisa regional.
+- Para até 8 resultados por busca, o Radar visita somente a página inicial e até duas páginas públicas de contato do mesmo domínio, procurando e-mail e telefone publicados.
+- O enriquecimento aceita somente HTTPS, limita cada página a 384 KiB e 4 segundos, não envia formulários nem tenta acessar áreas autenticadas.
+- Telefones e e-mails são sugestões extraídas de fontes públicas e permanecem identificados como não verificados. A equipe deve confirmar o contato antes de iniciar campanhas.
+
 ## Migração aditiva
 
 Arquivos: `supabase/migrations/20261208040000_relationship_foundation.sql` e `supabase/migrations/20261208093000_relationship_chat_identity_support.sql`

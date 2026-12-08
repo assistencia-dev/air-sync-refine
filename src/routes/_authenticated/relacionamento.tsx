@@ -48,7 +48,7 @@ type Section = "inbox" | "leads" | "radar" | "publications" | "notifications" | 
 type RadarResult = {
   id: string; company: string; website: string; domain: string; email: string; phone: string;
   contextSnippet: string; searchKeyword: string; searchLocation: string; sourceUrl: string;
-  position: number; blocked?: boolean;
+  position: number; blocked?: boolean; emailSourceUrl?: string; phoneSourceUrl?: string;
 };
 const sections: Array<{ id: Section; label: string; icon: typeof Inbox; description: string }> = [
   { id: "inbox", label: "Inbox", icon: Inbox, description: "Conversas e atendimentos" },
@@ -335,7 +335,15 @@ function RelationshipPage() {
       });
       if (error || !data?.ok) throw new Error(data?.message || data?.error || error?.message || "Falha na busca.");
       setRadarResults(data.results ?? []);
-      setRadarNotice((data.results?.length ?? 0) + " resultado(s) encontrados.");
+      const emailCount = data.contactsFound?.emails ?? (data.results ?? []).filter((item: RadarResult) => Boolean(item.email)).length;
+      const phoneCount = data.contactsFound?.phones ?? (data.results ?? []).filter((item: RadarResult) => Boolean(item.phone)).length;
+      const placesStatus = radarLocation.trim()
+        ? (data.placesLookupAvailable ? "Google Maps também consultado." : "Google Maps indisponível nesta busca; mantivemos os resultados da web.")
+        : "Busca web concluída.";
+      setRadarNotice(
+        (data.results?.length ?? 0) + " empresa(s) · " + phoneCount + " telefone(s) · " +
+        emailCount + " e-mail(s). " + placesStatus + " Contatos públicos não verificados."
+      );
       await invalidate(["relationship-radar-admin"]);
     } catch (error) {
       setRadarNotice(await displayRadarError(error));
@@ -623,6 +631,10 @@ function RelationshipPage() {
                   {radarBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Radar className="h-4 w-4" />}Buscar oportunidades
                 </button>
               </form>
+              <p className="text-[10px] leading-4 text-slate-500">
+                O Radar combina resultados da web, perfis locais do Google quando há região e páginas públicas de contato dos sites.
+                A consulta local usa 1 crédito adicional da Serper. E-mails e telefones são sugestões públicas, não contatos verificados.
+              </p>
               {radarNotice && <p role="status" className="rounded-lg bg-blue-50 p-3 text-xs text-blue-800">{radarNotice}</p>}
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
                 <div className="flex flex-wrap items-center gap-3">
@@ -659,17 +671,27 @@ function RelationshipPage() {
                       <div className="pt-1"><input type="checkbox" checked={selectedRadar.includes(item.id)} disabled={permanentBlocked || temporaryBlocked} onChange={(e) => selectRadarResult(item, e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-blue-600 disabled:opacity-40" aria-label={"Selecionar " + item.company} /></div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-bold text-slate-900">{item.company}</h3>{permanentBlocked && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[9px] font-bold text-rose-700">Domínio bloqueado</span>}{temporaryBlocked && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-700">Excluído nesta busca</span>}</div>
-                        <a href={item.website} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex max-w-full items-center gap-1 break-all text-[11px] text-blue-700 hover:underline">{item.domain}<ArrowUpRight className="h-3 w-3 shrink-0" /></a>
+                        {item.website ? (
+                          <a href={item.website} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex max-w-full items-center gap-1 break-all text-[11px] text-blue-700 hover:underline">{item.domain || item.website}<ArrowUpRight className="h-3 w-3 shrink-0" /></a>
+                        ) : (
+                          <p className="mt-1 text-[10px] font-medium text-slate-500">Site não informado no perfil local · importação disponível com telefone</p>
+                        )}
                         <p className="mt-2 text-xs leading-5 text-slate-600">{item.contextSnippet || "Sem trecho contextual no resultado."}</p>
-                        <p className="mt-1 text-[10px] text-slate-400">Fonte: {item.sourceUrl}</p>
+                        {item.sourceUrl && <p className="mt-1 break-all text-[10px] text-slate-400">Fonte: {item.sourceUrl}</p>}
                       </div>
                       <div className="space-y-2">
-                        <label className="block text-[10px] font-semibold text-slate-500">E-mail encontrado (não verificado)
+                        <label className="block text-[10px] font-semibold text-slate-500">E-mail público localizado (não verificado)
                           <input value={item.email} onChange={(e) => setRadarResults((current) => current.map((row) => row.id === item.id ? { ...row, email: e.target.value } : row))} placeholder="Preencher manualmente" className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2 text-xs text-slate-900" />
                         </label>
-                        <label className="block text-[10px] font-semibold text-slate-500">Telefone
+                        <label className="block text-[10px] font-semibold text-slate-500">Telefone público localizado (não verificado)
                           <input value={item.phone} onChange={(e) => setRadarResults((current) => current.map((row) => row.id === item.id ? { ...row, phone: e.target.value } : row))} className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2 text-xs text-slate-900" />
                         </label>
+                        {(item.emailSourceUrl || item.phoneSourceUrl) && (
+                          <div className="space-y-1 text-[9px] text-slate-400">
+                            {item.emailSourceUrl && <p>E-mail: página pública do site</p>}
+                            {item.phoneSourceUrl && <p>Telefone: {item.phoneSourceUrl === "Google Perfil da Empresa" ? "perfil local do Google" : "site público"}</p>}
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
