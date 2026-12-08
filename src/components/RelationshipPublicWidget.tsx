@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, CheckCircle2, MessageCircle, Send, ShieldCheck, X } from "lucide-react";
+import { Bell, MessageCircle, Send, ShieldCheck, X } from "lucide-react";
 import {
   getPublicRelationshipConversation, getPublicRelationshipSettings, listMyRelationshipThreads,
   replyAuthenticatedRelationshipThread, replyPublicRelationshipConversation, savePublicPushSubscription,
