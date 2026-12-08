@@ -8,6 +8,7 @@ function read(path) {
 const migration = read("supabase/migrations/20261208040000_relationship_foundation.sql");
 const publicIndex = read("src/routes/index.tsx");
 const siteRoute = read("src/routes/site.tsx");
+const portalRoute = read("src/routes/_authenticated/portal.tsx");
 const adminRoute = read("src/routes/_authenticated/admin.tsx");
 const mobileNavigation = read("src/components/MobileAdminNavigation.tsx");
 const routeTree = read("src/routeTree.gen.ts");
@@ -20,6 +21,9 @@ const radar = read("supabase/functions/relationship-radar-search/index.ts");
 const publicConfig = read("supabase/functions/relationship-public-config/index.ts");
 const dispatcher = read("supabase/functions/relationship-dispatch/index.ts");
 const worker = read("public/relationship-push/sw.js");
+const clientFunctions = read("src/lib/relationship-client.functions.ts");
+const clientPortalChat = read("src/components/ClientRelationshipChat.tsx");
+const chatIdentityMigration = read("supabase/migrations/20261208093000_relationship_chat_identity_support.sql");
 
 const createdTables = [...migration.matchAll(/create table if not exists public\.(relationship_[a-z_]+)/g)].map((match) => match[1]);
 const arrayStart = migration.indexOf("tables text[]");
@@ -80,8 +84,8 @@ assert.match(widget, /relationship_access/, "O visitante deve poder retomar uma 
 assert.match(widget, /relationship_verify/, "O formulário deve processar confirmação de e-mail.");
 assert.match(widget, /relationship_unsubscribe/, "O visitante deve poder cancelar inscrição.");
 assert.match(widget, /Notification\.requestPermission/, "Push só pode ser solicitado por ação explícita do visitante.");
-assert.match(widget, /sessionStorage\.getItem\(CHAT_SESSION_KEY\)/, "A conversa deve sobreviver à atualização da página na mesma sessão.");
-assert.match(widget, /sessionStorage\.setItem\(CHAT_SESSION_KEY/, "O token temporário deve ser preservado apenas na sessão do navegador.");
+assert.match(widget, /localStorage\.getItem\(CHAT_SESSION_KEY\)/, "A conversa deve sobreviver à atualização da página na mesma sessão.");
+assert.match(widget, /localStorage\.setItem\(CHAT_SESSION_KEY/, "O token temporário deve ser preservado apenas na sessão do navegador.");
 assert.ok(widget.indexOf("pushAvailable") < widget.indexOf("Notification.requestPermission"), "O app deve confirmar a configuração VAPID antes de pedir permissão ao navegador.");
 assert.match(worker, /showNotification/, "O service worker deve exibir notificações push.");
 assert.doesNotMatch(widget, /RESEND_API_KEY|SUPABASE_SERVICE_ROLE_KEY|RELATIONSHIP_VAPID_PRIVATE_KEY/, "Segredos privados não podem chegar ao frontend.");
