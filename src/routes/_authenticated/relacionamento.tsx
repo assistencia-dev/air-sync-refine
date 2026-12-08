@@ -45,8 +45,12 @@ export const Route = createFileRoute("/_authenticated/relacionamento")({
 });
 
 type Section = "inbox" | "leads" | "radar" | "publications" | "notifications" | "settings";
+type RadarContactMethod = {
+  value: string; sourceUrl?: string; sourceType?: string; sourceLabel?: string; confidence?: number;
+};
 type RadarResult = {
   id: string; company: string; website: string; domain: string; email: string; phone: string;
+  emails?: RadarContactMethod[]; phones?: RadarContactMethod[];
   contextSnippet: string; searchKeyword: string; searchLocation: string; sourceUrl: string;
   position: number; blocked?: boolean; emailSourceUrl?: string; phoneSourceUrl?: string;
 };
@@ -267,7 +271,8 @@ function RelationshipPage() {
         excludedDomains: temporaryExcluded,
         results: radarResults.filter((item) => selectedRadar.includes(item.id)).map((item) => ({
           company: item.company, website: item.website, domain: item.domain, email: item.email,
-          phone: item.phone, contextSnippet: item.contextSnippet, sourceUrl: item.sourceUrl,
+          phone: item.phone, emails: item.emails ?? [], phones: item.phones ?? [],
+          contextSnippet: item.contextSnippet, sourceUrl: item.sourceUrl,
         })),
       },
     }),
@@ -680,18 +685,37 @@ function RelationshipPage() {
                         {item.sourceUrl && <p className="mt-1 break-all text-[10px] text-slate-400">Fonte: {item.sourceUrl}</p>}
                       </div>
                       <div className="space-y-2">
-                        <label className="block text-[10px] font-semibold text-slate-500">E-mail público localizado (não verificado)
-                          <input value={item.email} onChange={(e) => setRadarResults((current) => current.map((row) => row.id === item.id ? { ...row, email: e.target.value } : row))} placeholder="Preencher manualmente" className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2 text-xs text-slate-900" />
-                        </label>
-                        <label className="block text-[10px] font-semibold text-slate-500">Telefone público localizado (não verificado)
-                          <input value={item.phone} onChange={(e) => setRadarResults((current) => current.map((row) => row.id === item.id ? { ...row, phone: e.target.value } : row))} className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2 text-xs text-slate-900" />
-                        </label>
-                        {(item.emailSourceUrl || item.phoneSourceUrl) && (
-                          <div className="space-y-1 text-[9px] text-slate-400">
-                            {item.emailSourceUrl && <p>E-mail: página pública do site</p>}
-                            {item.phoneSourceUrl && <p>Telefone: {item.phoneSourceUrl === "Google Perfil da Empresa" ? "perfil local do Google" : "site público"}</p>}
-                          </div>
-                        )}
+                        <div className="space-y-1.5">
+                          <p className="text-[10px] font-semibold text-slate-500">E-mails públicos encontrados ({item.emails?.length ?? (item.email ? 1 : 0)})</p>
+                          {(item.emails ?? (item.email ? [{ value: item.email, sourceUrl: item.emailSourceUrl, sourceType: "company_website" }] : [])).map((contact, index) => (
+                            <div key={contact.value + index} className="rounded-lg bg-slate-50 px-2 py-1.5">
+                              <p className="break-all text-[11px] font-semibold text-slate-800">{contact.value}</p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[9px] text-slate-500">
+                                <span>{contact.sourceLabel || (contact.sourceType === "serper_search" ? "Busca Google / Serper" : "Site da empresa")}</span>
+                                {contact.confidence !== undefined && <span>Confiança da origem: {contact.confidence}%</span>}
+                                {contact.sourceUrl && <a href={contact.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:underline">Ver fonte</a>}
+                              </div>
+                            </div>
+                          ))}
+                          <label className="block text-[10px] font-semibold text-slate-500">E-mail principal / correção manual
+                            <input value={item.email} onChange={(e) => setRadarResults((current) => current.map((row) => row.id === item.id ? { ...row, email: e.target.value } : row))} placeholder="Preencher manualmente" className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2 text-xs text-slate-900" />
+                          </label>
+                        </div>
+                        <div className="space-y-1.5">
+                          <p className="text-[10px] font-semibold text-slate-500">Telefones públicos encontrados ({item.phones?.length ?? (item.phone ? 1 : 0)})</p>
+                          {(item.phones ?? (item.phone ? [{ value: item.phone, sourceUrl: item.phoneSourceUrl, sourceType: "company_website" }] : [])).map((contact, index) => (
+                            <div key={contact.value + index} className="rounded-lg bg-slate-50 px-2 py-1.5">
+                              <p className="text-[11px] font-semibold text-slate-800">{contact.value}</p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[9px] text-slate-500">
+                                <span>{contact.sourceLabel || (contact.sourceType === "serper_places" ? "Google Perfil da Empresa" : "Site da empresa")}</span>
+                                {contact.sourceUrl && <a href={contact.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:underline">Ver fonte</a>}
+                              </div>
+                            </div>
+                          ))}
+                          <label className="block text-[10px] font-semibold text-slate-500">Telefone principal / correção manual
+                            <input value={item.phone} onChange={(e) => setRadarResults((current) => current.map((row) => row.id === item.id ? { ...row, phone: e.target.value } : row))} className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2 text-xs text-slate-900" />
+                          </label>
+                        </div>
                       </div>
                     </div>
                   );
