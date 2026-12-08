@@ -87,6 +87,12 @@ async function enqueueConversationAccess(conversationId: string, email: string, 
   });
   if (queueError) return { ok: false, error: "conversation_access_email_queue_failed" };
   await dispatchPending();
+  const { data: delivery } = await supabase.from("relationship_email_outbox").select("status,last_error")
+    .eq("idempotency_key", "conversation-access/" + link.id).maybeSingle();
+  if (delivery?.status === "failed") {
+    console.error("[relationship] access email delivery failed", String(delivery.last_error ?? "unknown").slice(0, 200));
+    return { ok: false, error: "email_delivery_failed" };
+  }
   return { ok: true, error: "" };
 }
 
