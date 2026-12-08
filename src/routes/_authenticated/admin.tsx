@@ -7,6 +7,7 @@ import {
   GraduationCap,
   Landmark,
   LogOut,
+  MessagesSquare,
   Pencil,
   RefreshCw,
   Shield,
@@ -37,10 +38,11 @@ import { HrWorkspace } from "@/components/HrWorkspace";
 import { BrandLogo } from "@/components/BrandLogo";
 import { TicketAttachments } from "@/components/TicketAttachments";
 import { MobileAdminNavigation } from "@/components/MobileAdminNavigation";
+import { RelationshipWorkspace } from "@/components/RelationshipWorkspace";
 
 export const Route = createFileRoute("/_authenticated/admin")({
-  validateSearch: (search: Record<string, unknown>): { tab?: "tickets" | "users" | "passage" } => ({
-    tab: search.tab === "users" || search.tab === "passage" || search.tab === "tickets" ? search.tab : undefined,
+  validateSearch: (search: Record<string, unknown>): { tab?: "tickets" | "users" | "passage" | "relationship" } => ({
+    tab: search.tab === "users" || search.tab === "passage" || search.tab === "tickets" || search.tab === "relationship" ? search.tab : undefined,
   }),
   head: () => ({ meta: [{ title: "Admin DBS Air" }, { name: "description", content: "Painel administrativo e operacional DBS AIR." }, { property: "og:title", content: "Admin DBS Air" }, { property: "og:description", content: "Painel administrativo e operacional DBS AIR." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: AdminPage,
@@ -72,7 +74,7 @@ function AdminPage() {
   const qc = useQueryClient();
   const { tab: requestedTab } = Route.useSearch();
   const tab = requestedTab ?? "tickets";
-  const setTab = (tab: "tickets" | "users" | "passage") => navigate({ to: "/admin", search: { tab } });
+  const setTab = (tab: "tickets" | "users" | "passage" | "relationship") => navigate({ to: "/admin", search: { tab } });
   const profile = useQuery({ queryKey: ["me"], queryFn: () => getMyProfile() });
 
   useEffect(() => {
@@ -86,6 +88,11 @@ function AdminPage() {
   }, [profile.data, navigate]);
 
   const isSuperAdmin = profile.data?.role_key === "SUPER_ADMIN";
+  useEffect(() => {
+    if (profile.data && requestedTab === "relationship" && profile.data.role_key !== "SUPER_ADMIN") {
+      navigate({ to: "/admin", search: { tab: "tickets" }, replace: true });
+    }
+  }, [profile.data, requestedTab, navigate]);
   const canAccessRh = isSuperAdmin || profile.data?.role_key === "ADMIN_OPERACIONAL" || NATIVE_ADMIN_USERNAMES.has(profile.data?.username ?? "");
 
   async function signOut() {
@@ -163,6 +170,14 @@ function AdminPage() {
               <Landmark className="h-4 w-4" /> Financeiro
             </button>
           )}
+          {isSuperAdmin && (
+            <button
+              onClick={() => setTab("relationship")}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold transition ${tab === "relationship" ? "bg-[#1769D1] text-white shadow-lg" : "text-white/65 hover:bg-white/10 hover:text-white"}`}
+            >
+              <MessagesSquare className="h-4 w-4" /> Relacionamento
+            </button>
+          )}
           {(profile.data?.role_key === "SUPER_ADMIN" || profile.data?.role_key === "ADMIN_OPERACIONAL" || NATIVE_ADMIN_USERNAMES.has(profile.data?.username ?? "")) && (
             <button
               onClick={() => navigate({ to: "/treinamento" })}
@@ -211,13 +226,16 @@ function AdminPage() {
           <TicketsPanel />
         ) : tab === "users" ? (
           <UsersPanel isSuperAdmin={isSuperAdmin} />
+        ) : tab === "relationship" && isSuperAdmin ? (
+          <RelationshipWorkspace />
         ) : (
           <HrWorkspace embedded />
         )}
       </main>
       <MobileAdminNavigation
-        active={requestedTab === "passage" ? "people" : requestedTab === "users" ? "more" : "home"}
-        currentPage={tab === "tickets" ? "tickets" : tab === "users" ? "users" : "people"}
+        active={requestedTab === "passage" ? "people" : requestedTab === "users" || requestedTab === "relationship" ? "more" : "home"}
+        showRelationship={isSuperAdmin}
+        currentPage={tab === "tickets" ? "tickets" : tab === "users" ? "users" : tab === "relationship" ? "relationship" : "people"}
       />
     </div>
   );
