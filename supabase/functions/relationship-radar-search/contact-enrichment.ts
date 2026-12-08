@@ -4,11 +4,20 @@ const CONTACT_HINT = /contato|contact|fale[-_\s]?conosco|atendimento|sac|sobre[-
 const MAX_HTML_BYTES = 384 * 1024;
 const PAGE_TIMEOUT_MS = 4_000;
 
+export type PublicContactMethod = {
+  value: string;
+  sourceUrl: string;
+  sourceType: string;
+  confidence: number;
+};
+
 export type ExtractedContactDetails = {
   email: string;
   phone: string;
   emailSourceUrl: string;
   phoneSourceUrl: string;
+  emails: PublicContactMethod[];
+  phones: PublicContactMethod[];
 };
 
 function decodeHtmlEntities(value: string): string {
@@ -37,22 +46,35 @@ function normalizeBrazilPhone(value: string): string {
   return digits;
 }
 
-export function extractPublicEmailsAndPhones(value: string): { email: string; phone: string } {
-  const structuredData = [...value.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
+export function extractPublicContactMethods(
+  value: string,
+  sourceUrl = "",
+  sourceType = "company_website",
+): { emails: PublicContactMethod[]; phones: PublicContactMethod[] } {
+  const structuredData = [...value.matchAll(/<script\\b[^>]*type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)]
     .map((match) => match[1] ?? "");
-  const contactAttributes = [...value.matchAll(/(?:href|content|data-email|data-phone)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)]
+  const contactAttributes = [...value.matchAll(/(?:href|content|data-email|data-phone)\\s*=\\s*(?:"([^"]*)"|'([^']*)')/gi)]
     .map((match) => match[1] ?? match[2] ?? "");
-  const visibleText = value.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+  const visibleText = value.replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
+    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ");
   const text = decodeHtmlEntities([...contactAttributes, ...structuredData, visibleText].join(" "));
-  const emails = [...text.matchAll(EMAIL_PATTERN)]
+  const emails = Array.from(new Set([...text.matchAll(EMAIL_PATTERN)]
     .map((match) => match[0].replace(/[.,;:]+$/, "").toLowerCase())
-    .filter((email) => !/\.(?:png|jpe?g|gif|svg|webp|css|js)$/i.test(email))
-    .filter((email) => !/(?:example|sentry|wixpress|wordpress)\.(?:com|net)$/i.test(email.split("@")[1] ?? ""));
-  const phoneMatches = text.match(BRAZIL_PHONE_PATTERN) ?? [];
-  const phones = phoneMatches.map(normalizeBrazilPhone).filter(Boolean);
-  return { email: emails[0] ?? "", phone: phones[0] ?? "" };
+    .filter((email) => !/\\.(?:png|jpe?g|gif|svg|webp|css|js)$/i.test(email))
+    .filter((email) => !/(?:example|sentry|wixpress|wordpress)\\.(?:com|net)$/i.test(email.split("@")[1] ?? ""))));
+  const phones = Array.from(new Set((text.match(BRAZIL_PHONE_PATTERN) ?? [])
+    .map(normalizeBrazilPhone).filter(Boolean)));
+  const confidence = sourceType === "serper_places" ? 92 : sourceType === "serper_search" ? 58 : 86;
+  return {
+    emails: emails.map((email) => ({ value: email, sourceUrl, sourceType, confidence })),
+    phones: phones.map((phone) => ({ value: phone, sourceUrl, sourceType, confidence })),
+  };
+}
+
+export function extractPublicEmailsAndPhones(value: string): { email: string; phone: string } {
+  const methods = extractPublicContactMethods(value);
+  return { email: methods.emails[0]?.value ?? "", phone: methods.phones[0]?.value ?? "" };
 }
 
 function publicHttpsUrl(value: string, base?: string): URL | null {
@@ -194,36 +216,37 @@ async function fetchRedirectHtml(url: URL): Promise<string> {
 }
 
 export async function enrichPublicWebsiteContacts(website: string): Promise<ExtractedContactDetails> {
-  const empty: ExtractedContactDetails = { email: "", phone: "", emailSourceUrl: "", phoneSourceUrl: "" };
+  const empty: ExtractedContactDetails = {
+    email: "", phone: "", emailSourceUrl: "", phoneSourceUrl: "", emails: [], phones: [],
+  };
   const homepageUrl = publicHttpsUrl(website);
   if (!homepageUrl) return empty;
   const homepage = await fetchLimitedHtml(homepageUrl);
   if (!homepage) return empty;
-  let details = extractPublicEmailsAndPhones(homepage);
-  const result = { ...empty };
-  if (details.email) {
-    result.email = details.email;
-    result.emailSourceUrl = homepageUrl.toString();
-  }
-  if (details.phone) {
-    result.phone = details.phone;
-    result.phoneSourceUrl = homepageUrl.toString();
-  }
-  if (result.email && result.phone) return result;
+
+  const collected: ExtractedContactDetails = { ...empty, emails: [], phones: [] };
+  const addMethods = (html: string, sourceUrl: string) => {
+    const methods = extractPublicContactMethods(html, sourceUrl, "company_website");
+    for (const method of methods.emails) {
+      if (!collected.emails.some((item) => item.value === method.value)) collected.emails.push(method);
+    }
+    for (const method of methods.phones) {
+      if (!collected.phones.some((item) => item.value === method.value)) collected.phones.push(method);
+    }
+  };
+  addMethods(homepage, homepageUrl.toString());
+
   const contactUrls = findPublicContactPageUrls(homepage, homepageUrl.toString(), 2);
   for (const contactUrl of contactUrls) {
     const contactHtml = await fetchLimitedHtml(new URL(contactUrl));
-    if (!contactHtml) continue;
-    details = extractPublicEmailsAndPhones(contactHtml);
-    if (!result.email && details.email) {
-      result.email = details.email;
-      result.emailSourceUrl = contactUrl;
-    }
-    if (!result.phone && details.phone) {
-      result.phone = details.phone;
-      result.phoneSourceUrl = contactUrl;
-    }
-    if (result.email && result.phone) break;
+    if (contactHtml) addMethods(contactHtml, contactUrl);
   }
-  return result;
+
+  const firstEmail = collected.emails[0];
+  const firstPhone = collected.phones[0];
+  collected.email = firstEmail?.value ?? "";
+  collected.phone = firstPhone?.value ?? "";
+  collected.emailSourceUrl = firstEmail?.sourceUrl ?? "";
+  collected.phoneSourceUrl = firstPhone?.sourceUrl ?? "";
+  return collected;
 }
