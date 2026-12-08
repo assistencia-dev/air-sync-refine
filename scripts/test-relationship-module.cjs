@@ -132,6 +132,7 @@ assert.doesNotMatch(visitorFunction, /insert\([^)]*user_agent|\.from\([^)]*\)\.i
 assert.match(visitorTracker, /Aceitar análise/, "O consentimento deve oferecer opção clara de aceitar.");
 assert.match(visitorTracker, /Somente essenciais/, "O consentimento deve oferecer recusa efetiva.");
 assert.match(visitorTracker, /data-visitor-event/, "O tracker deve reconhecer a intenção de abrir o chat.");
+assert.match(visitorTracker, /window\.addEventListener\("storage"/, "A retirada do consentimento deve sincronizar entre abas.");
 assert.match(visitorTracker, /utmCampaign/, "O tracker deve registrar apenas parâmetros de campanha permitidos.");
 assert.doesNotMatch(visitorTracker, /geolocation|getCurrentPosition|getUserMedia|Notification\.requestPermission|mediaDevices/i, "A análise não pode pedir GPS, câmera, microfone ou notificações.");
 assert.match(widget, /getOptedInVisitorId/, "O chat deve associar histórico somente quando a análise estiver autorizada.");
