@@ -61,7 +61,7 @@ async function hashToken(token: string) {
 }
 
 async function requireSuperAdmin(context: AdminContext) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const supabaseAdmin: any = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
   const { data: user, error } = await supabaseAdmin
     .from("users")
     .select("id,auth_id,full_name,username,email,role_key,status")
@@ -69,7 +69,7 @@ async function requireSuperAdmin(context: AdminContext) {
     .maybeSingle();
   if (error || !user || user.status !== "ativo") throw new Error("Perfil administrativo não encontrado ou inativo.");
   if (user.role_key !== "SUPER_ADMIN") throw new Error("Apenas o Super Admin pode acessar o módulo Relacionamento.");
-  return { db: supabaseAdmin, user };
+  return { db: supabaseAdmin as any, user };
 }
 
 async function queueEmail(db: any, input: {
@@ -91,8 +91,8 @@ async function queueEmail(db: any, input: {
     console.error("[Relationship] Não foi possível registrar e-mail na fila:", error?.message);
     return { queued: false, id: null };
   }
-  await dispatchEmailOutbox(data.id);
-  return { queued: true, id: data.id };
+  const delivery = await dispatchEmailOutbox(data.id);
+  return { queued: true, id: data.id, dispatched: delivery.dispatched };
 }
 
 async function dispatchEmailOutbox(outboxId: string) {
@@ -148,7 +148,7 @@ export const startPublicRelationshipConversation = createServerFn({ method: "POS
     };
   })
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin: any = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     const token = `${crypto.randomUUID()}.${crypto.randomUUID()}`;
     const tokenHash = await hashToken(token);
     const now = new Date().toISOString();
@@ -250,7 +250,7 @@ export const replyPublicRelationshipConversation = createServerFn({ method: "POS
     return { threadId: input.threadId, accessToken: input.accessToken, message };
   })
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin: any = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     const hash = await hashToken(data.accessToken);
     const { data: thread, error } = await supabaseAdmin
       .from("relationship_threads")
@@ -288,7 +288,7 @@ export const savePublicPushSubscription = createServerFn({ method: "POST" })
     return input;
   })
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin: any = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     const tokenHash = await hashToken(data.accessToken);
     const { data: thread } = await supabaseAdmin.from("relationship_threads")
       .select("id,contact_id").eq("id", data.threadId).eq("public_access_token_hash", tokenHash).maybeSingle();
@@ -315,7 +315,7 @@ export const startAuthenticatedRelationshipConversation = createServerFn({ metho
     return { subject, message, threadType: input.threadType ?? "support" };
   })
   .handler(async ({ context, data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin: any = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     const { data: user, error: userError } = await supabaseAdmin.from("users")
       .select("id,full_name,email,company_id,role_key,status")
       .eq("auth_id", context.userId).maybeSingle();
@@ -360,7 +360,7 @@ export const startAuthenticatedRelationshipConversation = createServerFn({ metho
 export const listMyRelationshipThreads = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin: any = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     const { data: user } = await supabaseAdmin.from("users").select("id,status").eq("auth_id", context.userId).maybeSingle();
     if (!user || user.status !== "ativo") throw new Error("Sessão inválida.");
     const { data: contacts, error: contactsError } = await supabaseAdmin.from("relationship_contacts").select("id").eq("linked_user_id", user.id);
@@ -385,7 +385,7 @@ export const replyAuthenticatedRelationshipThread = createServerFn({ method: "PO
     return { threadId: input.threadId, message };
   })
   .handler(async ({ context, data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin: any = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     const { data: user } = await supabaseAdmin.from("users").select("id,full_name,status").eq("auth_id", context.userId).maybeSingle();
     if (!user || user.status !== "ativo") throw new Error("Sessão inválida.");
     const { data: thread } = await supabaseAdmin.from("relationship_threads")
@@ -739,7 +739,7 @@ export const publishRelationshipPublication = createServerFn({ method: "POST" })
         publicationId: publication.id,
       });
       if (queuedEmail.queued) {
-        await db.from("relationship_publication_deliveries").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", existing?.id ?? "");
+        // A entrega real é confirmada pela Edge Function após a resposta do Resend.
         queued += 1;
       }
     }
@@ -826,7 +826,7 @@ export const getRelationshipOverview = createServerFn({ method: "GET" })
 
 export const getPublicRelationshipSettings = createServerFn({ method: "GET" })
   .handler(async () => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin: any = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     const { data, error } = await supabaseAdmin.from("relationship_module_settings")
       .select("chat_online,welcome_message,business_hours_message").eq("id", true).maybeSingle();
     if (error || !data) return { chat_online: true, welcome_message: "Olá! Como podemos ajudar sua empresa?", business_hours_message: "Recebemos sua mensagem. Nossa equipe responderá assim que possível." };
@@ -839,7 +839,7 @@ export const getPublicRelationshipConversation = createServerFn({ method: "GET" 
     return input;
   })
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin: any = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     const tokenHash = await hashToken(data.accessToken);
     const { data: thread, error } = await supabaseAdmin.from("relationship_threads")
       .select("id,subject,status,last_message_at,created_at")
