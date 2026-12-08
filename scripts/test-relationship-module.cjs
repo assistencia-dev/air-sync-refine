@@ -20,6 +20,7 @@ const intake = read("supabase/functions/relationship-public-intake/index.ts");
 const conversation = read("supabase/functions/relationship-public-conversation/index.ts");
 const radar = read("supabase/functions/relationship-radar-search/index.ts");
 const radarEnrichment = read("supabase/functions/relationship-radar-search/contact-enrichment.ts");
+const contentResearch = read("supabase/functions/relationship-content-research/index.ts");
 const publicConfig = read("supabase/functions/relationship-public-config/index.ts");
 const dispatcher = read("supabase/functions/relationship-dispatch/index.ts");
 const worker = read("public/relationship-push/sw.js");
@@ -157,5 +158,17 @@ assert.match(adminPage, /item\.phones/, "A interface deve exibir vários telefon
 assert.match(contactMethodsMigration, /enable row level security/i, "A tabela de contatos adicionais deve ter RLS.");
 assert.match(contactMethodsMigration, /revoke all .*anon, authenticated/i, "A tabela de contatos não deve ficar acessível diretamente ao navegador.");
 assert.match(contactMethodsMigration, /source_url text/i, "Cada contato adicional deve preservar sua fonte.");
+assert.match(contentResearch, /google\.serper\.dev\\/\s*\+\s*endpoint/, "A curadoria deve consultar as verticais atuais da Serper.");
+assert.match(contentResearch, /endpointByMode.*news.*scholar.*search/s, "A curadoria deve oferecer Notícias, Scholar e Web.");
+assert.match(contentResearch, /auth\.getUser\(token\)/, "A pesquisa editorial deve validar a sessão.");
+assert.match(contentResearch, /role_key\s*!==\s*["']SUPER_ADMIN["']/, "A pesquisa editorial deve exigir Super Admin.");
+assert.match(contentResearch, /providerCredits/, "A curadoria deve devolver os créditos informados pelo provedor, quando disponíveis.");
+assert.match(adminPage, /relationship-content-research/, "A publicação deve pesquisar conteúdo técnico.");
+assert.match(adminPage, /Leitura original:/, "Os rascunhos devem preservar a fonte original.");
+assert.match(adminPage, /audience: "subscribers"/, "O rascunho editorial deve priorizar os inscritos confirmados.");
+assert.match(adminPage, /sendEmail: false/, "A pesquisa nunca deve disparar campanha sem revisão humana.");
+assert.match(adminPage, /Abrir fonte original/, "Cada referência deve ter acesso ao material original.");
+assert.match(adminFunctions, /email_verified_at/ , "Os disparos continuam restritos a inscrições confirmadas.");
+
 
 console.log("Relacionamento DBS Air: RLS, Super Admin, chat público, privacidade, Resend, Radar, push e navegação verificados.");
