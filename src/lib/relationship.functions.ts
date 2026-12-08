@@ -822,3 +822,33 @@ export const getRelationshipOverview = createServerFn({ method: "GET" })
       pendingEmails: pendingEmails.count ?? 0,
     };
   });
+
+
+export const getPublicRelationshipSettings = createServerFn({ method: "GET" })
+  .handler(async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.from("relationship_module_settings")
+      .select("chat_online,welcome_message,business_hours_message").eq("id", true).maybeSingle();
+    if (error || !data) return { chat_online: true, welcome_message: "Olá! Como podemos ajudar sua empresa?", business_hours_message: "Recebemos sua mensagem. Nossa equipe responderá assim que possível." };
+    return data;
+  });
+
+export const getPublicRelationshipConversation = createServerFn({ method: "GET" })
+  .validator((input: { threadId: string; accessToken: string }) => {
+    if (!input?.threadId || !input?.accessToken) throw new Error("Conversa inválida.");
+    return input;
+  })
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const tokenHash = await hashToken(data.accessToken);
+    const { data: thread, error } = await supabaseAdmin.from("relationship_threads")
+      .select("id,subject,status,last_message_at,created_at")
+      .eq("id", data.threadId).eq("public_access_token_hash", tokenHash).maybeSingle();
+    if (error || !thread) throw new Error("Não foi possível localizar esta conversa.");
+    const { data: messages, error: messagesError } = await supabaseAdmin.from("relationship_messages")
+      .select("id,sender_type,sender_name,body,created_at")
+      .eq("thread_id", data.threadId).eq("is_internal_note", false)
+      .order("created_at", { ascending: true }).limit(150);
+    if (messagesError) throw new Error(messagesError.message);
+    return { ...thread, messages: messages ?? [] };
+  });
