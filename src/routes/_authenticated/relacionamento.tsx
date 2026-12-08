@@ -91,7 +91,10 @@ async function displayRadarError(error: unknown, data?: unknown) {
     search_quota_exhausted: "A cota ou os créditos da conta Serper acabaram.",
     search_rate_limited: "O limite de buscas da Serper foi atingido. Aguarde e tente novamente.",
     search_provider_unavailable: "O serviço Serper está temporariamente indisponível.",
-    search_history_save_failed: "A busca ocorreu, mas não foi possível salvar o histórico no DBS Air.",
+    search_history_save_failed: "A pesquisa foi concluída, mas não foi possível salvar o histórico no DBS Air.",
+    origin_not_allowed: "O domínio atual não está autorizado a chamar o Radar. Confira RELATIONSHIP_ALLOWED_ORIGINS nos Secrets do Supabase.",
+    service_unavailable: "A Edge Function do Radar está sem configuração ou indisponível no Supabase.",
+    keyword_required: "Informe uma palavra-chave com pelo menos dois caracteres.",
     unauthorized: "Sua sessão expirou. Entre novamente no DBS Air.",
     super_admin_required: "O Radar está disponível somente para o Super Admin.",
   };
