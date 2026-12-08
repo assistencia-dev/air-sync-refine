@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Bell, BookOpen, ExternalLink, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import {
@@ -46,11 +46,11 @@ export function ClientRelationshipPublications() {
   });
   const selected = (publications.data ?? []).find((item) => item.id === selectedId) ?? null;
 
-  async function markRead(notificationId: string) {
+  const markRead = useCallback(async (notificationId: string) => {
     await markMyRelationshipNotificationRead({ data: { notificationId } });
     queryClient.setQueryData(queryKey, (current: ClientNotification[] | undefined) =>
       (current ?? []).map((item) => item.id === notificationId ? { ...item, isRead: true } : item));
-  }
+  }, [queryClient]);
 
   useEffect(() => {
     if (!publications.data?.length) return;
@@ -64,7 +64,7 @@ export function ClientRelationshipPublications() {
     if (!target) return;
     setSelectedId(target.id);
     if (!target.isRead) void markRead(target.id).catch(() => undefined);
-  }, [publications.data]);
+  }, [publications.data, markRead]);
 
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
