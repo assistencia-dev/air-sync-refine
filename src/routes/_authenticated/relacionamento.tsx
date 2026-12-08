@@ -806,6 +806,7 @@ function RelationshipPage() {
                               <td className="px-4 py-3 whitespace-nowrap text-slate-600">{formatDate(session.last_seen_at)}</td>
                               <td className="px-4 py-3">
                                 <p className="max-w-[240px] truncate font-semibold text-slate-800">{session.last_path}</p>
+                                <p className="mt-1 max-w-[260px] text-[10px] leading-4 text-slate-500">Entrou em {session.landing_path} · {(session.visited_paths ?? []).join(" · ")}</p>
                                 <p className="mt-1 text-[10px] text-slate-500">{session.page_views} página(s) · {session.contact_intent ? "demonstrou interesse" : "sem clique de contato"}</p>
                                 {session.contact_intent_type && <p className="mt-1 text-[10px] text-blue-700">{session.contact_intent_type === "whatsapp" ? "WhatsApp" : "Chat do site"}</p>}
                               </td>
