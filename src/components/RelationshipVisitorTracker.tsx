@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 const CONSENT_KEY = "dbs.relationship.analytics-consent.v1";
 const VISITOR_KEY = "dbs.relationship.visitor.v1";
 const SESSION_KEY = "dbs.relationship.session.v1";
+const SESSION_VISITOR_KEY = "dbs.relationship.session-visitor.v1";
 const CONSENT_VERSION = "website-analytics-v1";
 
 type Consent = "accepted" | "essential" | null;
@@ -90,6 +91,12 @@ export function RelationshipVisitorTracker() {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== CONSENT_KEY) return;
       const next = event.newValue === "accepted" || event.newValue === "essential" ? event.newValue : null;
+      if (next !== "accepted") {
+        try {
+          window.sessionStorage.removeItem(SESSION_KEY);
+          window.sessionStorage.removeItem(SESSION_VISITOR_KEY);
+        } catch { /* storage unavailable */ }
+      }
       setConsent(next);
     };
     window.addEventListener("storage", onStorage);
@@ -103,11 +110,17 @@ export function RelationshipVisitorTracker() {
     try {
       visitorId = readOrCreate(window.localStorage, VISITOR_KEY);
       const existingSession = window.sessionStorage.getItem(SESSION_KEY);
-      if (existingSession && /^[0-9a-f-]{36}$/i.test(existingSession)) {
+      const existingSessionVisitor = window.sessionStorage.getItem(SESSION_VISITOR_KEY);
+      if (
+        existingSession &&
+        /^[0-9a-f-]{36}$/i.test(existingSession) &&
+        existingSessionVisitor === visitorId
+      ) {
         sessionId = existingSession;
       } else {
         sessionId = createId();
         window.sessionStorage.setItem(SESSION_KEY, sessionId);
+        window.sessionStorage.setItem(SESSION_VISITOR_KEY, visitorId);
       }
     } catch {
       return;
@@ -158,6 +171,7 @@ export function RelationshipVisitorTracker() {
       visitorId = window.localStorage.getItem(VISITOR_KEY);
       window.localStorage.setItem(CONSENT_KEY, "essential");
       window.sessionStorage.removeItem(SESSION_KEY);
+      window.sessionStorage.removeItem(SESSION_VISITOR_KEY);
       setConsent("essential");
     } catch {
       setNotice("Não foi possível salvar sua preferência neste navegador.");
