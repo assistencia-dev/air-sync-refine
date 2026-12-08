@@ -38,9 +38,14 @@ function normalizeBrazilPhone(value: string): string {
 }
 
 export function extractPublicEmailsAndPhones(value: string): { email: string; phone: string } {
-  const text = decodeHtmlEntities(value.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+  const structuredData = [...value.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
+    .map((match) => match[1] ?? "");
+  const contactAttributes = [...value.matchAll(/(?:href|content|data-email|data-phone)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)]
+    .map((match) => match[1] ?? match[2] ?? "");
+  const visibleText = value.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " "));
+    .replace(/<[^>]+>/g, " ");
+  const text = decodeHtmlEntities([visibleText, ...structuredData, ...contactAttributes].join(" "));
   const emails = [...text.matchAll(EMAIL_PATTERN)]
     .map((match) => match[0].replace(/[.,;:]+$/, "").toLowerCase())
     .filter((email) => !/\.(?:png|jpe?g|gif|svg|webp|css|js)$/i.test(email))
