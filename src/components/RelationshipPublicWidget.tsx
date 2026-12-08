@@ -311,46 +311,57 @@ export function RelationshipPublicWidget() {
           </header>
 
           {!capture ? (
-            <form onSubmit={submitCapture} className="space-y-3 overflow-y-auto p-5">
-              <div className="rounded-xl bg-blue-50 p-3 text-sm text-blue-900">
-                {publicConfig?.chatOnline === false
-                  ? (publicConfig.offlineMessage || "Nossa equipe está temporariamente indisponível. Deixe sua mensagem e retornaremos.")
-                  : (publicConfig?.welcomeMessage || "Quer conhecer nossos serviços ou tirar uma dúvida? Deixe sua mensagem. A equipe DBS poderá continuar a conversa por aqui.")}
+            formMode === "sent" ? (
+              <div className="space-y-4 p-5">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900">
+                  <p className="font-bold">Confira seu e-mail</p>
+                  <p className="mt-1">{notice}</p>
+                  <p className="mt-2 text-xs">Depois da confirmação, este navegador lembrará a conversa. Você não precisará preencher seus dados novamente.</p>
+                </div>
+                <button type="button" onClick={() => { setResumeEmail(email || resumeEmail); setFormMode("resume"); setNotice(""); }} className="min-h-10 w-full rounded-lg border border-slate-300 px-3 text-xs font-bold">Solicitar outro link</button>
+                <button type="button" onClick={() => { setFormMode("new"); setNotice(""); }} className="min-h-9 w-full text-xs font-semibold text-blue-700">Voltar</button>
               </div>
-              <label className="block text-xs font-semibold text-slate-700">Seu nome
-                <input required minLength={2} maxLength={160} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name"
-                  className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
-              </label>
-              <label className="block text-xs font-semibold text-slate-700">Seu e-mail
-                <input required type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email"
-                  className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
-              </label>
-              <label className="block text-xs font-semibold text-slate-700">Empresa (opcional)
-                <input maxLength={180} value={company} onChange={(e) => setCompany(e.target.value)} autoComplete="organization"
-                  className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
-              </label>
-              <label className="block text-xs font-semibold text-slate-700">Telefone (opcional)
-                <input maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel"
-                  className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
-              </label>
-              <label className="block text-xs font-semibold text-slate-700">Como podemos ajudar?
-                <textarea required minLength={3} maxLength={12000} rows={3} value={message} onChange={(e) => setMessage(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
-              </label>
-              <label className="flex items-start gap-2 text-xs text-slate-600">
-                <input type="checkbox" checked={consentEmail} onChange={(e) => setConsentEmail(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600" />
-                <span>Quero receber novidades, informações e comunicados comerciais da DBS Air por e-mail. Posso cancelar a inscrição quando desejar.</span>
-              </label>
-              <div className="hidden" aria-hidden="true">
-                <label>Não preencha este campo<input name="company_website" tabIndex={-1} autoComplete="off" /></label>
-              </div>
-              {notice && <p role="status" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">{notice}</p>}
-              <button disabled={busy} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#1769D1] px-4 text-sm font-bold text-white disabled:opacity-60">
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                {busy ? "Enviando..." : "Enviar mensagem"}
-              </button>
-              <p className="text-[10px] leading-4 text-slate-500">Seus dados serão utilizados para responder à solicitação. O recebimento de novidades por e-mail é opcional e separado do atendimento.</p>
-            </form>
+            ) : formMode === "resume" ? (
+              <form onSubmit={submitResume} className="space-y-4 p-5">
+                <p className="rounded-xl bg-blue-50 p-3 text-sm text-blue-900">Informe o mesmo e-mail usado na primeira conversa. Enviaremos um link seguro para abrir o atendimento existente, sem criar outro lead.</p>
+                <label className="block text-xs font-semibold text-slate-700">Seu e-mail
+                  <input required type="email" maxLength={254} value={resumeEmail} onChange={(e) => setResumeEmail(e.target.value)} autoComplete="email" className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900" />
+                </label>
+                {notice && <p role="status" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">{notice}</p>}
+                <button disabled={busy} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#1769D1] px-4 text-sm font-bold text-white disabled:opacity-60">{busy ? "Solicitando..." : "Enviar link de acesso"}</button>
+                <button type="button" onClick={() => { setFormMode("new"); setNotice(""); }} className="min-h-9 w-full text-xs font-semibold text-blue-700">Ainda não conversei com a DBS</button>
+              </form>
+            ) : (
+              <form onSubmit={submitCapture} className="space-y-3 overflow-y-auto p-5">
+                <div className="rounded-xl bg-blue-50 p-3 text-sm text-blue-900">
+                  {publicConfig?.chatOnline === false ? (publicConfig.offlineMessage || "Nossa equipe está temporariamente indisponível. Deixe sua mensagem e retornaremos.") : (publicConfig?.welcomeMessage || "Quer conhecer nossos serviços ou tirar uma dúvida? Deixe sua mensagem.")}
+                </div>
+                <button type="button" onClick={() => { setResumeEmail(email); setFormMode("resume"); setNotice(""); }} className="text-left text-xs font-bold text-blue-700 hover:underline">Já falou com a DBS? Retomar conversa</button>
+                <label className="block text-xs font-semibold text-slate-700">Seu nome
+                  <input required minLength={2} maxLength={160} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900" />
+                </label>
+                <label className="block text-xs font-semibold text-slate-700">Seu e-mail
+                  <input required type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900" />
+                </label>
+                <label className="block text-xs font-semibold text-slate-700">Empresa (opcional)
+                  <input maxLength={180} value={company} onChange={(e) => setCompany(e.target.value)} autoComplete="organization" className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900" />
+                </label>
+                <label className="block text-xs font-semibold text-slate-700">Telefone (opcional)
+                  <input maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900" />
+                </label>
+                <label className="block text-xs font-semibold text-slate-700">Como podemos ajudar?
+                  <textarea required minLength={3} maxLength={12000} rows={3} value={message} onChange={(e) => setMessage(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900" />
+                </label>
+                <label className="flex items-start gap-2 text-xs text-slate-600">
+                  <input type="checkbox" checked={consentEmail} onChange={(e) => setConsentEmail(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600" />
+                  <span>Quero receber novidades e comunicados comerciais por e-mail. Posso cancelar quando desejar.</span>
+                </label>
+                <div className="hidden" aria-hidden="true"><label>Não preencha este campo<input name="company_website" tabIndex={-1} autoComplete="off" /></label></div>
+                {notice && <p role="status" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">{notice}</p>}
+                <button disabled={busy} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#1769D1] px-4 text-sm font-bold text-white disabled:opacity-60">{busy ? "Enviando..." : "Enviar mensagem"}</button>
+                <p className="text-[10px] leading-4 text-slate-500">Seus dados serão usados para responder. A autorização de novidades é opcional e separada do atendimento.</p>
+              </form>
+            )
           ) : (
             <div className="flex min-h-0 flex-1 flex-col">
               <div className="space-y-2 border-b border-slate-100 bg-emerald-50 px-4 py-3">
