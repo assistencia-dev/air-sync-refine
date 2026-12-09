@@ -3167,6 +3167,7 @@ export type Database = {
         | "CLIENTE_PF"
         | "COLABORADOR"
         | "FINANCEIRO_LEITURA"
+        | "FINANCEIRO_OPERADOR"
     }
     CompositeTypes: {
       [_ in never]: never
