@@ -7,6 +7,7 @@ import {
   reactivateRhEmployeeRecord,
   getRhEmployeeFichaUrl,
   listRhEmployeeRegistry,
+  listRhEmployeeRegistryForManagement,
   saveRhEmployeeRecord,
   uploadRhEmployeeFicha,
   saveRhEmployeeAccess,
@@ -60,7 +61,7 @@ export function RhEmployeeRegistry({ initialEmployeeId }: { initialEmployeeId?: 
   const qc = useQueryClient();
   const employees = useQuery({
     queryKey: ["rh-employee-registry"],
-    queryFn: () => listRhEmployeeRegistry(),
+    queryFn: () => listRhEmployeeRegistryForManagement(),
   });
   const bases = useQuery({
     queryKey: ["dbs-control-bases"],
