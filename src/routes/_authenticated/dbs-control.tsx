@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createClientUser } from "@/lib/admin.functions";
-import { hasMyDbsControlAccess, listRhEmployeeRegistry, listRhCollaboratorUsers, saveRhEmployeeRecord, saveRhEmployeeAccess, updateDbsControlTechnician, archiveDbsControlTechnician, deleteDbsControlTechnician, restoreDbsControlTechnician } from "@/lib/rh.functions";
+import { hasMyDbsControlAccess, listRhEmployeeRegistry, listRhEmployeeRegistryForManagement, listRhCollaboratorUsers, saveRhEmployeeRecord, saveRhEmployeeAccess, updateDbsControlTechnician, archiveDbsControlTechnician, deleteDbsControlTechnician, restoreDbsControlTechnician } from "@/lib/rh.functions";
 import { getMyProfile } from "@/lib/admin-profile.functions";
 import { MobileAdminNavigation } from "@/components/MobileAdminNavigation";
 import { DbsOperationalInventoryPage } from "@/components/DbsOperationalInventoryPage";
@@ -1689,7 +1689,32 @@ function DbsControlPage() {
       if (msg.type === "DBS_CONTROL_REQUEST_CATALOG_MASTER_DATA") {
         try {
           const result = await getDbsControlCatalogMasterData();
-          iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_CATALOG_MASTER_DATA", result }, window.location.origin);
+          let techniciansForManagement: any[] | null = null;
+          if (!employeeModeRef.current) {
+            const employees = await listRhEmployeeRegistryForManagement();
+            techniciansForManagement = (employees ?? []).map((employee: any) => {
+              const registration = employee.registration_data && typeof employee.registration_data === "object"
+                ? employee.registration_data as Record<string, unknown> : {};
+              return {
+                id: employee.id,
+                employeeId: employee.id,
+                employee_id: employee.id,
+                full_name: employee.full_name || "Colaborador",
+                nome: employee.full_name || "Colaborador",
+                email: String(registration.email || "").trim().toLowerCase(),
+                fone: String(registration.phone || registration.telefone || ""),
+                telefone: String(registration.phone || registration.telefone || ""),
+                posicao: String(registration.position || registration.cargo || "Técnico"),
+                registration_data: registration,
+                is_active: employee.is_active === true,
+                status: employee.is_active === true ? "ativo" : "arquivado",
+              };
+            });
+          }
+          iframeRef.current?.contentWindow?.postMessage({
+            type: "DBS_CONTROL_CATALOG_MASTER_DATA",
+            result: { ...result, techniciansForManagement },
+          }, window.location.origin);
         } catch (err) {
           iframeRef.current?.contentWindow?.postMessage({
             type: "DBS_CONTROL_CATALOG_MASTER_DATA_ERROR",
@@ -3128,8 +3153,8 @@ function DbsControlPage() {
   // The shell is intentionally isolated in a full-width block so a stale
   // preview/debug node can never render beside the actual DBS CONTROL UI.
   const src = employeeMode
-    ? `/dbs-control.html?mode=employee&employee_id=${encodeURIComponent(access.data.employee?.id ?? "")}&employee_name=${encodeURIComponent(employeeName)}&employee_email=${encodeURIComponent(access.data.employee?.email ?? "")}&can_issue_os=${access.data.employee?.can_issue_work_orders ? "1" : "0"}&base_active=${access.data.employee?.base_active ? "1" : "0"}&base_name=${encodeURIComponent(access.data.employee?.base_name ?? "")}&v=20261209-technician-lifecycle-1`
-    : "/dbs-control.html?v=20261209-technician-lifecycle-1"
+    ? `/dbs-control.html?mode=employee&employee_id=${encodeURIComponent(access.data.employee?.id ?? "")}&employee_name=${encodeURIComponent(employeeName)}&employee_email=${encodeURIComponent(access.data.employee?.email ?? "")}&can_issue_os=${access.data.employee?.can_issue_work_orders ? "1" : "0"}&base_active=${access.data.employee?.base_active ? "1" : "0"}&base_name=${encodeURIComponent(access.data.employee?.base_name ?? "")}&v=20261209-technician-management-2`
+    : "/dbs-control.html?v=20261209-technician-management-2"
 
   if (employeeMode) {
     return (
