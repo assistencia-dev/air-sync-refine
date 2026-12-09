@@ -102,11 +102,12 @@ const AuthenticatedPortalRoute = AuthenticatedPortalRouteImport.update({
   path: '/portal',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedRelacionamentoRoute = AuthenticatedRelacionamentoRouteImport.update({
-  id: '/relacionamento',
-  path: '/relacionamento',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
+const AuthenticatedRelacionamentoRoute =
+  AuthenticatedRelacionamentoRouteImport.update({
+    id: '/relacionamento',
+    path: '/relacionamento',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedRhRoute = AuthenticatedRhRouteImport.update({
   id: '/rh',
   path: '/rh',
@@ -135,7 +136,6 @@ const AdminRhDashboardRoute = AdminRhDashboardRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/relacionamento': typeof AuthenticatedRelacionamentoRoute
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/site': typeof SiteRoute
@@ -149,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/folha-ponto': typeof AuthenticatedFolhaPontoRoute
   '/passage': typeof AuthenticatedPassageRoute
   '/portal': typeof AuthenticatedPortalRoute
+  '/relacionamento': typeof AuthenticatedRelacionamentoRoute
   '/rh': typeof AuthenticatedRhRoute
   '/treasury': typeof AuthenticatedTreasuryRoute
   '/treinamento': typeof AuthenticatedTreinamentoRoute
@@ -156,7 +157,6 @@ export interface FileRoutesByFullPath {
   '/admin/rh-dashboard': typeof AdminRhDashboardRoute
 }
 export interface FileRoutesByTo {
-  '/relacionamento': typeof AuthenticatedRelacionamentoRoute
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/site': typeof SiteRoute
@@ -170,6 +170,7 @@ export interface FileRoutesByTo {
   '/folha-ponto': typeof AuthenticatedFolhaPontoRoute
   '/passage': typeof AuthenticatedPassageRoute
   '/portal': typeof AuthenticatedPortalRoute
+  '/relacionamento': typeof AuthenticatedRelacionamentoRoute
   '/rh': typeof AuthenticatedRhRoute
   '/treasury': typeof AuthenticatedTreasuryRoute
   '/treinamento': typeof AuthenticatedTreinamentoRoute
@@ -202,7 +203,6 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/relacionamento'
     | '/'
     | '/login'
     | '/site'
@@ -216,6 +216,7 @@ export interface FileRouteTypes {
     | '/folha-ponto'
     | '/passage'
     | '/portal'
+    | '/relacionamento'
     | '/rh'
     | '/treasury'
     | '/treinamento'
@@ -223,7 +224,6 @@ export interface FileRouteTypes {
     | '/admin/rh-dashboard'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/relacionamento'
     | '/'
     | '/login'
     | '/site'
@@ -237,6 +237,7 @@ export interface FileRouteTypes {
     | '/folha-ponto'
     | '/passage'
     | '/portal'
+    | '/relacionamento'
     | '/rh'
     | '/treasury'
     | '/treinamento'
