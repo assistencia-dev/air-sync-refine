@@ -409,9 +409,22 @@ export const reactivateRhEmployeeRecord = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }) => {
     await requireNativeOperator(context);
-    const { error } = await supabaseAdmin
-      .from("rh_employees")
-      .update({ is_active: true })
+    const { data: employee, error: readError } = await supabaseAdmin.from("rh_employees")
+      .select("id, registration_data")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!employee) throw new Error("Funcionário não encontrado.");
+    const registration = employee.registration_data && typeof employee.registration_data === "object"
+      ? { ...(employee.registration_data as Record<string, unknown>) }
+      : {};
+    if (registration.__deleted_at || registration.__dbs_control_deleted) {
+      throw new Error("Este cadastro foi excluído e não pode ser reativado.");
+    }
+    delete registration.__dbs_control_archived_at;
+    delete registration.__dbs_control_archived_by;
+    const { error } = await supabaseAdmin.from("rh_employees")
+      .update({ is_active: true, registration_data: registration as any })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -771,27 +784,72 @@ export const saveRhEmployeeContract = createServerFn({ method: "POST" })
     return created;
   });
 
+const RH_EMPLOYEE_REGISTRY_COLUMNS = "id, full_name, unit, registration_data, ficha_file_name, ficha_storage_path, ponto_portal_user_id, ponto_access_enabled, dbs_control_access_enabled, dbs_control_base_id, dbs_control_can_issue_work_orders, created_at, updated_at, is_active, registry_employee_id, benefit_configured, benefit_type";
+
+function isCentralRhEmployeeRecord(employee: any) {
+  return employee.registry_employee_id === employee.id ||
+    (!employee.registry_employee_id && employee.benefit_configured !== true);
+}
+
+function isDeletedRhEmployeeRecord(employee: any) {
+  const registration = employee.registration_data && typeof employee.registration_data === "object"
+    ? employee.registration_data as Record<string, unknown> : {};
+  return Boolean(registration.__deleted_at || registration.__dbs_control_deleted);
+}
+
+function isArchivedRhEmployeeRecord(employee: any) {
+  const registration = employee.registration_data && typeof employee.registration_data === "object"
+    ? employee.registration_data as Record<string, unknown> : {};
+  return Boolean(registration.__dbs_control_archived_at);
+}
+
+async function loadRhEmployeeRegistryRows(includeInactive: boolean) {
+  let query = supabaseAdmin.from("rh_employees")
+    .select(RH_EMPLOYEE_REGISTRY_COLUMNS)
+    .order("full_name");
+  if (!includeInactive) query = query.eq("is_active", true);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  const registry = (data ?? []).filter((employee: any) =>
+    isCentralRhEmployeeRecord(employee) &&
+    !isDeletedRhEmployeeRecord(employee) &&
+    !isArchivedRhEmployeeRecord(employee) &&
+    (includeInactive || employee.is_active === true)
+  );
+  const userIds = [...new Set(registry.map((employee: any) => employee.ponto_portal_user_id).filter(Boolean))];
+  const usersResult = userIds.length
+    ? await supabaseAdmin.from("users").select("id, username, email, cpf, full_name, status, role_key").in("id", userIds)
+    : { data: [], error: null };
+  if (usersResult.error) throw new Error(usersResult.error.message);
+  const usersById = new Map((usersResult.data ?? []).map((user: any) => [user.id, user]));
+  const accessByEmployee = new Map(registry.filter((employee: any) => employee.ponto_portal_user_id).map((employee: any) => [
+    employee.id,
+    {
+      employee_id: employee.id,
+      user_id: employee.ponto_portal_user_id,
+      access_enabled: Boolean(employee.ponto_access_enabled),
+      dbs_control_access_enabled: Boolean(employee.dbs_control_access_enabled),
+      login_identifier: usersById.get(employee.ponto_portal_user_id)?.username ?? usersById.get(employee.ponto_portal_user_id)?.email ?? null,
+      user: usersById.get(employee.ponto_portal_user_id) ?? null,
+    },
+  ]));
+  return registry.map((employee: any) => ({ ...employee, access: accessByEmployee.get(employee.id) ?? null }));
+}
+
+/** Lista operacional: somente colaboradores centrais ativos e não arquivados. */
 export const listRhEmployeeRegistry = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await requireNativeOperator(context);
-    const { data, error } = await supabaseAdmin.from("rh_employees")
-      .select("id, full_name, unit, registration_data, ficha_file_name, ficha_storage_path, ponto_portal_user_id, ponto_access_enabled, dbs_control_access_enabled, dbs_control_base_id, dbs_control_can_issue_work_orders, created_at, updated_at, is_active, registry_employee_id, benefit_configured, benefit_type")
-      .order("full_name");
-    if (error) throw new Error(error.message);
-    const registry = (data ?? []).filter((employee: any) =>
-      (employee.registry_employee_id === employee.id || (!employee.registry_employee_id && !employee.benefit_configured)) &&
-      !(employee.registration_data && (employee.registration_data as any).__deleted_at)
-    );
-    const userIds = [...new Set(registry.map((e: any) => e.ponto_portal_user_id).filter(Boolean))];
-    const users = userIds.length ? (((await supabaseAdmin.from("users").select("id, username, email, cpf, full_name, status, role_key").in("id", userIds)).data ?? []) as any[]) : [];
-    const usersById = new Map(users.map((u) => [u.id, u]));
-    const accessByEmployee = new Map(registry.filter((e: any) => e.ponto_portal_user_id).map((e: any) => [e.id, {
-      employee_id: e.id, user_id: e.ponto_portal_user_id, access_enabled: Boolean(e.ponto_access_enabled), dbs_control_access_enabled: Boolean(e.dbs_control_access_enabled),
-      login_identifier: usersById.get(e.ponto_portal_user_id)?.username ?? usersById.get(e.ponto_portal_user_id)?.email ?? null,
-      user: usersById.get(e.ponto_portal_user_id) ?? null,
-    }]));
-    return registry.map((employee: any) => ({ ...employee, access: accessByEmployee.get(employee.id) ?? null }));
+    return loadRhEmployeeRegistryRows(false);
+  });
+
+/** Consulta administrativa exclusiva para a tela de RH que mantém a visão de inativos/arquivados. */
+export const listRhEmployeeRegistryForManagement = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireNativeOperator(context);
+    return loadRhEmployeeRegistryRows(true);
   });
 
 export const saveRhEmployeeRecord = createServerFn({ method: "POST" })
@@ -978,6 +1036,7 @@ export const archiveDbsControlTechnician = createServerFn({ method: "POST" })
     registration.__dbs_control_archived_by = actor.id;
     const { data: updated, error: updateError } = await supabaseAdmin.from("rh_employees").update({
       is_active: false,
+      ponto_access_enabled: false,
       dbs_control_access_enabled: false,
       registration_data: registration as any,
     }).eq("id", data.employee_id)
@@ -1000,7 +1059,7 @@ export const archiveDbsControlTechnician = createServerFn({ method: "POST" })
     return updated;
   });
 
-/** Exclusão lógica com confirmação forte; referências históricas permanecem. */
+/** Remove o técnico das listas e dos acessos; preserva as referências históricas de OS/RH. */
 export const deleteDbsControlTechnician = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { employee_id: string; confirmation: string }) => {
@@ -1012,45 +1071,112 @@ export const deleteDbsControlTechnician = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const actor = await requireNativeOperator(context);
     const { data: employee, error: employeeError } = await supabaseAdmin.from("rh_employees")
-      .select("id, full_name, registration_data, is_active, ponto_portal_user_id, dbs_control_access_enabled")
+      .select("id, full_name, registration_data, is_active, ponto_portal_user_id, dbs_control_access_enabled, registry_employee_id, benefit_configured")
       .eq("id", data.employee_id).maybeSingle();
     if (employeeError) throw new Error(employeeError.message);
     if (!employee) throw new Error("Técnico não encontrado.");
+    if (employee.registry_employee_id && employee.registry_employee_id !== employee.id) {
+      throw new Error("Este registro é auxiliar de benefício e não pode ser excluído pelo cadastro de técnicos.");
+    }
+    if (!employee.registry_employee_id && employee.benefit_configured === true) {
+      throw new Error("Este registro pertence a um benefício e não pode ser excluído pelo cadastro de técnicos.");
+    }
+
     const registration = employee.registration_data && typeof employee.registration_data === "object"
       ? { ...(employee.registration_data as Record<string, unknown>) }
       : {};
+    if (registration.__deleted_at || registration.__dbs_control_deleted) {
+      return { id: employee.id, deleted_at: registration.__deleted_at ?? null, history_preserved: true };
+    }
+
     const deletedAt = new Date().toISOString();
+    const linkedUserId = String(employee.ponto_portal_user_id ?? "").trim();
+    let linkedUser: { id: string; auth_id: string | null; role_key: string | null; status: string | null } | null = null;
+    let hasOtherActiveEmployeeLink = false;
+    if (linkedUserId) {
+      const { data: user, error: userError } = await supabaseAdmin.from("users")
+        .select("id, auth_id, role_key, status")
+        .eq("id", linkedUserId).maybeSingle();
+      if (userError) throw new Error("Não foi possível localizar o login vinculado: " + userError.message);
+      linkedUser = user;
+      const { data: otherLinks, error: otherLinksError } = await supabaseAdmin.from("rh_employees")
+        .select("id")
+        .eq("ponto_portal_user_id", linkedUserId)
+        .eq("is_active", true)
+        .neq("id", employee.id)
+        .limit(1);
+      if (otherLinksError) throw new Error("Não foi possível validar outros vínculos deste login: " + otherLinksError.message);
+      hasOtherActiveEmployeeLink = Boolean(otherLinks?.length);
+    }
+
     registration.__deleted_at = deletedAt;
     registration.__deleted_by = actor.id;
     registration.__dbs_control_deleted = true;
+    delete registration.__dbs_control_archived_at;
+    delete registration.__dbs_control_archived_by;
+
     const { data: updated, error: updateError } = await supabaseAdmin.from("rh_employees").update({
       is_active: false,
-      dbs_control_access_enabled: false,
       ponto_access_enabled: false,
+      dbs_control_access_enabled: false,
+      ponto_portal_user_id: null,
       registration_data: registration as any,
     }).eq("id", data.employee_id)
-      .select("id, full_name, unit, registration_data, is_active, ponto_portal_user_id, dbs_control_access_enabled")
+      .select("id, full_name, unit, registration_data, is_active, dbs_control_access_enabled")
       .single();
     if (updateError) throw new Error(updateError.message);
+
     const { error: accessError } = await supabaseAdmin.from("rh_employee_access")
-      .update({ access_enabled: false }).eq("employee_id", data.employee_id);
-    if (accessError) throw new Error(`Técnico removido, mas o acesso não foi revogado: ${accessError.message}`);
-    if (employee.ponto_portal_user_id) {
-      const { error: userError } = await supabaseAdmin.from("users")
-        .update({ status: "bloqueado" }).eq("id", employee.ponto_portal_user_id).eq("role_key", "COLABORADOR");
-      if (userError) throw new Error(`Técnico removido, mas o login não foi bloqueado: ${userError.message}`);
+      .update({ access_enabled: false })
+      .eq("employee_id", data.employee_id);
+    if (accessError) throw new Error("O cadastro foi ocultado, mas não foi possível revogar todos os vínculos de acesso: " + accessError.message);
+
+    let authIdentityRemoved = false;
+    if (linkedUser && linkedUser.role_key === "COLABORADOR" && !hasOtherActiveEmployeeLink) {
+      const { error: userBlockError } = await supabaseAdmin.from("users")
+        .update({ status: "bloqueado" })
+        .eq("id", linkedUser.id);
+      if (userBlockError) throw new Error("O cadastro foi removido da lista, mas o login não pôde ser bloqueado: " + userBlockError.message);
+      if (linkedUser.auth_id) {
+        const { error: authError } = await supabaseAdmin.auth.admin.deleteUser(linkedUser.auth_id);
+        if (authError && !/not found|user.*does not exist|already.*removed/i.test(authError.message)) {
+          throw new Error("O login foi bloqueado, mas a identidade de autenticação não pôde ser removida: " + authError.message);
+        }
+        authIdentityRemoved = !authError;
+      }
+      const { error: loginAuditError } = await supabaseAdmin.from("audit_log").insert({
+        actor_user_id: actor.id,
+        target_user_id: linkedUser.id,
+        action: "dbs_control_technician_access_removed",
+        metadata_json: {
+          employee_id: employee.id,
+          previous_role: linkedUser.role_key,
+          auth_identity_removed: authIdentityRemoved,
+          history_preserved: true,
+          at: deletedAt,
+        },
+      });
+      if (loginAuditError) throw new Error("O técnico foi removido, mas a auditoria de acesso falhou: " + loginAuditError.message);
     }
+
     const { error: auditError } = await supabaseAdmin.from("rh_audit_log").insert({
       employee_id: data.employee_id,
       actor_user_id: actor.id,
-      action: "DBS_CONTROL_TECNICO_EXCLUIDO_LOGICAMENTE",
+      action: "DBS_CONTROL_TECNICO_EXCLUIDO",
       entity_type: "rh_employees",
       entity_id: data.employee_id,
       before_data: employee,
-      after_data: { ...updated, history_preserved: true, deleted_at: deletedAt },
+      after_data: { ...updated, history_preserved: true, deleted_at: deletedAt, auth_identity_removed: authIdentityRemoved, shared_login_preserved: hasOtherActiveEmployeeLink },
     });
-    if (auditError) throw new Error(`Técnico removido, mas a auditoria falhou: ${auditError.message}`);
-    return { ...updated, deleted_at: deletedAt, history_preserved: true };
+    if (auditError) throw new Error("Técnico removido, mas a auditoria do cadastro falhou: " + auditError.message);
+
+    return {
+      ...updated,
+      deleted_at: deletedAt,
+      history_preserved: true,
+      auth_identity_removed: authIdentityRemoved,
+      shared_login_preserved: hasOtherActiveEmployeeLink,
+    };
   });
 
 /** Restauração administrativa do cadastro arquivado/excluído logicamente. */
@@ -1072,11 +1198,11 @@ export const restoreDbsControlTechnician = createServerFn({ method: "POST" })
     const registration = employee.registration_data && typeof employee.registration_data === "object"
       ? { ...(employee.registration_data as Record<string, unknown>) }
       : {};
+    if (registration.__deleted_at || registration.__dbs_control_deleted) {
+      throw new Error("Este técnico foi excluído e não pode ser restaurado. O histórico permanece preservado.");
+    }
     delete registration.__dbs_control_archived_at;
     delete registration.__dbs_control_archived_by;
-    delete registration.__deleted_at;
-    delete registration.__deleted_by;
-    delete registration.__dbs_control_deleted;
     const { data: updated, error: updateError } = await supabaseAdmin.from("rh_employees").update({
       is_active: true,
       registration_data: registration as any,

@@ -590,7 +590,7 @@ async function hydrateDbsControlStateFromCanonicalDb(
     })(),
     (() => {
       const query = supabaseAdmin.from("rh_employees")
-        .select("id,full_name,is_active,source_system,source_key,registration_data,updated_at");
+        .select("id,full_name,is_active,source_system,source_key,registration_data,registry_employee_id,benefit_configured,updated_at");
       return isScopedCollaborator ? query.eq("id", scopedEmployeeId) : query;
     })(),
     (() => {
@@ -886,22 +886,34 @@ async function hydrateDbsControlStateFromCanonicalDb(
     purchaseItemsByPurchaseId.set(purchaseId, list);
   }
 
-  const canonicalTechnicians = (employeesResult.data ?? [])
-    .filter((row: any) => row.is_active !== false)
-    .map((row: any) => {
-      const registration = row.registration_data && typeof row.registration_data === "object" ? row.registration_data : {};
-      return {
-        id: String(row.id),
-        employeeId: String(row.id),
-        nome: row.full_name || "Colaborador",
-        email: String(registration.email || "").trim().toLowerCase(),
-        fone: registration.phone || registration.telefone || "",
-        telefone: registration.phone || registration.telefone || "",
-        posicao: registration.position || registration.cargo || "Técnico",
-        sourceSystem: row.source_system || "",
-        fieldControlId: row.source_key || "",
-      };
+  // O cadastro central do RH é a única fonte de técnicos selecionáveis.
+  // O snapshot legado pode conter pessoas repetidas, arquivadas ou sem vínculo;
+  // preservamos OS e seus IDs, mas não reintroduzimos esses registros no catálogo.
+  const technicianByEmployeeId = new Map<string, any>();
+  for (const row of employeesResult.data ?? []) {
+    const registration = row.registration_data && typeof row.registration_data === "object"
+      ? row.registration_data as Record<string, unknown>
+      : {};
+    const isCentral = row.registry_employee_id === row.id
+      || (!row.registry_employee_id && row.benefit_configured !== true);
+    if (!isCentral || row.is_active !== true
+      || registration.__deleted_at || registration.__dbs_control_deleted
+      || registration.__dbs_control_archived_at) continue;
+    const employeeId = String(row.id ?? "").trim();
+    if (!employeeId) continue;
+    technicianByEmployeeId.set(employeeId, {
+      id: employeeId,
+      employeeId,
+      nome: row.full_name || "Colaborador",
+      email: String(registration.email || "").trim().toLowerCase(),
+      fone: registration.phone || registration.telefone || "",
+      telefone: registration.phone || registration.telefone || "",
+      posicao: registration.position || registration.cargo || "Técnico",
+      sourceSystem: row.source_system || "",
+      fieldControlId: row.source_key || "",
     });
+  }
+  const canonicalTechnicians = [...technicianByEmployeeId.values()];
 
   const statusMap: Record<string, string> = {
     aberta: "Aberta",
@@ -1081,18 +1093,7 @@ async function hydrateDbsControlStateFromCanonicalDb(
     .filter((row: any) => row.entity_type === "orcamento")
     .map((row: any) => ({ ...(row.payload && typeof row.payload === "object" ? row.payload : {}), version: row.version }));
 
-  const technicianActiveById = new Map(
-    (employeesResult.data ?? []).map((row: any) => [String(row.id), row.is_active !== false]),
-  );
-  const mergedTechnicians = mergeArray(current.tecnicos as unknown[], canonicalTechnicians)
-    // O snapshot legado pode continuar contendo um técnico que acabou de ser
-    // arquivado. Se existe vínculo com o cadastro central, o estado ativo do
-    // RH prevalece; linhas legadas sem employeeId continuam preservadas para
-    // auditoria e migração explícita.
-    .filter((technician: any) => {
-      const employeeId = String(technician?.employeeId ?? technician?.employee_id ?? "").trim();
-      return !employeeId || !technicianActiveById.has(employeeId) || technicianActiveById.get(employeeId) === true;
-    });
+
 
   return {
     ...current,
@@ -1100,7 +1101,7 @@ async function hydrateDbsControlStateFromCanonicalDb(
     equipamentos: mergeArray(current.equipamentos as unknown[], canonicalEquipment),
     servicos: mergeArray(current.servicos as unknown[], canonicalServices),
     pecas: mergeArray(current.pecas as unknown[], canonicalParts),
-    tecnicos: mergedTechnicians,
+    tecnicos: canonicalTechnicians,
     ordens: mergedOrders,
     compras: mergeArray(current.compras as unknown[], [...legacyCompras, ...relationalCompras]),
     orcamentos: mergeArray(Array.isArray((current as any).orcamentos) ? (current as any).orcamentos : [], legacyOrcamentos),
@@ -3760,7 +3761,7 @@ export const auditDbsControlDatabase = createServerFn({ method: "GET" })
       supabaseAdmin.from("dbs_control_sites").select("id,client_id,name,status"),
       supabaseAdmin.from("dbs_control_equipment").select("id,client_id,site_id,tag_code,serial_number,status"),
       supabaseAdmin.from("dbs_control_service_catalog").select("id,name,status"),
-      supabaseAdmin.from("rh_employees").select("id,full_name,is_active,source_system,source_key,registration_data"),
+      supabaseAdmin.from("rh_employees").select("id,full_name,is_active,source_system,source_key,registration_data,registry_employee_id,benefit_configured"),
       supabaseAdmin.from("dbs_control_work_orders").select("id,protocol,assigned_employee_id,status,client_id,site_id,service_id"),
       supabaseAdmin.from("dbs_control_work_order_equipment").select("work_order_id,equipment_id"),
       supabaseAdmin.from("dbs_control_external_refs").select("id,provider,entity_type,external_id,local_id"),
