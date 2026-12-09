@@ -1757,7 +1757,7 @@
           button, .btn { min-height:44px; }
         }
 </style>
-<script id="dbs-admin-catalog-crud-20261209-flexible-1>
+<script id="dbs-admin-catalog-crud-20261209-flexible-1">
 (function () {
   'use strict';
 
@@ -1965,7 +1965,7 @@
   }
   function findDuplicate(kind, value, id) {
     var target = norm(value);
-    return rows(kind).some(function (row) {
+    return catalogRows(kind).some(function (row) {
       if (rowId(kind, row) === String(id || '')) return false;
       return norm(kind === 'pecas' ? row.sku : row.nome || row.name) === target && target;
     });
