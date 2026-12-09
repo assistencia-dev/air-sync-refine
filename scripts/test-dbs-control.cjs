@@ -849,6 +849,7 @@ assert.match(route, /employee\.is_active === true \|\| Boolean\(registration\.__
 assert.match(route, /techniciansForManagement = \(employees \?\? \[\]\)\.filter/, "A lista administrativa deve ser filtrada separadamente do estado operacional.");
 assert.match(rhFunctions, /includeInactive \|\| \(!isArchivedRhEmployeeRecord\(employee\) && employee\.is_active === true\)/, "A consulta administrativa deve incluir arquivados e continuar excluindo excluídos.");
 assert.match(route, /20261209-technician-management-2/, "O shell deve receber uma nova versão de cache.");
+assert.match(route, /20261209-technician-lifecycle-1/, "O cache anterior da agenda do colaborador deve continuar preservado.");
 console.log("Cadastros DBS CONTROL: gestão flexível de técnicos, arquivamento/restauração e preservação do histórico verificados.");
 
 // Agenda do colaborador: agrupamento puro por data, sem alterar OS ou estado.
