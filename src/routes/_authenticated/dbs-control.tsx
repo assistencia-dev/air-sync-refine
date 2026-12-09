@@ -1068,24 +1068,33 @@ function DbsControlPage() {
               promoteQueuedCommandAfterCommit();
               retryAttemptRef.current = 0;
               setCloudError(null);
+              iframeRef.current?.contentWindow?.postMessage({
+                type: "DBS_CONTROL_SYNC_CONFLICT_CLEARED",
+                conflicts,
+              }, "*");
+              const protectedCompletedOrderIds = [...new Set(conflicts.flatMap((conflict) => {
+                if (!dbsControlStateOrderIsCompleted(latestState, conflict)) return [];
+                const canonical = dbsControlStateOrderForConflict(latestState, conflict) as any;
+                return [canonical?.id, canonical?.protocol, canonical?.protocolo, (conflict as any)?.protocol]
+                  .map((value) => String(value ?? "").trim())
+                  .filter(Boolean);
+              }))];
               requestIds.forEach((id) => iframeRef.current?.contentWindow?.postMessage({
                 type: "DBS_CONTROL_SAVE_ACK",
                 requestId: id,
                 ok: true,
                 reconciled: true,
                 protected: true,
+                protectedCompletedOrderIds,
                 updated_at: latest.updated_at ?? null,
                 committedChanges,
                 appliedOrders: result.appliedOrders ?? [],
                 pendingCount: pendingChangesRef.current ? 1 : 0,
               }, "*"));
-              iframeRef.current?.contentWindow?.postMessage({
-                type: "DBS_CONTROL_SYNC_CONFLICT_CLEARED",
-                conflicts,
-              }, "*");
               logSyncEvent("completed_conflict_quarantined", {
                 requestCount: requestIds.length,
                 conflicts: conflicts.length,
+                completedConfirmed: protectedCompletedOrderIds.length,
               });
               await postLocalSyncStatus("synced");
               return;
