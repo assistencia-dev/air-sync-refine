@@ -890,7 +890,7 @@ assert.match(html, /employeeDayOrders\.map\(o/, "A lista deve renderizar somente
 assert.match(html, /data-agenda-step=["']-1["']/, "A agenda deve permitir voltar um dia.");
 assert.match(html, /employee-agenda-today/, "A agenda deve permitir retornar diretamente para hoje.");
 assert.doesNotMatch(html, /employeeOrderGroups\.map\(group/, "A tela do colaborador não deve misturar grupos de vários dias.");
-assert.match(route, /20261209-signature-required-1/, "A rota deve invalidar o cache antigo após a correção da agenda diária.");
+assert.match(route, /20261209-technician-lifecycle-1/, "A rota deve invalidar o cache antigo após a correção da agenda diária.");
 console.log("DBS CONTROL colaborador: agenda diária, ordenação e preservação de OS verificadas.");
 
 // Cadastro de clientes: busca, edição, arquivamento/restauração e exclusão lógica.
@@ -935,6 +935,6 @@ assert.match(signatureRequiredMigration, /completion_status_code = case when v_c
   "A mesma transação deve atualizar o código relacional de conclusão.");
 assert.doesNotMatch(signatureRequiredMigration, /DROP\s+(?:TABLE|COLUMN)|TRUNCATE/i,
   "A migração deve ser aditiva e não pode remover dados.");
-assert.match(route, /20261209-signature-required-1/,
+assert.match(route, /20261209-technician-lifecycle-1/,
   "O navegador deve carregar o fluxo com assinatura obrigatória, sem usar cache antigo.");
 console.log("DBS CONTROL: assinatura do cliente obrigatória e confirmada no Storage antes da conclusão.");
