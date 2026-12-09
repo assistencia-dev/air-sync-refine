@@ -108,6 +108,7 @@ export function RhEmployeeRegistry({ initialEmployeeId }: { initialEmployeeId?: 
   const activeCount = employeeList.filter((employee) => employee.is_active).length;
   const inactiveCount = employeeList.length - activeCount;
   const accessCount = employeeList.filter((employee) => employee.access?.access_enabled).length;
+  const activeFilterCount = Number(Boolean(search.trim())) + Number(statusFilter !== "ativos") + Number(accessFilter !== "todos");
   const exportEmployees = () => {
     const rows = [["Nome","Unidade","Cargo","CPF","Admissão","Salário","Status","Acesso"]];
     for (const e of filteredEmployees) {
@@ -151,15 +152,34 @@ export function RhEmployeeRegistry({ initialEmployeeId }: { initialEmployeeId?: 
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Inativos</p><p className="mt-1 text-2xl font-black text-slate-600">{inactiveCount}</p></div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Acessos vinculados</p><p className="mt-1 text-2xl font-black text-sky-700">{accessCount}</p></div>
         </div>
-        <div className="mb-5 grid gap-3 lg:grid-cols-[1fr_auto_auto]">
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nome, unidade, cargo ou CPF..." className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-sky-500" />
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-bold text-slate-700">
-            <option value="ativos">Somente ativos</option><option value="todos">Todos os funcionários</option><option value="inativos">Somente inativos</option>
-          </select>
-          <select value={accessFilter} onChange={(e) => setAccessFilter(e.target.value as typeof accessFilter)} className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-bold text-slate-200">
-            <option value="todos">Todos os acessos</option><option value="com_acesso">Com acesso</option><option value="sem_acesso">Sem acesso</option>
-          </select>
-        </div>
+        <section aria-label="Filtros do cadastro de funcionários" className="mb-5 rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-4 sm:p-5">
+          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-black text-slate-800">Filtros do cadastro</h3>
+                <span className="rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-800">{filteredEmployees.length} de {employeeList.length} funcionários</span>
+                {activeFilterCount > 0 && <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-800">{activeFilterCount} critério(s) ajustado(s)</span>}
+              </div>
+              <p className="mt-1 text-xs text-slate-500">A busca e os critérios também definem quais registros entram nos relatórios exportados.</p>
+            </div>
+            <button type="button" onClick={() => { setSearch(""); setStatusFilter("ativos"); setAccessFilter("todos"); }} disabled={activeFilterCount === 0} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-sky-200 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-50">Limpar filtros</button>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-[minmax(240px,1fr)_repeat(2,minmax(170px,220px))]">
+            <label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Buscar funcionário
+              <input aria-label="Buscar funcionário por nome, unidade, cargo ou CPF" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nome, unidade, cargo ou CPF..." className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium normal-case tracking-normal text-slate-800 outline-none placeholder:text-slate-400 focus:border-sky-500" />
+            </label>
+            <label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Situação
+              <select aria-label="Filtrar funcionários por situação" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-bold text-slate-700">
+                <option value="ativos">Somente ativos</option><option value="todos">Todos os funcionários</option><option value="inativos">Somente inativos</option>
+              </select>
+            </label>
+            <label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Acesso ao sistema
+              <select aria-label="Filtrar funcionários por acesso ao sistema" value={accessFilter} onChange={(e) => setAccessFilter(e.target.value as typeof accessFilter)} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-bold text-slate-700">
+                <option value="todos">Todos os acessos</option><option value="com_acesso">Com acesso</option><option value="sem_acesso">Sem acesso</option>
+              </select>
+            </label>
+          </div>
+        </section>
         {error && (
           <p className="mb-4 rounded-lg bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">
             {error}

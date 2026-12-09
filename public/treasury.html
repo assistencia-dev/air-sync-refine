@@ -572,7 +572,7 @@ table.mobile-card-table td:last-child{border-bottom:0!important}table.mobile-car
  table.mobile-card-table td{grid-template-columns:minmax(0,36%) minmax(0,1fr)!important;gap:7px!important}
 }
 </style>
-    <link rel="stylesheet" href="/dbs-design-system.css?v=20261123-brand-header-cleanup-1&rev=20261207-visual-refresh-1">
+    <link rel="stylesheet" href="/dbs-design-system.css?v=20261123-brand-header-cleanup-1&rev=20261207-filter-ux-1">
 </head>
 <body>
 
@@ -866,33 +866,36 @@ table.mobile-card-table td:last-child{border-bottom:0!important}table.mobile-car
 
         <!-- PASSIVOS / DÍVIDAS -->
         <section id="mod-passivos" class="module-section">
-            <div class="filter-bar" style="align-items:flex-end; flex-wrap:wrap; gap:12px;">
-                <div class="filter-group">
-                    <label>Buscar Acordo / Credor</label>
-                    <input type="text" id="flt-passivo-search" placeholder="Digite para filtrar..." oninput="render()">
+            <div class="filter-bar treasury-passive-filters" role="group" aria-label="Filtros de acordos e passivos" style="align-items:flex-end; flex-wrap:wrap; gap:12px;">
+                <div class="treasury-filter-heading"><strong>Filtros de acordos</strong><span>Combine busca, situação e período; os atalhos preenchem as datas abaixo.</span></div>
+                <div class="filter-group treasury-filter-search">
+                    <label for="flt-passivo-search">Buscar acordo / credor</label>
+                    <input type="search" id="flt-passivo-search" aria-label="Buscar acordo ou credor" placeholder="Nome do acordo ou credor..." oninput="render()">
                 </div>
                 <div class="filter-group">
-                    <label>Ver Situação</label>
-                    <select id="flt-passivo-status" onchange="render()">
+                    <label for="flt-passivo-status">Situação</label>
+                    <select id="flt-passivo-status" aria-label="Filtrar parcelas por situação" onchange="render()">
                         <option value="TODOS">Todas as Parcelas</option>
                         <option value="Pendente">Apenas A Pagar</option>
                         <option value="Pago">Apenas Pagas</option>
                     </select>
                 </div>
                 <div class="filter-group">
-                    <label>Data Inicial</label>
+                    <label for="filtroDataInicio">Data inicial</label>
                     <input type="date" id="filtroDataInicio" class="form-control">
                 </div>
                 <div class="filter-group">
-                    <label>Data Final</label>
+                    <label for="filtroDataFim">Data final</label>
                     <input type="date" id="filtroDataFim" class="form-control">
                 </div>
-                <button onclick="filtrarAcordosPorData()" class="btn btn-primary" style="padding:8px 14px;"><i class="fa-solid fa-filter"></i> Filtrar</button>
-                <button onclick="limparFiltroData()" class="btn btn-secondary" style="padding:8px 12px;">Limpar</button>
-                <button onclick="setAtalhoData('mesAtual')" class="btn btn-outline">Este Mês</button>
-                <button onclick="setAtalhoData('mesAnterior')" class="btn btn-outline">Mês Passado</button>
-                <button onclick="setAtalhoData('anoAtual')" class="btn btn-outline">Ano Atual</button>
-                <button onclick="exportarRelatorioAcordosPDF()" class="btn btn-success" style="padding:8px 14px;"><i class="fa-solid fa-file-pdf"></i> PDF Oficial</button>
+                <div class="treasury-filter-actions" role="group" aria-label="Aplicar, limpar, escolher período ou exportar">
+                    <button onclick="filtrarAcordosPorData()" class="btn btn-primary" style="padding:8px 14px;"><i class="fa-solid fa-filter"></i> Filtrar</button>
+                    <button onclick="limparFiltroData()" class="btn btn-secondary" style="padding:8px 12px;">Limpar datas</button>
+                    <button onclick="setAtalhoData('mesAtual')" class="btn btn-outline">Este mês</button>
+                    <button onclick="setAtalhoData('mesAnterior')" class="btn btn-outline">Mês passado</button>
+                    <button onclick="setAtalhoData('anoAtual')" class="btn btn-outline">Ano atual</button>
+                    <button onclick="exportarRelatorioAcordosPDF()" class="btn btn-success" style="padding:8px 14px;"><i class="fa-solid fa-file-pdf"></i> PDF Oficial</button>
+                </div>
             </div>
 
             <div class="panel">
