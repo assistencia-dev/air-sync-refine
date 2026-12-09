@@ -398,7 +398,7 @@ const employeeCompletionFlow = html.slice(employeeCompletionStart, employeeCompl
 assert.match(employeeCompletionFlow, /if \(!relatoTecnico\)/, "O técnico deve registrar relato técnico antes de concluir uma OS.");
 assert.match(employeeCompletionFlow, /os\.status = atendimentoStatusLabel/, "A baixa do técnico deve atualizar o status da OS antes do envio.");
 assert.match(employeeCompletionFlow, /os\.concluidoEm = atendimentoStatus === 'concluida' \? statusTimestamp : null/, "A conclusão do técnico deve enviar um timestamp explícito para completed_at.");
-assert.match(employeeCompletionFlow, /await saveStateAndConfirmCloud\(\)/, "A conclusão do técnico deve aguardar a confirmação do backend antes de informar sucesso.");
+assert.ok(employeeCompletionFlow.includes("await saveStateAndConfirmCloud({ critical: true, requiredOrderId: osId })"), "A conclusão do técnico deve enviar o fechamento como operação crítica identificada e aguardar o ACK do backend.");
 assert.match(employeeCompletionFlow, /OS \$\{osId\} concluída e confirmada na nuvem/, "A interface só pode apresentar a conclusão como confirmada após o ACK da nuvem.");
 assert.match(employeeCompletionFlow, /ERP_STATE\.ordens\[currentIndex\] = beforeCompletion/, "Falha na gravação deve restaurar o estado anterior sem mostrar falsa conclusão.");
 assert.match(cloudFunctions, /actor_user_id: user\.id/, "O evento de conclusão deve registrar a identidade autenticada que enviou a baixa.");
