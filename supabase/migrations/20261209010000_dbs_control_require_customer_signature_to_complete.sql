@@ -20,6 +20,12 @@ $old$;
         and lower(trim(coalesce(a.attachment_type, ''))) = 'assinatura'
         and nullif(btrim(coalesce(a.storage_path, '')), '') is not null
         and lower(trim(coalesce(a.file_type, ''))) in ('image/png', 'image/jpeg', 'image/webp')
+        and exists (
+          select 1
+          from storage.objects stored_file
+          where stored_file.bucket_id = 'dbs-control-os'
+            and stored_file.name = a.storage_path
+        )
     ) then
       v_result := jsonb_build_object(
         'ok', false, 'status', 'failed', 'work_order_id', v_current.id,
