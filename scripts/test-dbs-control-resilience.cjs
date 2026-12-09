@@ -268,9 +268,10 @@ assert.ok(offlinePreparation.includes("ensureOfflineShellCached"), "O sistema n�
 assert.ok(iframe.includes("saveStateAndConfirmCloud({ critical: true, requiredOrderId: osId })"), "O fechamento do técnico deve enviar uma intenção crítica identificada pela OS.");
 assert.ok(iframe.includes("critical: options?.critical === true"), "O shell deve transportar a prioridade do fechamento até a fila autenticada.");
 assert.ok(iframe.includes("const requiredOrderId = String(options?.requiredOrderId ?? '')"), "O ACK crítico precisa validar qual OS foi confirmada.");
-assert.ok(iframe.includes("msg.protected === true"), "Somente uma reconciliação protegida pelo estado canônico pode confirmar o fechamento sem um novo commit.");
+assert.ok(iframe.includes("msg.protectedCompletedOrderIds"), "A confirmação sem novo commit deve identificar uma OS realmente concluída, nunca apenas protegida ou cancelada.");
 assert.ok(iframe.includes("queuedLocally: true, rebased: true"), "Um rebase que ainda depende de reenvio deve permanecer pendente e não ser anunciado como fechamento confirmado.");
 assert.ok(iframe.includes("não confirmou o fechamento desta OS"), "Uma resposta sem confirmação da OS correta não pode ser apresentada como fechamento concluído.");
 assert.ok(iframe.includes("guardado neste aparelho, mas ainda NÃO confirmado na nuvem"), "A fila local deve ser comunicada como pendência, nunca como conclusão já visível à administração.");
 assert.ok(route.includes("if (msg.critical === true)"), "O shell deve reconhecer o fechamento crítico antes do debounce comum.");
 assert.ok(route.includes("critical_work_order_close_immediate_flush"), "O fechamento crítico deve deixar trilha de diagnóstico no shell.");
+\nassert.ok(route.includes("protectedCompletedOrderIds"), "O shell só deve marcar como concluída a OS que o estado canônico confirma como concluída.");
