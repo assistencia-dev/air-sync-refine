@@ -7973,6 +7973,13 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const allowed = (current === 'pendente' && ['em atendimento','cancelada'].includes(next))
                 || (['em atendimento','andamento','aberta','aguardando peca','aguardando cliente'].includes(current) && ['concluida','cancelada'].includes(next));
             if (!allowed) { alert('Transição de status não permitida. Atualize a OS antes de tentar novamente.'); return; }
+            if (next === 'concluida') {
+                const savedSignaturePath = String(order.assinaturaStoragePath || order.assinatura_path || order.signature_path || '').trim();
+                if (!savedSignaturePath) {
+                    alert('A assinatura do cliente é obrigatória para concluir esta OS. Abra o atendimento técnico, registre a assinatura e sincronize o arquivo antes de concluir.');
+                    return;
+                }
+            }
             if (next === 'concluida' && !confirm('Confirmar a conclusão desta OS? Confira relatório técnico e assinatura antes de concluir.')) return;
             if (next === 'cancelada' && !confirm('Confirmar o cancelamento desta OS?')) return;
             const previous = { status: order.status, completedAt: order.completedAt, concluidoEm: order.concluidoEm, lockedAt: order.lockedAt, startedAt: order.startedAt };
