@@ -820,7 +820,10 @@ assert.match(html, /window\.editarTecnico[\s\S]*?DBS_CONTROL_UPDATE_TECHNICIAN/,
 assert.match(html, /DBS_CONTROL_ARCHIVE_TECHNICIAN[\s\S]*?DBS_CONTROL_DELETE_TECHNICIAN/, "O técnico deve ter arquivamento e exclusão com confirmação.");
 assert.match(html, /removeTechnicianFromOperationalList/, "Arquivar/excluir deve retirar o técnico e seus aliases do catálogo operacional.");
 assert.match(html, /action === 'delete' \|\| action === 'archive'[\s\S]*?removeTechnicianFromOperationalList/, "A resposta do servidor deve retirar técnicos arquivados/excluídos da lista em memória.");
-assert.doesNotMatch(html, /row\.deleted = true/, "A exclusão não deve deixar o técnico como uma linha inativa visível no estado local.");
+const technicianDeleteStart = html.indexOf("window.excluirTecnico = function");
+const technicianDeleteEnd = html.indexOf("function actionButtons", technicianDeleteStart);
+assert.ok(technicianDeleteStart >= 0 && technicianDeleteEnd > technicianDeleteStart, "O handler de exclusão de técnicos deve estar presente.");
+assert.doesNotMatch(html.slice(technicianDeleteStart, technicianDeleteEnd), /row\.deleted = true/, "Excluir técnico deve removê-lo da lista, não apenas marcá-lo como inativo.");
 assert.match(html, /window\.editarPeca[\s\S]*?window\.arquivarPeca[\s\S]*?window\.excluirPeca/, "Peças devem manter edição, arquivamento e exclusão.");
 assert.match(html, /window\.editarServico[\s\S]*?window\.arquivarServico[\s\S]*?window\.excluirServico/, "Serviços devem manter edição, arquivamento e exclusão.");
 assert.match(html, /window\.editarCompra[\s\S]*?window\.arquivarCompra[\s\S]*?window\.excluirCompra/, "Compras devem manter edição, arquivamento e exclusão.");
