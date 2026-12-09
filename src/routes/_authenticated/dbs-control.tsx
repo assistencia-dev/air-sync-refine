@@ -2853,6 +2853,15 @@ function DbsControlPage() {
           await postLocalSyncStatus("pending");
         }
         if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+        if (msg.critical === true) {
+          // O fechamento de OS já salvou a evidência. Não deixe o app móvel
+          // suspender durante a janela de debounce: envie o delta crítico
+          // imediatamente e aguarde ACK da OS correta no iframe.
+          logSyncEvent("critical_work_order_close_immediate_flush", { requestId });
+          retryPendingSaveRef.current?.();
+          return;
+        }
         saveTimerRef.current = setTimeout(() => {
           saveTimerRef.current = null;
           retryPendingSaveRef.current?.();
