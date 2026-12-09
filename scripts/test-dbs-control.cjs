@@ -497,6 +497,18 @@ assert.match(html, /id=["']os-filter-tecnico["']/, "A gestão de OS deve permiti
 assert.match(html, /id=["']os-filter-prioridade["']/, "A gestão de OS deve permitir filtrar por prioridade.");
 
 assert.match(html, /id=["']os-filter-tipo["']/, "A gestão de OS deve permitir filtrar por tipo de serviço.");
+assert.match(html, /id=["']os-filter-search-cliente["']/, "A gestão de OS deve permitir pesquisar opções de cliente antes de selecionar.");
+assert.match(html, /id=["']os-filter-search-tecnico["']/, "A gestão de OS deve permitir pesquisar opções de técnico antes de selecionar.");
+assert.match(html, /function filtrarOpcoesFiltroPesquisavel\s*\(/, "Os filtros dinâmicos devem oferecer busca nas opções sem substituir os seletores originais.");
+assert.match(html, /id=["']day-filter-tipo["']/, "Atividades do Dia deve permitir filtrar por tipo de OS.");
+assert.match(html, /chaveFiltroTipoOS\(o\.tipo \?\? o\.type \?\? o\.tipoOS\) === typeId/, "O filtro de tipo diário deve usar a classificação canônica de OS.");
+assert.match(html, /id=["']day-filter-summary["']/, "Atividades do Dia deve resumir os resultados conforme os filtros aplicados.");
+assert.match(html, /function limparFiltrosAtividadesDia\s*\(/, "Atividades do Dia deve oferecer limpeza completa dos filtros.");
+assert.match(html, /id=["']dash-filter-tipo["']/, "Meu Painel deve permitir selecionar o tipo nas ordens recentes.");
+assert.match(html, /id=["']dash-orders-search["']/, "Meu Painel deve manter busca textual nas ordens recentes.");
+assert.match(html, /enriquecerDashboardRecentOrders\s*\(/, "A grade do Meu Painel deve apresentar o tipo de OS nas linhas recentes.");
+assert.match(html, /dbs-dashboard-type-chip/, "O tipo visível do Meu Painel deve manter a classe usada na atualização da grade.");
+assert.match(html, /if \(!item\.closest\('tr'\)\?\.hidden\) item\.checked = Boolean\(master\?\.checked\)/, "Selecionar todas no painel deve respeitar as linhas visíveis após filtrar.");
 assert.match(html, /id=["']dispatch-filter-tipo["']/, "O despacho deve permitir filtrar por tipo de serviço.");
 assert.match(html, /function chaveFiltroTipoOS\s*\(/, "Os tipos de OS devem ser agrupados usando uma classificação canônica.");
 assert.match(html, /data-type-filter=/, "Cada linha da listagem deve carregar a categoria de tipo da OS.");
@@ -889,7 +901,7 @@ assert.match(html, /employeeDayOrders\.map\(o/, "A lista deve renderizar somente
 assert.match(html, /data-agenda-step=["']-1["']/, "A agenda deve permitir voltar um dia.");
 assert.match(html, /employee-agenda-today/, "A agenda deve permitir retornar diretamente para hoje.");
 assert.doesNotMatch(html, /employeeOrderGroups\.map\(group/, "A tela do colaborador não deve misturar grupos de vários dias.");
-assert.match(route, /20261207-client-catalog-sync-1/, "A rota deve invalidar o cache antigo após a correção da agenda diária.");
+assert.match(route, /20261209-os-grids-1/, "A rota deve invalidar o cache antigo após a atualização das grades de OS.");
 console.log("DBS CONTROL colaborador: agenda diária, ordenação e preservação de OS verificadas.");
 
 // Cadastro de clientes: busca, edição, arquivamento/restauração e exclusão lógica.
@@ -903,8 +915,7 @@ assert.match(route, /table: "dbs_control_clients"[\s\S]*?refreshLatestCloudState
 assert.match(cloudFunctions, /archived_at,deleted_at,updated_at/, "A hidratação canônica deve transportar o ciclo de vida dos clientes.");
 assert.ok(["contact_name: row.contact_name", "address: row.address", "archived_at: row.archived_at", "deleted_at: row.deleted_at"].every((fragment) => cloudFunctions.includes(fragment)), "Endereço, contato e status de arquivamento devem chegar ao cliente web.");
 assert.ok(["address: String(client?.endereco", "contact_name: String(client?.contato", "archived_at: client?.archived_at", "deleted_at: client?.deleted_at"].every((fragment) => cloudFunctions.includes(fragment)), "Edição e arquivamento devem persistir na base relacional.");
-const clientLifecycleMigration = fs.readFileSync("supabase/migrations/20261207163000_dbs_control_client_catalog_lifecycle.sql", "utf8");
+const clientLifecycleMigration = fs.readFileSync("supabase/migrations/20261207191232_dbs_control_client_catalog_lifecycle.sql", "utf8");
 assert.match(clientLifecycleMigration, /ADD COLUMN IF NOT EXISTS address text[\s\S]*?archived_at timestamptz[\s\S]*?deleted_at timestamptz/, "A migração deve adicionar campos de cliente sem apagar dados.");
 assert.doesNotMatch(clientLifecycleMigration, /DROP\s+(?:TABLE|COLUMN)|TRUNCATE/i, "A migração não pode remover tabelas, colunas ou dados.");
 console.log("DBS CONTROL clientes: filtros, CRUD lógico, campos e sincronização Realtime verificados.");
-

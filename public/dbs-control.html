@@ -2619,7 +2619,7 @@
     .dbs-history-body { padding:12px 14px 16px; }
   }
 </style>
-    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261201-visual-refine-1&rev=20261207-filter-ux-1">
+    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261201-visual-refine-1&rev=20261209-os-grids-1">
     <style id="dbs-employee-experience-v2">
       body.dbs-control-employee-mode { background:#f3f7fc !important; color:#14243a; }
       /* Colaborador: área de trabalho própria, sem menu administrativo lateral. Ocultar navegação não remove nem altera funções/dados administrativos. */
@@ -3982,6 +3982,28 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     <div><h3>Últimas Ordens de Serviço</h3><p>Leitura relacional recente. Selecione uma ou mais para agir sem abrir a listagem completa.</p></div>
                     <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('tab-ordens')">Abrir gestão completa</button>
                 </div>
+                <div class="dbs-dashboard-order-filters" role="group" aria-label="Filtros das ordens recentes">
+                    <label class="dbs-dashboard-filter dbs-dashboard-search" for="dash-orders-search"><span>Busca rápida</span><input type="search" id="dash-orders-search" oninput="aplicarFiltrosDashboardOrders()" placeholder="OS, cliente, tipo ou status..."></label>
+                    <div class="dbs-searchable-filter dbs-dashboard-type-filter" role="group" aria-label="Filtrar por tipo de OS">
+                        <label for="dash-filter-search-tipo">Tipo de OS</label>
+                        <input type="search" id="dash-filter-search-tipo" data-filter-target="dash-filter-tipo" oninput="filtrarOpcoesFiltroPesquisavel(this)" placeholder="Pesquisar tipo..." aria-label="Pesquisar tipos de OS">
+                        <select id="dash-filter-tipo" aria-label="Selecionar tipo de OS" onchange="aplicarFiltrosDashboardOrders()"><option value="">Todos os tipos de OS</option></select>
+                    </div>
+                    <label class="dbs-dashboard-filter" for="dash-filter-status"><span>Status</span><select id="dash-filter-status" aria-label="Filtrar por status" onchange="aplicarFiltrosDashboardOrders()">
+                        <option value="">Todos os status</option>
+                        <option value="aberta">Aberta</option>
+                        <option value="em_atendimento">Em atendimento</option>
+                        <option value="aguardando_peca">Aguardando peça</option>
+                        <option value="aguardando_aprovacao">Aguardando aprovação</option>
+                        <option value="aguardando_cliente">Aguardando cliente</option>
+                        <option value="retorno_necessario">Retorno necessário</option>
+                        <option value="cancelada">Cancelada</option>
+                        <option value="concluida">Concluída</option>
+                        <option value="concluida_com_pendencia">Concluída com pendência</option>
+                    </select></label>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="limparFiltrosDashboardOrders()">Limpar filtros</button>
+                    <div id="dash-orders-summary" class="dbs-dashboard-orders-summary" role="status" aria-live="polite">Carregando ordens recentes…</div>
+                </div>
                 <div class="dbs-dashboard-orders-toolbar" aria-label="Ações das ordens recentes">
                     <span id="dash-selected-count">0 selecionadas</span>
                     <button type="button" class="btn btn-secondary btn-sm" data-dashboard-action="archive" onclick="executarAcaoDashboardSelecionadas('archive')" disabled>Arquivar selecionadas</button>
@@ -3994,6 +4016,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                             <th>Nº OS</th>
                             <th>Atualizado em</th>
                             <th>Cliente</th>
+                            <th>Tipo de OS</th>
                             <th>Status</th>
                             <th style="text-align:right;">Ações</th>
                         </tr>
@@ -4024,11 +4047,18 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     </div>
                     <div class="form-group">
                         <label>Colaborador</label>
+                        <input type="search" id="day-filter-search-tecnico" data-filter-target="day-filter-tecnico" oninput="filtrarOpcoesFiltroPesquisavel(this)" placeholder="Pesquisar colaborador..." aria-label="Pesquisar colaboradores">
                         <select id="day-filter-tecnico" onchange="renderizarAtividadesDia()"><option value="">Todos os colaboradores</option></select>
                     </div>
                     <div class="form-group">
                         <label>Cliente</label>
+                        <input type="search" id="day-filter-search-cliente" data-filter-target="day-filter-cliente" oninput="filtrarOpcoesFiltroPesquisavel(this)" placeholder="Pesquisar cliente..." aria-label="Pesquisar clientes">
                         <select id="day-filter-cliente" onchange="renderizarAtividadesDia()"><option value="">Todos os clientes</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Tipo de OS</label>
+                        <input type="search" id="day-filter-search-tipo" data-filter-target="day-filter-tipo" oninput="filtrarOpcoesFiltroPesquisavel(this)" placeholder="Pesquisar tipo..." aria-label="Pesquisar tipos de OS">
+                        <select id="day-filter-tipo" aria-label="Filtrar por tipo de OS" onchange="renderizarAtividadesDia()"><option value="">Todos os tipos de OS</option></select>
                     </div>
                     <div class="form-group">
                         <label>Status</label>
@@ -4042,15 +4072,17 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     </div>
                     <div class="form-group search">
                         <label>Busca rápida</label>
-                        <input type="search" id="day-filter-search" oninput="renderizarAtividadesDia()" placeholder="OS, cliente, TAG, colaborador...">
+                        <input type="search" id="day-filter-search" oninput="renderizarAtividadesDia()" placeholder="OS, cliente, tipo, TAG, colaborador...">
                     </div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="limparFiltrosAtividadesDia()">Limpar filtros</button>
                 </div>
+                <div id="day-filter-summary" class="dbs-day-filter-summary" role="status" aria-live="polite">Carregando atividades…</div>
                 <div id="day-kpis" class="day-kpi-grid"></div>
                 <div class="day-table-wrap">
                     <table class="day-table">
                         <thead>
                             <tr>
-                                <th>OS</th><th>Cliente</th><th>Colaborador</th><th>Horário/Data</th><th>Status</th><th>Conferência da Execução</th><th>Conclusão</th><th style="text-align:right;">Ações</th>
+                                <th>OS</th><th>Tipo de OS</th><th>Cliente</th><th>Colaborador</th><th>Horário/Data</th><th>Status</th><th>Conferência da Execução</th><th>Conclusão</th><th style="text-align:right;">Ações</th>
                             </tr>
                         </thead>
                         <tbody id="day-table-body"></tbody>
@@ -4105,7 +4137,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 <div class="data-header">
                     <div class="filter-bar os-filter-panel" role="group" aria-label="Filtros da lista de ordens de serviço" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
                         <div class="os-filter-heading"><strong>Filtros da lista de OS</strong><span>Combine busca, situação, operação, cliente, equipe, prioridade e período.</span></div>
-                        <input type="search" id="os-search-input" aria-label="Buscar ordens de serviço" oninput="agendarFiltrosOS()" placeholder="Buscar OS, cliente, TAG, modelo, técnico..." style="flex:1;min-width:230px;">
+                        <input type="search" id="os-search-input" aria-label="Buscar ordens de serviço" oninput="agendarFiltrosOS()" placeholder="Buscar OS, cliente, tipo, TAG, modelo, técnico..." style="flex:1;min-width:230px;">
                         <select id="os-filter-status" aria-label="Filtrar por situação da OS" onchange="aplicarFiltrosOS()">
                             <option value="ATIVAS">OS ativas (padrão)</option>
                             <option value="TODOS">Todas as não arquivadas</option>
@@ -4113,7 +4145,11 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                             <option value="Concluída">Concluída</option>
                             <option value="Arquivadas">Arquivadas</option>
                         </select>
-                        <select id="os-filter-tipo" aria-label="Filtrar por tipo de OS" onchange="aplicarFiltrosOS()"><option value="">Todos os tipos de OS</option></select>
+                        <div class="dbs-searchable-filter" role="group" aria-label="Filtrar por tipo de OS">
+                            <label for="os-filter-search-tipo">Tipo de OS</label>
+                            <input type="search" id="os-filter-search-tipo" data-filter-target="os-filter-tipo" oninput="filtrarOpcoesFiltroPesquisavel(this)" placeholder="Pesquisar tipo..." aria-label="Pesquisar tipos de OS">
+                            <select id="os-filter-tipo" aria-label="Filtrar por tipo de OS" onchange="aplicarFiltrosOS()"><option value="">Todos os tipos de OS</option></select>
+                        </div>
                         <select id="os-filter-classificacao" aria-label="Classificação operacional" onchange="aplicarFiltrosOS()">
                             <option value="">Todas as classificações</option>
                             <option value="URGENTE">Urgentes</option>
@@ -4126,8 +4162,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                             <option value="CONCLUIDA">Concluídas</option>
                             <option value="ALTA">Prioridade alta</option>
                         </select>
-                        <select id="os-filter-cliente" aria-label="Filtrar por cliente" onchange="aplicarFiltrosOS()"><option value="">Todos os clientes</option></select>
-                        <select id="os-filter-tecnico" aria-label="Filtrar por técnico" onchange="aplicarFiltrosOS()"><option value="">Todos os técnicos</option></select>
+                        <div class="dbs-searchable-filter" role="group" aria-label="Filtrar por cliente">
+                            <label for="os-filter-search-cliente">Cliente</label>
+                            <input type="search" id="os-filter-search-cliente" data-filter-target="os-filter-cliente" oninput="filtrarOpcoesFiltroPesquisavel(this)" placeholder="Pesquisar cliente..." aria-label="Pesquisar clientes">
+                            <select id="os-filter-cliente" aria-label="Filtrar por cliente" onchange="aplicarFiltrosOS()"><option value="">Todos os clientes</option></select>
+                        </div>
+                        <div class="dbs-searchable-filter" role="group" aria-label="Filtrar por técnico">
+                            <label for="os-filter-search-tecnico">Técnico</label>
+                            <input type="search" id="os-filter-search-tecnico" data-filter-target="os-filter-tecnico" oninput="filtrarOpcoesFiltroPesquisavel(this)" placeholder="Pesquisar técnico..." aria-label="Pesquisar técnicos">
+                            <select id="os-filter-tecnico" aria-label="Filtrar por técnico" onchange="aplicarFiltrosOS()"><option value="">Todos os técnicos</option></select>
+                        </div>
                         <select id="os-filter-prioridade" aria-label="Filtrar por prioridade" onchange="aplicarFiltrosOS()">
                             <option value="">Todas as prioridades</option>
                             <option value="urgente">Urgente</option>
@@ -6626,13 +6670,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         function renderizarDashboardRecentOrders() {
             const body = document.getElementById('dash-table-body');
             if (!body) return;
+            popularSelectTipoFiltroOS(document.getElementById('dash-filter-tipo'), 'Todos os tipos de OS');
             const aggregate = DBS_CONTROL_DASHBOARD_SUMMARY && typeof DBS_CONTROL_DASHBOARD_SUMMARY === 'object'
                 ? DBS_CONTROL_DASHBOARD_SUMMARY
                 : null;
             const ready = DBS_CONTROL_DASHBOARD_SUMMARY_STATUS === 'loaded' && aggregate?.source === 'canonical_relational_db';
             if (!ready) {
                 body.innerHTML = '<tr><td colspan="6" style="padding:24px;text-align:center;color:#64748b">Aguardando a leitura relacional do dashboard…</td></tr>';
+                body.querySelector('td')?.setAttribute('colspan', '7');
                 atualizarSelecaoDashboardOrders();
+                aplicarFiltrosDashboardOrders();
                 return;
             }
             const statusLabels = { aberta:'Aberta', em_atendimento:'Em atendimento', concluida:'Concluída', concluida_com_pendencia:'Concluída com pendência', cancelada:'Cancelada', aguardando_peca:'Aguardando peça', aguardando_aprovacao:'Aguardando aprovação', retorno_necessario:'Retorno necessário', aguardando_cliente:'Aguardando cliente' };
@@ -6645,7 +6692,92 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const safeId = escDbsControl(id);
                 return '<tr data-dashboard-order-id="'+safeId+'"><td class="dbs-dashboard-select-col"><input type="checkbox" class="chk-dash-order" value="'+safeId+'" onchange="atualizarSelecaoDashboardOrders()" aria-label="Selecionar '+safeId+'"></td><td><strong>'+escDbsControl(order.protocol || order.id || 'OS sem protocolo')+'</strong><small>Leitura relacional</small></td><td>'+escDbsControl(dateLabel)+'</td><td>'+escDbsControl(order.client_name || 'Cliente sem nome')+'</td><td><span class="badge badge-andamento">'+escDbsControl(status)+'</span></td><td class="dbs-dashboard-row-actions"><button type="button" class="btn btn-secondary btn-sm" onclick="abrirOSNoGerenciamento(\''+String(id).replace(/'/g,"\\'")+'\')">Abrir</button></td></tr>';
             }).join('') : '<tr><td colspan="6" style="padding:24px;text-align:center;color:#64748b">Nenhuma OS ativa no escopo atual.</td></tr>';
+            body.querySelectorAll('tr:not([data-dashboard-order-id]) td').forEach(cell => { cell.colSpan = 7; });
             atualizarSelecaoDashboardOrders();
+            enriquecerDashboardRecentOrders();
+            aplicarFiltrosDashboardOrders();
+        }
+
+        function enriquecerDashboardRecentOrders() {
+            const body = document.getElementById('dash-table-body');
+            const aggregate = DBS_CONTROL_DASHBOARD_SUMMARY && typeof DBS_CONTROL_DASHBOARD_SUMMARY === 'object' ? DBS_CONTROL_DASHBOARD_SUMMARY : {};
+            const recent = Array.isArray(aggregate.recent_orders) ? aggregate.recent_orders : [];
+            const localOrders = new Map((Array.isArray(ERP_STATE?.ordens) ? ERP_STATE.ordens : []).map(order => [String(order?.id ?? ''), order]));
+            Array.from(body?.querySelectorAll('tr[data-dashboard-order-id]') || []).forEach(row => {
+                const id = String(row.getAttribute('data-dashboard-order-id') || '');
+                const order = recent.find(item => String(item?.id || item?.protocol || '') === id) || {};
+                const localOrder = localOrders.get(String(order.id || id)) || {};
+                const rawType = String(order.tipo ?? order.type ?? order.tipoOS ?? localOrder.tipo ?? localOrder.type ?? localOrder.tipoOS ?? '').trim();
+                const typeLabel = rawType || ROTULOS_TIPO_FILTRO_OS.SEM_TIPO;
+                const typeCell = row.querySelector('.dbs-dashboard-type-chip')?.closest('td') || document.createElement('td');
+                typeCell.innerHTML = '<span class="badge badge-pmoc dbs-os-type-chip dbs-dashboard-type-chip">' + escDbsControl(typeLabel) + '</span>';
+                if (!typeCell.parentElement) row.insertBefore(typeCell, row.children[4] || null);
+                row.dataset.dashboardType = chaveFiltroTipoOS(rawType);
+                row.dataset.dashboardStatus = chaveStatusDashboard(order.status_code || localOrder.status || row.children[5]?.innerText || '');
+                row.dataset.dashboardSearch = [row.innerText, id, order.protocol, order.client_name, typeLabel].filter(Boolean).join(' ');
+            });
+        }
+
+        function chaveStatusDashboard(value) {
+            const normalized = normalizarTextoOperacional(value).replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+            if (/conclu.*pendenc/.test(normalized)) return 'concluida_com_pendencia';
+            if (/conclu/.test(normalized)) return 'concluida';
+            if (/em atendimento|em execucao|andamento/.test(normalized)) return 'em_atendimento';
+            if (/aguardando peca/.test(normalized)) return 'aguardando_peca';
+            if (/aguardando aprov/.test(normalized)) return 'aguardando_aprovacao';
+            if (/aguardando cliente/.test(normalized)) return 'aguardando_cliente';
+            if (/retorno/.test(normalized)) return 'retorno_necessario';
+            if (/cancel/.test(normalized)) return 'cancelada';
+            return normalized.replace(/\s+/g, '_') || 'sem_status';
+        }
+
+        function aplicarFiltrosDashboardOrders() {
+            const search = normalizarTextoOperacional(document.getElementById('dash-orders-search')?.value || '');
+            const typeFilter = document.getElementById('dash-filter-tipo')?.value || '';
+            const statusFilter = document.getElementById('dash-filter-status')?.value || '';
+            const rows = Array.from(document.querySelectorAll('#dash-table-body tr[data-dashboard-order-id]'));
+            let visible = 0;
+            rows.forEach(row => {
+                const rowSearch = normalizarTextoOperacional(row.getAttribute('data-dashboard-search') || row.innerText || '');
+                const matches = (!search || rowSearch.includes(search))
+                    && (!typeFilter || row.getAttribute('data-dashboard-type') === typeFilter)
+                    && (!statusFilter || row.getAttribute('data-dashboard-status') === statusFilter);
+                row.hidden = !matches;
+                if (!matches) {
+                    const checkbox = row.querySelector('.chk-dash-order');
+                    if (checkbox) checkbox.checked = false;
+                }
+                if (matches) visible += 1;
+            });
+            const body = document.getElementById('dash-table-body');
+            let emptyRow = body?.querySelector('[data-dashboard-no-results]');
+            if (body && rows.length && !visible && !emptyRow) {
+                emptyRow = document.createElement('tr');
+                emptyRow.dataset.dashboardNoResults = 'true';
+                emptyRow.innerHTML = '<td colspan="7" class="dbs-dashboard-no-results">Nenhuma OS recente corresponde aos filtros selecionados.</td>';
+                body.appendChild(emptyRow);
+            } else if (emptyRow && visible) {
+                emptyRow.remove();
+            }
+            const summary = document.getElementById('dash-orders-summary');
+            if (summary) {
+                const selectedType = document.getElementById('dash-filter-tipo')?.selectedOptions?.[0]?.textContent || '';
+                const typeSummary = typeFilter ? ' · Tipo: ' + selectedType.replace(/\s+\([\d.]+\)$/, '') : '';
+                const selectedStatus = document.getElementById('dash-filter-status')?.selectedOptions?.[0]?.textContent || '';
+                const statusSummary = statusFilter ? ' · Status: ' + selectedStatus : '';
+                summary.textContent = `${visible.toLocaleString('pt-BR')} de ${rows.length.toLocaleString('pt-BR')} ordens recentes exibidas${typeSummary}${statusSummary}.`;
+            }
+            atualizarSelecaoDashboardOrders();
+        }
+
+        function limparFiltrosDashboardOrders() {
+            ['dash-orders-search','dash-filter-search-tipo','dash-filter-tipo','dash-filter-status'].forEach(id => {
+                const input = document.getElementById(id);
+                if (input) input.value = '';
+            });
+            const typeSearch = document.getElementById('dash-filter-search-tipo');
+            if (typeSearch) filtrarOpcoesFiltroPesquisavel(typeSearch);
+            aplicarFiltrosDashboardOrders();
         }
 
         function idsDashboardSelecionados() {
@@ -6666,7 +6798,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         }
 
         function toggleSelectAllDashboardOrders(master) {
-            document.querySelectorAll('.chk-dash-order').forEach(item => { item.checked = Boolean(master?.checked); });
+            document.querySelectorAll('.chk-dash-order').forEach(item => {
+                if (!item.closest('tr')?.hidden) item.checked = Boolean(master?.checked);
+            });
             atualizarSelecaoDashboardOrders();
         }
 
@@ -7188,6 +7322,32 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 + options.map(option => '<option value="' + escDbsControl(option.key) + '">' +
                     escDbsControl(option.label) + ' (' + option.count.toLocaleString('pt-BR') + ')</option>').join('');
             select.value = options.some(option => option.key === previous) ? previous : '';
+            atualizarOpcoesFiltroPesquisavel(select);
+        }
+        function atualizarOpcoesFiltroPesquisavel(select) {
+            if (!select) return;
+            select.__dbsFilterOptions = Array.from(select.options).map(option => ({
+                value: String(option.value ?? ''),
+                label: String(option.textContent ?? ''),
+                disabled: Boolean(option.disabled)
+            }));
+            const input = Array.from(document.querySelectorAll('[data-filter-target]'))
+                .find(item => item.dataset.filterTarget === select.id);
+            if (input) filtrarOpcoesFiltroPesquisavel(input);
+        }
+        function filtrarOpcoesFiltroPesquisavel(input) {
+            const select = document.getElementById(input?.dataset?.filterTarget || '');
+            if (!select) return;
+            if (!Array.isArray(select.__dbsFilterOptions)) atualizarOpcoesFiltroPesquisavel(select);
+            const allOptions = Array.isArray(select.__dbsFilterOptions) ? select.__dbsFilterOptions : [];
+            const query = normalizarTextoOperacional(input.value || '');
+            const selected = String(select.value || '');
+            const visibleOptions = allOptions.filter((option, index) =>
+                index === 0 || !query || normalizarTextoOperacional(option.label).includes(query) || option.value === selected
+            );
+            select.innerHTML = visibleOptions.map(option => '<option value="' + escDbsControl(option.value) + '"' +
+                (option.disabled ? ' disabled' : '') + '>' + escDbsControl(option.label) + '</option>').join('');
+            select.value = visibleOptions.some(option => option.value === selected) ? selected : '';
         }
         function dataHojeOperacional() {
             const now = new Date();
@@ -7250,10 +7410,12 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             if (clientEl) {
                 clientEl.innerHTML = '<option value="">Todos os clientes</option>' + clients.map(c => `<option value="${escDbsControl(c.id)}">${escDbsControl(c.nome || 'Cliente sem nome')}</option>`).join('');
                 clientEl.value = clients.some(c => String(c.id) === String(clientValue)) ? clientValue : '';
+                atualizarOpcoesFiltroPesquisavel(clientEl);
             }
             if (techEl) {
                 techEl.innerHTML = '<option value="">Todos os técnicos</option>' + technicians.map(t => `<option value="${escDbsControl(t.id)}">${escDbsControl(t.nome || 'Técnico sem nome')}</option>`).join('');
                 techEl.value = technicians.some(t => String(t.id) === String(techValue)) ? techValue : '';
+                atualizarOpcoesFiltroPesquisavel(techEl);
             }
             popularSelectTipoFiltroOS(typeEl, 'Todos os tipos de OS');
         }
@@ -7315,8 +7477,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             }
         }
         function limparFiltrosOS() {
-            ['os-search-input','os-filter-from','os-filter-to','os-filter-classificacao','os-filter-cliente','os-filter-tecnico','os-filter-prioridade','os-filter-tipo'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+            ['os-search-input','os-filter-search-tipo','os-filter-search-cliente','os-filter-search-tecnico','os-filter-from','os-filter-to','os-filter-classificacao','os-filter-cliente','os-filter-tecnico','os-filter-prioridade','os-filter-tipo'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
             const status=document.getElementById('os-filter-status'); if(status) status.value='ATIVAS';
+            ['os-filter-search-tipo','os-filter-search-cliente','os-filter-search-tecnico'].forEach(id => { const input=document.getElementById(id); if(input) filtrarOpcoesFiltroPesquisavel(input); });
             aplicarFiltrosOS();
         }
 
@@ -7447,20 +7610,42 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         function popularFiltrosOperacionais() {
             const dayTec = document.getElementById('day-filter-tecnico');
             const dayCli = document.getElementById('day-filter-cliente');
+            const dayType = document.getElementById('day-filter-tipo');
             const histTec = document.getElementById('history-filter-tecnico');
             const histCli = document.getElementById('history-filter-cliente');
             const tecnicoAtual = dayTec?.value || '';
             const clienteAtual = dayCli?.value || '';
+            const tipoAtual = dayType?.value || '';
             const histTecnicoAtual = histTec?.value || '';
             const histClienteAtual = histCli?.value || '';
-            const tecnicos = ERP_STATE.tecnicos || [];
-            const clientes = ERP_STATE.clientes || [];
+            const tecnicos = (ERP_STATE.tecnicos || []).slice().sort((a,b) => String(a?.nome || '').localeCompare(String(b?.nome || ''), 'pt-BR'));
+            const clientes = (ERP_STATE.clientes || []).slice().sort((a,b) => String(a?.nome || '').localeCompare(String(b?.nome || ''), 'pt-BR'));
             const optTec = '<option value="">Todos os colaboradores</option>' + tecnicos.map(t => `<option value="${escDbsControl(t.id)}">${escDbsControl(t.nome)}</option>`).join('');
             const optCli = '<option value="">Todos os clientes</option>' + clientes.map(cl => `<option value="${escDbsControl(cl.id)}">${escDbsControl(cl.nome)}</option>`).join('');
             if (dayTec) { dayTec.innerHTML = optTec; dayTec.value = tecnicoAtual; }
             if (histTec) { histTec.innerHTML = optTec; histTec.value = histTecnicoAtual; }
             if (dayCli) { dayCli.innerHTML = optCli; dayCli.value = clienteAtual; }
             if (histCli) { histCli.innerHTML = optCli; histCli.value = histClienteAtual; }
+            if (dayType) { popularSelectTipoFiltroOS(dayType, 'Todos os tipos de OS'); dayType.value = tipoAtual; }
+            [dayTec, dayCli].forEach(atualizarOpcoesFiltroPesquisavel);
+        }
+
+        function limparFiltrosAtividadesDia() {
+            ['day-filter-search-tecnico','day-filter-search-cliente','day-filter-search-tipo','day-filter-search'].forEach(id => {
+                const input = document.getElementById(id);
+                if (input) input.value = '';
+            });
+            ['day-filter-tecnico','day-filter-cliente','day-filter-tipo'].forEach(id => {
+                const select = document.getElementById(id);
+                if (select) select.value = '';
+            });
+            const status = document.getElementById('day-filter-status');
+            if (status) status.value = 'TODOS';
+            ['day-filter-search-tecnico','day-filter-search-cliente','day-filter-search-tipo'].forEach(id => {
+                const input = document.getElementById(id);
+                if (input) filtrarOpcoesFiltroPesquisavel(input);
+            });
+            renderizarAtividadesDia();
         }
 
         function obterDataFiltroDia() {
@@ -7480,6 +7665,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const date = obterDataFiltroDia();
             const tecId = document.getElementById('day-filter-tecnico')?.value || '';
             const cliId = document.getElementById('day-filter-cliente')?.value || '';
+            const typeId = document.getElementById('day-filter-tipo')?.value || '';
             const status = document.getElementById('day-filter-status')?.value || 'TODOS';
             const search = String(document.getElementById('day-filter-search')?.value || '').trim().toLowerCase();
 
@@ -7497,9 +7683,17 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const hay = [o.id, cli, tec, eq.tag, o.tipo, o.desc, o.status].join(' ').toLowerCase();
                 return (!tecId || String(o.tecnicoId) === String(tecId))
                     && (!cliId || String(o.clienteId) === String(cliId))
+                    && (!typeId || chaveFiltroTipoOS(o.tipo ?? o.type ?? o.tipoOS) === typeId)
                     && (status === 'TODOS' || (isOSConcluida(status) ? isOSConcluida(o) : String(o.status) === status))
                     && (!search || hay.includes(search));
             });
+
+            const daySummary = document.getElementById('day-filter-summary');
+            if (daySummary) {
+                const selectedType = document.getElementById('day-filter-tipo')?.selectedOptions?.[0]?.textContent || '';
+                const typeSummary = typeId ? ' · Tipo: ' + selectedType.replace(/\s+\([\d.]+\)$/, '') : '';
+                daySummary.textContent = `${filtered.length.toLocaleString('pt-BR')} de ${all.length.toLocaleString('pt-BR')} OS com atividade na data selecionada${typeSummary}.`;
+            }
 
             const completed = filtered.filter(o => isOSConcluida(o)).length;
             const inProgress = filtered.filter(o => !isOSConcluida(o)).length;
@@ -7513,13 +7707,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             ].map(([label,value]) => `<div class="day-kpi"><span>${label}</span><strong>${value}</strong></div>`).join('');
 
             if (!filtered.length) {
-                tbody.innerHTML = '<tr><td colspan="8" style="padding:34px;text-align:center;color:#64748b;">Nenhuma atividade encontrada para os filtros selecionados.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="9" style="padding:34px;text-align:center;color:#64748b;">Nenhuma atividade encontrada para os filtros selecionados.</td></tr>';
                 return;
             }
 
             tbody.innerHTML = filtered.map(o => {
                 const cli = nomeClienteOS(o);
                 const tec = nomeTecnicoOS(o);
+                const typeLabel = String(o.tipo ?? o.type ?? o.tipoOS ?? '').trim() || ROTULOS_TIPO_FILTRO_OS.SEM_TIPO;
                 const hasDiag = Boolean(String(o.diagnostico || '').trim());
                 const hasWork = Boolean(String(o.trabalhoExecutado || '').trim());
                 const hasSig = Boolean(String(o.assinatura || '').trim());
@@ -7535,6 +7730,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     : '<span class="day-status pending">Em aberto</span>';
                 return `<tr data-dbs-route-order-id="${escDbsControl(o.id)}">
                     <td><strong>${escDbsControl(o.id)}</strong></td>
+                    <td><span class="badge badge-pmoc dbs-os-type-chip">${escDbsControl(typeLabel)}</span></td>
                     <td>${escDbsControl(cli)}</td>
                     <td>${escDbsControl(tec)}</td>
                     <td>${escDbsControl(formatarDataHoraHistorico((dataOSParaISO(o.completedAt || o.completed_at) === date ? (o.completedAt || o.completed_at) : dataOSParaISO(o.updatedAt || o.updated_at) === date ? (o.updatedAt || o.updated_at) : dataOSParaISO(o.createdAt || o.dataCriacao) === date ? (o.createdAt || o.dataCriacao) : (o.scheduledAt || o.scheduled_at || o.data)) || '—'))}</td>
@@ -7992,7 +8188,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         <td>${escDbsControl(cli.nome || '-')}</td>
                         <td><span class="badge badge-tag">${escDbsControl(eq.tag || 'S/N')}</span> ${escDbsControl([eq.tipo,eq.modelo].filter(Boolean).join(' '))}</td>
                         <td>${escDbsControl(tec.nome || o.tecnicoNome || '-')}</td>
-                        <td><span class="badge badge-pmoc">${escDbsControl(o.tipo || 'Serviço')}</span></td>
+                        <td><span class="badge badge-pmoc dbs-os-type-chip">${escDbsControl(o.tipo || 'Serviço')}</span></td>
                         <td>R$ ${Number(o.valor||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
                         <td><span class="badge ${badgeClass}">${escDbsControl(statusLabel)}</span>${classificationHtml ? `<div class="os-classification-list" aria-label="Classificações">${classificationHtml}</div>` : ''}</td>
                         <td class="os-actions-cell">
