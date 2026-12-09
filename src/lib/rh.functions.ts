@@ -813,7 +813,8 @@ async function loadRhEmployeeRegistryRows(includeInactive: boolean) {
   const registry = (data ?? []).filter((employee: any) =>
     isCentralRhEmployeeRecord(employee) &&
     !isDeletedRhEmployeeRecord(employee) &&
-    (includeInactive || (employee.is_active === true && !isArchivedRhEmployeeRecord(employee)))
+    !isArchivedRhEmployeeRecord(employee) &&
+    (includeInactive || employee.is_active === true)
   );
   const userIds = [...new Set(registry.map((employee: any) => employee.ponto_portal_user_id).filter(Boolean))];
   const usersResult = userIds.length
