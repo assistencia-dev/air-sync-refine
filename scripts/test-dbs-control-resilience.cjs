@@ -285,4 +285,6 @@ assert.match(route, /Para concluir esta OS, primeiro registre a assinatura do cl
   "A interface deve orientar claramente como resolver a rejeição por assinatura ausente.");
 assert.match(iframe, /const savedSignaturePath = String\(order\.assinaturaStoragePath \|\| order\.assinatura_path \|\| order\.signature_path/,
   "A conclusão manual do administrador deve exigir caminho de assinatura já salvo.");
+assert.ok(iframe.includes("saveStateAndConfirmCloud(next === 'concluida' ? { critical: true, requiredOrderId: orderId } : {})"),
+  "A conclusão manual do administrador também deve usar sincronização crítica validada para a OS correta.");
 console.log("DBS CONTROL: conclusão manual bloqueada sem assinatura do cliente.");
