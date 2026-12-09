@@ -7986,7 +7986,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             order.status = nextStatus;
             if (next === 'em atendimento') order.startedAt = order.startedAt || new Date().toISOString();
             if (next === 'concluida') { order.completedAt = new Date().toISOString(); order.concluidoEm = order.completedAt; order.lockedAt = order.lockedAt || order.completedAt; }
-            try { await saveStateAndConfirmCloud(); renderizarTudo(); }
+            try { await saveStateAndConfirmCloud(next === 'concluida' ? { critical: true, requiredOrderId: orderId } : {}); renderizarTudo(); }
             catch (error) {
                 Object.assign(order, previous);
                 alert('A alteração não foi confirmada pela nuvem. A OS foi restaurada ao estado anterior. ' + (error && error.message ? error.message : ''));
