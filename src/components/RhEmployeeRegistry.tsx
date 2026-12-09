@@ -6,7 +6,6 @@ import {
   removeRhEmployeeFromRegistry,
   reactivateRhEmployeeRecord,
   getRhEmployeeFichaUrl,
-  listRhEmployeeRegistry,
   listRhEmployeeRegistryForManagement,
   saveRhEmployeeRecord,
   uploadRhEmployeeFicha,
