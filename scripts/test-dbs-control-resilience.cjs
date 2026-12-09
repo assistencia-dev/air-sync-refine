@@ -274,4 +274,5 @@ assert.ok(iframe.includes("não confirmou o fechamento desta OS"), "Uma resposta
 assert.ok(iframe.includes("ainda NÃO foi confirmado na nuvem. O atendimento e a assinatura foram preservados"), "A fila local deve ser comunicada como pendência, nunca como conclusão já visível à administração.");
 assert.ok(route.includes("if (msg.critical === true)"), "O shell deve reconhecer o fechamento crítico antes do debounce comum.");
 assert.ok(route.includes("critical_work_order_close_immediate_flush"), "O fechamento crítico deve deixar trilha de diagnóstico no shell.");
-\nassert.ok(route.includes("protectedCompletedOrderIds"), "O shell só deve marcar como concluída a OS que o estado canônico confirma como concluída.");\nassert.ok(iframe.includes("const replay = saveState({ critical: true });"), "A tentativa após rebase deve manter prioridade imediata para não reintroduzir o atraso no fechamento.");
+assert.ok(route.includes("protectedCompletedOrderIds"), "O shell só deve marcar como concluída a OS que o estado canônico confirma como concluída.");
+assert.ok(iframe.includes("const replay = saveState({ critical: true });"), "A tentativa após rebase deve manter prioridade imediata para não reintroduzir o atraso no fechamento.");
