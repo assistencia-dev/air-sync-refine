@@ -1757,7 +1757,7 @@
           button, .btn { min-height:44px; }
         }
 </style>
-<script id="dbs-admin-catalog-crud-20261209">
+<script id="dbs-admin-catalog-crud-20261209-flexible-1>
 (function () {
   'use strict';
 
@@ -1770,6 +1770,8 @@
     compras: { tab: 'tab-compras', table: 'comp-table-body', form: 'form-compra', title: 'Compras', empty: 'Nenhuma compra ativa neste cadastro.' }
   };
   var showArchived = { tecnicos: false, pecas: false, servicos: false, compras: false };
+  // Lista administrativa separada dos seletores operacionais de OS/rotas.
+  var technicianManagementRows = null;
   function appState() {
     return typeof ERP_STATE !== 'undefined' ? ERP_STATE : (window.ERP_STATE || {});
   }
@@ -1796,9 +1798,13 @@
     var state = appState();
     return Array.isArray(state[kind]) ? state[kind] : [];
   }
+  function catalogRows(kind) {
+    if (kind === 'tecnicos' && Array.isArray(technicianManagementRows)) return technicianManagementRows;
+    return rows(kind);
+  }
   function findRow(kind, id) {
     var key = String(id || '');
-    return rows(kind).find(function (row) {
+    return catalogRows(kind).find(function (row) {
       return [row.id, row.employeeId, row.employee_id, row.codigo, row.numero, row.sku]
         .filter(function (value) { return value != null && String(value) !== ''; })
         .some(function (value) { return String(value) === key; });
@@ -1818,11 +1824,15 @@
     });
   }
   function isDeleted(row) {
-    return Boolean(row && (row.deleted || row.deleted_at || row.deletedAt || row.excluidoEm || row.__deleted_at || row.__dbs_control_deleted));
+    var registration = row && row.registration_data && typeof row.registration_data === 'object' ? row.registration_data : {};
+    return Boolean(row && (row.deleted || row.deleted_at || row.deletedAt || row.excluidoEm || row.__deleted_at || row.__dbs_control_deleted
+      || registration.__deleted_at || registration.__dbs_control_deleted));
   }
   function isArchived(row) {
     var state = norm(row && (row.status || row.situacao || row.state || ''));
-    return isDeleted(row) || row && (row.is_active === false || row.active === false || row.archivedAt || row.archived_at || row.__dbs_control_archived_at)
+    var registration = row && row.registration_data && typeof row.registration_data === 'object' ? row.registration_data : {};
+    return isDeleted(row) || row && (row.is_active === false || row.active === false || row.archivedAt || row.archived_at || row.__dbs_control_archived_at
+      || registration.__dbs_control_archived_at)
       || ['arquivado', 'arquivada', 'inativo', 'inativa', 'excluido', 'excluida', 'cancelado', 'cancelada'].includes(state);
   }
   function statusText(row) {
@@ -1831,8 +1841,8 @@
     return 'Ativo';
   }
   function visible(kind, row) {
-    // Arquivados/excluídos nunca voltam ao catálogo operacional de técnicos.
-    if (kind === 'tecnicos') return !isArchived(row);
+    // A tela administrativa pode consultar arquivados; seletores operacionais continuam somente com ativos.
+    if (kind === 'tecnicos') return !isDeleted(row) && (showArchived[kind] || !isArchived(row));
     return showArchived[kind] || !isArchived(row);
   }
   function safeName(kind, row) {
@@ -1854,8 +1864,6 @@
     }
   }
   function ensureToolbar(kind) {
-    // Técnicos arquivados ficam fora do DBS CONTROL; a reativação é feita no RH.
-    if (kind === 'tecnicos') return;
     var cfg = catalogConfig[kind];
     var tab = document.getElementById(cfg.tab);
     if (!tab) return;
@@ -2262,7 +2270,7 @@
     var body = document.getElementById(cfg.table);
     if (!body) return;
     setupCatalogUi();
-    var active = rows(kind).filter(function (row) { return visible(kind, row); });
+    var active = catalogRows(kind).filter(function (row) { return visible(kind, row); });
     if (!active.length) {
       body.innerHTML = '<tr><td colspan="8" style="padding:22px;text-align:center;color:#64748b;">' + esc(showArchived[kind] ? cfg.empty : cfg.empty + ' Use “Mostrar arquivados” para consultar o histórico.') + '</td></tr>';
       return;
@@ -2286,44 +2294,88 @@
   window.renderizarServicos = function () { render('servicos'); };
   window.renderizarCompras = function () { render('compras'); };
 
+  function upsertOperationalTechnician(row) {
+    if (!row || isDeleted(row) || isArchived(row)) return;
+    var employeeId = rowId('tecnicos', row);
+    if (!employeeId) return;
+    var state = appState();
+    var current = Array.isArray(state.tecnicos) ? state.tecnicos : (state.tecnicos = []);
+    var existing = current.find(function (item) {
+      return [item && item.id, item && item.employeeId, item && item.employee_id]
+        .some(function (value) { return value != null && String(value) === employeeId; });
+    });
+    var operational = {
+      id: employeeId, employeeId: employeeId,
+      nome: row.nome || row.full_name || 'Colaborador',
+      email: row.email || '',
+      fone: row.fone || row.telefone || '',
+      telefone: row.telefone || row.fone || '',
+      posicao: row.posicao || row.position || 'Técnico',
+      is_active: true,
+      sourceSystem: row.sourceSystem || '',
+      fieldControlId: row.fieldControlId || ''
+    };
+    if (existing) Object.assign(existing, operational);
+    else current.push(operational);
+  }
+
   function handleTechnicianMutation(message) {
     if (!message.ok) { alert(message.error || 'Não foi possível atualizar o técnico.'); return; }
     var action = String(message.action || '');
     var payload = message.technician || {};
     var registration = payload.registration_data && typeof payload.registration_data === 'object' ? payload.registration_data : {};
-    var row = findRow('tecnicos', message.employee_id);
-    if (action === 'delete' || action === 'archive') {
-      removeTechnicianFromOperationalList(message.employee_id, row || {
-        email: registration.email || '',
-      });
-    } else {
-      if (!row && payload) {
-        row = { id: message.employee_id, employeeId: message.employee_id };
-        var state = appState();
-        (state.tecnicos || (state.tecnicos = [])).push(row);
-      }
-      if (row) {
-        Object.assign(row, {
-          employeeId: payload.id || row.employeeId || message.employee_id,
-          nome: payload.full_name || row.nome,
-          email: registration.email || row.email,
-          fone: registration.phone || registration.telefone || row.fone || '',
-          posicao: registration.position || registration.cargo || row.posicao || 'Técnico',
-          is_active: action === 'restore' ? true : action === 'update' ? payload.is_active !== false : row.is_active,
-          status: action === 'restore' ? 'ativo' : row.status,
+    var employeeId = String(message.employee_id || payload.id || '').trim();
+    var row = findRow('tecnicos', employeeId);
+    if (!row) row = rows('tecnicos').find(function (item) {
+      return [item && item.id, item && item.employeeId, item && item.employee_id]
+        .some(function (value) { return value != null && String(value) === employeeId; });
+    });
+    row = row || { id: employeeId, employeeId: employeeId };
+
+    if (action === 'delete') {
+      removeTechnicianFromOperationalList(employeeId, row);
+      if (Array.isArray(technicianManagementRows)) {
+        technicianManagementRows = technicianManagementRows.filter(function (item) {
+          return String(rowId('tecnicos', item)) !== employeeId;
         });
-        if (action === 'restore') {
-          delete row.deleted; delete row.deletedAt; delete row.archivedAt;
-        }
+      }
+    } else {
+      Object.assign(row, {
+        id: payload.id || row.id || employeeId,
+        employeeId: payload.id || row.employeeId || employeeId,
+        employee_id: payload.id || row.employee_id || employeeId,
+        full_name: payload.full_name || row.full_name || row.nome,
+        nome: payload.full_name || row.nome || row.full_name || 'Colaborador',
+        email: registration.email || row.email || '',
+        fone: registration.phone || registration.telefone || row.fone || '',
+        telefone: registration.phone || registration.telefone || row.telefone || '',
+        posicao: registration.position || registration.cargo || row.posicao || 'Técnico',
+        registration_data: payload.registration_data || row.registration_data || {},
+        is_active: action === 'archive' ? false : action === 'restore' ? true
+          : payload.is_active !== undefined ? payload.is_active === true : row.is_active !== false,
+        status: action === 'archive' ? 'arquivado' : action === 'restore' ? 'ativo' : row.status
+      });
+      if (!Array.isArray(technicianManagementRows)) technicianManagementRows = catalogRows('tecnicos').slice();
+      var index = technicianManagementRows.findIndex(function (item) {
+        return String(rowId('tecnicos', item)) === employeeId;
+      });
+      if (index >= 0) technicianManagementRows[index] = row;
+      else technicianManagementRows.push(row);
+
+      if (action === 'archive' || isArchived(row) || isDeleted(row)) {
+        removeTechnicianFromOperationalList(employeeId, row);
+      } else {
+        upsertOperationalTechnician(row);
       }
     }
+
     clearEdit('tecnicos');
     persistLocalOnly();
     render('tecnicos');
     alert(action === 'update' ? 'Técnico atualizado com segurança.'
-      : action === 'restore' ? 'Técnico restaurado e disponível novamente nas seleções.'
-      : action === 'archive' ? 'Técnico arquivado e removido de todas as seleções operacionais. O histórico foi preservado.'
-      : action === 'delete' ? 'Técnico excluído do cadastro e dos acessos. O histórico de OS foi preservado.'
+      : action === 'restore' ? 'Técnico restaurado e disponível novamente nas seleções operacionais. Revise os acessos no RH.'
+      : action === 'archive' ? 'Técnico arquivado e removido das seleções operacionais. O histórico de OS foi preservado.'
+      : action === 'delete' ? 'Técnico excluído das listas e dos acessos. O histórico de OS foi preservado.'
       : 'Cadastro atualizado.');
   }
   window.addEventListener('message', function (event) {
@@ -2331,6 +2383,8 @@
     if (event.data.type === 'DBS_CONTROL_TECHNICIAN_MUTATED') handleTechnicianMutation(event.data);
     if (event.data.type === 'DBS_CONTROL_CATALOG_MASTER_DATA') {
       var data = event.data.result || {};
+      technicianManagementRows = Array.isArray(data.techniciansForManagement)
+        ? data.techniciansForManagement.slice() : null;
       var supplierSelect = document.getElementById('peca-fornecedor');
       var unitSelect = document.getElementById('peca-unidade');
       if (supplierSelect) {
@@ -2356,6 +2410,7 @@
         if (currentUnit) unitSelect.value = currentUnit;
       }
       if (typeof ERP_STATE !== 'undefined') ERP_STATE._dbsControlMasterData = data;
+      render('tecnicos');
       window.dispatchEvent(new CustomEvent('dbs:catalog-master-data', { detail: data }));
     }
     if (event.data.type === 'DBS_CONTROL_CATALOG_MASTER_DATA_ERROR') {
