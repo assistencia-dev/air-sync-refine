@@ -265,11 +265,11 @@ assert.doesNotThrow(() => new vm.Script(offlineLauncher), "O lançador offline p
 
 assert.ok(offlineSecure.includes("\\d{8,12}"), "O PIN local deve ter no mínimo 8 dígitos para dificultar tentativa por força bruta.");
 assert.ok(offlinePreparation.includes("ensureOfflineShellCached"), "O sistema não pode ativar o pacote antes de verificar que a tela e os recursos essenciais estão em cache.");
-assert.match(iframe, /saveStateAndConfirmCloud\\(\\{ critical: true, requiredOrderId: osId \\}\\)/, "O fechamento do técnico deve enviar uma intenção crítica identificada pela OS.");
-assert.match(iframe, /critical: options\\?\\.critical === true/, "O shell deve transportar a prioridade do fechamento até a fila autenticada.");
-assert.match(iframe, /const requiredOrderId = String\\(options\\?\\.requiredOrderId \\?\\? ''\\)/, "O ACK crítico precisa validar qual OS foi confirmada.");
-assert.match(iframe, /msg\\.reconciled === true/, "Uma repetição idempotente só pode ser aceita quando o shell confirmar reconciliação canônica.");
-assert.match(iframe, /não confirmou o fechamento desta OS/, "Uma resposta sem confirmação da OS correta não pode ser apresentada como fechamento concluído.");
-assert.match(iframe, /guardado neste aparelho, mas ainda NÃO confirmado na nuvem/, "A fila local deve ser comunicada como pendência, nunca como conclusão já visível à administração.");
-assert.match(route, /if \\(msg\\.critical === true\\)/, "O shell deve reconhecer o fechamento crítico antes do debounce comum.");
-assert.match(route, /critical_work_order_close_immediate_flush/, "O fechamento crítico deve deixar trilha de diagnóstico no shell.");
+assert.ok(iframe.includes("saveStateAndConfirmCloud({ critical: true, requiredOrderId: osId })"), "O fechamento do técnico deve enviar uma intenção crítica identificada pela OS.");
+assert.ok(iframe.includes("critical: options?.critical === true"), "O shell deve transportar a prioridade do fechamento até a fila autenticada.");
+assert.ok(iframe.includes("const requiredOrderId = String(options?.requiredOrderId ?? '')"), "O ACK crítico precisa validar qual OS foi confirmada.");
+assert.ok(iframe.includes("msg.reconciled === true"), "Uma repetição idempotente só pode ser aceita quando o shell confirmar reconciliação canônica.");
+assert.ok(iframe.includes("não confirmou o fechamento desta OS"), "Uma resposta sem confirmação da OS correta não pode ser apresentada como fechamento concluído.");
+assert.ok(iframe.includes("guardado neste aparelho, mas ainda NÃO confirmado na nuvem"), "A fila local deve ser comunicada como pendência, nunca como conclusão já visível à administração.");
+assert.ok(route.includes("if (msg.critical === true)"), "O shell deve reconhecer o fechamento crítico antes do debounce comum.");
+assert.ok(route.includes("critical_work_order_close_immediate_flush"), "O fechamento crítico deve deixar trilha de diagnóstico no shell.");
