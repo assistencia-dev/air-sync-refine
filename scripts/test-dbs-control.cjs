@@ -819,7 +819,8 @@ assert.match(html, /dbs-admin-catalog-crud-20261209/, "O DBS CONTROL deve carreg
 assert.match(html, /window\.editarTecnico[\s\S]*?DBS_CONTROL_UPDATE_TECHNICIAN/, "Técnicos devem poder ser editados pelo cadastro administrativo.");
 assert.match(html, /DBS_CONTROL_ARCHIVE_TECHNICIAN[\s\S]*?DBS_CONTROL_DELETE_TECHNICIAN/, "O técnico deve ter arquivamento e exclusão com confirmação.");
 assert.match(html, /removeTechnicianFromOperationalList/, "Arquivar/excluir deve retirar o técnico e seus aliases do catálogo operacional.");
-assert.match(html, /action === 'delete' \|\| action === 'archive'[\s\S]*?removeTechnicianFromOperationalList/, "A resposta do servidor deve retirar técnicos arquivados/excluídos da lista em memória.");
+assert.match(html, /if \(action === 'delete'\)[\s\S]*?removeTechnicianFromOperationalList/, "A exclusão deve retirar o técnico da lista operacional e administrativa.");
+assert.match(html, /if \(action === 'archive' \|\| isArchived\(row\) \|\| isDeleted\(row\)\)[\s\S]*?removeTechnicianFromOperationalList/, "Arquivar deve retirar o técnico apenas da lista operacional, preservando-o na gestão.");
 const technicianDeleteStart = html.indexOf("window.excluirTecnico = function");
 const technicianDeleteEnd = html.indexOf("function actionButtons", technicianDeleteStart);
 assert.ok(technicianDeleteStart >= 0 && technicianDeleteEnd > technicianDeleteStart, "O handler de exclusão de técnicos deve estar presente.");
@@ -839,7 +840,17 @@ assert.match(rhFunctions, /export const deleteDbsControlTechnician/, "O backend 
 assert.match(rhFunctions, /__dbs_control_deleted/, "A exclusão deve deixar o marcador histórico oculto.");
 assert.match(route, /DBS_CONTROL_UPDATE_TECHNICIAN/, "A rota autenticada deve encaminhar a edição do técnico ao servidor.");
 assert.match(route, /DBS_CONTROL_DELETE_TECHNICIAN/, "A rota autenticada deve encaminhar a exclusão do técnico ao servidor.");
-console.log("Cadastros DBS CONTROL: deduplicação, arquivamento, exclusão e preservação do histórico verificados.");
+assert.match(html, /var technicianManagementRows = null;/, "A lista administrativa deve ficar separada dos seletores operacionais.");
+assert.match(html, /function catalogRows\(kind\)/, "O catálogo administrativo deve ter fonte própria para técnicos.");
+assert.match(html, /data\.techniciansForManagement/, "A tela deve receber os técnicos ativos e arquivados para gestão.");
+assert.match(html, /showArchived\[kind\] \|\| !isArchived\(row\)/, "O filtro deve permitir exibir e restaurar técnicos arquivados.");
+assert.match(route, /listRhEmployeeRegistryForManagement/, "O DBS CONTROL deve carregar a lista administrativa do RH.");
+assert.match(route, /employee\.is_active === true \|\| Boolean\(registration\.__dbs_control_archived_at\)/, "O DBS CONTROL deve mostrar apenas ativos e arquivados por esta ação, sem reativar inativos do RH por engano.");
+assert.match(route, /techniciansForManagement = \(employees \?\? \[\]\)\.filter/, "A lista administrativa deve ser filtrada separadamente do estado operacional.");
+assert.match(rhFunctions, /includeInactive \|\| \(!isArchivedRhEmployeeRecord\(employee\) && employee\.is_active === true\)/, "A consulta administrativa deve incluir arquivados e continuar excluindo excluídos.");
+assert.match(route, /20261209-technician-management-2/, "O shell deve receber uma nova versão de cache.");
+assert.match(route, /20261209-technician-lifecycle-1/, "O cache anterior da agenda do colaborador deve continuar preservado.");
+console.log("Cadastros DBS CONTROL: gestão flexível de técnicos, arquivamento/restauração e preservação do histórico verificados.");
 
 // Agenda do colaborador: agrupamento puro por data, sem alterar OS ou estado.
 const employeeScheduleContext = { Date };
