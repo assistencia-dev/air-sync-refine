@@ -25,7 +25,7 @@ assert.match(functions, /gas: refrigerant/, "O tipo de gás deve ser restaurado 
 assert.match(html, /id="pwa-eq-add-\$\{o\.id\}"/, "A OS precisa oferecer o botão de adicionar outro equipamento.");
 assert.match(html, /＋ Adicionar outro equipamento/, "O botão de adição deve estar visível na tela do colaborador.");
 assert.match(html, /pwa-eq-form-\$\{o\.id\}-1/, "A OS precisa começar com um formulário independente.");
-assert.match(html, /adicionarFormularioEquipamentoNaOS\('$\{o\.id\}'\)/, "O botão de + deve criar um novo formulário para a mesma OS.");
+assert.match(html, /adicionarFormularioEquipamentoNaOS\('\$\{o\.id\}'\)/, "O botão de + deve criar um novo formulário para a mesma OS.");
 
 const start = html.indexOf("function adicionarFormularioEquipamentoNaOS(osId)");
 const end = html.indexOf("\n        function initCanvas(id)", start);
