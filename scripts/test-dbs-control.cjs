@@ -915,13 +915,13 @@ const signatureRequiredMigration = fs.readFileSync(
   "supabase/migrations/20261209010000_dbs_control_require_customer_signature_to_complete.sql",
   "utf8",
 );
-assert.match(html, /Assinatura do cliente <span class="field-required">Obrigatória para concluir<\\/span>/,
+assert.match(html, /Assinatura do cliente <span class="field-required">Obrigatória para concluir<\/span>/,
   "A tela do colaborador deve identificar claramente a assinatura como obrigatória.");
 assert.match(html, /atendimentoStatus === 'concluida' && !hasSignature/,
   "O colaborador não pode concluir a OS sem assinatura capturada ou já salva.");
 assert.match(html, /signatureConfirmedInStorage/,
   "A assinatura precisa estar confirmada no Storage antes do fechamento.");
-assert.match(html, /!signatureUpload\\?\\.result\\?\\.pendingLocal/,
+assert.match(html, /!signatureUpload\?\.result\?\.pendingLocal/,
   "Uma assinatura apenas enfileirada no aparelho não pode liberar a conclusão.");
 assert.match(signatureRequiredMigration, /DBS_OS_SIGNATURE_REQUIRED/,
   "A RPC relacional deve rejeitar conclusão sem assinatura persistida.");
@@ -929,7 +929,7 @@ assert.match(signatureRequiredMigration, /dbs_control_work_order_attachments/,
   "A validação no servidor deve conferir o anexo vinculado à OS.");
 assert.match(signatureRequiredMigration, /completion_status_code = case when v_candidate_completed/,
   "A mesma transação deve atualizar o código relacional de conclusão.");
-assert.doesNotMatch(signatureRequiredMigration, /DROP\\s+(?:TABLE|COLUMN)|TRUNCATE/i,
+assert.doesNotMatch(signatureRequiredMigration, /DROP\s+(?:TABLE|COLUMN)|TRUNCATE/i,
   "A migração deve ser aditiva e não pode remover dados.");
 assert.match(route, /20261209-signature-required-1/,
   "O navegador deve carregar o fluxo com assinatura obrigatória, sem usar cache antigo.");
