@@ -206,8 +206,8 @@ assert.match(route, /DBS_CONTROL_OS_AUDIT_RESULT/, "A resposta do histórico pre
 assert.match(iframe, /DBS_CONTROL_OS_AUDIT_RESULT/, "O modal de OS precisa renderizar a resposta do histórico oficial.");
 assert.match(iframe, /Responsável:<\/strong>/, "Cada evento oficial deve mostrar quem executou a ação.");
 assert.match(iframe, /cópia local deste dispositivo, ainda não confirmada/, "Falha de consulta não pode rotular histórico local como histórico oficial.");
-assert.match(iframe, /A assinatura foi capturada, mas o armazenamento seguro ainda não confirmou o arquivo/, "A conclusão deve continuar protegida quando um upload online falhar sem poder ser guardado localmente.");
-assert.ok(iframe.includes("!signatureUpload.result?.pendingLocal && (!signatureUpload.result?.storagePath"), "Assinatura pode ficar pendente somente quando foi preservada na fila offline; caso contrário exige Storage confirmado.");
+assert.match(iframe, /A assinatura é obrigatória e ainda não foi confirmada no armazenamento seguro/, "A conclusão deve continuar protegida quando a assinatura não foi confirmada no Storage.");
+assert.ok(iframe.includes("signatureConfirmedInStorage") && iframe.includes("!signatureUpload?.result?.pendingLocal"), "Uma OS concluída exige assinatura vinculada ao Storage; upload apenas enfileirado não basta.");
 assert.ok(iframe.includes("stableRequestId = null"), "O upload de evidência precisa aceitar uma chave estável para retentativas idempotentes.");
 assert.ok(iframe.includes("item.result && !item.result.pendingLocal"), "Evidências pendentes locais não podem gravar Data URLs temporárias no registro da OS.");
 assert.ok(offlineEvidence.includes('createObjectStore(STORE, { keyPath: "id" })'), "Evidências offline precisam ser persistidas em IndexedDB, não apenas em memória.");
@@ -265,3 +265,26 @@ assert.doesNotThrow(() => new vm.Script(offlineLauncher), "O lançador offline p
 
 assert.ok(offlineSecure.includes("\\d{8,12}"), "O PIN local deve ter no mínimo 8 dígitos para dificultar tentativa por força bruta.");
 assert.ok(offlinePreparation.includes("ensureOfflineShellCached"), "O sistema não pode ativar o pacote antes de verificar que a tela e os recursos essenciais estão em cache.");
+assert.ok(iframe.includes("saveStateAndConfirmCloud({ critical: true, requiredOrderId: osId })"), "O fechamento do técnico deve enviar uma intenção crítica identificada pela OS.");
+assert.ok(iframe.includes("critical: options?.critical === true"), "O shell deve transportar a prioridade do fechamento até a fila autenticada.");
+assert.ok(iframe.includes("const requiredOrderId = String(options?.requiredOrderId ?? '')"), "O ACK crítico precisa validar qual OS foi confirmada.");
+assert.ok(iframe.includes("msg.protectedCompletedOrderIds"), "A confirmação sem novo commit deve identificar uma OS realmente concluída, nunca apenas protegida ou cancelada.");
+assert.ok(iframe.includes("queuedLocally: true, rebased: true"), "Um rebase que ainda depende de reenvio deve permanecer pendente e não ser anunciado como fechamento confirmado.");
+assert.ok(iframe.includes("não confirmou o fechamento desta OS"), "Uma resposta sem confirmação da OS correta não pode ser apresentada como fechamento concluído.");
+assert.ok(iframe.includes("ainda NÃO foi confirmado na nuvem. O atendimento e a assinatura foram preservados"), "A fila local deve ser comunicada como pendência, nunca como conclusão já visível à administração.");
+assert.ok(route.includes("if (msg.critical === true)"), "O shell deve reconhecer o fechamento crítico antes do debounce comum.");
+assert.ok(route.includes("critical_work_order_close_immediate_flush"), "O fechamento crítico deve deixar trilha de diagnóstico no shell.");
+assert.ok(route.includes("protectedCompletedOrderIds"), "O shell só deve marcar como concluída a OS que o estado canônico confirma como concluída.");
+assert.ok(iframe.includes("const replay = saveState({ critical: true });"), "A tentativa após rebase deve manter prioridade imediata para não reintroduzir o atraso no fechamento.");
+
+
+// A regra de assinatura obrigatória deve valer também para conclusão manual no painel.
+assert.match(route, /"DBS_OS_SIGNATURE_REQUIRED"/,
+  "A rejeição por assinatura ausente deve ser um conflito permanente, sem retry automático.");
+assert.match(route, /Para concluir esta OS, primeiro registre a assinatura do cliente/,
+  "A interface deve orientar claramente como resolver a rejeição por assinatura ausente.");
+assert.match(iframe, /const savedSignaturePath = String\(order\.assinaturaStoragePath \|\| order\.assinatura_path \|\| order\.signature_path/,
+  "A conclusão manual do administrador deve exigir caminho de assinatura já salvo.");
+assert.ok(iframe.includes("saveStateAndConfirmCloud(next === 'concluida' ? { critical: true, requiredOrderId: orderId } : {})"),
+  "A conclusão manual do administrador também deve usar sincronização crítica validada para a OS correta.");
+console.log("DBS CONTROL: conclusão manual bloqueada sem assinatura do cliente.");

@@ -81,6 +81,7 @@ const DBS_CONTROL_PERMANENT_CONFLICT_CODES = new Set([
   "DBS_OS_FIELD_FORBIDDEN",
   "DBS_OS_NOT_ASSIGNED",
   "DBS_OS_EMPLOYEE_NOT_FOUND",
+  "DBS_OS_SIGNATURE_REQUIRED",
   "DBS_OS_STOCK_INSUFFICIENT",
   "DBS_OS_PART_NOT_FOUND",
   "DBS_OS_ISSUE_FORBIDDEN",
@@ -137,6 +138,9 @@ function dbsControlUserFacingSyncMessage(error: unknown) {
   }
   if (/DBS_OS_CONFLICT|conflito|alterada em outro/i.test(raw)) {
     return "Esta OS foi atualizada em outro dispositivo. A alteração ficou disponível para reconciliação.";
+  }
+  if (/DBS_OS_SIGNATURE_REQUIRED|assinatura do cliente.*obrigat/i.test(raw)) {
+    return "Para concluir esta OS, primeiro registre a assinatura do cliente e confirme o envio para a nuvem.";
   }
   if (/DBS_OS_EMPLOYEE_NOT_FOUND|técnico.*(não existe|não possui|indisponível)|funcionário.*(não existe|não possui|indisponível)/i.test(raw)) {
     return "O técnico selecionado não está disponível no cadastro. Atualize a lista de colaboradores e tente novamente.";
@@ -1019,11 +1023,14 @@ function DbsControlPage() {
         const autoResolvableConflict = hasConflict && conflicts.every(dbsControlConflictIsAutoResolvable);
         const permanentConflict = conflicts.some(dbsControlConflictIsPermanent);
         const employeeReferenceConflict = conflicts.some((conflict) => dbsControlConflictCode(conflict) === "DBS_OS_EMPLOYEE_NOT_FOUND");
+        const signatureRequiredConflict = conflicts.some((conflict) => dbsControlConflictCode(conflict) === "DBS_OS_SIGNATURE_REQUIRED");
         const resultMessage = hasConflict
           ? autoResolvableConflict
             ? null
             : employeeReferenceConflict
               ? "O técnico selecionado não está disponível no cadastro. Atualize a lista de colaboradores e tente novamente."
+            : signatureRequiredConflict
+              ? "Para concluir esta OS, primeiro registre a assinatura do cliente e confirme o envio para a nuvem."
             : permanentConflict
               ? "A alteração ficou pendente de revisão. Nenhum dado foi descartado e não haverá novas tentativas automáticas."
               : `Conflito de versão em ${result.conflicts.length} OS. Recarregue a tela para reconciliar sem sobrescrever dados.`
@@ -1068,24 +1075,33 @@ function DbsControlPage() {
               promoteQueuedCommandAfterCommit();
               retryAttemptRef.current = 0;
               setCloudError(null);
+              iframeRef.current?.contentWindow?.postMessage({
+                type: "DBS_CONTROL_SYNC_CONFLICT_CLEARED",
+                conflicts,
+              }, "*");
+              const protectedCompletedOrderIds = [...new Set(conflicts.flatMap((conflict) => {
+                if (!dbsControlStateOrderIsCompleted(latestState, conflict)) return [];
+                const canonical = dbsControlStateOrderForConflict(latestState, conflict) as any;
+                return [canonical?.id, canonical?.protocol, canonical?.protocolo, (conflict as any)?.protocol]
+                  .map((value) => String(value ?? "").trim())
+                  .filter(Boolean);
+              }))];
               requestIds.forEach((id) => iframeRef.current?.contentWindow?.postMessage({
                 type: "DBS_CONTROL_SAVE_ACK",
                 requestId: id,
                 ok: true,
                 reconciled: true,
                 protected: true,
+                protectedCompletedOrderIds,
                 updated_at: latest.updated_at ?? null,
                 committedChanges,
                 appliedOrders: result.appliedOrders ?? [],
                 pendingCount: pendingChangesRef.current ? 1 : 0,
               }, "*"));
-              iframeRef.current?.contentWindow?.postMessage({
-                type: "DBS_CONTROL_SYNC_CONFLICT_CLEARED",
-                conflicts,
-              }, "*");
               logSyncEvent("completed_conflict_quarantined", {
                 requestCount: requestIds.length,
                 conflicts: conflicts.length,
+                completedConfirmed: protectedCompletedOrderIds.length,
               });
               await postLocalSyncStatus("synced");
               return;
@@ -2853,6 +2869,15 @@ function DbsControlPage() {
           await postLocalSyncStatus("pending");
         }
         if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+        if (msg.critical === true) {
+          // O fechamento de OS já salvou a evidência. Não deixe o app móvel
+          // suspender durante a janela de debounce: envie o delta crítico
+          // imediatamente e aguarde ACK da OS correta no iframe.
+          logSyncEvent("critical_work_order_close_immediate_flush", { requestId });
+          retryPendingSaveRef.current?.();
+          return;
+        }
         saveTimerRef.current = setTimeout(() => {
           saveTimerRef.current = null;
           retryPendingSaveRef.current?.();
@@ -3103,8 +3128,8 @@ function DbsControlPage() {
   // The shell is intentionally isolated in a full-width block so a stale
   // preview/debug node can never render beside the actual DBS CONTROL UI.
   const src = employeeMode
-    ? `/dbs-control.html?mode=employee&employee_id=${encodeURIComponent(access.data.employee?.id ?? "")}&employee_name=${encodeURIComponent(employeeName)}&employee_email=${encodeURIComponent(access.data.employee?.email ?? "")}&can_issue_os=${access.data.employee?.can_issue_work_orders ? "1" : "0"}&base_active=${access.data.employee?.base_active ? "1" : "0"}&base_name=${encodeURIComponent(access.data.employee?.base_name ?? "")}&v=20261207-client-catalog-sync-1`
-    : "/dbs-control.html?v=20261207-client-catalog-sync-1"
+    ? `/dbs-control.html?mode=employee&employee_id=${encodeURIComponent(access.data.employee?.id ?? "")}&employee_name=${encodeURIComponent(employeeName)}&employee_email=${encodeURIComponent(access.data.employee?.email ?? "")}&can_issue_os=${access.data.employee?.can_issue_work_orders ? "1" : "0"}&base_active=${access.data.employee?.base_active ? "1" : "0"}&base_name=${encodeURIComponent(access.data.employee?.base_name ?? "")}&v=20261209-signature-required-1`
+    : "/dbs-control.html?v=20261209-signature-required-1"
 
   if (employeeMode) {
     return (

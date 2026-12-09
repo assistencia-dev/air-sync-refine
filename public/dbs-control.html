@@ -5298,7 +5298,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             return true;
         }
 
-        function saveState() {
+        function saveState(options = {}) {
             // Em recuperação local, os dados são exibidos em modo somente leitura:
             // nenhuma gravação local ou na nuvem é permitida até validar a nuvem.
             if (DBS_CONTROL_LOCAL_RECOVERY_MODE && window.parent !== window) return;
@@ -5328,7 +5328,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     : 'autosave-' + Date.now() + '-' + Math.random().toString(36).slice(2);
                 DBS_CONTROL_PENDING_SAVE_REQUESTS.set(requestId, dbsControlClone(changes));
                 DBS_CONTROL_HAS_PENDING_SAVE = true;
-                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', requestId, changes }, window.location.origin);
+                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', requestId, changes, critical: options?.critical === true }, window.location.origin);
                 const indicator = document.getElementById('dbs-sync-indicator');
                 if (indicator) {
                     indicator.textContent = 'Alterações não enviadas';
@@ -5344,7 +5344,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         // A conclusão de OS é confirmada na nuvem quando possível. Em perda
         // temporária de conexão, a intenção/delta fica persistida no shell e o
         // técnico recebe confirmação local explícita, sem reabrir a OS.
-        async function saveStateAndConfirmCloud() {
+        async function saveStateAndConfirmCloud(options = {}) {
             if (window.parent === window) {
                 throw new Error('O atendimento precisa estar aberto pelo ambiente autenticado do DBS CONTROL.');
             }
@@ -5417,15 +5417,41 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     if (event.origin !== window.location.origin || event.source !== window.parent) return;
                     const msg = event.data || {};
                     if (msg.type !== 'DBS_CONTROL_SAVE_ACK' || msg.requestId !== requestId) return;
-                    if (msg.ok) finish(null, msg);
-                    else if (msg.queuedLocally) finish(null, { ...msg, ok: true, queuedLocally: true });
-                    else finish(new Error(msg.error || 'A nuvem recusou a gravação da OS.'));
+                    if (msg.queuedLocally) {
+                        finish(null, { ...msg, ok: true, queuedLocally: true });
+                    } else if (msg.ok) {
+                        const requiredOrderId = String(options?.requiredOrderId ?? '').trim();
+                        const isCompleted = value => ['concluida', 'concluída', 'concluido', 'concluído', 'completed', 'complete']
+                            .includes(String(value ?? '').trim().toLocaleLowerCase('pt-BR'));
+                        const committedOrder = (Array.isArray(msg.committedChanges?.ordens) ? msg.committedChanges.ordens : [])
+                            .find(order => [order?.id, order?.protocolo, order?.protocol, order?.numero]
+                                .some(value => String(value ?? '').trim() === requiredOrderId));
+                        const appliedOrder = (Array.isArray(msg.appliedOrders) ? msg.appliedOrders : [])
+                            .find(order => [order?.id, order?.protocol]
+                                .some(value => String(value ?? '').trim() === requiredOrderId));
+                        const protectedCompleted = Array.isArray(msg.protectedCompletedOrderIds)
+                            && msg.protectedCompletedOrderIds.some(value => String(value ?? '').trim() === requiredOrderId);
+                        const confirmed = !requiredOrderId || protectedCompleted
+                            || Boolean((committedOrder && isCompleted(committedOrder.status)) || appliedOrder);
+                        if (!confirmed && msg.reconciled === true) {
+                            // Rebase não é commit. O shell reenviará a intenção
+                            // sobre a versão canônica; mantenha o rascunho e
+                            // mostre ao técnico que a conclusão ainda está pendente.
+                            finish(null, { ...msg, ok: true, queuedLocally: true, rebased: true });
+                        } else if (!confirmed) {
+                            finish(new Error('A nuvem respondeu, mas não confirmou o fechamento desta OS. A assinatura e o atendimento foram preservados; tente sincronizar novamente.'));
+                        } else {
+                            finish(null, msg);
+                        }
+                    } else {
+                        finish(new Error(msg.error || 'A nuvem recusou a gravação da OS.'));
+                    }
                 };
                 const timeout = setTimeout(() => finish(
                     new Error('A nuvem não confirmou a gravação e a fila local também não confirmou o recebimento. A OS permanece como rascunho neste aparelho; reconecte e tente novamente.'),
                 ), 20000);
                 window.addEventListener('message', onMessage);
-                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', changes, requestId }, window.location.origin);
+                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', changes, requestId, critical: options?.critical === true }, window.location.origin);
             });
             // The global ACK handler has already applied only the committed
             // delta to the optimistic base. Do not replace that base with the
@@ -6079,7 +6105,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const banner = document.getElementById('dbs-control-conflict-banner');
                 if (banner) banner.remove();
                 renderizarTudo();
-                const replay = saveState();
+                const replay = saveState({ critical: true });
                 if (!dbsControlDeltaHasRows(replay)) {
                     DBS_CONTROL_HAS_PENDING_SAVE = false;
                 }
@@ -7947,13 +7973,20 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const allowed = (current === 'pendente' && ['em atendimento','cancelada'].includes(next))
                 || (['em atendimento','andamento','aberta','aguardando peca','aguardando cliente'].includes(current) && ['concluida','cancelada'].includes(next));
             if (!allowed) { alert('Transição de status não permitida. Atualize a OS antes de tentar novamente.'); return; }
+            if (next === 'concluida') {
+                const savedSignaturePath = String(order.assinaturaStoragePath || order.assinatura_path || order.signature_path || '').trim();
+                if (!savedSignaturePath) {
+                    alert('A assinatura do cliente é obrigatória para concluir esta OS. Abra o atendimento técnico, registre a assinatura e sincronize o arquivo antes de concluir.');
+                    return;
+                }
+            }
             if (next === 'concluida' && !confirm('Confirmar a conclusão desta OS? Confira relatório técnico e assinatura antes de concluir.')) return;
             if (next === 'cancelada' && !confirm('Confirmar o cancelamento desta OS?')) return;
             const previous = { status: order.status, completedAt: order.completedAt, concluidoEm: order.concluidoEm, lockedAt: order.lockedAt, startedAt: order.startedAt };
             order.status = nextStatus;
             if (next === 'em atendimento') order.startedAt = order.startedAt || new Date().toISOString();
             if (next === 'concluida') { order.completedAt = new Date().toISOString(); order.concluidoEm = order.completedAt; order.lockedAt = order.lockedAt || order.completedAt; }
-            try { await saveStateAndConfirmCloud(); renderizarTudo(); }
+            try { await saveStateAndConfirmCloud(next === 'concluida' ? { critical: true, requiredOrderId: orderId } : {}); renderizarTudo(); }
             catch (error) {
                 Object.assign(order, previous);
                 alert('A alteração não foi confirmada pela nuvem. A OS foi restaurada ao estado anterior. ' + (error && error.message ? error.message : ''));
@@ -9947,7 +9980,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                             <div class="employee-execution-body">
                               <div class="employee-execution-intro" role="note">
                                 <div class="employee-execution-intro-title"><span class="employee-step-badge">EXECUÇÃO</span><strong>Registre o atendimento com clareza</strong></div>
-                                <p>Preencha o relato técnico para registrar o atendimento. Fotos, assinatura, checklist, observações, peças e localização são opcionais e podem ser adicionados quando disponíveis.</p>
+                                <p>Preencha o relato técnico e colha a assinatura do cliente para concluir a OS. Fotos, checklist, observações complementares, peças e localização são opcionais e podem ser adicionados quando disponíveis.</p>
                                 <div class="employee-execution-roadmap" aria-label="Etapas do atendimento"><span><b>1</b> Relato</span><span><b>2</b> Evidências</span><span><b>3</b> Assinatura</span><span><b>4</b> Confirmar</span></div>
                               </div>
                               <section class="employee-result-card" aria-labelledby="employee-result-title-${o.id}">
@@ -10015,8 +10048,8 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                                 <label>Foto antes <span class="field-optional">Opcional</span><input type="file" accept="image/*" capture="environment" id="dbs-mob-before-${o.id}"></label>
                                 <label>Foto depois <span class="field-optional">Opcional</span><input type="file" accept="image/*" capture="environment" id="dbs-mob-after-${o.id}"></label>
                               </div>
-                              <label>Assinatura do cliente <span class="field-optional">Opcional</span></label>
-                              <canvas id="sig-canvas-${o.id}" data-testid="sign-os" class="sig-canvas" tabindex="0" aria-label="Assinatura do cliente. Desenhe com o dedo ou mouse."></canvas>
+                              <label>Assinatura do cliente <span class="field-required">Obrigatória para concluir</span></label>
+                              <canvas id="sig-canvas-${o.id}" data-testid="sign-os" class="sig-canvas" tabindex="0" aria-required="true" aria-label="Assinatura obrigatória do cliente para concluir a OS. Desenhe com o dedo ou mouse."></canvas>
                               <div class="employee-inline employee-finish-row"><button class="btn btn-secondary btn-sm" onclick="limparCanvas('${o.id}')">Limpar assinatura</button><button class="btn btn-success btn-sm employee-finish" data-testid="save-os" onclick="concluirOSMobile('${o.id}')">Concluir atendimento</button><span class="employee-save-status" role="status" aria-live="polite"></span></div>
                             </div>
                           </details>
@@ -10329,13 +10362,21 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const technicalChecklistDone = Object.entries(DBS_CHECKLIST_TECNICO || {}).reduce((sum, [group, labels]) => sum + labels.filter(label => Boolean(technicalChecklist[group] && technicalChecklist[group][label] === true)).length, 0);
             const hasParts = Array.isArray(os.pecasUsadas) && os.pecasUsadas.some(part => Number(part?.qtd ?? part?.quantity ?? 0) > 0);
             const finishLabel = atendimentoStatus === 'concluida' ? 'Concluir atendimento' : 'Registrar ' + atendimentoStatusLabel.toLocaleLowerCase('pt-BR');
-            // Regra operacional: somente o relato técnico é obrigatório para
-            // encerrar a OS. Evidências complementares não podem impedir o
-            // técnico de registrar um atendimento já realizado.
+            // Regra operacional: o relato técnico é obrigatório para registrar
+            // o atendimento; a assinatura do cliente é obrigatória para concluir
+            // a OS. Evidências complementares não bloqueiam o registro.
             if (!relatoTecnico) { alert('Informe o relato técnico do atendimento antes de concluir a OS.'); relatoInput?.focus(); return; }
             const signatureDraft = DBS_SIGNATURE_DRAFTS.get(String(osId)) || null;
-            const hasSignature = Boolean(signatureDraft || (canvas && canvas.dataset.dbsDirty === 'true'));
-            const signature = hasSignature ? (signatureDraft || canvas?.toDataURL('image/png') || null) : null;
+            const existingSignaturePath = String(os.assinaturaStoragePath || os.assinatura_path || os.signature_path || '').trim();
+            const canvasHasSignature = Boolean(canvas && canvas.dataset.dbsDirty === 'true');
+            const hasSignature = Boolean(signatureDraft || canvasHasSignature || existingSignaturePath);
+            const signature = signatureDraft || (canvasHasSignature ? (canvas?.toDataURL('image/png') || null) : null);
+            if (atendimentoStatus === 'concluida' && !hasSignature) {
+                alert('A assinatura do cliente é obrigatória para concluir esta OS. Solicite a assinatura no campo indicado e tente novamente.');
+                canvas?.focus();
+                canvas?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
             if (signature) {
                 DBS_SIGNATURE_DRAFTS.set(String(osId), signature);
                 // Persist the exact client signature locally before starting any network request.
@@ -10409,8 +10450,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const attachmentWarnings = photoReadWarnings.concat(uploadedAttachments.filter(item => item.error || item.result?.pendingLocal).map(item => { const label = item.field === 'assinatura' ? 'assinatura' : (item.field === 'fotoAntes' ? 'foto antes' : 'foto depois'); return item.result?.pendingLocal ? `${label} salva no aparelho; envio pendente` : `${label} não enviada`; }));
                 const attachmentFailed = field => uploadedAttachments.some(item => item.field === field && (item.error || item.result?.pendingLocal));
                 const signatureUpload = uploadedAttachments.find(item => item.field === 'assinatura');
-                if (signature && (!signatureUpload || signatureUpload.error || (!signatureUpload.result?.pendingLocal && (!signatureUpload.result?.storagePath || !signatureUpload.result?.signedUrl)))) {
-                    throw new Error('A assinatura foi capturada, mas o armazenamento seguro ainda não confirmou o arquivo. A OS NÃO será concluída. A assinatura e o relato permanecem salvos neste dispositivo; verifique a conexão e tente novamente.');
+                const uploadedSignaturePath = String(signatureUpload?.result?.storagePath || '').trim();
+                const signatureConfirmedInStorage = Boolean(
+                    existingSignaturePath
+                    || (uploadedSignaturePath && !signatureUpload?.error && !signatureUpload?.result?.pendingLocal)
+                );
+                if (atendimentoStatus === 'concluida' && !signatureConfirmedInStorage) {
+                    throw new Error('A assinatura é obrigatória e ainda não foi confirmada no armazenamento seguro. A OS NÃO será concluída. A assinatura e o relato permanecem salvos neste dispositivo; verifique a conexão e tente novamente.');
+                }
+                if (signature && signatureUpload?.error && atendimentoStatus !== 'concluida') {
+                    console.warn('Assinatura complementar não enviada; o resultado não foi marcado como concluído.', signatureUpload.error);
                 }
                 if (atendimentoStatus !== 'concluida' && pendingReason) {
                     const pendingKey = ['observacao', 'observacaoTecnico', 'observacaoComplementarTecnico']
@@ -10447,14 +10496,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 
                 setProgress(atendimentoStatus === 'concluida' ? 'Confirmando OS na nuvem...' : 'Registrando resultado na nuvem...');
                 DBS_ACTIVE_EXECUTION_DRAFT_ID = String(osId);
-                const saveResult = await saveStateAndConfirmCloud();
+                const saveResult = await saveStateAndConfirmCloud({ critical: true, requiredOrderId: osId });
                 DBS_ACTIVE_EXECUTION_DRAFT_ID = null;
                 const queuedLocally = saveResult?.queuedLocally === true;
                 if (!queuedLocally) clearExecutionDraft(osId);
                 renderizarDbsControlCurrentMode(true);
                 const evidenceNote = attachmentWarnings.length ? ` ${attachmentWarnings.join(' e ')}; você pode anexar depois.` : '';
                 alert(queuedLocally
-                    ? `OS ${osId} registrada como "${atendimentoStatusLabel}" neste dispositivo. A sincronização será concluída automaticamente quando a conexão voltar.`
+                    ? `Fechamento da OS ${osId} ainda NÃO foi confirmado na nuvem. O atendimento e a assinatura foram preservados; a administração só verá a conclusão após a sincronização.`
                     : atendimentoStatus === 'concluida'
                         ? `OS ${osId} concluída e confirmada na nuvem. A administração já pode consultar o atendimento.${evidenceNote}`
                         : `OS ${osId} registrada como "${atendimentoStatusLabel}" e confirmada na nuvem. A administração já pode acompanhar o próximo passo.${evidenceNote}`);

@@ -338,22 +338,22 @@ assert.match(html, /if \(employeeMode && !force && \(document\.querySelector\('\
 assert.match(html, /const beforeCompletion = JSON\.parse\(JSON\.stringify\(os\)\)/, "A conclusão deve guardar o estado anterior para rollback seguro.");
 assert.match(html, /ERP_STATE\.ordens\[currentIndex\] = beforeCompletion/, "Uma conclusão sem ACK deve restaurar a OS anterior.");
 assert.match(html, /mergeCollaboratorCloudState\(stateForHydration\)/, "Leitura atrasada não pode reabrir visualmente uma OS concluída.");
-assert.match(html, /somente o relato técnico é obrigatório/, "O encerramento do colaborador deve declarar uma única exigência operacional.");
+assert.match(html, /a assinatura do cliente é obrigatória para concluir/, "A regra deve exigir relato para registrar e assinatura para concluir.");
 assert.doesNotMatch(html, /if \(!observationText\)/, "Observação complementar não pode bloquear a conclusão da OS.");
 assert.doesNotMatch(html, /if \(technicalChecklistTotal > 0 && technicalChecklistDone < technicalChecklistTotal\)/, "Checklist técnico não pode bloquear a conclusão da OS.");
 assert.doesNotMatch(html, /if \(!hasParts && !noPartsConfirmed\)/, "Peças ou confirmação de ausência de peças não podem bloquear a conclusão da OS.");
 assert.doesNotMatch(html, /if \(!beforeFile && !os\.fotoAntes\)/, "Foto antes deve ser opcional.");
 assert.doesNotMatch(html, /if \(!afterFile && !os\.fotoDepois\)/, "Foto depois deve ser opcional.");
-assert.doesNotMatch(html, /Registre a assinatura do cliente antes de concluir/, "Assinatura não pode bloquear o registro do relatório técnico.");
+assert.doesNotMatch(html, /Registre a assinatura do cliente antes de concluir/, "A tela não deve usar a mensagem antiga que bloqueava genericamente o relatório.");
 assert.match(html, /const signatureDraft = DBS_SIGNATURE_DRAFTS\.get\(String\(osId\)\)/, "A assinatura recuperada do rascunho local deve ser considerada antes de qualquer envio.");
-assert.match(html, /const hasSignature = Boolean\(signatureDraft \|\| \(canvas && canvas\.dataset\.dbsDirty === 'true'\)\)/, "A assinatura deve ser detectada tanto pelo canvas quanto pelo rascunho persistido.");
+assert.match(html, /const hasSignature = Boolean\(signatureDraft \|\| canvasHasSignature \|\| existingSignaturePath\)/, "A assinatura deve ser detectada pelo canvas, rascunho ou caminho persistido da OS.");
 assert.match(html, /canvas\.dataset\.dbsDrawing = 'true'[\s\S]*?canvas\.dataset\.dbsDrawing = 'false'/, "O desenho da assinatura deve impedir que atualizações realtime desmontem o canvas durante o toque.");
 assert.match(html, /Persist the exact client signature locally before starting any network request[\s\S]*?saveExecutionDraft\(osId\)/, "A assinatura deve ser persistida localmente antes de iniciar uploads ou fechar a OS.");
 assert.match(html, /uploadOsAttachmentToCloud\(os\.id, 'assinatura', signature, 'assinatura-cliente\.png', 40000\)/, "O upload da assinatura deve usar uma janela de tempo adequada a arquivos maiores.");
-assert.ok(html.includes("!signatureUpload.result?.pendingLocal && (!signatureUpload.result?.storagePath || !signatureUpload.result?.signedUrl)"), "A OS pode aguardar o envio da assinatura somente se ela estiver preservada na fila offline; no fluxo online exige Storage confirmado.");
+assert.match(html, /signatureConfirmedInStorage[\s\S]*?!signatureUpload\?\.result\?\.pendingLocal/, "A conclusão só pode avançar depois que a assinatura estiver confirmada no Storage.");
 assert.match(html, /employee-execution-body canvas\.sig-canvas\[data-dbs-drawing="true"\]/, "O renderizador deve preservar o formulário enquanto o cliente estiver assinando.");
 assert.match(html, /catch\(error => \(\{ field: 'fotoAntes'/, "Falha de upload de foto deve ser tratada sem perder a conclusão da OS.");
-assert.match(html, /Fotos, assinatura, checklist, observações, peças e localização são opcionais/, "A interface deve informar ao técnico quais evidências são opcionais.");
+assert.match(html, /Preencha o relato técnico e colha a assinatura do cliente para concluir a OS[\s\S]*?Fotos, checklist, observações complementares, peças e localização são opcionais/, "A interface deve distinguir a assinatura obrigatória das evidências complementares opcionais.");
 assert.match(html, /switchTab\('tab-dashboard', dashboardNav \|\| undefined\)/, "O login do colaborador deve abrir automaticamente o dashboard de progresso.");
 assert.match(route, /className="relative flex h-\[100dvh\] min-h-0 flex-col overflow-hidden/, "O shell autenticado do DBS CONTROL deve ocupar a altura total da tela sem cortar o iframe quando o aviso de sincronização aparece.");
 assert.match(route, /className="min-h-0 w-full flex-1 border-0"/, "O iframe do DBS CONTROL deve ocupar o espaço restante em telas móveis.");
@@ -398,7 +398,7 @@ const employeeCompletionFlow = html.slice(employeeCompletionStart, employeeCompl
 assert.match(employeeCompletionFlow, /if \(!relatoTecnico\)/, "O técnico deve registrar relato técnico antes de concluir uma OS.");
 assert.match(employeeCompletionFlow, /os\.status = atendimentoStatusLabel/, "A baixa do técnico deve atualizar o status da OS antes do envio.");
 assert.match(employeeCompletionFlow, /os\.concluidoEm = atendimentoStatus === 'concluida' \? statusTimestamp : null/, "A conclusão do técnico deve enviar um timestamp explícito para completed_at.");
-assert.match(employeeCompletionFlow, /await saveStateAndConfirmCloud\(\)/, "A conclusão do técnico deve aguardar a confirmação do backend antes de informar sucesso.");
+assert.ok(employeeCompletionFlow.includes("await saveStateAndConfirmCloud({ critical: true, requiredOrderId: osId })"), "A conclusão do técnico deve enviar o fechamento como operação crítica identificada e aguardar o ACK do backend.");
 assert.match(employeeCompletionFlow, /OS \$\{osId\} concluída e confirmada na nuvem/, "A interface só pode apresentar a conclusão como confirmada após o ACK da nuvem.");
 assert.match(employeeCompletionFlow, /ERP_STATE\.ordens\[currentIndex\] = beforeCompletion/, "Falha na gravação deve restaurar o estado anterior sem mostrar falsa conclusão.");
 assert.match(cloudFunctions, /actor_user_id: user\.id/, "O evento de conclusão deve registrar a identidade autenticada que enviou a baixa.");
@@ -889,7 +889,7 @@ assert.match(html, /employeeDayOrders\.map\(o/, "A lista deve renderizar somente
 assert.match(html, /data-agenda-step=["']-1["']/, "A agenda deve permitir voltar um dia.");
 assert.match(html, /employee-agenda-today/, "A agenda deve permitir retornar diretamente para hoje.");
 assert.doesNotMatch(html, /employeeOrderGroups\.map\(group/, "A tela do colaborador não deve misturar grupos de vários dias.");
-assert.match(route, /20261207-client-catalog-sync-1/, "A rota deve invalidar o cache antigo após a correção da agenda diária.");
+assert.match(route, /20261209-signature-required-1/, "A rota deve invalidar o cache antigo após a correção da agenda diária.");
 console.log("DBS CONTROL colaborador: agenda diária, ordenação e preservação de OS verificadas.");
 
 // Cadastro de clientes: busca, edição, arquivamento/restauração e exclusão lógica.
@@ -908,3 +908,32 @@ assert.match(clientLifecycleMigration, /ADD COLUMN IF NOT EXISTS address text[\s
 assert.doesNotMatch(clientLifecycleMigration, /DROP\s+(?:TABLE|COLUMN)|TRUNCATE/i, "A migração não pode remover tabelas, colunas ou dados.");
 console.log("DBS CONTROL clientes: filtros, CRUD lógico, campos e sincronização Realtime verificados.");
 
+
+
+// Fechamento de OS: assinatura do cliente obrigatória e persistida no Storage.
+const signatureRequiredMigration = fs.readFileSync(
+  "supabase/migrations/20261209010000_dbs_control_require_customer_signature_to_complete.sql",
+  "utf8",
+);
+assert.match(html, /Assinatura do cliente <span class="field-required">Obrigatória para concluir<\/span>/,
+  "A tela do colaborador deve identificar claramente a assinatura como obrigatória.");
+assert.match(html, /atendimentoStatus === 'concluida' && !hasSignature/,
+  "O colaborador não pode concluir a OS sem assinatura capturada ou já salva.");
+assert.match(html, /signatureConfirmedInStorage/,
+  "A assinatura precisa estar confirmada no Storage antes do fechamento.");
+assert.match(html, /!signatureUpload\?\.result\?\.pendingLocal/,
+  "Uma assinatura apenas enfileirada no aparelho não pode liberar a conclusão.");
+assert.match(signatureRequiredMigration, /DBS_OS_SIGNATURE_REQUIRED/,
+  "A RPC relacional deve rejeitar conclusão sem assinatura persistida.");
+assert.match(signatureRequiredMigration, /dbs_control_work_order_attachments/,
+  "A validação no servidor deve conferir o anexo vinculado à OS.");
+assert.ok(signatureRequiredMigration.includes("storage.objects")
+  && signatureRequiredMigration.includes("bucket_id = 'dbs-control-os'"),
+  "A validação no servidor também deve confirmar que o arquivo físico existe no bucket oficial.");
+assert.match(signatureRequiredMigration, /completion_status_code = case when v_candidate_completed/,
+  "A mesma transação deve atualizar o código relacional de conclusão.");
+assert.doesNotMatch(signatureRequiredMigration, /DROP\s+(?:TABLE|COLUMN)|TRUNCATE/i,
+  "A migração deve ser aditiva e não pode remover dados.");
+assert.match(route, /20261209-signature-required-1/,
+  "O navegador deve carregar o fluxo com assinatura obrigatória, sem usar cache antigo.");
+console.log("DBS CONTROL: assinatura do cliente obrigatória e confirmada no Storage antes da conclusão.");
