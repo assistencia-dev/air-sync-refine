@@ -75,6 +75,9 @@ assert.match(accessRoute, /Perfil de acesso/);
 assert.match(viewer, /FINANCEIRO_LEITURA/);
 assert.match(viewer, /FINANCEIRO_OPERADOR/);
 assert.match(types, /\| "FINANCEIRO_OPERADOR"/);
+const constantsRoleKey = types.match(/export const Constants = \{[\\s\\S]*?Enums: \{[\\s\\S]*?role_key: \[([\\s\\S]*?)\]/);
+assert.ok(constantsRoleKey, "The generated role_key constants must be available.");
+assert.match(constantsRoleKey[1], /"FINANCEIRO_OPERADOR"/, "Generated role_key constants must match the production enum.");
 
 const adminGuard = treasury.slice(
   treasury.indexOf("async function requireTreasuryAdmin"),
