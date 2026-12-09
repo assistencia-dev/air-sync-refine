@@ -889,7 +889,7 @@ assert.match(html, /employeeDayOrders\.map\(o/, "A lista deve renderizar somente
 assert.match(html, /data-agenda-step=["']-1["']/, "A agenda deve permitir voltar um dia.");
 assert.match(html, /employee-agenda-today/, "A agenda deve permitir retornar diretamente para hoje.");
 assert.doesNotMatch(html, /employeeOrderGroups\.map\(group/, "A tela do colaborador não deve misturar grupos de vários dias.");
-assert.match(route, /20261207-client-catalog-sync-1/, "A rota deve invalidar o cache antigo após a correção da agenda diária.");
+assert.match(route, /20261209-signature-required-1/, "A rota deve invalidar o cache antigo após a correção da agenda diária.");
 console.log("DBS CONTROL colaborador: agenda diária, ordenação e preservação de OS verificadas.");
 
 // Cadastro de clientes: busca, edição, arquivamento/restauração e exclusão lógica.
@@ -908,3 +908,29 @@ assert.match(clientLifecycleMigration, /ADD COLUMN IF NOT EXISTS address text[\s
 assert.doesNotMatch(clientLifecycleMigration, /DROP\s+(?:TABLE|COLUMN)|TRUNCATE/i, "A migração não pode remover tabelas, colunas ou dados.");
 console.log("DBS CONTROL clientes: filtros, CRUD lógico, campos e sincronização Realtime verificados.");
 
+
+
+// Fechamento de OS: assinatura do cliente obrigatória e persistida no Storage.
+const signatureRequiredMigration = fs.readFileSync(
+  "supabase/migrations/20261209010000_dbs_control_require_customer_signature_to_complete.sql",
+  "utf8",
+);
+assert.match(html, /Assinatura do cliente <span class="field-required">Obrigatória para concluir<\\/span>/,
+  "A tela do colaborador deve identificar claramente a assinatura como obrigatória.");
+assert.match(html, /atendimentoStatus === 'concluida' && !hasSignature/,
+  "O colaborador não pode concluir a OS sem assinatura capturada ou já salva.");
+assert.match(html, /signatureConfirmedInStorage/,
+  "A assinatura precisa estar confirmada no Storage antes do fechamento.");
+assert.match(html, /!signatureUpload\\?\\.result\\?\\.pendingLocal/,
+  "Uma assinatura apenas enfileirada no aparelho não pode liberar a conclusão.");
+assert.match(signatureRequiredMigration, /DBS_OS_SIGNATURE_REQUIRED/,
+  "A RPC relacional deve rejeitar conclusão sem assinatura persistida.");
+assert.match(signatureRequiredMigration, /dbs_control_work_order_attachments/,
+  "A validação no servidor deve conferir o anexo vinculado à OS.");
+assert.match(signatureRequiredMigration, /completion_status_code = case when v_candidate_completed/,
+  "A mesma transação deve atualizar o código relacional de conclusão.");
+assert.doesNotMatch(signatureRequiredMigration, /DROP\\s+(?:TABLE|COLUMN)|TRUNCATE/i,
+  "A migração deve ser aditiva e não pode remover dados.");
+assert.match(route, /20261209-signature-required-1/,
+  "O navegador deve carregar o fluxo com assinatura obrigatória, sem usar cache antigo.");
+console.log("DBS CONTROL: assinatura do cliente obrigatória e confirmada no Storage antes da conclusão.");
