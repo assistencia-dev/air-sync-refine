@@ -1692,7 +1692,12 @@ function DbsControlPage() {
           let techniciansForManagement: any[] | null = null;
           if (!employeeModeRef.current) {
             const employees = await listRhEmployeeRegistryForManagement();
-            techniciansForManagement = (employees ?? []).map((employee: any) => {
+            techniciansForManagement = (employees ?? []).filter((employee: any) => {
+              const registration = employee.registration_data && typeof employee.registration_data === "object"
+                ? employee.registration_data as Record<string, unknown> : {};
+              // Only active employees and records explicitly archived from DBS CONTROL are manageable here.
+              return employee.is_active === true || Boolean(registration.__dbs_control_archived_at);
+            }).map((employee: any) => {
               const registration = employee.registration_data && typeof employee.registration_data === "object"
                 ? employee.registration_data as Record<string, unknown> : {};
               return {
