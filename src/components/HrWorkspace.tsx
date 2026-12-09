@@ -66,7 +66,7 @@ export function HrWorkspace({ embedded = false }: { embedded?: boolean }) {
   }));
 
   return (
-    <div className="space-y-6">
+    <div className="dbs-hr-workspace space-y-6">
       {failedQueries.length > 0 && (
         <section role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
           <p className="font-bold">Não foi possível carregar parte dos dados do RH</p>

@@ -869,3 +869,157 @@ table{font-variant-numeric:tabular-nums}
     animation-duration: .01ms !important;
   }
 }
+
+/* Premium pass: module-scoped presentation, no data or workflow changes. */
+:root {
+  --dbs-canvas: oklch(0.985 0.003 250);
+  --dbs-surface: oklch(1 0 0);
+  --dbs-ink: oklch(0.25 0.035 250);
+  --dbs-label: oklch(0.44 0.03 250);
+  --dbs-line: oklch(0.92 0.012 250);
+  --dbs-soft: oklch(0.96 0.014 250);
+  --dbs-highlight: oklch(0.96 0.025 250);
+  --dbs-focus: color-mix(in oklab, var(--primary) 24%, transparent);
+  --dbs-shadow: 0 2px 6px color-mix(in oklab, var(--navy) 5%, transparent);
+  --dbs-rh-canvas: oklch(0.17 0.025 250);
+  --dbs-rh-surface: oklch(0.22 0.03 250);
+  --dbs-rh-ink: oklch(0.95 0.008 250);
+  --dbs-rh-muted: oklch(0.77 0.025 250);
+  --dbs-rh-line: oklch(0.36 0.025 250);
+  --dbs-rh-accent: oklch(0.82 0.16 80);
+}
+:is(.dbs-operations-page,.dbs-operations-drawer,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace,.dbs-admin-shell,.treasury-shell) {
+  color: var(--dbs-ink);
+  background-color: var(--dbs-canvas);
+  line-height: 1.5;
+}
+:is(.dbs-operations-page,.dbs-operations-drawer,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace) :is(h1,h2,h3,h4) {
+  letter-spacing: 0;
+  line-height: 1.3;
+  font-family: var(--font-display) !important;
+  font-weight: 600;
+}
+:is(.dbs-operations-page,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace) > div > header {
+  border: 0;
+  border-bottom: 1px solid var(--dbs-line);
+  border-radius: 0;
+  padding: 4px 0 20px;
+  background: transparent;
+  box-shadow: none;
+}
+.dbs-operations-page .dbs-op-tabs,
+.dbs-operations-page > div > nav[aria-label="Módulos"] {
+  gap: 8px;
+  padding: 0 0 2px;
+  border-color: var(--dbs-line);
+}
+.dbs-operations-page .dbs-op-tab {
+  height: auto;
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 6px 6px 0 0;
+  color: var(--dbs-label);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.dbs-operations-page .dbs-op-tab:hover { background: var(--dbs-soft); color: var(--dbs-ink); }
+.dbs-operations-page .dbs-op-tab:is(.is-active,[aria-selected="true"]) {
+  background: var(--dbs-highlight);
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+  box-shadow: none;
+}
+.dbs-operations-page .dbs-op-tab svg { width: 16px; height: 16px; flex-shrink: 0; }
+.dbs-operations-page .dbs-op-count { background: var(--dbs-soft); color: var(--dbs-label); border-radius: 4px; }
+.dbs-operations-page .dbs-op-tab.is-active .dbs-op-count { background: var(--dbs-surface); color: var(--primary); }
+:is(.dbs-operations-page,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace) :is(section,article,form,div)[class*="rounded"] {
+  border-radius: 8px;
+  box-shadow: none;
+}
+:is(.dbs-operations-page,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace) :is(section,article)[class*="border-slate"] {
+  border-color: var(--dbs-line);
+}
+:is(.dbs-operations-page,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace) table {
+  font-variant-numeric: tabular-nums;
+  border-spacing: 0;
+}
+:is(.dbs-operations-page,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace) thead th {
+  background: var(--dbs-canvas);
+  color: var(--dbs-label);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  padding-block: 13px;
+}
+:is(.dbs-operations-page,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace) tbody td { padding-block: 14px; }
+:is(.dbs-operations-page,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace) tbody tr:hover { background: var(--dbs-highlight); }
+:is(.dbs-operations-page,.dbs-operations-drawer,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace) :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea) {
+  min-height: 42px;
+  border: 1px solid var(--dbs-line);
+  border-radius: 6px;
+  background: var(--dbs-surface);
+  color: var(--dbs-ink);
+  box-shadow: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+:is(.dbs-operations-page,.dbs-operations-drawer,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace) :is(input,textarea)::placeholder { color: var(--dbs-label); opacity: 0.8; }
+:is(.dbs-operations-page,.dbs-operations-drawer,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace) :is(input,select,textarea):focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--dbs-focus);
+}
+:is(.dbs-operations-page,.dbs-operations-drawer,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace) label { color: var(--dbs-label); font-weight: 500; }
+:is(.dbs-operations-page,.dbs-operations-drawer,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace) button { border-radius: 6px; letter-spacing: 0; font-weight: 600; }
+.dbs-operations-page button.dbs-op-tab { border-radius: 6px 6px 0 0; }
+.dbs-operations-drawer { background: var(--dbs-surface); box-shadow: -8px 0 32px var(--dbs-focus); }
+.dbs-operations-drawer > :first-child { padding-bottom: 20px; border-color: var(--dbs-line); }
+.dbs-finance-overview > div > section.grid > article { padding: 18px; box-shadow: var(--dbs-shadow); }
+.dbs-finance-overview > div > section.grid > article:hover { transform: none; border-color: var(--dbs-line); box-shadow: var(--dbs-shadow); }
+.dbs-finance-overview > div > section.grid > article > :first-child { align-items: flex-start; gap: 12px; }
+.dbs-finance-overview > div > section.grid > article svg { flex-shrink: 0; }
+.treasury-shell > nav[aria-label="Áreas do Financeiro"],
+.treasury-shell [aria-label="Estoque, compras e abastecimento"] { gap: 8px; background: var(--dbs-surface); border-color: var(--dbs-line); box-shadow: none; }
+.treasury-shell > nav[aria-label="Áreas do Financeiro"] button,
+.treasury-shell [aria-label="Estoque, compras e abastecimento"] button {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 9px 14px;
+  border: 1px solid transparent; border-radius: 6px; color: var(--dbs-label); background: transparent; box-shadow: none; letter-spacing: 0;
+}
+.treasury-shell > nav[aria-label="Áreas do Financeiro"] button[aria-pressed="true"],
+.treasury-shell [aria-label="Estoque, compras e abastecimento"] button[aria-pressed="true"] {
+  background: var(--dbs-highlight); color: var(--primary); border-color: var(--dbs-line); box-shadow: none;
+}
+.treasury-shell > nav[aria-label="Áreas do Financeiro"] button:hover,
+.treasury-shell [aria-label="Estoque, compras e abastecimento"] button:hover { background: var(--dbs-soft); }
+.dbs-admin-shell > aside { background: var(--navy) !important; box-shadow: none; }
+.dbs-admin-shell > aside > nav > button { min-height: 44px; border-radius: 6px; }
+.dbs-admin-shell > main > header { background: var(--dbs-surface); border-color: var(--dbs-line); box-shadow: none; }
+.dbs-admin-shell > main :is(input,select,textarea) { border-radius: 6px; }
+.login-page { background: var(--dbs-canvas); }
+.login-page .login-content > .login-form { border: 0; border-radius: 0; padding: 24px 0 0; background: transparent; box-shadow: none; }
+.login-page .login-content .login-input { border-radius: 6px !important; min-height: 48px !important; background: var(--dbs-surface) !important; color: var(--dbs-ink) !important; }
+.login-page .login-submit { border-radius: 6px !important; min-height: 48px !important; background: var(--primary) !important; box-shadow: var(--dbs-shadow) !important; }
+.login-page .login-content h2 { font-size: 28px !important; letter-spacing: 0 !important; }
+.rh-dashboard-shell { color: var(--dbs-rh-ink); }
+.rh-dashboard-shell > div:first-child { background: var(--dbs-rh-surface) !important; box-shadow: none; }
+.rh-dashboard-shell [role="tablist"] { background: var(--dbs-rh-surface); border-color: var(--dbs-rh-line); border-radius: 8px; box-shadow: none; }
+.rh-dashboard-shell [role="tablist"] [role="tab"] { border-radius: 6px; color: var(--dbs-rh-muted) !important; }
+.rh-dashboard-shell [role="tablist"] [role="tab"][data-state="active"] { background: var(--dbs-rh-accent); color: var(--dbs-rh-canvas) !important; border-color: var(--dbs-rh-accent); box-shadow: none; }
+/* Explicit dark/light field contrast; no inherited white text on white inputs. */
+.rh-dashboard-shell :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea) {
+  background: var(--dbs-rh-surface) !important; color: var(--dbs-rh-ink) !important; border-color: var(--dbs-rh-line) !important; border-radius: 6px;
+}
+.rh-dashboard-shell :is(input,textarea)::placeholder { color: var(--dbs-rh-muted) !important; opacity: 1; }
+.rh-dashboard-shell :is(input,select,textarea):focus-visible { outline: 2px solid var(--dbs-rh-accent); outline-offset: 2px; }
+.dbs-hr-workspace > header { border-radius: 8px; box-shadow: var(--dbs-shadow); }
+.dbs-hr-workspace :is(article,button)[class*="rounded-2xl"] { border-radius: 8px; }
+@media (max-width: 767px) {
+  .dbs-operations-page .dbs-op-tabs { gap: 4px; }
+  .dbs-operations-page .dbs-op-tab { padding-inline: 10px; min-height: 46px; }
+  :is(.dbs-operations-page,.dbs-operations-drawer,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace) :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea) { font-size: 16px; min-height: 44px; }
+  .dbs-finance-overview > div > section.grid > article { padding: 14px; }
+  .login-page .login-content > .login-form { padding: 20px 0 0; border-radius: 0; }
+  .dbs-finance-overview > div > header { padding: 4px 0 16px; border-radius: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.dbs-operations-page,.dbs-operations-drawer,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace,.login-page) * { transition: none !important; }
+}

@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Archive, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, Pencil, RotateCcw, Trash2, Package, Warehouse, ClipboardList, Settings2, ShoppingCart, ClipboardCheck, Truck, History, TriangleAlert, Info, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/BrandLogo";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/_authenticated/dbs-inventory")({
     section: search.section === "purchases" ? "purchases" : "parts",
     quote_id: typeof search.quote_id === "string" && search.quote_id ? search.quote_id : undefined,
   }),
+  head: () => ({ meta: [{ title: "Peças e Compras | DBS Control" }, { name: "description", content: "Catálogo de peças, estoques e compras DBS AIR." }, { property: "og:title", content: "Peças e Compras | DBS Control" }, { property: "og:description", content: "Catálogo de peças, estoques e compras DBS AIR." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: DbsInventoryRoute,
 });
 
@@ -897,7 +899,7 @@ export function DbsInventoryPage({
 
 
   return (
-    <main className="dbs-operations-page min-h-full bg-[#f8fafc] px-4 py-4 text-slate-900 sm:px-6 lg:px-7">
+    <main className="dbs-operations-page min-h-full bg-background px-4 py-4 text-foreground sm:px-6 lg:px-7">
       <div className="mx-auto max-w-[1440px]">
         {!embedded && <header className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div className="flex min-w-0 items-center gap-3">
@@ -914,13 +916,13 @@ export function DbsInventoryPage({
           <button type="button" aria-pressed={moduleSection==="purchases"} onClick={()=>{setModuleSection("purchases");setActiveDrawer(null);}} className={moduleSection==="purchases"?"dbs-op-tab is-active":"dbs-op-tab"}>Compras</button>
         </nav>}
         {moduleSection === "parts" && <nav aria-label="Peças e Estoque" className="dbs-op-tabs mb-5">
-          <button type="button" role="tab" aria-selected={partsView==="catalog"} onClick={()=>setPartsView("catalog")} className={partsView==="catalog"?"dbs-op-tab is-active":"dbs-op-tab"}>Catálogo de Peças</button>
-          <button type="button" role="tab" aria-selected={partsView==="stock"} onClick={()=>setPartsView("stock")} className={partsView==="stock"?"dbs-op-tab is-active":"dbs-op-tab"}>Estoques</button>
-          <button type="button" role="tab" aria-selected={partsView==="reservations"} onClick={()=>setPartsView("reservations")} className={partsView==="reservations"?"dbs-op-tab is-active":"dbs-op-tab"}>Reservas para OS <span className="dbs-op-count">{reservations.filter((item:any)=>item.status==="reserved").length}</span></button>
-          <button type="button" role="tab" aria-selected={partsView==="settings"} onClick={()=>setPartsView("settings")} className={partsView==="settings"?"dbs-op-tab is-active":"dbs-op-tab"}>Cadastros Básicos {(!suppliers.length||!measureUnits.length||!costCenters.length)&&<span className="dbs-op-dot" aria-label="Configuração pendente"/>}</button>
+          <Button variant="ghost" type="button" role="tab" aria-selected={partsView==="catalog"} onClick={()=>setPartsView("catalog")} className={partsView==="catalog"?"dbs-op-tab is-active":"dbs-op-tab"}><Package aria-hidden="true" />Catálogo de Peças</Button>
+          <Button variant="ghost" type="button" role="tab" aria-selected={partsView==="stock"} onClick={()=>setPartsView("stock")} className={partsView==="stock"?"dbs-op-tab is-active":"dbs-op-tab"}><Warehouse aria-hidden="true" />Estoques</Button>
+          <Button variant="ghost" type="button" role="tab" aria-selected={partsView==="reservations"} onClick={()=>setPartsView("reservations")} className={partsView==="reservations"?"dbs-op-tab is-active":"dbs-op-tab"}><ClipboardList aria-hidden="true" />Reservas para OS <span className="dbs-op-count">{reservations.filter((item:any)=>item.status==="reserved").length}</span></Button>
+          <Button variant="ghost" type="button" role="tab" aria-selected={partsView==="settings"} onClick={()=>setPartsView("settings")} className={partsView==="settings"?"dbs-op-tab is-active":"dbs-op-tab"}><Settings2 aria-hidden="true" />Cadastros Básicos {(!suppliers.length||!measureUnits.length||!costCenters.length)&&<TriangleAlert className="h-4 w-4" aria-label="Configuração pendente"/>}</Button>
         </nav>}
-        {message && <div role="status" className="mb-5 flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm leading-6 text-sky-950 shadow-sm"><span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-sky-600" />{message}</div>}
-        {overview.isLoading && <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm font-medium text-slate-500 shadow-sm">Carregando dados de materiais e compras...</div>}
+        {message && <div role="status" className="mb-5 flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm leading-6 text-sky-950 shadow-sm"><Info className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />{message}</div>}
+        {overview.isLoading && <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm font-medium text-slate-500 shadow-sm"><Loader2 className="mb-3 h-5 w-5 animate-spin text-primary" aria-hidden="true" />Carregando dados de materiais e compras...</div>}
         {overview.error && <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm leading-6 text-rose-800 shadow-sm">
           <p className="font-bold">Não foi possível carregar Peças & Estoque e Compras.</p>
           <p className="mt-1 break-words">{overview.error instanceof Error ? overview.error.message : "Falha ao carregar dados."}</p>
@@ -994,11 +996,11 @@ export function DbsInventoryPage({
           </>}
           {partsView === "settings" && <>
             <nav className="dbs-op-tabs mb-5" aria-label="Cadastros básicos">
-              <button type="button" role="tab" aria-selected={settingsView==="suppliers"} onClick={()=>setSettingsView("suppliers")} className={settingsView==="suppliers"?"dbs-op-tab is-active":"dbs-op-tab"}>Fornecedores <span className="dbs-op-count">{suppliers.length}</span></button>
-              <button type="button" role="tab" aria-selected={settingsView==="cost-centers"} onClick={()=>setSettingsView("cost-centers")} className={settingsView==="cost-centers"?"dbs-op-tab is-active":"dbs-op-tab"}>Centros de custo <span className="dbs-op-count">{costCenters.length}</span></button>
-              <button type="button" role="tab" aria-selected={settingsView==="units"} onClick={()=>setSettingsView("units")} className={settingsView==="units"?"dbs-op-tab is-active":"dbs-op-tab"}>Unidades <span className="dbs-op-count">{measureUnits.length}</span></button>
-              <button type="button" role="tab" aria-selected={settingsView==="conversions"} onClick={()=>setSettingsView("conversions")} className={settingsView==="conversions"?"dbs-op-tab is-active":"dbs-op-tab"}>Conversões <span className="dbs-op-count">{unitConversions.length}</span></button>
-              <button type="button" role="tab" aria-selected={settingsView==="pricing"} onClick={()=>setSettingsView("pricing")} className={settingsView==="pricing"?"dbs-op-tab is-active":"dbs-op-tab"}>Preço e revenda</button>
+              <Button variant="ghost" type="button" role="tab" aria-selected={settingsView==="suppliers"} onClick={()=>setSettingsView("suppliers")} className={settingsView==="suppliers"?"dbs-op-tab is-active":"dbs-op-tab"}>Fornecedores <span className="dbs-op-count">{suppliers.length}</span></Button>
+              <Button variant="ghost" type="button" role="tab" aria-selected={settingsView==="cost-centers"} onClick={()=>setSettingsView("cost-centers")} className={settingsView==="cost-centers"?"dbs-op-tab is-active":"dbs-op-tab"}>Centros de custo <span className="dbs-op-count">{costCenters.length}</span></Button>
+              <Button variant="ghost" type="button" role="tab" aria-selected={settingsView==="units"} onClick={()=>setSettingsView("units")} className={settingsView==="units"?"dbs-op-tab is-active":"dbs-op-tab"}>Unidades <span className="dbs-op-count">{measureUnits.length}</span></Button>
+              <Button variant="ghost" type="button" role="tab" aria-selected={settingsView==="conversions"} onClick={()=>setSettingsView("conversions")} className={settingsView==="conversions"?"dbs-op-tab is-active":"dbs-op-tab"}>Conversões <span className="dbs-op-count">{unitConversions.length}</span></Button>
+              <Button variant="ghost" type="button" role="tab" aria-selected={settingsView==="pricing"} onClick={()=>setSettingsView("pricing")} className={settingsView==="pricing"?"dbs-op-tab is-active":"dbs-op-tab"}>Preço e revenda</Button>
             </nav>
             <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
@@ -1352,10 +1354,10 @@ export function DbsInventoryPage({
           </>}
           {moduleSection === "purchases" && <>
           <nav className="dbs-op-tabs mb-5" aria-label="Compras">
-            <button type="button" role="tab" aria-selected={purchasesView==="new"} onClick={()=>setPurchasesView("new")} className={purchasesView==="new"?"dbs-op-tab is-active":"dbs-op-tab"}>Pedidos em aberto</button>
-            <button type="button" role="tab" aria-selected={purchasesView==="approval"} onClick={()=>setPurchasesView("approval")} className={purchasesView==="approval"?"dbs-op-tab is-active":"dbs-op-tab"}>Aprovações <span className="dbs-op-count">{pendingPurchases.length}</span></button>
-            <button type="button" role="tab" aria-selected={purchasesView==="orders"} onClick={()=>setPurchasesView("orders")} className={purchasesView==="orders"?"dbs-op-tab is-active":"dbs-op-tab"}>Recebimento físico <span className="dbs-op-count">{purchasesAwaitingReceipt.length}</span></button>
-            <button type="button" role="tab" aria-selected={purchasesView==="history"} onClick={()=>setPurchasesView("history")} className={purchasesView==="history"?"dbs-op-tab is-active":"dbs-op-tab"}>Histórico <span className="dbs-op-count">{(data?.purchases ?? []).length}</span></button>
+            <Button variant="ghost" type="button" role="tab" aria-selected={purchasesView==="new"} onClick={()=>setPurchasesView("new")} className={purchasesView==="new"?"dbs-op-tab is-active":"dbs-op-tab"}><ShoppingCart aria-hidden="true" />Pedidos em aberto</Button>
+            <Button variant="ghost" type="button" role="tab" aria-selected={purchasesView==="approval"} onClick={()=>setPurchasesView("approval")} className={purchasesView==="approval"?"dbs-op-tab is-active":"dbs-op-tab"}><ClipboardCheck aria-hidden="true" />Aprovações <span className="dbs-op-count">{pendingPurchases.length}</span></Button>
+            <Button variant="ghost" type="button" role="tab" aria-selected={purchasesView==="orders"} onClick={()=>setPurchasesView("orders")} className={purchasesView==="orders"?"dbs-op-tab is-active":"dbs-op-tab"}><Truck aria-hidden="true" />Recebimento físico <span className="dbs-op-count">{purchasesAwaitingReceipt.length}</span></Button>
+            <Button variant="ghost" type="button" role="tab" aria-selected={purchasesView==="history"} onClick={()=>setPurchasesView("history")} className={purchasesView==="history"?"dbs-op-tab is-active":"dbs-op-tab"}><History aria-hidden="true" />Histórico <span className="dbs-op-count">{(data?.purchases ?? []).length}</span></Button>
           </nav>
           {embedded && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
             <div><h2 className="text-sm font-semibold text-slate-900">Compras e pagamentos</h2><p className="mt-1 text-xs text-slate-500">Registre pedidos, confira o recebimento e acompanhe o saldo dos fornecedores.</p></div>

@@ -1757,7 +1757,7 @@
           button, .btn { min-height:44px; }
         }
 </style>
-<script id="dbs-admin-catalog-crud-20261031">
+<script id="dbs-admin-catalog-crud-20261209-flexible-1">
 (function () {
   'use strict';
 
@@ -1770,6 +1770,8 @@
     compras: { tab: 'tab-compras', table: 'comp-table-body', form: 'form-compra', title: 'Compras', empty: 'Nenhuma compra ativa neste cadastro.' }
   };
   var showArchived = { tecnicos: false, pecas: false, servicos: false, compras: false };
+  // Lista administrativa separada dos seletores operacionais de OS/rotas.
+  var technicianManagementRows = null;
   function appState() {
     return typeof ERP_STATE !== 'undefined' ? ERP_STATE : (window.ERP_STATE || {});
   }
@@ -1796,20 +1798,41 @@
     var state = appState();
     return Array.isArray(state[kind]) ? state[kind] : [];
   }
+  function catalogRows(kind) {
+    if (kind === 'tecnicos' && Array.isArray(technicianManagementRows)) return technicianManagementRows;
+    return rows(kind);
+  }
   function findRow(kind, id) {
     var key = String(id || '');
-    return rows(kind).find(function (row) {
+    return catalogRows(kind).find(function (row) {
       return [row.id, row.employeeId, row.employee_id, row.codigo, row.numero, row.sku]
         .filter(function (value) { return value != null && String(value) !== ''; })
         .some(function (value) { return String(value) === key; });
     });
   }
+  function removeTechnicianFromOperationalList(employeeId, knownRow) {
+    var state = appState();
+    var targetId = String(employeeId || '');
+    var targetEmail = norm(knownRow && (knownRow.email || (knownRow.registration_data && knownRow.registration_data.email)) || '');
+    var current = Array.isArray(state.tecnicos) ? state.tecnicos : [];
+    state.tecnicos = current.filter(function (technician) {
+      var ids = [technician && technician.id, technician && technician.employeeId, technician && technician.employee_id]
+        .filter(function (value) { return value != null && String(value) !== ''; })
+        .map(function (value) { return String(value); });
+      var email = norm(technician && (technician.email || (technician.registration_data && technician.registration_data.email)) || '');
+      return !ids.includes(targetId) && (!targetEmail || email !== targetEmail);
+    });
+  }
   function isDeleted(row) {
-    return Boolean(row && (row.deleted || row.deleted_at || row.deletedAt || row.excluidoEm || row.__deleted_at || row.__dbs_control_deleted));
+    var registration = row && row.registration_data && typeof row.registration_data === 'object' ? row.registration_data : {};
+    return Boolean(row && (row.deleted || row.deleted_at || row.deletedAt || row.excluidoEm || row.__deleted_at || row.__dbs_control_deleted
+      || registration.__deleted_at || registration.__dbs_control_deleted));
   }
   function isArchived(row) {
     var state = norm(row && (row.status || row.situacao || row.state || ''));
-    return isDeleted(row) || row && (row.is_active === false || row.active === false || row.archivedAt || row.archived_at || row.__dbs_control_archived_at)
+    var registration = row && row.registration_data && typeof row.registration_data === 'object' ? row.registration_data : {};
+    return isDeleted(row) || row && (row.is_active === false || row.active === false || row.archivedAt || row.archived_at || row.__dbs_control_archived_at
+      || registration.__dbs_control_archived_at)
       || ['arquivado', 'arquivada', 'inativo', 'inativa', 'excluido', 'excluida', 'cancelado', 'cancelada'].includes(state);
   }
   function statusText(row) {
@@ -1817,7 +1840,11 @@
     if (isArchived(row)) return 'Arquivado';
     return 'Ativo';
   }
-  function visible(kind, row) { return showArchived[kind] || !isArchived(row); }
+  function visible(kind, row) {
+    // A tela administrativa pode consultar arquivados; seletores operacionais continuam somente com ativos.
+    if (kind === 'tecnicos') return !isDeleted(row) && (showArchived[kind] || !isArchived(row));
+    return showArchived[kind] || !isArchived(row);
+  }
   function safeName(kind, row) {
     if (kind === 'tecnicos') return row.nome || row.full_name || row.email || 'Técnico';
     if (kind === 'pecas') return row.nome || row.name || row.sku || 'Peça';
@@ -1938,7 +1965,7 @@
   }
   function findDuplicate(kind, value, id) {
     var target = norm(value);
-    return rows(kind).some(function (row) {
+    return catalogRows(kind).some(function (row) {
       if (rowId(kind, row) === String(id || '')) return false;
       return norm(kind === 'pecas' ? row.sku : row.nome || row.name) === target && target;
     });
@@ -2175,27 +2202,33 @@
     if (!row) return;
     var archived = isArchived(row);
     var action = archived ? 'restore' : 'archive';
-    var message = archived ? 'Restaurar “' + safeName('tecnicos', row) + '” para a lista ativa?' : 'Arquivar “' + safeName('tecnicos', row) + '”? O histórico de OS será preservado.';
+    var message = archived ? 'Restaurar “' + safeName('tecnicos', row) + '” para a lista ativa?' : 'Arquivar “' + safeName('tecnicos', row) + '”? Ele sairá do DBS CONTROL, das seleções e dos filtros. O histórico de OS será preservado. Para reativar, use o cadastro administrativo do RH.';
     if (!window.confirm(message)) return;
-    if (window.parent !== window && rowId('tecnicos', row)) {
-      window.parent.postMessage({ type: archived ? 'DBS_CONTROL_RESTORE_TECHNICIAN' : 'DBS_CONTROL_ARCHIVE_TECHNICIAN', employee_id: rowId('tecnicos', row) }, window.location.origin);
+    var employeeId = rowId('tecnicos', row);
+    if (window.parent !== window && employeeId) {
+      window.parent.postMessage({ type: archived ? 'DBS_CONTROL_RESTORE_TECHNICIAN' : 'DBS_CONTROL_ARCHIVE_TECHNICIAN', employee_id: employeeId }, window.location.origin);
       return;
     }
-    row.is_active = archived;
-    row.status = archived ? 'ativo' : 'arquivado';
-    if (archived) { delete row.archivedAt; } else row.archivedAt = new Date().toISOString();
+    if (archived) {
+      row.is_active = true;
+      row.status = 'ativo';
+      delete row.archivedAt;
+    } else {
+      removeTechnicianFromOperationalList(employeeId, row);
+    }
     persistLocalOnly();
     render('tecnicos');
   };
   window.excluirTecnico = function (id) {
     var row = findRow('tecnicos', decoded(id));
     if (!row) return;
-    if (!window.confirm('Excluir logicamente “' + safeName('tecnicos', row) + '”? O login será bloqueado, mas OS, documentos e auditoria permanecerão preservados.')) return;
-    if (window.parent !== window && rowId('tecnicos', row)) {
-      window.parent.postMessage({ type: 'DBS_CONTROL_DELETE_TECHNICIAN', employee_id: rowId('tecnicos', row) }, window.location.origin);
+    var employeeId = rowId('tecnicos', row);
+    if (!window.confirm('Excluir “' + safeName('tecnicos', row) + '” do cadastro e remover seu acesso? Ele desaparecerá das listas e seleções. As OS e os registros históricos continuarão preservados.')) return;
+    if (window.parent !== window && employeeId) {
+      window.parent.postMessage({ type: 'DBS_CONTROL_DELETE_TECHNICIAN', employee_id: employeeId }, window.location.origin);
       return;
     }
-    row.is_active = false; row.deleted = true; row.deletedAt = new Date().toISOString(); row.status = 'excluido';
+    removeTechnicianFromOperationalList(employeeId, row);
     persistLocalOnly();
     render('tecnicos');
   };
@@ -2237,7 +2270,7 @@
     var body = document.getElementById(cfg.table);
     if (!body) return;
     setupCatalogUi();
-    var active = rows(kind).filter(function (row) { return visible(kind, row); });
+    var active = catalogRows(kind).filter(function (row) { return visible(kind, row); });
     if (!active.length) {
       body.innerHTML = '<tr><td colspan="8" style="padding:22px;text-align:center;color:#64748b;">' + esc(showArchived[kind] ? cfg.empty : cfg.empty + ' Use “Mostrar arquivados” para consultar o histórico.') + '</td></tr>';
       return;
@@ -2261,41 +2294,97 @@
   window.renderizarServicos = function () { render('servicos'); };
   window.renderizarCompras = function () { render('compras'); };
 
+  function upsertOperationalTechnician(row) {
+    if (!row || isDeleted(row) || isArchived(row)) return;
+    var employeeId = rowId('tecnicos', row);
+    if (!employeeId) return;
+    var state = appState();
+    var current = Array.isArray(state.tecnicos) ? state.tecnicos : (state.tecnicos = []);
+    var existing = current.find(function (item) {
+      return [item && item.id, item && item.employeeId, item && item.employee_id]
+        .some(function (value) { return value != null && String(value) === employeeId; });
+    });
+    var operational = {
+      id: employeeId, employeeId: employeeId,
+      nome: row.nome || row.full_name || 'Colaborador',
+      email: row.email || '',
+      fone: row.fone || row.telefone || '',
+      telefone: row.telefone || row.fone || '',
+      posicao: row.posicao || row.position || 'Técnico',
+      is_active: true,
+      sourceSystem: row.sourceSystem || '',
+      fieldControlId: row.fieldControlId || ''
+    };
+    if (existing) Object.assign(existing, operational);
+    else current.push(operational);
+  }
+
   function handleTechnicianMutation(message) {
-    var row = findRow('tecnicos', message.employee_id);
     if (!message.ok) { alert(message.error || 'Não foi possível atualizar o técnico.'); return; }
     var action = String(message.action || '');
-    if (!row && message.technician) {
-      row = { id: message.employee_id, employeeId: message.employee_id };
-      var state = appState();
-      (state.tecnicos || (state.tecnicos = [])).push(row);
-    }
-    if (row) {
-      var payload = message.technician || {};
-      var registration = payload.registration_data && typeof payload.registration_data === 'object' ? payload.registration_data : {};
+    var payload = message.technician || {};
+    var registration = payload.registration_data && typeof payload.registration_data === 'object' ? payload.registration_data : {};
+    var employeeId = String(message.employee_id || payload.id || '').trim();
+    var row = findRow('tecnicos', employeeId);
+    if (!row) row = rows('tecnicos').find(function (item) {
+      return [item && item.id, item && item.employeeId, item && item.employee_id]
+        .some(function (value) { return value != null && String(value) === employeeId; });
+    });
+    row = row || { id: employeeId, employeeId: employeeId };
+
+    if (action === 'delete') {
+      removeTechnicianFromOperationalList(employeeId, row);
+      if (Array.isArray(technicianManagementRows)) {
+        technicianManagementRows = technicianManagementRows.filter(function (item) {
+          return String(rowId('tecnicos', item)) !== employeeId;
+        });
+      }
+    } else {
       Object.assign(row, {
-        employeeId: payload.id || row.employeeId || message.employee_id,
-        nome: payload.full_name || row.nome,
-        email: registration.email || row.email,
+        id: payload.id || row.id || employeeId,
+        employeeId: payload.id || row.employeeId || employeeId,
+        employee_id: payload.id || row.employee_id || employeeId,
+        full_name: payload.full_name || row.full_name || row.nome,
+        nome: payload.full_name || row.nome || row.full_name || 'Colaborador',
+        email: registration.email || row.email || '',
         fone: registration.phone || registration.telefone || row.fone || '',
+        telefone: registration.phone || registration.telefone || row.telefone || '',
         posicao: registration.position || registration.cargo || row.posicao || 'Técnico',
-        is_active: action === 'restore' ? true : action === 'update' ? payload.is_active !== false : false,
-        status: action === 'delete' ? 'excluido' : action === 'archive' ? 'arquivado' : action === 'restore' ? 'ativo' : row.status,
+        registration_data: payload.registration_data || row.registration_data || {},
+        is_active: action === 'archive' ? false : action === 'restore' ? true
+          : payload.is_active !== undefined ? payload.is_active === true : row.is_active !== false,
+        status: action === 'archive' ? 'arquivado' : action === 'restore' ? 'ativo' : row.status
       });
-      if (action === 'delete') { row.deleted = true; row.deletedAt = new Date().toISOString(); }
-      if (action === 'archive') { row.archivedAt = new Date().toISOString(); }
-      if (action === 'restore') { delete row.deleted; delete row.deletedAt; delete row.archivedAt; }
+      if (!Array.isArray(technicianManagementRows)) technicianManagementRows = catalogRows('tecnicos').slice();
+      var index = technicianManagementRows.findIndex(function (item) {
+        return String(rowId('tecnicos', item)) === employeeId;
+      });
+      if (index >= 0) technicianManagementRows[index] = row;
+      else technicianManagementRows.push(row);
+
+      if (action === 'archive' || isArchived(row) || isDeleted(row)) {
+        removeTechnicianFromOperationalList(employeeId, row);
+      } else {
+        upsertOperationalTechnician(row);
+      }
     }
+
     clearEdit('tecnicos');
     persistLocalOnly();
     render('tecnicos');
-    alert(action === 'update' ? 'Técnico atualizado com segurança.' : action === 'restore' ? 'Técnico restaurado.' : action === 'archive' ? 'Técnico arquivado. O histórico foi preservado.' : 'Técnico excluído logicamente. O histórico foi preservado.');
+    alert(action === 'update' ? 'Técnico atualizado com segurança.'
+      : action === 'restore' ? 'Técnico restaurado e disponível novamente nas seleções operacionais. Revise os acessos no RH.'
+      : action === 'archive' ? 'Técnico arquivado e removido das seleções operacionais. O histórico de OS foi preservado.'
+      : action === 'delete' ? 'Técnico excluído das listas e dos acessos. O histórico de OS foi preservado.'
+      : 'Cadastro atualizado.');
   }
   window.addEventListener('message', function (event) {
     if (!event || event.source !== window.parent || event.origin !== window.location.origin || !event.data) return;
     if (event.data.type === 'DBS_CONTROL_TECHNICIAN_MUTATED') handleTechnicianMutation(event.data);
     if (event.data.type === 'DBS_CONTROL_CATALOG_MASTER_DATA') {
       var data = event.data.result || {};
+      technicianManagementRows = Array.isArray(data.techniciansForManagement)
+        ? data.techniciansForManagement.slice() : null;
       var supplierSelect = document.getElementById('peca-fornecedor');
       var unitSelect = document.getElementById('peca-unidade');
       if (supplierSelect) {
@@ -2321,6 +2410,7 @@
         if (currentUnit) unitSelect.value = currentUnit;
       }
       if (typeof ERP_STATE !== 'undefined') ERP_STATE._dbsControlMasterData = data;
+      render('tecnicos');
       window.dispatchEvent(new CustomEvent('dbs:catalog-master-data', { detail: data }));
     }
     if (event.data.type === 'DBS_CONTROL_CATALOG_MASTER_DATA_ERROR') {
@@ -5343,7 +5433,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             return true;
         }
 
-        function saveState() {
+        function saveState(options = {}) {
             // Em recuperação local, os dados são exibidos em modo somente leitura:
             // nenhuma gravação local ou na nuvem é permitida até validar a nuvem.
             if (DBS_CONTROL_LOCAL_RECOVERY_MODE && window.parent !== window) return;
@@ -5373,7 +5463,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     : 'autosave-' + Date.now() + '-' + Math.random().toString(36).slice(2);
                 DBS_CONTROL_PENDING_SAVE_REQUESTS.set(requestId, dbsControlClone(changes));
                 DBS_CONTROL_HAS_PENDING_SAVE = true;
-                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', requestId, changes }, window.location.origin);
+                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', requestId, changes, critical: options?.critical === true }, window.location.origin);
                 const indicator = document.getElementById('dbs-sync-indicator');
                 if (indicator) {
                     indicator.textContent = 'Alterações não enviadas';
@@ -5389,7 +5479,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         // A conclusão de OS é confirmada na nuvem quando possível. Em perda
         // temporária de conexão, a intenção/delta fica persistida no shell e o
         // técnico recebe confirmação local explícita, sem reabrir a OS.
-        async function saveStateAndConfirmCloud() {
+        async function saveStateAndConfirmCloud(options = {}) {
             if (window.parent === window) {
                 throw new Error('O atendimento precisa estar aberto pelo ambiente autenticado do DBS CONTROL.');
             }
@@ -5462,15 +5552,41 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     if (event.origin !== window.location.origin || event.source !== window.parent) return;
                     const msg = event.data || {};
                     if (msg.type !== 'DBS_CONTROL_SAVE_ACK' || msg.requestId !== requestId) return;
-                    if (msg.ok) finish(null, msg);
-                    else if (msg.queuedLocally) finish(null, { ...msg, ok: true, queuedLocally: true });
-                    else finish(new Error(msg.error || 'A nuvem recusou a gravação da OS.'));
+                    if (msg.queuedLocally) {
+                        finish(null, { ...msg, ok: true, queuedLocally: true });
+                    } else if (msg.ok) {
+                        const requiredOrderId = String(options?.requiredOrderId ?? '').trim();
+                        const isCompleted = value => ['concluida', 'concluída', 'concluido', 'concluído', 'completed', 'complete']
+                            .includes(String(value ?? '').trim().toLocaleLowerCase('pt-BR'));
+                        const committedOrder = (Array.isArray(msg.committedChanges?.ordens) ? msg.committedChanges.ordens : [])
+                            .find(order => [order?.id, order?.protocolo, order?.protocol, order?.numero]
+                                .some(value => String(value ?? '').trim() === requiredOrderId));
+                        const appliedOrder = (Array.isArray(msg.appliedOrders) ? msg.appliedOrders : [])
+                            .find(order => [order?.id, order?.protocol]
+                                .some(value => String(value ?? '').trim() === requiredOrderId));
+                        const protectedCompleted = Array.isArray(msg.protectedCompletedOrderIds)
+                            && msg.protectedCompletedOrderIds.some(value => String(value ?? '').trim() === requiredOrderId);
+                        const confirmed = !requiredOrderId || protectedCompleted
+                            || Boolean((committedOrder && isCompleted(committedOrder.status)) || appliedOrder);
+                        if (!confirmed && msg.reconciled === true) {
+                            // Rebase não é commit. O shell reenviará a intenção
+                            // sobre a versão canônica; mantenha o rascunho e
+                            // mostre ao técnico que a conclusão ainda está pendente.
+                            finish(null, { ...msg, ok: true, queuedLocally: true, rebased: true });
+                        } else if (!confirmed) {
+                            finish(new Error('A nuvem respondeu, mas não confirmou o fechamento desta OS. A assinatura e o atendimento foram preservados; tente sincronizar novamente.'));
+                        } else {
+                            finish(null, msg);
+                        }
+                    } else {
+                        finish(new Error(msg.error || 'A nuvem recusou a gravação da OS.'));
+                    }
                 };
                 const timeout = setTimeout(() => finish(
                     new Error('A nuvem não confirmou a gravação e a fila local também não confirmou o recebimento. A OS permanece como rascunho neste aparelho; reconecte e tente novamente.'),
                 ), 20000);
                 window.addEventListener('message', onMessage);
-                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', changes, requestId }, window.location.origin);
+                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', changes, requestId, critical: options?.critical === true }, window.location.origin);
             });
             // The global ACK handler has already applied only the committed
             // delta to the optimistic base. Do not replace that base with the
@@ -6124,7 +6240,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const banner = document.getElementById('dbs-control-conflict-banner');
                 if (banner) banner.remove();
                 renderizarTudo();
-                const replay = saveState();
+                const replay = saveState({ critical: true });
                 if (!dbsControlDeltaHasRows(replay)) {
                     DBS_CONTROL_HAS_PENDING_SAVE = false;
                 }
@@ -8144,13 +8260,20 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const allowed = (current === 'pendente' && ['em atendimento','cancelada'].includes(next))
                 || (['em atendimento','andamento','aberta','aguardando peca','aguardando cliente'].includes(current) && ['concluida','cancelada'].includes(next));
             if (!allowed) { alert('Transição de status não permitida. Atualize a OS antes de tentar novamente.'); return; }
+            if (next === 'concluida') {
+                const savedSignaturePath = String(order.assinaturaStoragePath || order.assinatura_path || order.signature_path || '').trim();
+                if (!savedSignaturePath) {
+                    alert('A assinatura do cliente é obrigatória para concluir esta OS. Abra o atendimento técnico, registre a assinatura e sincronize o arquivo antes de concluir.');
+                    return;
+                }
+            }
             if (next === 'concluida' && !confirm('Confirmar a conclusão desta OS? Confira relatório técnico e assinatura antes de concluir.')) return;
             if (next === 'cancelada' && !confirm('Confirmar o cancelamento desta OS?')) return;
             const previous = { status: order.status, completedAt: order.completedAt, concluidoEm: order.concluidoEm, lockedAt: order.lockedAt, startedAt: order.startedAt };
             order.status = nextStatus;
             if (next === 'em atendimento') order.startedAt = order.startedAt || new Date().toISOString();
             if (next === 'concluida') { order.completedAt = new Date().toISOString(); order.concluidoEm = order.completedAt; order.lockedAt = order.lockedAt || order.completedAt; }
-            try { await saveStateAndConfirmCloud(); renderizarTudo(); }
+            try { await saveStateAndConfirmCloud(next === 'concluida' ? { critical: true, requiredOrderId: orderId } : {}); renderizarTudo(); }
             catch (error) {
                 Object.assign(order, previous);
                 alert('A alteração não foi confirmada pela nuvem. A OS foi restaurada ao estado anterior. ' + (error && error.message ? error.message : ''));
@@ -10108,7 +10231,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     <div class="employee-day-orders">
                     ${employeeDayOrders.map(o => {
                     const cli = ERP_STATE.clientes.find(c => String(c.id) === String(o.clienteId)) || {};
-                    const eq = ERP_STATE.equipamentos.find(e => String(e.id) === String(o.equipamentoId)) || {};
+                    const linkedEquipmentIds = [...new Set([
+                      ...(Array.isArray(o.equipamentosIds) ? o.equipamentosIds : []),
+                      ...(Array.isArray(o.equipamentoIds) ? o.equipamentoIds : []),
+                      ...(o.equipamentoId ? [o.equipamentoId] : [])
+                    ].map(String))];
+                    const linkedEquipment = (Array.isArray(ERP_STATE.equipamentos) ? ERP_STATE.equipamentos : [])
+                      .filter(e => linkedEquipmentIds.includes(String(e.id)));
+                    const equipmentLabel = linkedEquipment
+                      .map(e => [e.tag || e.tipo || 'Equipamento', e.marca, e.modelo].filter(Boolean).join(' · '))
+                      .join(' | ') || 'Não informado';
                     const meta = statusMeta(o.status);
                     const isConcluido = isOSConcluida(o);
                     const normalizedOrderStatus = String(o.status || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
@@ -10133,7 +10265,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         <div class="employee-grid">
                           <div><small>Atendimento</small><b>${escHtml(o.tipo || 'Serviço')}</b></div>
                           <div><small>Data</small><b>${escHtml(o.data || '—')}</b></div>
-                          <div><small>Equipamento</small><b>${escHtml(eq.tag || eq.tipo || 'Não informado')}</b></div>
+                          <div><small>Equipamento</small><b>${escHtml(equipmentLabel)}</b></div>
                           <div class="employee-location-card"><small>Local</small>${localHtml}</div>
                         </div>
                         <div class="employee-description"><small>Solicitação</small><p>${escHtml(o.desc || 'Sem descrição cadastrada.')}</p></div>
@@ -10144,7 +10276,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                             <div class="employee-execution-body">
                               <div class="employee-execution-intro" role="note">
                                 <div class="employee-execution-intro-title"><span class="employee-step-badge">EXECUÇÃO</span><strong>Registre o atendimento com clareza</strong></div>
-                                <p>Preencha o relato técnico para registrar o atendimento. Fotos, assinatura, checklist, observações, peças e localização são opcionais e podem ser adicionados quando disponíveis.</p>
+                                <p>Preencha o relato técnico e colha a assinatura do cliente para concluir a OS. Fotos, checklist, observações complementares, peças e localização são opcionais e podem ser adicionados quando disponíveis.</p>
                                 <div class="employee-execution-roadmap" aria-label="Etapas do atendimento"><span><b>1</b> Relato</span><span><b>2</b> Evidências</span><span><b>3</b> Assinatura</span><span><b>4</b> Confirmar</span></div>
                               </div>
                               <section class="employee-result-card" aria-labelledby="employee-result-title-${o.id}">
@@ -10167,20 +10299,26 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                                 </div>
                               </section>
                               <details class="employee-register-equipment" style="margin:0 0 14px;padding:12px;border:1px solid #cbdced;border-radius:12px;background:#f7fbff;">
-                                <summary style="font-weight:800;color:#12436c;cursor:pointer;">＋ Cadastrar equipamento para este cliente</summary>
-                                <p style="font-size:12px;color:#52677d;margin:8px 0 10px;">O cadastro ficará vinculado a ${escHtml(cli.nome || "este cliente")} e a esta OS. Preencha os dados disponíveis; os campos são flexíveis.</p>
-                                <div class="employee-fields" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
-                                  <label>Tipo de equipamento<input id="pwa-eq-tipo-${o.id}" type="text" maxlength="120" placeholder="Ex.: Split, cassete, chiller"></label>
-                                  <label>Modelo<input id="pwa-eq-modelo-${o.id}" type="text" maxlength="160" placeholder="Modelo do fabricante"></label>
-                                  <label>Tipo de gás refrigerante<input id="pwa-eq-gas-${o.id}" type="text" maxlength="80" placeholder="Ex.: R-410A, R-32, R-22"></label>
-                                  <label>Capacidade (BTU/h)<input id="pwa-eq-btu-${o.id}" type="text" maxlength="80" placeholder="Ex.: 12.000 BTU/h"></label>
-                                  <label>Ambiente / setor<input id="pwa-eq-ambiente-${o.id}" type="text" maxlength="160" placeholder="Ex.: sala, loja, CPD"></label>
-                                  <label>Marca / fabricante<input id="pwa-eq-marca-${o.id}" type="text" maxlength="120" placeholder="Fabricante (opcional)"></label>
-                                  <label>Número de série<input id="pwa-eq-serie-${o.id}" type="text" maxlength="120" placeholder="Série (opcional)"></label>
-                                  <label>TAG / patrimônio<input id="pwa-eq-tag-${o.id}" type="text" maxlength="100" placeholder="Identificador (opcional)"></label>
+                                <summary style="font-weight:800;color:#12436c;cursor:pointer;">＋ Equipamentos desta OS</summary>
+                                <p style="font-size:12px;color:#52677d;margin:8px 0 10px;">Cadastre quantos equipamentos existirem nesta loja. Todos serão vinculados automaticamente ao cliente e a esta mesma OS.</p>
+                                <div id="pwa-eq-forms-${o.id}" data-next-form-id="1">
+                                  <div id="pwa-eq-form-${o.id}-1" class="employee-equipment-entry" style="padding:10px 0;border-bottom:1px solid #dbe5ef;">
+                                    <strong style="display:block;margin-bottom:8px;color:#12436c;">Equipamento 1</strong>
+                                    <div class="employee-fields" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
+                                      <label>Tipo de equipamento<input id="pwa-eq-tipo-${o.id}-1" type="text" maxlength="120" placeholder="Ex.: Split, cassete, chiller"></label>
+                                      <label>Modelo<input id="pwa-eq-modelo-${o.id}-1" type="text" maxlength="160" placeholder="Modelo do fabricante"></label>
+                                      <label>Tipo de gás refrigerante<input id="pwa-eq-gas-${o.id}-1" type="text" maxlength="80" placeholder="Ex.: R-410A, R-32, R-22"></label>
+                                      <label>Capacidade (BTU/h)<input id="pwa-eq-btu-${o.id}-1" type="text" maxlength="80" placeholder="Ex.: 12.000 BTU/h"></label>
+                                      <label>Ambiente / setor<input id="pwa-eq-ambiente-${o.id}-1" type="text" maxlength="160" placeholder="Ex.: sala, loja, CPD"></label>
+                                      <label>Marca / fabricante<input id="pwa-eq-marca-${o.id}-1" type="text" maxlength="120" placeholder="Fabricante (opcional)"></label>
+                                      <label>Número de série<input id="pwa-eq-serie-${o.id}-1" type="text" maxlength="120" placeholder="Série (opcional)"></label>
+                                      <label>TAG / patrimônio<input id="pwa-eq-tag-${o.id}-1" type="text" maxlength="100" placeholder="Identificador (opcional)"></label>
+                                    </div>
+                                    <button id="pwa-eq-save-${o.id}-1" type="button" class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="cadastrarEquipamentoNaOS('${o.id}', '1')">Salvar equipamento e vincular à OS</button>
+                                    <div id="pwa-eq-feedback-${o.id}-1" role="status" style="font-size:12px;margin-top:8px;"></div>
+                                  </div>
                                 </div>
-                                <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="cadastrarEquipamentoNaOS('${o.id}')">Salvar equipamento e vincular à OS</button>
-                                <div id="pwa-eq-feedback-${o.id}" role="status" style="font-size:12px;margin-top:8px;"></div>
+                                <button id="pwa-eq-add-${o.id}" type="button" class="btn btn-secondary btn-sm" style="margin-top:10px;" onclick="adicionarFormularioEquipamentoNaOS('${o.id}')" aria-label="Adicionar outro equipamento" title="Adicionar outro equipamento">＋ Adicionar outro equipamento</button>
                               </details>
                               <label>Peças / insumos utilizados <span class="field-optional">Opcional</span></label>
                               <div class="employee-inline"><select id="pwa-peca-select-${o.id}">${ERP_STATE.pecas.length ? ERP_STATE.pecas.map(p => `<option value="${p.id}">${escHtml(p.nome)} · estoque ${p.qtd}</option>`).join('') : '<option value="">Nenhuma peça cadastrada</option>'}</select><button class="btn btn-secondary btn-sm" onclick="adicionarPecaMobile('${o.id}')">Adicionar</button></div>
@@ -10212,8 +10350,8 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                                 <label>Foto antes <span class="field-optional">Opcional</span><input type="file" accept="image/*" capture="environment" id="dbs-mob-before-${o.id}"></label>
                                 <label>Foto depois <span class="field-optional">Opcional</span><input type="file" accept="image/*" capture="environment" id="dbs-mob-after-${o.id}"></label>
                               </div>
-                              <label>Assinatura do cliente <span class="field-optional">Opcional</span></label>
-                              <canvas id="sig-canvas-${o.id}" data-testid="sign-os" class="sig-canvas" tabindex="0" aria-label="Assinatura do cliente. Desenhe com o dedo ou mouse."></canvas>
+                              <label>Assinatura do cliente <span class="field-required">Obrigatória para concluir</span></label>
+                              <canvas id="sig-canvas-${o.id}" data-testid="sign-os" class="sig-canvas" tabindex="0" aria-required="true" aria-label="Assinatura obrigatória do cliente para concluir a OS. Desenhe com o dedo ou mouse."></canvas>
                               <div class="employee-inline employee-finish-row"><button class="btn btn-secondary btn-sm" onclick="limparCanvas('${o.id}')">Limpar assinatura</button><button class="btn btn-success btn-sm employee-finish" data-testid="save-os" onclick="concluirOSMobile('${o.id}')">Concluir atendimento</button><span class="employee-save-status" role="status" aria-live="polite"></span></div>
                             </div>
                           </details>
@@ -10246,38 +10384,249 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         }
 
 
-        // Cadastro rápido de equipamento pelo técnico, diretamente na OS em atendimento.
-        function cadastrarEquipamentoNaOS(osId) {
-            const os = (Array.isArray(ERP_STATE.ordens) ? ERP_STATE.ordens : []).find(item => String(item.id) === String(osId));
-            const feedback = document.getElementById('pwa-eq-feedback-' + osId);
-            const setFeedback = (message, error) => { if (feedback) { feedback.textContent = message; feedback.style.color = error ? '#b91c1c' : '#047857'; } };
-            if (!os) { setFeedback('Não foi possível localizar esta OS. Atualize a tela e tente novamente.', true); return; }
-            const clienteId = String(os.clienteId ?? os.cliente_id ?? '');
-            const cliente = (Array.isArray(ERP_STATE.clientes) ? ERP_STATE.clientes : []).find(item => String(item.id) === clienteId);
-            if (!clienteId || !cliente) { setFeedback('A OS não tem um cliente válido vinculado. Nenhum cadastro foi criado.', true); return; }
-            const read = key => String(document.getElementById('pwa-eq-' + key + '-' + osId)?.value || '').trim();
-            const tipo=read('tipo'), modelo=read('modelo'), gas=read('gas'), capacidade=read('btu'), ambiente=read('ambiente'), marca=read('marca'), serie=read('serie'), tag=read('tag');
-            if (![tipo,modelo,gas,capacidade,ambiente,marca,serie,tag].some(Boolean)) { setFeedback('Preencha ao menos uma informação do equipamento para cadastrar.', true); return; }
-            const norm = value => String(value || '').trim().toLocaleLowerCase('pt-BR');
-            if (tag && (ERP_STATE.equipamentos || []).some(item => String(item.clienteId ?? item.cliente_id ?? '') === clienteId && norm(item.tag) === norm(tag))) {
-                setFeedback('Já existe um equipamento com essa TAG para este cliente. Confira antes de cadastrar.', true); return;
+        // Cria novos formulários independentes para cadastrar vários equipamentos na mesma OS.
+        function adicionarFormularioEquipamentoNaOS(osId) {
+            const container = document.getElementById('pwa-eq-forms-' + osId);
+            if (!container) return null;
+            const formId = String(Math.max(1, Number(container.dataset.nextFormId || 1)) + 1);
+            container.dataset.nextFormId = formId;
+
+            const wrapper = document.createElement('div');
+            wrapper.id = 'pwa-eq-form-' + osId + '-' + formId;
+            wrapper.className = 'employee-equipment-entry';
+            wrapper.style.cssText = 'padding:12px 0;border-bottom:1px solid #dbe5ef;';
+
+            const title = document.createElement('strong');
+            title.textContent = 'Equipamento ' + formId;
+            title.style.cssText = 'display:block;margin-bottom:8px;color:#12436c;';
+            wrapper.appendChild(title);
+
+            const fieldsGrid = document.createElement('div');
+            fieldsGrid.className = 'employee-fields';
+            fieldsGrid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;';
+            const definitions = [
+                ['tipo','Tipo de equipamento','Ex.: Split, cassete, chiller',120],
+                ['modelo','Modelo','Modelo do fabricante',160],
+                ['gas','Tipo de gás refrigerante','Ex.: R-410A, R-32, R-22',80],
+                ['btu','Capacidade (BTU/h)','Ex.: 12.000 BTU/h',80],
+                ['ambiente','Ambiente / setor','Ex.: sala, loja, CPD',160],
+                ['marca','Marca / fabricante','Fabricante (opcional)',120],
+                ['serie','Número de série','Série (opcional)',120],
+                ['tag','TAG / patrimônio','Identificador (opcional)',100],
+            ];
+            for (const [key,labelText,placeholder,maxLength] of definitions) {
+                const label = document.createElement('label');
+                label.appendChild(document.createTextNode(labelText));
+                const input = document.createElement('input');
+                input.id = 'pwa-eq-' + key + '-' + osId + '-' + formId;
+                input.type = 'text';
+                input.maxLength = maxLength;
+                input.placeholder = placeholder;
+                label.appendChild(input);
+                fieldsGrid.appendChild(label);
             }
-            const equipmentId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'eq-' + Date.now() + '-' + Math.random().toString(36).slice(2,10);
-            const equipamento = { id:equipmentId, clienteId, tag, tipo, marca, modelo, serie, capacidade, gas, tipoGas:gas, ambiente, origemCadastro:'tecnico_os', ordemServicoId:String(os.id), cadastradoEm:new Date().toISOString() };
-            if (!Array.isArray(ERP_STATE.equipamentos)) ERP_STATE.equipamentos = [];
-            ERP_STATE.equipamentos.push(equipamento);
-            if (!os.equipamentoId) os.equipamentoId = equipmentId;
-            const linkedIds = Array.isArray(os.equipamentoIds) ? os.equipamentoIds.map(String) : [];
-            if (!linkedIds.includes(equipmentId)) linkedIds.push(equipmentId);
-            os.equipamentoIds = linkedIds;
-            os.equipamentoCadastradoNaOS = true;
-            os.equipamentoAtualizadoEm = equipamento.cadastradoEm;
+            wrapper.appendChild(fieldsGrid);
+
+            const button = document.createElement('button');
+            button.id = 'pwa-eq-save-' + osId + '-' + formId;
+            button.type = 'button';
+            button.className = 'btn btn-primary btn-sm';
+            button.style.marginTop = '10px';
+            button.textContent = 'Salvar equipamento e vincular à OS';
+            button.addEventListener('click', () => cadastrarEquipamentoNaOS(osId, formId));
+            wrapper.appendChild(button);
+
+            const feedback = document.createElement('div');
+            feedback.id = 'pwa-eq-feedback-' + osId + '-' + formId;
+            feedback.setAttribute('role', 'status');
+            feedback.style.cssText = 'font-size:12px;margin-top:8px;';
+            wrapper.appendChild(feedback);
+
+            container.appendChild(wrapper);
+            return formId;
+        }
+
+        // Cadastro de cada equipamento: a OS é a fonte do cliente e pode ter vários ativos.
+        async function cadastrarEquipamentoNaOS(osId, formId = '1') {
+            const os = (Array.isArray(ERP_STATE.ordens) ? ERP_STATE.ordens : []).find(item => String(item.id) === String(osId));
+            const form = document.getElementById('pwa-eq-form-' + osId + '-' + formId);
+            const feedback = document.getElementById('pwa-eq-feedback-' + osId + '-' + formId);
+            const button = document.getElementById('pwa-eq-save-' + osId + '-' + formId);
+            const setFeedback = (message, kind) => {
+                if (!feedback) return;
+                feedback.textContent = message;
+                feedback.style.color = kind === 'error' ? '#b91c1c' : kind === 'pending' ? '#92400e' : '#047857';
+            };
+            if (button?.dataset?.dbsSaving === 'true' || form?.dataset?.saved === 'true') return;
+            if (button) {
+                button.dataset.dbsSaving = 'true';
+                button.disabled = true;
+                button.textContent = 'Salvando equipamento…';
+            }
+
+            let equipamento = null;
+            const fields = ['tipo','modelo','gas','btu','ambiente','marca','serie','tag'];
+            const read = key => String(document.getElementById('pwa-eq-' + key + '-' + osId + '-' + formId)?.value || '').trim();
+            const values = {
+                tipo: read('tipo'),
+                modelo: read('modelo'),
+                gas: read('gas'),
+                capacidade: read('btu'),
+                ambiente: read('ambiente'),
+                marca: read('marca'),
+                serie: read('serie'),
+                tag: read('tag')
+            };
+            const normalize = value => String(value || '').trim().normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+            const sameEquipmentDetails = item => ['tipo','modelo','gas','capacidade','ambiente','marca','serie','tag']
+                .every(key => normalize(item?.[key]) === normalize(values[key]));
+            const refreshEquipmentLabel = () => {
+                const article = feedback?.closest?.('.employee-order');
+                const label = article?.querySelector?.('.employee-grid > div:nth-child(3) b');
+                if (!label) return;
+                const ids = [...new Set([
+                    ...(Array.isArray(os?.equipamentosIds) ? os.equipamentosIds : []),
+                    ...(Array.isArray(os?.equipamentoIds) ? os.equipamentoIds : []),
+                    ...(os?.equipamentoId ? [os.equipamentoId] : [])
+                ].map(String))];
+                const rows = (Array.isArray(ERP_STATE.equipamentos) ? ERP_STATE.equipamentos : [])
+                    .filter(item => ids.includes(String(item.id)));
+                label.textContent = rows.map(item =>
+                    [item.tag || item.tipo || 'Equipamento', item.marca, item.modelo].filter(Boolean).join(' · ')
+                ).join(' | ') || 'Não informado';
+            };
+
             try {
-                saveState();
-                setFeedback('Equipamento cadastrado e vinculado ao cliente desta OS. Aguarde a sincronização antes de sair.', false);
+                if (!os || !form) throw new Error('Não foi possível localizar esta OS ou formulário. Atualize a tela e tente novamente.');
+                const status = normalize(os.status ?? os.situacao);
+                if ((typeof isOSConcluida === 'function' && isOSConcluida(os))
+                    || ['cancelada','cancelado'].includes(status)) {
+                    throw new Error('Esta OS já foi encerrada ou cancelada. Não é possível cadastrar outro equipamento nela.');
+                }
+
+                // O cliente não é digitado/selecionado: sempre vem da própria OS.
+                const clienteId = String(os.clienteId ?? os.client_id ?? '').trim();
+                const cliente = (Array.isArray(ERP_STATE.clientes) ? ERP_STATE.clientes : [])
+                    .find(item => String(item.id) === clienteId);
+                if (!clienteId || !cliente) {
+                    throw new Error('A OS não possui um cliente válido vinculado. Nenhum equipamento foi criado.');
+                }
+                if (![values.tipo, values.modelo, values.marca, values.serie, values.tag].some(Boolean)) {
+                    throw new Error('Informe ao menos tipo, modelo, fabricante, número de série ou TAG para identificar o equipamento.');
+                }
+                if (values.tag.length > 120) throw new Error('A TAG deve ter no máximo 120 caracteres.');
+
+                if (!Array.isArray(ERP_STATE.equipamentos)) ERP_STATE.equipamentos = [];
+                const existingPending = ERP_STATE.equipamentos.find(item =>
+                    item?.__dbs_control_sync_state === 'pending'
+                    && item?.origemCadastro === 'tecnico_os'
+                    && String(item?.ordemServicoId) === String(os.id)
+                    && String(item?.clienteId ?? item?.client_id ?? '') === clienteId
+                    && sameEquipmentDetails(item)
+                ) || null;
+
+                if (values.tag) {
+                    const duplicate = ERP_STATE.equipamentos.some(item =>
+                        String(item?.id) !== String(existingPending?.id ?? '')
+                        && String(item?.clienteId ?? item?.client_id ?? '') === clienteId
+                        && normalize(item?.tag ?? item?.tag_code) === normalize(values.tag)
+                    );
+                    if (duplicate) throw new Error('Já existe um equipamento com esta TAG para este cliente. Confira o cadastro antes de continuar.');
+                }
+
+                equipamento = existingPending;
+                if (!equipamento) {
+                    if (typeof window.crypto?.randomUUID !== 'function') {
+                        throw new Error('Este aparelho não disponibilizou um identificador seguro. Abra o DBS CONTROL em uma conexão segura e tente novamente.');
+                    }
+                    equipamento = {
+                        id: window.crypto.randomUUID(),
+                        clienteId,
+                        client_id: clienteId,
+                        siteId: os.siteId ?? os.localId ?? null,
+                        tag: values.tag,
+                        tipo: values.tipo,
+                        marca: values.marca,
+                        modelo: values.modelo,
+                        serie: values.serie,
+                        capacidade: values.capacidade,
+                        gas: values.gas,
+                        tipoGas: values.gas,
+                        ambiente: values.ambiente,
+                        origemCadastro: 'tecnico_os',
+                        ordemServicoId: String(os.id),
+                        cadastradoEm: new Date().toISOString(),
+                        __dbs_control_sync_state: 'pending'
+                    };
+                    ERP_STATE.equipamentos.push(equipamento);
+                } else {
+                    // Retentativas reutilizam o UUID original: nunca duplicam o ativo.
+                    equipamento.__dbs_control_sync_state = 'pending';
+                }
+
+                const linkedIds = [...new Set([
+                    ...(Array.isArray(os.equipamentosIds) ? os.equipamentosIds : []),
+                    ...(Array.isArray(os.equipamentoIds) ? os.equipamentoIds : []),
+                    ...(os.equipamentoId ? [os.equipamentoId] : []),
+                    equipamento.id
+                ].map(String).filter(Boolean))];
+                os.equipamentosIds = linkedIds;
+                os.equipamentoIds = linkedIds.slice();
+                if (!os.equipamentoId) os.equipamentoId = equipamento.id;
+                os.equipamentoCadastradoNaOS = true;
+                os.equipamentoAtualizadoEm = equipamento.cadastradoEm || new Date().toISOString();
+                refreshEquipmentLabel();
+
+                if (typeof window.saveStateAndConfirmCloud !== 'function') {
+                    throw new Error('A confirmação segura da nuvem ainda não está disponível. O equipamento foi preservado no aparelho.');
+                }
+                const result = await window.saveStateAndConfirmCloud();
+                if (result?.ok === false) {
+                    throw new Error(result.error || 'A nuvem não confirmou o cadastro do equipamento.');
+                }
+                if (result?.queuedLocally) {
+                    equipamento.__dbs_control_sync_state = 'pending';
+                    window.persistDbsControlLocalStateOnly?.();
+                    setFeedback('Cadastro preservado neste aparelho e colocado na fila de sincronização. Mantenha o DBS CONTROL aberto até a conexão ser restabelecida.', 'pending');
+                    return;
+                }
+
+                delete equipamento.__dbs_control_sync_state;
+                if (form) {
+                    form.dataset.saved = 'true';
+                    form.querySelectorAll('input').forEach(input => { input.disabled = true; });
+                }
+                if (button) {
+                    button.disabled = true;
+                    button.textContent = '✓ Equipamento cadastrado';
+                }
+                window.persistDbsControlLocalStateOnly?.();
+                refreshEquipmentLabel();
+                setFeedback('Equipamento salvo na base oficial, vinculado ao cliente ' + (cliente.nome || cliente.trade_name || 'desta OS') + ' e associado à OS ' + String(os.protocolo || os.id) + '.', 'success');
             } catch (error) {
-                console.error('Falha ao salvar equipamento cadastrado na OS:', error);
-                setFeedback('Não foi possível salvar agora. Verifique a sincronização e tente novamente.', true);
+                const message = error instanceof Error ? error.message : 'Falha ao cadastrar o equipamento.';
+                const permanentValidation = /DBS_EQUIPMENT_(?:BASE_REQUIRED|ID_INVALID|OS_REQUIRED|OS_NOT_FOUND|OS_NOT_ASSIGNED|OS_CLOSED|CLIENT_MISMATCH|CLIENT_OUT_OF_SCOPE|CLIENT_NOT_FOUND|CLIENT_INACTIVE|SITE_INVALID|SITE_CLIENT_MISMATCH|TAG_INVALID|TAG_DUPLICATE|INVALID_DATE)/.test(message);
+                if (equipamento && permanentValidation) {
+                    ERP_STATE.equipamentos = (ERP_STATE.equipamentos || []).filter(item => String(item.id) !== String(equipamento.id));
+                    os.equipamentosIds = (Array.isArray(os.equipamentosIds) ? os.equipamentosIds : []).filter(id => String(id) !== String(equipamento.id));
+                    os.equipamentoIds = (Array.isArray(os.equipamentoIds) ? os.equipamentoIds : []).filter(id => String(id) !== String(equipamento.id));
+                    if (String(os.equipamentoId) === String(equipamento.id)) {
+                        os.equipamentoId = os.equipamentosIds[0] || os.equipamentoIds[0] || null;
+                    }
+                } else if (equipamento) {
+                    equipamento.__dbs_control_sync_state = 'pending';
+                }
+                window.persistDbsControlLocalStateOnly?.();
+                refreshEquipmentLabel();
+                setFeedback(message + (permanentValidation ? '' : ' O cadastro permaneceu preservado como pendente para nova tentativa.'), 'error');
+                console.error('Falha ao confirmar equipamento da OS:', error);
+            } finally {
+                if (button && form?.dataset?.saved !== 'true') {
+                    button.disabled = false;
+                    button.dataset.dbsSaving = 'false';
+                    button.textContent = 'Salvar equipamento e vincular à OS';
+                }
             }
         }
 
@@ -10526,13 +10875,21 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const technicalChecklistDone = Object.entries(DBS_CHECKLIST_TECNICO || {}).reduce((sum, [group, labels]) => sum + labels.filter(label => Boolean(technicalChecklist[group] && technicalChecklist[group][label] === true)).length, 0);
             const hasParts = Array.isArray(os.pecasUsadas) && os.pecasUsadas.some(part => Number(part?.qtd ?? part?.quantity ?? 0) > 0);
             const finishLabel = atendimentoStatus === 'concluida' ? 'Concluir atendimento' : 'Registrar ' + atendimentoStatusLabel.toLocaleLowerCase('pt-BR');
-            // Regra operacional: somente o relato técnico é obrigatório para
-            // encerrar a OS. Evidências complementares não podem impedir o
-            // técnico de registrar um atendimento já realizado.
+            // Regra operacional: o relato técnico é obrigatório para registrar
+            // o atendimento; a assinatura do cliente é obrigatória para concluir
+            // a OS. Evidências complementares não bloqueiam o registro.
             if (!relatoTecnico) { alert('Informe o relato técnico do atendimento antes de concluir a OS.'); relatoInput?.focus(); return; }
             const signatureDraft = DBS_SIGNATURE_DRAFTS.get(String(osId)) || null;
-            const hasSignature = Boolean(signatureDraft || (canvas && canvas.dataset.dbsDirty === 'true'));
-            const signature = hasSignature ? (signatureDraft || canvas?.toDataURL('image/png') || null) : null;
+            const existingSignaturePath = String(os.assinaturaStoragePath || os.assinatura_path || os.signature_path || '').trim();
+            const canvasHasSignature = Boolean(canvas && canvas.dataset.dbsDirty === 'true');
+            const hasSignature = Boolean(signatureDraft || canvasHasSignature || existingSignaturePath);
+            const signature = signatureDraft || (canvasHasSignature ? (canvas?.toDataURL('image/png') || null) : null);
+            if (atendimentoStatus === 'concluida' && !hasSignature) {
+                alert('A assinatura do cliente é obrigatória para concluir esta OS. Solicite a assinatura no campo indicado e tente novamente.');
+                canvas?.focus();
+                canvas?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
             if (signature) {
                 DBS_SIGNATURE_DRAFTS.set(String(osId), signature);
                 // Persist the exact client signature locally before starting any network request.
@@ -10606,8 +10963,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const attachmentWarnings = photoReadWarnings.concat(uploadedAttachments.filter(item => item.error || item.result?.pendingLocal).map(item => { const label = item.field === 'assinatura' ? 'assinatura' : (item.field === 'fotoAntes' ? 'foto antes' : 'foto depois'); return item.result?.pendingLocal ? `${label} salva no aparelho; envio pendente` : `${label} não enviada`; }));
                 const attachmentFailed = field => uploadedAttachments.some(item => item.field === field && (item.error || item.result?.pendingLocal));
                 const signatureUpload = uploadedAttachments.find(item => item.field === 'assinatura');
-                if (signature && (!signatureUpload || signatureUpload.error || (!signatureUpload.result?.pendingLocal && (!signatureUpload.result?.storagePath || !signatureUpload.result?.signedUrl)))) {
-                    throw new Error('A assinatura foi capturada, mas o armazenamento seguro ainda não confirmou o arquivo. A OS NÃO será concluída. A assinatura e o relato permanecem salvos neste dispositivo; verifique a conexão e tente novamente.');
+                const uploadedSignaturePath = String(signatureUpload?.result?.storagePath || '').trim();
+                const signatureConfirmedInStorage = Boolean(
+                    existingSignaturePath
+                    || (uploadedSignaturePath && !signatureUpload?.error && !signatureUpload?.result?.pendingLocal)
+                );
+                if (atendimentoStatus === 'concluida' && !signatureConfirmedInStorage) {
+                    throw new Error('A assinatura é obrigatória e ainda não foi confirmada no armazenamento seguro. A OS NÃO será concluída. A assinatura e o relato permanecem salvos neste dispositivo; verifique a conexão e tente novamente.');
+                }
+                if (signature && signatureUpload?.error && atendimentoStatus !== 'concluida') {
+                    console.warn('Assinatura complementar não enviada; o resultado não foi marcado como concluído.', signatureUpload.error);
                 }
                 if (atendimentoStatus !== 'concluida' && pendingReason) {
                     const pendingKey = ['observacao', 'observacaoTecnico', 'observacaoComplementarTecnico']
@@ -10644,14 +11009,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 
                 setProgress(atendimentoStatus === 'concluida' ? 'Confirmando OS na nuvem...' : 'Registrando resultado na nuvem...');
                 DBS_ACTIVE_EXECUTION_DRAFT_ID = String(osId);
-                const saveResult = await saveStateAndConfirmCloud();
+                const saveResult = await saveStateAndConfirmCloud({ critical: true, requiredOrderId: osId });
                 DBS_ACTIVE_EXECUTION_DRAFT_ID = null;
                 const queuedLocally = saveResult?.queuedLocally === true;
                 if (!queuedLocally) clearExecutionDraft(osId);
                 renderizarDbsControlCurrentMode(true);
                 const evidenceNote = attachmentWarnings.length ? ` ${attachmentWarnings.join(' e ')}; você pode anexar depois.` : '';
                 alert(queuedLocally
-                    ? `OS ${osId} registrada como "${atendimentoStatusLabel}" neste dispositivo. A sincronização será concluída automaticamente quando a conexão voltar.`
+                    ? `Fechamento da OS ${osId} ainda NÃO foi confirmado na nuvem. O atendimento e a assinatura foram preservados; a administração só verá a conclusão após a sincronização.`
                     : atendimentoStatus === 'concluida'
                         ? `OS ${osId} concluída e confirmada na nuvem. A administração já pode consultar o atendimento.${evidenceNote}`
                         : `OS ${osId} registrada como "${atendimentoStatusLabel}" e confirmada na nuvem. A administração já pode acompanhar o próximo passo.${evidenceNote}`);

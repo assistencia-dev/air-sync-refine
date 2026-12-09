@@ -186,6 +186,8 @@ assert.ok(dbsControlFunctions.includes(".replace(/" + String.fromCharCode(92) + 
 assert.match(technicianRoute, /typeof ERP_STATE !== 'undefined'/, 'O planejador deve ler o estado lexical do iframe, não depender de window.ERP_STATE.');
 assert.match(technicianRoute, /DBS_CONTROL_LIST_ACTIVE_TECHNICIANS/, 'A lista do seletor deve vir dos colaboradores ativos do RH.');
 assert.match(parentRoute, /listRhPontoEmployees\(\)/, 'O bridge administrativo deve consultar o RH para a lista ativa de técnicos.');
+assert.match(pontoFunctionsSource, /benefit_configured/, 'O seletor de técnicos deve ignorar linhas auxiliares de benefícios que não são cadastro mestre.');
+assert.match(pontoFunctionsSource, /__dbs_control_archived_at/, 'Técnicos arquivados ou excluídos nunca devem voltar ao seletor de OS/rotas.');
 assert.match(dbsControlFunctions, /row\.address_json\.texto/, 'A hidratação deve aproveitar o campo texto dos endereços reais dos locais.');
 assert.match(pontoFunctionsSource, /readLatestPontoGpsLocation/, 'Sem a tabela do FLEET, o sistema deve tentar a última coordenada válida do ponto.');
 assert.match(pontoFunctionsSource, /location_source: "ponto"/, 'A coordenada do ponto deve ser marcada como última posição, nunca como rastreamento ao vivo.');

@@ -168,7 +168,7 @@ export function DbsFinanceMaterialRequestsPage() {
   if (queue.isError) return <div role="alert" className="rounded-2xl border border-rose-200 bg-white p-6 text-sm text-rose-800">Não foi possível carregar a fila financeira. Atualize e tente novamente.</div>;
 
   return (
-    <section className="min-h-full bg-slate-50 px-3 py-4 text-slate-900 sm:px-5">
+    <section className="dbs-material-requests min-h-full bg-slate-50 px-3 py-4 text-slate-900 sm:px-5">
       <div className="mx-auto max-w-6xl space-y-4">
         <header className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <div>

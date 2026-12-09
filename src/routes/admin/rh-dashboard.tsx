@@ -27,6 +27,10 @@ export const Route = createFileRoute('/admin/rh-dashboard')({
     meta: [
       { title: 'RH Dashboard | DBS Air' },
       { name: 'description', content: 'Gestão de colaboradores e benefícios (Vale Passagem e Vale Alimentação)' },
+      { property: 'og:title', content: 'RH Dashboard | DBS Air' },
+      { property: 'og:description', content: 'Gestão de colaboradores, jornada e benefícios DBS AIR.' },
+      { property: 'og:type', content: 'website' },
+      { name: 'twitter:card', content: 'summary' },
     ],
   }),
 });

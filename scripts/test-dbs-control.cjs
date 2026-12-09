@@ -164,13 +164,14 @@ assert.ok(collaboratorEquipmentStart >= 0 && collaboratorEquipmentEnd > collabor
   "O cadastro de equipamento do colaborador deve ter um fluxo server-side próprio.");
 const collaboratorEquipmentWriter = cloudFunctions.slice(collaboratorEquipmentStart, collaboratorEquipmentEnd);
 assert.match(collaboratorEquipmentWriter, /collaboratorScope\.baseActive !== true/, "O cadastro deve exigir uma base ativa.");
-assert.match(collaboratorEquipmentWriter, /collaboratorScope\.canIssueWorkOrders !== true/, "O cadastro deve respeitar a permissão explícita de emissão de OS.");
+assert.doesNotMatch(collaboratorEquipmentWriter, /collaboratorScope\.canIssueWorkOrders/, "O cadastro em uma OS já atribuída não deve exigir permissão para emitir novas OS.");
 assert.match(collaboratorEquipmentWriter, /allowedClientIds\.has\(clientId\)/, "O cadastro deve aceitar somente clientes vinculados à base do colaborador.");
 assert.match(collaboratorEquipmentWriter, /normalizeDbsStatus\(clientResult\.data\.status\)[\s\S]*?clientStatus !== "ativo"/, "Equipamento não pode ser cadastrado em cliente inativo.");
 assert.match(collaboratorEquipmentWriter, /siteResult\.data\.client_id[\s\S]*?!== clientId/, "O local informado precisa pertencer ao mesmo cliente do equipamento.");
 assert.match(collaboratorEquipmentWriter, /const existingResult = await supabaseAdmin[\s\S]*?\.eq\("id", rawId\)[\s\S]*?matchesExisting/, "Retries devem conferir o UUID e aceitar somente o mesmo cadastro, sem alterar registros existentes.");
 assert.match(collaboratorEquipmentWriter, /\.from\("dbs_control_equipment"\)[\s\S]*?\.insert\(\{ id: rawId, \.\.\.payload \}\)/, "O colaborador deve somente inserir um equipamento novo.");
-assert.doesNotMatch(collaboratorEquipmentWriter, /\.update\(|\.upsert\(/, "O fluxo do colaborador não pode atualizar nem fazer upsert de equipamentos existentes.");
+assert.doesNotMatch(collaboratorEquipmentWriter, /\.from\("dbs_control_equipment"\)[\s\S]{0,500}?\.(?:update|upsert)\(/, "O fluxo do colaborador não pode atualizar nem fazer upsert em equipamentos existentes.");
+assert.match(collaboratorEquipmentWriter, /\.from\("dbs_control_work_order_equipment"\)[\s\S]*?\.upsert\(\{ work_order_id: orderId, equipment_id: rawId \}/, "O vínculo com a OS deve ser feito por upsert idempotente na tabela de associação.");
 assert.match(collaboratorEquipmentWriter, /DBS_EQUIPMENT_TAG_DUPLICATE/, "TAG duplicada no mesmo cliente deve ser bloqueada no servidor.");
 assert.match(cloudFunctions, /savedEquipment\.equipmentMap\.forEach/, "O UUID local deve continuar mapeado para vincular uma OS emitida no mesmo delta.");
 assert.match(cloudFunctions, /persistDbsControlCollaboratorEquipmentCreates\(/, "O delta do colaborador deve usar o cadastro server-side restrito.");
@@ -338,22 +339,22 @@ assert.match(html, /if \(employeeMode && !force && \(document\.querySelector\('\
 assert.match(html, /const beforeCompletion = JSON\.parse\(JSON\.stringify\(os\)\)/, "A conclusão deve guardar o estado anterior para rollback seguro.");
 assert.match(html, /ERP_STATE\.ordens\[currentIndex\] = beforeCompletion/, "Uma conclusão sem ACK deve restaurar a OS anterior.");
 assert.match(html, /mergeCollaboratorCloudState\(stateForHydration\)/, "Leitura atrasada não pode reabrir visualmente uma OS concluída.");
-assert.match(html, /somente o relato técnico é obrigatório/, "O encerramento do colaborador deve declarar uma única exigência operacional.");
+assert.match(html, /a assinatura do cliente é obrigatória para concluir/, "A regra deve exigir relato para registrar e assinatura para concluir.");
 assert.doesNotMatch(html, /if \(!observationText\)/, "Observação complementar não pode bloquear a conclusão da OS.");
 assert.doesNotMatch(html, /if \(technicalChecklistTotal > 0 && technicalChecklistDone < technicalChecklistTotal\)/, "Checklist técnico não pode bloquear a conclusão da OS.");
 assert.doesNotMatch(html, /if \(!hasParts && !noPartsConfirmed\)/, "Peças ou confirmação de ausência de peças não podem bloquear a conclusão da OS.");
 assert.doesNotMatch(html, /if \(!beforeFile && !os\.fotoAntes\)/, "Foto antes deve ser opcional.");
 assert.doesNotMatch(html, /if \(!afterFile && !os\.fotoDepois\)/, "Foto depois deve ser opcional.");
-assert.doesNotMatch(html, /Registre a assinatura do cliente antes de concluir/, "Assinatura não pode bloquear o registro do relatório técnico.");
+assert.doesNotMatch(html, /Registre a assinatura do cliente antes de concluir/, "A tela não deve usar a mensagem antiga que bloqueava genericamente o relatório.");
 assert.match(html, /const signatureDraft = DBS_SIGNATURE_DRAFTS\.get\(String\(osId\)\)/, "A assinatura recuperada do rascunho local deve ser considerada antes de qualquer envio.");
-assert.match(html, /const hasSignature = Boolean\(signatureDraft \|\| \(canvas && canvas\.dataset\.dbsDirty === 'true'\)\)/, "A assinatura deve ser detectada tanto pelo canvas quanto pelo rascunho persistido.");
+assert.match(html, /const hasSignature = Boolean\(signatureDraft \|\| canvasHasSignature \|\| existingSignaturePath\)/, "A assinatura deve ser detectada pelo canvas, rascunho ou caminho persistido da OS.");
 assert.match(html, /canvas\.dataset\.dbsDrawing = 'true'[\s\S]*?canvas\.dataset\.dbsDrawing = 'false'/, "O desenho da assinatura deve impedir que atualizações realtime desmontem o canvas durante o toque.");
 assert.match(html, /Persist the exact client signature locally before starting any network request[\s\S]*?saveExecutionDraft\(osId\)/, "A assinatura deve ser persistida localmente antes de iniciar uploads ou fechar a OS.");
 assert.match(html, /uploadOsAttachmentToCloud\(os\.id, 'assinatura', signature, 'assinatura-cliente\.png', 40000\)/, "O upload da assinatura deve usar uma janela de tempo adequada a arquivos maiores.");
-assert.ok(html.includes("!signatureUpload.result?.pendingLocal && (!signatureUpload.result?.storagePath || !signatureUpload.result?.signedUrl)"), "A OS pode aguardar o envio da assinatura somente se ela estiver preservada na fila offline; no fluxo online exige Storage confirmado.");
+assert.match(html, /signatureConfirmedInStorage[\s\S]*?!signatureUpload\?\.result\?\.pendingLocal/, "A conclusão só pode avançar depois que a assinatura estiver confirmada no Storage.");
 assert.match(html, /employee-execution-body canvas\.sig-canvas\[data-dbs-drawing="true"\]/, "O renderizador deve preservar o formulário enquanto o cliente estiver assinando.");
 assert.match(html, /catch\(error => \(\{ field: 'fotoAntes'/, "Falha de upload de foto deve ser tratada sem perder a conclusão da OS.");
-assert.match(html, /Fotos, assinatura, checklist, observações, peças e localização são opcionais/, "A interface deve informar ao técnico quais evidências são opcionais.");
+assert.match(html, /Preencha o relato técnico e colha a assinatura do cliente para concluir a OS[\s\S]*?Fotos, checklist, observações complementares, peças e localização são opcionais/, "A interface deve distinguir a assinatura obrigatória das evidências complementares opcionais.");
 assert.match(html, /switchTab\('tab-dashboard', dashboardNav \|\| undefined\)/, "O login do colaborador deve abrir automaticamente o dashboard de progresso.");
 assert.match(route, /className="relative flex h-\[100dvh\] min-h-0 flex-col overflow-hidden/, "O shell autenticado do DBS CONTROL deve ocupar a altura total da tela sem cortar o iframe quando o aviso de sincronização aparece.");
 assert.match(route, /className="min-h-0 w-full flex-1 border-0"/, "O iframe do DBS CONTROL deve ocupar o espaço restante em telas móveis.");
@@ -398,7 +399,7 @@ const employeeCompletionFlow = html.slice(employeeCompletionStart, employeeCompl
 assert.match(employeeCompletionFlow, /if \(!relatoTecnico\)/, "O técnico deve registrar relato técnico antes de concluir uma OS.");
 assert.match(employeeCompletionFlow, /os\.status = atendimentoStatusLabel/, "A baixa do técnico deve atualizar o status da OS antes do envio.");
 assert.match(employeeCompletionFlow, /os\.concluidoEm = atendimentoStatus === 'concluida' \? statusTimestamp : null/, "A conclusão do técnico deve enviar um timestamp explícito para completed_at.");
-assert.match(employeeCompletionFlow, /await saveStateAndConfirmCloud\(\)/, "A conclusão do técnico deve aguardar a confirmação do backend antes de informar sucesso.");
+assert.ok(employeeCompletionFlow.includes("await saveStateAndConfirmCloud({ critical: true, requiredOrderId: osId })"), "A conclusão do técnico deve enviar o fechamento como operação crítica identificada e aguardar o ACK do backend.");
 assert.match(employeeCompletionFlow, /OS \$\{osId\} concluída e confirmada na nuvem/, "A interface só pode apresentar a conclusão como confirmada após o ACK da nuvem.");
 assert.match(employeeCompletionFlow, /ERP_STATE\.ordens\[currentIndex\] = beforeCompletion/, "Falha na gravação deve restaurar o estado anterior sem mostrar falsa conclusão.");
 assert.match(cloudFunctions, /actor_user_id: user\.id/, "O evento de conclusão deve registrar a identidade autenticada que enviou a baixa.");
@@ -825,32 +826,44 @@ assert.doesNotMatch(treasuryRoute, /onLoad=\{\(\) => setLoading\(false\)\}/, "O 
 assert.match(treasuryRoute, /DBS_TREASURY_ADMIN_PASSWORD_RESULT/, "O portal deve devolver o resultado de reautenticação ao iframe esperado.");
 console.log("Financeiro/Auth: senha, reautenticação e bloqueio de acesso direto verificados.");
 
-// Cadastros administrativos: editar, arquivar e excluir são intenções
-// explícitas; nenhuma delas pode remover fisicamente o histórico operacional.
-assert.match(html, /dbs-admin-catalog-crud-20261031/, "O DBS CONTROL deve carregar a camada de gestão segura dos cadastros.");
+// Cadastros administrativos: a lista operacional de técnicos vem do RH central.
+// Arquivar/excluir remove pessoas das seleções sem apagar OS e históricos vinculados.
+assert.match(html, /dbs-admin-catalog-crud-20261209/, "O DBS CONTROL deve carregar a camada atualizada de gestão dos cadastros.");
 assert.match(html, /window\.editarTecnico[\s\S]*?DBS_CONTROL_UPDATE_TECHNICIAN/, "Técnicos devem poder ser editados pelo cadastro administrativo.");
-assert.match(html, /DBS_CONTROL_ARCHIVE_TECHNICIAN[\s\S]*?DBS_CONTROL_DELETE_TECHNICIAN/, "O técnico deve ter arquivamento e exclusão lógica com confirmação.");
-assert.match(html, /window\.editarPeca[\s\S]*?window\.arquivarPeca[\s\S]*?window\.excluirPeca/, "Peças devem ter edição, arquivamento e exclusão lógica.");
-assert.match(html, /window\.editarServico[\s\S]*?window\.arquivarServico[\s\S]*?window\.excluirServico/, "Serviços devem ter edição, arquivamento e exclusão lógica.");
-assert.match(html, /window\.editarCompra[\s\S]*?window\.arquivarCompra[\s\S]*?window\.excluirCompra/, "Compras devem ter edição, arquivamento e exclusão lógica.");
-assert.match(html, /row\.deleted = true[\s\S]*?persistLocalOnly/, "A exclusão de cadastro deve preservar o registro e enviar somente a intenção delta.");
-assert.match(cloudFunctions, /const mergedTechnicians = mergeArray[\s\S]*?technicianActiveById/, "A hidratação deve ocultar técnicos inativos sem apagar referências históricas.");
+assert.match(html, /DBS_CONTROL_ARCHIVE_TECHNICIAN[\s\S]*?DBS_CONTROL_DELETE_TECHNICIAN/, "O técnico deve ter arquivamento e exclusão com confirmação.");
+assert.match(html, /removeTechnicianFromOperationalList/, "Arquivar/excluir deve retirar o técnico e seus aliases do catálogo operacional.");
+assert.match(html, /if \(action === 'delete'\)[\s\S]*?removeTechnicianFromOperationalList/, "A exclusão deve retirar o técnico da lista operacional e administrativa.");
+assert.match(html, /if \(action === 'archive' \|\| isArchived\(row\) \|\| isDeleted\(row\)\)[\s\S]*?removeTechnicianFromOperationalList/, "Arquivar deve retirar o técnico apenas da lista operacional, preservando-o na gestão.");
+const technicianDeleteStart = html.indexOf("window.excluirTecnico = function");
+const technicianDeleteEnd = html.indexOf("function actionButtons", technicianDeleteStart);
+assert.ok(technicianDeleteStart >= 0 && technicianDeleteEnd > technicianDeleteStart, "O handler de exclusão de técnicos deve estar presente.");
+assert.doesNotMatch(html.slice(technicianDeleteStart, technicianDeleteEnd), /row\.deleted = true/, "Excluir técnico deve removê-lo da lista, não apenas marcá-lo como inativo.");
+assert.match(html, /window\.editarPeca[\s\S]*?window\.arquivarPeca[\s\S]*?window\.excluirPeca/, "Peças devem manter edição, arquivamento e exclusão.");
+assert.match(html, /window\.editarServico[\s\S]*?window\.arquivarServico[\s\S]*?window\.excluirServico/, "Serviços devem manter edição, arquivamento e exclusão.");
+assert.match(html, /window\.editarCompra[\s\S]*?window\.arquivarCompra[\s\S]*?window\.excluirCompra/, "Compras devem manter edição, arquivamento e exclusão.");
+assert.match(cloudFunctions, /tecnicos: canonicalTechnicians/, "A hidratação deve entregar somente técnicos ativos do RH central.");
+assert.doesNotMatch(cloudFunctions, /const mergedTechnicians = mergeArray/, "O snapshot legado não pode reintroduzir técnicos duplicados ou sem vínculo.");
+assert.match(rhFunctions, /listRhEmployeeRegistryForManagement/, "A tela administrativa do RH deve manter consulta separada aos inativos.");
+assert.match(rhFunctions, /registration\.__dbs_control_archived_at/, "A lista operacional deve excluir técnicos arquivados mesmo se o cache estiver ativo.");
+assert.match(rhFunctions, /auth\.admin\.deleteUser/, "A exclusão deve remover a identidade de login quando não houver outro vínculo ativo.");
 assert.match(rhFunctions, /export const updateDbsControlTechnician/, "O backend deve validar e auditar a edição do técnico.");
-/*
-assert.match(rhFunctions, /export const archiveDbsControlTechnician[s\S]*?is_active: false[s\S]*?DBS_CONTROL_TECNICO_ARQUIVADO/, "O arquivamento do técnico deve ser lógico e auditável.");
-assert.match(rhFunctions, /export const deleteDbsControlTechnician[s\S]*?__deleted_at[s\S]*?history_preserved: true/, "A exclusão do técnico deve bloquear o acesso, mas preservar o histórico.");
-assert.match(route, /DBS_CONTROL_UPDATE_TECHNICIAN[s\S]*?updateDbsControlTechnician/, "A rota autenticada deve encaminhar a edição do técnico ao servidor.");
-assert.match(route, /DBS_CONTROL_DELETE_TECHNICIAN[s\S]*?deleteDbsControlTechnician/, "A rota autenticada deve encaminhar a exclusão lógica do técnico.");
-console.log("Cadastros DBS CONTROL: edição, arquivamento, exclusão lógica e auditoria verificados.");
-*/
-assert.match(rhFunctions, /export const archiveDbsControlTechnician/, "O backend deve expor o arquivamento lógico do técnico.");
-assert.match(rhFunctions, /DBS_CONTROL_TECNICO_ARQUIVADO/, "O arquivamento do técnico deve ser auditável.");
-assert.match(rhFunctions, /export const deleteDbsControlTechnician/, "O backend deve expor a exclusão lógica do técnico.");
-assert.match(rhFunctions, /__deleted_at/, "A exclusão do técnico deve gravar um tombstone lógico.");
+assert.match(rhFunctions, /export const archiveDbsControlTechnician/, "O backend deve expor o arquivamento auditável.");
+assert.match(rhFunctions, /DBS_CONTROL_TECNICO_ARQUIVADO/, "O arquivamento deve produzir auditoria.");
+assert.match(rhFunctions, /export const deleteDbsControlTechnician/, "O backend deve expor a exclusão de técnico.");
+assert.match(rhFunctions, /__dbs_control_deleted/, "A exclusão deve deixar o marcador histórico oculto.");
 assert.match(route, /DBS_CONTROL_UPDATE_TECHNICIAN/, "A rota autenticada deve encaminhar a edição do técnico ao servidor.");
-assert.match(route, /DBS_CONTROL_DELETE_TECHNICIAN/, "A rota autenticada deve encaminhar a exclusão lógica do técnico.");
-console.log("Cadastros DBS CONTROL: edição, arquivamento, exclusão lógica e auditoria verificados.");
-
+assert.match(route, /DBS_CONTROL_DELETE_TECHNICIAN/, "A rota autenticada deve encaminhar a exclusão do técnico ao servidor.");
+assert.match(html, /var technicianManagementRows = null;/, "A lista administrativa deve ficar separada dos seletores operacionais.");
+assert.match(html, /function catalogRows\(kind\)/, "O catálogo administrativo deve ter fonte própria para técnicos.");
+assert.match(html, /data\.techniciansForManagement/, "A tela deve receber os técnicos ativos e arquivados para gestão.");
+assert.match(html, /showArchived\[kind\] \|\| !isArchived\(row\)/, "O filtro deve permitir exibir e restaurar técnicos arquivados.");
+assert.match(route, /listRhEmployeeRegistryForManagement/, "O DBS CONTROL deve carregar a lista administrativa do RH.");
+assert.match(route, /employee\.is_active === true \|\| Boolean\(registration\.__dbs_control_archived_at\)/, "O DBS CONTROL deve mostrar apenas ativos e arquivados por esta ação, sem reativar inativos do RH por engano.");
+assert.match(route, /techniciansForManagement = \(employees \?\? \[\]\)\.filter/, "A lista administrativa deve ser filtrada separadamente do estado operacional.");
+assert.match(rhFunctions, /includeInactive \|\| \(!isArchivedRhEmployeeRecord\(employee\) && employee\.is_active === true\)/, "A consulta administrativa deve incluir arquivados e continuar excluindo excluídos.");
+assert.match(route, /20261209-technician-management-2/, "O shell deve receber uma nova versão de cache.");
+assert.match(route, /20261209-technician-lifecycle-1/, "O cache anterior da agenda do colaborador deve continuar preservado.");
+console.log("Cadastros DBS CONTROL: gestão flexível de técnicos, arquivamento/restauração e preservação do histórico verificados.");
 
 // Agenda do colaborador: agrupamento puro por data, sem alterar OS ou estado.
 const employeeScheduleContext = { Date };
@@ -899,8 +912,9 @@ assert.match(html, /dbs-control-employee-days\.js\?v=20261202-activity-dates-2/,
 assert.match(html, /id=["']employee-agenda-date["']/, "A agenda deve permitir escolher uma data específica.");
 assert.match(html, /employeeDayOrders\.map\(o/, "A lista deve renderizar somente as OS do dia selecionado.");
 assert.match(html, /data-agenda-step=["']-1["']/, "A agenda deve permitir voltar um dia.");
-assert.match(html, /employee-agenda-today/, "A agenda deve permitir retornar diretamente para hoje.");
+  assert.match(html, /employee-agenda-today/, "A agenda deve permitir retornar diretamente para hoje.");
 assert.doesNotMatch(html, /employeeOrderGroups\.map\(group/, "A tela do colaborador não deve misturar grupos de vários dias.");
+assert.match(route, /20261209-technician-lifecycle-1/, "A rota deve invalidar o cache antigo após a correção da agenda diária.");
 assert.match(route, /20261209-os-grids-1/, "A rota deve invalidar o cache antigo após a atualização das grades de OS.");
 console.log("DBS CONTROL colaborador: agenda diária, ordenação e preservação de OS verificadas.");
 
@@ -916,6 +930,36 @@ assert.match(cloudFunctions, /archived_at,deleted_at,updated_at/, "A hidrataçã
 assert.ok(["contact_name: row.contact_name", "address: row.address", "archived_at: row.archived_at", "deleted_at: row.deleted_at"].every((fragment) => cloudFunctions.includes(fragment)), "Endereço, contato e status de arquivamento devem chegar ao cliente web.");
 assert.ok(["address: String(client?.endereco", "contact_name: String(client?.contato", "archived_at: client?.archived_at", "deleted_at: client?.deleted_at"].every((fragment) => cloudFunctions.includes(fragment)), "Edição e arquivamento devem persistir na base relacional.");
 const clientLifecycleMigration = fs.readFileSync("supabase/migrations/20261207191232_dbs_control_client_catalog_lifecycle.sql", "utf8");
-assert.match(clientLifecycleMigration, /ADD COLUMN IF NOT EXISTS address text[\s\S]*?archived_at timestamptz[\s\S]*?deleted_at timestamptz/, "A migração deve adicionar campos de cliente sem apagar dados.");
+  assert.match(clientLifecycleMigration, /ADD COLUMN IF NOT EXISTS address text[\s\S]*?archived_at timestamptz[\s\S]*?deleted_at timestamptz/, "A migração deve adicionar campos de cliente sem apagar dados.");
 assert.doesNotMatch(clientLifecycleMigration, /DROP\s+(?:TABLE|COLUMN)|TRUNCATE/i, "A migração não pode remover tabelas, colunas ou dados.");
 console.log("DBS CONTROL clientes: filtros, CRUD lógico, campos e sincronização Realtime verificados.");
+
+
+
+// Fechamento de OS: assinatura do cliente obrigatória e persistida no Storage.
+const signatureRequiredMigration = fs.readFileSync(
+  "supabase/migrations/20261209010000_dbs_control_require_customer_signature_to_complete.sql",
+  "utf8",
+);
+assert.match(html, /Assinatura do cliente <span class="field-required">Obrigatória para concluir<\/span>/,
+  "A tela do colaborador deve identificar claramente a assinatura como obrigatória.");
+assert.match(html, /atendimentoStatus === 'concluida' && !hasSignature/,
+  "O colaborador não pode concluir a OS sem assinatura capturada ou já salva.");
+assert.match(html, /signatureConfirmedInStorage/,
+  "A assinatura precisa estar confirmada no Storage antes do fechamento.");
+assert.match(html, /!signatureUpload\?\.result\?\.pendingLocal/,
+  "Uma assinatura apenas enfileirada no aparelho não pode liberar a conclusão.");
+assert.match(signatureRequiredMigration, /DBS_OS_SIGNATURE_REQUIRED/,
+  "A RPC relacional deve rejeitar conclusão sem assinatura persistida.");
+assert.match(signatureRequiredMigration, /dbs_control_work_order_attachments/,
+  "A validação no servidor deve conferir o anexo vinculado à OS.");
+assert.ok(signatureRequiredMigration.includes("storage.objects")
+  && signatureRequiredMigration.includes("bucket_id = 'dbs-control-os'"),
+  "A validação no servidor também deve confirmar que o arquivo físico existe no bucket oficial.");
+assert.match(signatureRequiredMigration, /completion_status_code = case when v_candidate_completed/,
+  "A mesma transação deve atualizar o código relacional de conclusão.");
+assert.doesNotMatch(signatureRequiredMigration, /DROP\s+(?:TABLE|COLUMN)|TRUNCATE/i,
+  "A migração deve ser aditiva e não pode remover dados.");
+assert.match(route, /20261209-technician-lifecycle-1/,
+  "O navegador deve carregar o fluxo com assinatura obrigatória, sem usar cache antigo.");
+console.log("DBS CONTROL: assinatura do cliente obrigatória e confirmada no Storage antes da conclusão.");

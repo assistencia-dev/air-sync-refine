@@ -21,3 +21,5 @@
 - Regenerate `src/integrations/supabase/types.ts` ONLY against project ref `gdglototcrehvhkvcqsq`. Never use schema/type output from Lovable Cloud's managed project.
 - Before any schema change, compare the migration against the official project's migration history and live catalog. Apply additive, idempotent migrations only; never DROP, TRUNCATE, or DELETE production records. Do not alter existing RLS policies or grants without verifying the exact authorization model.
 - Keep the existing read-only DBS Control OS viewer and all frontend improvements; backend configuration fixes must not remove or rewrite UI features.
+
+- Visual refinements use module-scoped selectors in the existing app and shared HTML stylesheets; why: presentation stays independent from data handlers and unrelated module themes.
