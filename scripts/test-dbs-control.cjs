@@ -819,7 +819,8 @@ assert.match(html, /dbs-admin-catalog-crud-20261209/, "O DBS CONTROL deve carreg
 assert.match(html, /window\.editarTecnico[\s\S]*?DBS_CONTROL_UPDATE_TECHNICIAN/, "Técnicos devem poder ser editados pelo cadastro administrativo.");
 assert.match(html, /DBS_CONTROL_ARCHIVE_TECHNICIAN[\s\S]*?DBS_CONTROL_DELETE_TECHNICIAN/, "O técnico deve ter arquivamento e exclusão com confirmação.");
 assert.match(html, /removeTechnicianFromOperationalList/, "Arquivar/excluir deve retirar o técnico e seus aliases do catálogo operacional.");
-assert.match(html, /action === 'delete' \|\| action === 'archive'[\s\S]*?removeTechnicianFromOperationalList/, "A resposta do servidor deve retirar técnicos arquivados/excluídos da lista em memória.");
+assert.match(html, /if \(action === 'delete'\)[\s\S]*?removeTechnicianFromOperationalList/, "A exclusão deve retirar o técnico da lista operacional e administrativa.");
+assert.match(html, /if \(action === 'archive' \|\| isArchived\(row\) \|\| isDeleted\(row\)\)[\s\S]*?removeTechnicianFromOperationalList/, "Arquivar deve retirar o técnico apenas da lista operacional, preservando-o na gestão.");
 const technicianDeleteStart = html.indexOf("window.excluirTecnico = function");
 const technicianDeleteEnd = html.indexOf("function actionButtons", technicianDeleteStart);
 assert.ok(technicianDeleteStart >= 0 && technicianDeleteEnd > technicianDeleteStart, "O handler de exclusão de técnicos deve estar presente.");
