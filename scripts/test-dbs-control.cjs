@@ -927,7 +927,8 @@ assert.match(signatureRequiredMigration, /DBS_OS_SIGNATURE_REQUIRED/,
   "A RPC relacional deve rejeitar conclusão sem assinatura persistida.");
 assert.match(signatureRequiredMigration, /dbs_control_work_order_attachments/,
   "A validação no servidor deve conferir o anexo vinculado à OS.");
-assert.match(signatureRequiredMigration, /storage\\.objects[\\s\\S]*?bucket_id = 'dbs-control-os'/,
+assert.ok(signatureRequiredMigration.includes("storage.objects")
+  && signatureRequiredMigration.includes("bucket_id = 'dbs-control-os'"),
   "A validação no servidor também deve confirmar que o arquivo físico existe no bucket oficial.");
 assert.match(signatureRequiredMigration, /completion_status_code = case when v_candidate_completed/,
   "A mesma transação deve atualizar o código relacional de conclusão.");
