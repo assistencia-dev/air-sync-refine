@@ -814,29 +814,35 @@ async function hydrateDbsControlStateFromCanonicalDb(
     status: row.status || "ativo",
   }));
 
-  const canonicalEquipment = (equipmentResult.data ?? []).map((row: any) => ({
-    id: String(row.id),
-    clienteId: String(row.client_id),
-    siteId: row.site_id ? String(row.site_id) : null,
-    localId: row.site_id ? String(row.site_id) : null,
-    tag: row.tag_code || "",
-    patrimonio: row.tag_code || "",
-    codigo: row.tag_code || "",
-    tipo: row.equipment_type || "",
-    nome: row.equipment_type || row.model || "Equipamento",
-    descricao: row.technical_notes || "",
-    marca: row.brand || "",
-    fabricante: row.brand || "",
-    modelo: row.model || "",
-    serie: row.serial_number || "",
-    numeroSerie: row.serial_number || "",
-    capacidade: row.capacity || "",
-    ambiente: row.environment || "",
-    localizacao: row.environment || "",
-    dataInstalacao: row.installation_date || "",
-    status: row.status || "ativo",
-    observacoes: row.technical_notes || "",
-  }));
+  const canonicalEquipment = (equipmentResult.data ?? []).map((row: any) => {
+    const technicalNotes = String(row.technical_notes || "");
+    const refrigerant = technicalNotes.match(/(?:^|\r?\n)Gás refrigerante:\s*([^\r\n]+)/i)?.[1] || "";
+    return {
+      id: String(row.id),
+      clienteId: String(row.client_id),
+      siteId: row.site_id ? String(row.site_id) : null,
+      localId: row.site_id ? String(row.site_id) : null,
+      tag: row.tag_code || "",
+      patrimonio: row.tag_code || "",
+      codigo: row.tag_code || "",
+      tipo: row.equipment_type || "",
+      nome: row.equipment_type || row.model || "Equipamento",
+      descricao: technicalNotes,
+      marca: row.brand || "",
+      fabricante: row.brand || "",
+      modelo: row.model || "",
+      serie: row.serial_number || "",
+      numeroSerie: row.serial_number || "",
+      capacidade: row.capacity || "",
+      gas: refrigerant,
+      tipoGas: refrigerant,
+      ambiente: row.environment || "",
+      localizacao: row.environment || "",
+      dataInstalacao: row.installation_date || "",
+      status: row.status || "ativo",
+      observacoes: technicalNotes,
+    };
+  });
 
   const canonicalServices = (servicesResult.data ?? []).map((row: any) => ({
     id: String(row.id),
@@ -2753,7 +2759,6 @@ async function persistDbsControlCollaboratorEquipmentCreates(
   collaboratorScope: {
     baseId?: string | null;
     baseActive?: boolean;
-    canIssueWorkOrders?: boolean;
     clientIds?: string[];
     companyId?: string | null;
   } | null,
@@ -2767,14 +2772,9 @@ async function persistDbsControlCollaboratorEquipmentCreates(
     .map((id) => String(id).trim())
     .filter((id) => DBS_CONTROL_UUID_RE.test(id)));
 
-  if (
-    !employeeId
-    || !collaboratorScope?.baseId
-    || collaboratorScope.baseActive !== true
-    || collaboratorScope.canIssueWorkOrders !== true
-    || allowedClientIds.size === 0
-  ) {
-    throw new Error("DBS_EQUIPMENT_BASE_REQUIRED: o cadastro de equipamento exige uma base ativa, cliente vinculado e permissão de emissão de OS.");
+  if (!employeeId || !collaboratorScope?.baseId
+    || collaboratorScope.baseActive !== true || allowedClientIds.size === 0) {
+    throw new Error("DBS_EQUIPMENT_BASE_REQUIRED: o cadastro exige uma base ativa e um cliente vinculado a ela.");
   }
 
   const equipmentMap = new Map<string, string>();
@@ -2807,13 +2807,19 @@ async function persistDbsControlCollaboratorEquipmentCreates(
 
   const equipmentPayload = (record: any, clientId: string, siteId: string | null) => {
     const tag = String(record?.tag ?? record?.patrimonio ?? record?.codigo ?? record?.tag_code ?? "").trim();
-    if (!tag) throw new Error("DBS_EQUIPMENT_TAG_REQUIRED: informe a TAG do equipamento.");
     if (tag.length > 120) throw new Error("DBS_EQUIPMENT_TAG_INVALID: a TAG deve ter no máximo 120 caracteres.");
-    // O status não é controlado pelo colaborador; novos ativos entram ativos.
+    const refrigerant = String(record?.gas ?? record?.tipoGas ?? record?.refrigerant_type ?? "").trim();
+    const notes = String(record?.observacoes ?? record?.descricao ?? record?.technical_notes ?? "").trim();
+    const technicalNotes = [
+      notes,
+      refrigerant ? "Gás refrigerante: " + refrigerant : "",
+    ].filter(Boolean).join("\n") || null;
+    // A coluna tag_code aceita NULL. A TAG é opcional no cadastro do técnico.
+    // O colaborador não controla o status: novos ativos entram ativos.
     return {
       client_id: clientId,
       site_id: siteId,
-      tag_code: tag,
+      tag_code: tag || null,
       equipment_type: String(record?.tipo ?? record?.type ?? record?.equipment_type ?? "").trim() || null,
       brand: String(record?.marca ?? record?.fabricante ?? record?.brand ?? "").trim() || null,
       model: String(record?.modelo ?? record?.model ?? "").trim() || null,
@@ -2821,9 +2827,8 @@ async function persistDbsControlCollaboratorEquipmentCreates(
       capacity: String(record?.capacidade ?? record?.capacity ?? "").trim() || null,
       environment: String(record?.ambiente ?? record?.localizacao ?? record?.environment ?? "").trim() || null,
       installation_date: normalizeDate(record?.dataInstalacao ?? record?.installation_date),
-      // Colaborador pode cadastrar o ativo, mas não pode alterar status.
       status: "ativo",
-      technical_notes: String(record?.observacoes ?? record?.descricao ?? record?.technical_notes ?? "").trim() || null,
+      technical_notes: technicalNotes,
     };
   };
 
@@ -2832,14 +2837,43 @@ async function persistDbsControlCollaboratorEquipmentCreates(
 
   for (const record of records) {
     const rawId = String(record?.id ?? "").trim();
-    const clientId = String(record?.clienteId ?? record?.client_id ?? "").trim();
-    const siteRawId = String(record?.siteId ?? record?.localId ?? record?.site_id ?? "").trim();
-
+    const orderId = String(record?.ordemServicoId ?? record?.workOrderId ?? record?.work_order_id ?? "").trim();
     if (!DBS_CONTROL_UUID_RE.test(rawId)) {
       throw new Error("DBS_EQUIPMENT_ID_INVALID: não foi possível identificar o equipamento para sincronizar.");
     }
+    if (!DBS_CONTROL_UUID_RE.test(orderId)) {
+      throw new Error("DBS_EQUIPMENT_OS_REQUIRED: não foi possível identificar a OS de origem do equipamento.");
+    }
+
+    // O cliente é obtido da OS canônica no banco, nunca escolhido pelo colaborador.
+    const workOrderResult = await supabaseAdmin
+      .from("dbs_control_work_orders")
+      .select("id,client_id,site_id,assigned_employee_id,status,completed_at")
+      .eq("id", orderId)
+      .maybeSingle();
+    if (workOrderResult.error) {
+      throw new Error("Falha ao validar a OS do equipamento: " + workOrderResult.error.message);
+    }
+    const workOrder = workOrderResult.data;
+    if (!workOrder) {
+      throw new Error("DBS_EQUIPMENT_OS_NOT_FOUND: a OS de origem não existe mais na base oficial.");
+    }
+    if (String(workOrder.assigned_employee_id ?? "") !== employeeId) {
+      throw new Error("DBS_EQUIPMENT_OS_NOT_ASSIGNED: somente o colaborador responsável pela OS pode cadastrar equipamento nela.");
+    }
+    const orderStatus = normalizeDbsStatus(workOrder.status).replace(/\s+/g, "_");
+    const closedStatuses = ["concluida", "concluido", "finalizada", "finalizado", "encerrada", "encerrado", "fechada", "fechado", "cancelada", "cancelado", "cancelled", "completed", "complete"];
+    if (workOrder.completed_at || closedStatuses.includes(orderStatus)) {
+      throw new Error("DBS_EQUIPMENT_OS_CLOSED: não é permitido cadastrar equipamento em uma OS encerrada ou cancelada.");
+    }
+
+    const clientId = String(workOrder.client_id ?? "").trim();
+    const declaredClientId = String(record?.clienteId ?? record?.client_id ?? "").trim();
+    if (declaredClientId && declaredClientId !== clientId) {
+      throw new Error("DBS_EQUIPMENT_CLIENT_MISMATCH: o cliente informado não corresponde ao cliente oficial desta OS.");
+    }
     if (!DBS_CONTROL_UUID_RE.test(clientId) || !allowedClientIds.has(clientId)) {
-      throw new Error("DBS_EQUIPMENT_CLIENT_OUT_OF_SCOPE: o cliente selecionado não pertence à base ativa deste colaborador.");
+      throw new Error("DBS_EQUIPMENT_CLIENT_OUT_OF_SCOPE: o cliente desta OS não pertence à base ativa do colaborador.");
     }
 
     let clientStatus = clientStatusById.get(clientId);
@@ -2851,7 +2885,7 @@ async function persistDbsControlCollaboratorEquipmentCreates(
         .maybeSingle();
       if (clientResult.error) throw new Error("Falha ao validar o cliente do equipamento: " + clientResult.error.message);
       if (!clientResult.data) {
-        throw new Error("DBS_EQUIPMENT_CLIENT_NOT_FOUND: o cliente selecionado não foi encontrado na base oficial.");
+        throw new Error("DBS_EQUIPMENT_CLIENT_NOT_FOUND: o cliente desta OS não foi encontrado na base oficial.");
       }
       clientStatus = normalizeDbsStatus(clientResult.data.status);
       clientStatusById.set(clientId, clientStatus);
@@ -2860,6 +2894,8 @@ async function persistDbsControlCollaboratorEquipmentCreates(
       throw new Error("DBS_EQUIPMENT_CLIENT_INACTIVE: não é permitido cadastrar equipamento em cliente inativo.");
     }
 
+    // Quando a OS possui local cadastrado, esse local é herdado automaticamente.
+    const siteRawId = String(record?.siteId ?? record?.localId ?? record?.site_id ?? workOrder.site_id ?? "").trim();
     let siteId: string | null = null;
     if (siteRawId) {
       if (!DBS_CONTROL_UUID_RE.test(siteRawId)) {
@@ -2879,7 +2915,7 @@ async function persistDbsControlCollaboratorEquipmentCreates(
         if (siteResult.error) throw new Error("Falha ao validar o local do equipamento: " + siteResult.error.message);
         if (!siteResult.data || String(siteResult.data.client_id) !== clientId
           || normalizeDbsStatus(siteResult.data.status) !== "ativo") {
-          throw new Error("DBS_EQUIPMENT_SITE_INVALID: o local não está ativo ou não pertence ao cliente selecionado.");
+          throw new Error("DBS_EQUIPMENT_SITE_INVALID: o local herdado da OS não está ativo ou não pertence ao cliente.");
         }
         siteClientById.set(siteRawId, clientId);
       }
@@ -2887,9 +2923,17 @@ async function persistDbsControlCollaboratorEquipmentCreates(
     }
 
     const payload = equipmentPayload(record, clientId, siteId);
+    const linkEquipmentToOrder = async () => {
+      const linkResult = await supabaseAdmin
+        .from("dbs_control_work_order_equipment")
+        .upsert({ work_order_id: orderId, equipment_id: rawId }, { onConflict: "work_order_id,equipment_id" });
+      if (linkResult.error) {
+        throw new Error("Falha ao vincular o equipamento à OS " + orderId + ": " + linkResult.error.message);
+      }
+    };
 
-    // Retry após resposta perdida: aceitar somente o mesmo registro imutável.
-    // Nunca transformar uma repetição do colaborador em atualização de ativo.
+    // Reenvio após timeout: aceitar o mesmo UUID/conteúdo e concluir o vínculo
+    // pendente, sem criar outro ativo nem alterar um equipamento existente.
     const existingResult = await supabaseAdmin
       .from("dbs_control_equipment")
       .select("id,client_id,site_id,tag_code,equipment_type,brand,model,serial_number,capacity,environment,installation_date,status,technical_notes")
@@ -2900,27 +2944,30 @@ async function persistDbsControlCollaboratorEquipmentCreates(
       if (!matchesExisting(existingResult.data, { id: rawId, ...payload })) {
         throw new Error("DBS_EQUIPMENT_ID_ALREADY_USED: este identificador já pertence a outro equipamento; nenhum dado existente foi alterado.");
       }
+      await linkEquipmentToOrder();
       equipmentMap.set(rawId, rawId);
       invalidateDbsControlHydrationCache();
       continue;
     }
 
-    // TAG única por cliente, com comparação sem diferença de maiúsculas.
-    const wantedTag = normalizeTag(payload.tag_code);
-    for (let offset = 0; ; offset += 500) {
-      const tagResult = await supabaseAdmin
-        .from("dbs_control_equipment")
-        .select("id,tag_code")
-        .eq("client_id", clientId)
-        .not("tag_code", "is", null)
-        .order("id", { ascending: true })
-        .range(offset, offset + 499);
-      if (tagResult.error) throw new Error("Falha ao conferir TAGs deste cliente: " + tagResult.error.message);
-      const collision = (tagResult.data ?? []).find((row: any) => normalizeTag(row.tag_code) === wantedTag);
-      if (collision) {
-        throw new Error("DBS_EQUIPMENT_TAG_DUPLICATE: já existe equipamento com esta TAG para este cliente.");
+    // A TAG é opcional. Quando informada, evita duplicidade dentro do mesmo cliente.
+    if (payload.tag_code) {
+      const wantedTag = normalizeTag(payload.tag_code);
+      for (let offset = 0; ; offset += 500) {
+        const tagResult = await supabaseAdmin
+          .from("dbs_control_equipment")
+          .select("id,tag_code")
+          .eq("client_id", clientId)
+          .not("tag_code", "is", null)
+          .order("id", { ascending: true })
+          .range(offset, offset + 499);
+        if (tagResult.error) throw new Error("Falha ao conferir TAGs deste cliente: " + tagResult.error.message);
+        const collision = (tagResult.data ?? []).find((row: any) => normalizeTag(row.tag_code) === wantedTag);
+        if (collision) {
+          throw new Error("DBS_EQUIPMENT_TAG_DUPLICATE: já existe equipamento com esta TAG para este cliente.");
+        }
+        if ((tagResult.data ?? []).length < 500) break;
       }
-      if ((tagResult.data ?? []).length < 500) break;
     }
 
     const insertResult = await supabaseAdmin
@@ -2944,16 +2991,16 @@ async function persistDbsControlCollaboratorEquipmentCreates(
       }
     }
 
+    await linkEquipmentToOrder();
     equipmentMap.set(rawId, rawId);
     applied += 1;
-    // Invalida após cada inclusão confirmada: se um lote maior falhar depois,
-    // o equipamento já gravado continua visível na próxima hidratação.
+    // Se o vínculo falhar depois da inclusão, a próxima tentativa usa o mesmo
+    // UUID e conclui apenas o vínculo faltante.
     invalidateDbsControlHydrationCache();
   }
 
   return { equipmentMap, applied };
 }
-
 async function persistDbsControlMasterDeltas(
   changes: DbsControlDeltaChanges,
   user: DbsControlUser,
