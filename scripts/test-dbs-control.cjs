@@ -164,13 +164,14 @@ assert.ok(collaboratorEquipmentStart >= 0 && collaboratorEquipmentEnd > collabor
   "O cadastro de equipamento do colaborador deve ter um fluxo server-side próprio.");
 const collaboratorEquipmentWriter = cloudFunctions.slice(collaboratorEquipmentStart, collaboratorEquipmentEnd);
 assert.match(collaboratorEquipmentWriter, /collaboratorScope\.baseActive !== true/, "O cadastro deve exigir uma base ativa.");
-assert.match(collaboratorEquipmentWriter, /collaboratorScope\.canIssueWorkOrders !== true/, "O cadastro deve respeitar a permissão explícita de emissão de OS.");
+assert.doesNotMatch(collaboratorEquipmentWriter, /collaboratorScope\.canIssueWorkOrders/, "O cadastro em uma OS já atribuída não deve exigir permissão para emitir novas OS.");
 assert.match(collaboratorEquipmentWriter, /allowedClientIds\.has\(clientId\)/, "O cadastro deve aceitar somente clientes vinculados à base do colaborador.");
 assert.match(collaboratorEquipmentWriter, /normalizeDbsStatus\(clientResult\.data\.status\)[\s\S]*?clientStatus !== "ativo"/, "Equipamento não pode ser cadastrado em cliente inativo.");
 assert.match(collaboratorEquipmentWriter, /siteResult\.data\.client_id[\s\S]*?!== clientId/, "O local informado precisa pertencer ao mesmo cliente do equipamento.");
 assert.match(collaboratorEquipmentWriter, /const existingResult = await supabaseAdmin[\s\S]*?\.eq\("id", rawId\)[\s\S]*?matchesExisting/, "Retries devem conferir o UUID e aceitar somente o mesmo cadastro, sem alterar registros existentes.");
 assert.match(collaboratorEquipmentWriter, /\.from\("dbs_control_equipment"\)[\s\S]*?\.insert\(\{ id: rawId, \.\.\.payload \}\)/, "O colaborador deve somente inserir um equipamento novo.");
-assert.doesNotMatch(collaboratorEquipmentWriter, /\.update\(|\.upsert\(/, "O fluxo do colaborador não pode atualizar nem fazer upsert de equipamentos existentes.");
+assert.doesNotMatch(collaboratorEquipmentWriter, /\.from\("dbs_control_equipment"\)[\s\S]{0,500}?\.(?:update|upsert)\(/, "O fluxo do colaborador não pode atualizar nem fazer upsert em equipamentos existentes.");
+assert.match(collaboratorEquipmentWriter, /\.from\("dbs_control_work_order_equipment"\)[\s\S]*?\.upsert\(\{ work_order_id: orderId, equipment_id: rawId \}/, "O vínculo com a OS deve ser feito por upsert idempotente na tabela de associação.");
 assert.match(collaboratorEquipmentWriter, /DBS_EQUIPMENT_TAG_DUPLICATE/, "TAG duplicada no mesmo cliente deve ser bloqueada no servidor.");
 assert.match(cloudFunctions, /savedEquipment\.equipmentMap\.forEach/, "O UUID local deve continuar mapeado para vincular uma OS emitida no mesmo delta.");
 assert.match(cloudFunctions, /persistDbsControlCollaboratorEquipmentCreates\(/, "O delta do colaborador deve usar o cadastro server-side restrito.");

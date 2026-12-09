@@ -10034,7 +10034,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     <div class="employee-day-orders">
                     ${employeeDayOrders.map(o => {
                     const cli = ERP_STATE.clientes.find(c => String(c.id) === String(o.clienteId)) || {};
-                    const eq = ERP_STATE.equipamentos.find(e => String(e.id) === String(o.equipamentoId)) || {};
+                    const linkedEquipmentIds = [...new Set([
+                      ...(Array.isArray(o.equipamentosIds) ? o.equipamentosIds : []),
+                      ...(Array.isArray(o.equipamentoIds) ? o.equipamentoIds : []),
+                      ...(o.equipamentoId ? [o.equipamentoId] : [])
+                    ].map(String))];
+                    const linkedEquipment = (Array.isArray(ERP_STATE.equipamentos) ? ERP_STATE.equipamentos : [])
+                      .filter(e => linkedEquipmentIds.includes(String(e.id)));
+                    const equipmentLabel = linkedEquipment
+                      .map(e => [e.tag || e.tipo || 'Equipamento', e.marca, e.modelo].filter(Boolean).join(' · '))
+                      .join(' | ') || 'Não informado';
                     const meta = statusMeta(o.status);
                     const isConcluido = isOSConcluida(o);
                     const normalizedOrderStatus = String(o.status || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
@@ -10059,7 +10068,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         <div class="employee-grid">
                           <div><small>Atendimento</small><b>${escHtml(o.tipo || 'Serviço')}</b></div>
                           <div><small>Data</small><b>${escHtml(o.data || '—')}</b></div>
-                          <div><small>Equipamento</small><b>${escHtml(eq.tag || eq.tipo || 'Não informado')}</b></div>
+                          <div><small>Equipamento</small><b>${escHtml(equipmentLabel)}</b></div>
                           <div class="employee-location-card"><small>Local</small>${localHtml}</div>
                         </div>
                         <div class="employee-description"><small>Solicitação</small><p>${escHtml(o.desc || 'Sem descrição cadastrada.')}</p></div>
@@ -10093,20 +10102,26 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                                 </div>
                               </section>
                               <details class="employee-register-equipment" style="margin:0 0 14px;padding:12px;border:1px solid #cbdced;border-radius:12px;background:#f7fbff;">
-                                <summary style="font-weight:800;color:#12436c;cursor:pointer;">＋ Cadastrar equipamento para este cliente</summary>
-                                <p style="font-size:12px;color:#52677d;margin:8px 0 10px;">O cadastro ficará vinculado a ${escHtml(cli.nome || "este cliente")} e a esta OS. Preencha os dados disponíveis; os campos são flexíveis.</p>
-                                <div class="employee-fields" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
-                                  <label>Tipo de equipamento<input id="pwa-eq-tipo-${o.id}" type="text" maxlength="120" placeholder="Ex.: Split, cassete, chiller"></label>
-                                  <label>Modelo<input id="pwa-eq-modelo-${o.id}" type="text" maxlength="160" placeholder="Modelo do fabricante"></label>
-                                  <label>Tipo de gás refrigerante<input id="pwa-eq-gas-${o.id}" type="text" maxlength="80" placeholder="Ex.: R-410A, R-32, R-22"></label>
-                                  <label>Capacidade (BTU/h)<input id="pwa-eq-btu-${o.id}" type="text" maxlength="80" placeholder="Ex.: 12.000 BTU/h"></label>
-                                  <label>Ambiente / setor<input id="pwa-eq-ambiente-${o.id}" type="text" maxlength="160" placeholder="Ex.: sala, loja, CPD"></label>
-                                  <label>Marca / fabricante<input id="pwa-eq-marca-${o.id}" type="text" maxlength="120" placeholder="Fabricante (opcional)"></label>
-                                  <label>Número de série<input id="pwa-eq-serie-${o.id}" type="text" maxlength="120" placeholder="Série (opcional)"></label>
-                                  <label>TAG / patrimônio<input id="pwa-eq-tag-${o.id}" type="text" maxlength="100" placeholder="Identificador (opcional)"></label>
+                                <summary style="font-weight:800;color:#12436c;cursor:pointer;">＋ Equipamentos desta OS</summary>
+                                <p style="font-size:12px;color:#52677d;margin:8px 0 10px;">Cadastre quantos equipamentos existirem nesta loja. Todos serão vinculados automaticamente ao cliente e a esta mesma OS.</p>
+                                <div id="pwa-eq-forms-${o.id}" data-next-form-id="1">
+                                  <div id="pwa-eq-form-${o.id}-1" class="employee-equipment-entry" style="padding:10px 0;border-bottom:1px solid #dbe5ef;">
+                                    <strong style="display:block;margin-bottom:8px;color:#12436c;">Equipamento 1</strong>
+                                    <div class="employee-fields" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
+                                      <label>Tipo de equipamento<input id="pwa-eq-tipo-${o.id}-1" type="text" maxlength="120" placeholder="Ex.: Split, cassete, chiller"></label>
+                                      <label>Modelo<input id="pwa-eq-modelo-${o.id}-1" type="text" maxlength="160" placeholder="Modelo do fabricante"></label>
+                                      <label>Tipo de gás refrigerante<input id="pwa-eq-gas-${o.id}-1" type="text" maxlength="80" placeholder="Ex.: R-410A, R-32, R-22"></label>
+                                      <label>Capacidade (BTU/h)<input id="pwa-eq-btu-${o.id}-1" type="text" maxlength="80" placeholder="Ex.: 12.000 BTU/h"></label>
+                                      <label>Ambiente / setor<input id="pwa-eq-ambiente-${o.id}-1" type="text" maxlength="160" placeholder="Ex.: sala, loja, CPD"></label>
+                                      <label>Marca / fabricante<input id="pwa-eq-marca-${o.id}-1" type="text" maxlength="120" placeholder="Fabricante (opcional)"></label>
+                                      <label>Número de série<input id="pwa-eq-serie-${o.id}-1" type="text" maxlength="120" placeholder="Série (opcional)"></label>
+                                      <label>TAG / patrimônio<input id="pwa-eq-tag-${o.id}-1" type="text" maxlength="100" placeholder="Identificador (opcional)"></label>
+                                    </div>
+                                    <button id="pwa-eq-save-${o.id}-1" type="button" class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="cadastrarEquipamentoNaOS('${o.id}', '1')">Salvar equipamento e vincular à OS</button>
+                                    <div id="pwa-eq-feedback-${o.id}-1" role="status" style="font-size:12px;margin-top:8px;"></div>
+                                  </div>
                                 </div>
-                                <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="cadastrarEquipamentoNaOS('${o.id}')">Salvar equipamento e vincular à OS</button>
-                                <div id="pwa-eq-feedback-${o.id}" role="status" style="font-size:12px;margin-top:8px;"></div>
+                                <button id="pwa-eq-add-${o.id}" type="button" class="btn btn-secondary btn-sm" style="margin-top:10px;" onclick="adicionarFormularioEquipamentoNaOS('${o.id}')" aria-label="Adicionar outro equipamento" title="Adicionar outro equipamento">＋ Adicionar outro equipamento</button>
                               </details>
                               <label>Peças / insumos utilizados <span class="field-optional">Opcional</span></label>
                               <div class="employee-inline"><select id="pwa-peca-select-${o.id}">${ERP_STATE.pecas.length ? ERP_STATE.pecas.map(p => `<option value="${p.id}">${escHtml(p.nome)} · estoque ${p.qtd}</option>`).join('') : '<option value="">Nenhuma peça cadastrada</option>'}</select><button class="btn btn-secondary btn-sm" onclick="adicionarPecaMobile('${o.id}')">Adicionar</button></div>
@@ -10172,38 +10187,249 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         }
 
 
-        // Cadastro rápido de equipamento pelo técnico, diretamente na OS em atendimento.
-        function cadastrarEquipamentoNaOS(osId) {
-            const os = (Array.isArray(ERP_STATE.ordens) ? ERP_STATE.ordens : []).find(item => String(item.id) === String(osId));
-            const feedback = document.getElementById('pwa-eq-feedback-' + osId);
-            const setFeedback = (message, error) => { if (feedback) { feedback.textContent = message; feedback.style.color = error ? '#b91c1c' : '#047857'; } };
-            if (!os) { setFeedback('Não foi possível localizar esta OS. Atualize a tela e tente novamente.', true); return; }
-            const clienteId = String(os.clienteId ?? os.cliente_id ?? '');
-            const cliente = (Array.isArray(ERP_STATE.clientes) ? ERP_STATE.clientes : []).find(item => String(item.id) === clienteId);
-            if (!clienteId || !cliente) { setFeedback('A OS não tem um cliente válido vinculado. Nenhum cadastro foi criado.', true); return; }
-            const read = key => String(document.getElementById('pwa-eq-' + key + '-' + osId)?.value || '').trim();
-            const tipo=read('tipo'), modelo=read('modelo'), gas=read('gas'), capacidade=read('btu'), ambiente=read('ambiente'), marca=read('marca'), serie=read('serie'), tag=read('tag');
-            if (![tipo,modelo,gas,capacidade,ambiente,marca,serie,tag].some(Boolean)) { setFeedback('Preencha ao menos uma informação do equipamento para cadastrar.', true); return; }
-            const norm = value => String(value || '').trim().toLocaleLowerCase('pt-BR');
-            if (tag && (ERP_STATE.equipamentos || []).some(item => String(item.clienteId ?? item.cliente_id ?? '') === clienteId && norm(item.tag) === norm(tag))) {
-                setFeedback('Já existe um equipamento com essa TAG para este cliente. Confira antes de cadastrar.', true); return;
+        // Cria novos formulários independentes para cadastrar vários equipamentos na mesma OS.
+        function adicionarFormularioEquipamentoNaOS(osId) {
+            const container = document.getElementById('pwa-eq-forms-' + osId);
+            if (!container) return null;
+            const formId = String(Math.max(1, Number(container.dataset.nextFormId || 1)) + 1);
+            container.dataset.nextFormId = formId;
+
+            const wrapper = document.createElement('div');
+            wrapper.id = 'pwa-eq-form-' + osId + '-' + formId;
+            wrapper.className = 'employee-equipment-entry';
+            wrapper.style.cssText = 'padding:12px 0;border-bottom:1px solid #dbe5ef;';
+
+            const title = document.createElement('strong');
+            title.textContent = 'Equipamento ' + formId;
+            title.style.cssText = 'display:block;margin-bottom:8px;color:#12436c;';
+            wrapper.appendChild(title);
+
+            const fieldsGrid = document.createElement('div');
+            fieldsGrid.className = 'employee-fields';
+            fieldsGrid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;';
+            const definitions = [
+                ['tipo','Tipo de equipamento','Ex.: Split, cassete, chiller',120],
+                ['modelo','Modelo','Modelo do fabricante',160],
+                ['gas','Tipo de gás refrigerante','Ex.: R-410A, R-32, R-22',80],
+                ['btu','Capacidade (BTU/h)','Ex.: 12.000 BTU/h',80],
+                ['ambiente','Ambiente / setor','Ex.: sala, loja, CPD',160],
+                ['marca','Marca / fabricante','Fabricante (opcional)',120],
+                ['serie','Número de série','Série (opcional)',120],
+                ['tag','TAG / patrimônio','Identificador (opcional)',100],
+            ];
+            for (const [key,labelText,placeholder,maxLength] of definitions) {
+                const label = document.createElement('label');
+                label.appendChild(document.createTextNode(labelText));
+                const input = document.createElement('input');
+                input.id = 'pwa-eq-' + key + '-' + osId + '-' + formId;
+                input.type = 'text';
+                input.maxLength = maxLength;
+                input.placeholder = placeholder;
+                label.appendChild(input);
+                fieldsGrid.appendChild(label);
             }
-            const equipmentId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'eq-' + Date.now() + '-' + Math.random().toString(36).slice(2,10);
-            const equipamento = { id:equipmentId, clienteId, tag, tipo, marca, modelo, serie, capacidade, gas, tipoGas:gas, ambiente, origemCadastro:'tecnico_os', ordemServicoId:String(os.id), cadastradoEm:new Date().toISOString() };
-            if (!Array.isArray(ERP_STATE.equipamentos)) ERP_STATE.equipamentos = [];
-            ERP_STATE.equipamentos.push(equipamento);
-            if (!os.equipamentoId) os.equipamentoId = equipmentId;
-            const linkedIds = Array.isArray(os.equipamentoIds) ? os.equipamentoIds.map(String) : [];
-            if (!linkedIds.includes(equipmentId)) linkedIds.push(equipmentId);
-            os.equipamentoIds = linkedIds;
-            os.equipamentoCadastradoNaOS = true;
-            os.equipamentoAtualizadoEm = equipamento.cadastradoEm;
+            wrapper.appendChild(fieldsGrid);
+
+            const button = document.createElement('button');
+            button.id = 'pwa-eq-save-' + osId + '-' + formId;
+            button.type = 'button';
+            button.className = 'btn btn-primary btn-sm';
+            button.style.marginTop = '10px';
+            button.textContent = 'Salvar equipamento e vincular à OS';
+            button.addEventListener('click', () => cadastrarEquipamentoNaOS(osId, formId));
+            wrapper.appendChild(button);
+
+            const feedback = document.createElement('div');
+            feedback.id = 'pwa-eq-feedback-' + osId + '-' + formId;
+            feedback.setAttribute('role', 'status');
+            feedback.style.cssText = 'font-size:12px;margin-top:8px;';
+            wrapper.appendChild(feedback);
+
+            container.appendChild(wrapper);
+            return formId;
+        }
+
+        // Cadastro de cada equipamento: a OS é a fonte do cliente e pode ter vários ativos.
+        async function cadastrarEquipamentoNaOS(osId, formId = '1') {
+            const os = (Array.isArray(ERP_STATE.ordens) ? ERP_STATE.ordens : []).find(item => String(item.id) === String(osId));
+            const form = document.getElementById('pwa-eq-form-' + osId + '-' + formId);
+            const feedback = document.getElementById('pwa-eq-feedback-' + osId + '-' + formId);
+            const button = document.getElementById('pwa-eq-save-' + osId + '-' + formId);
+            const setFeedback = (message, kind) => {
+                if (!feedback) return;
+                feedback.textContent = message;
+                feedback.style.color = kind === 'error' ? '#b91c1c' : kind === 'pending' ? '#92400e' : '#047857';
+            };
+            if (button?.dataset?.dbsSaving === 'true' || form?.dataset?.saved === 'true') return;
+            if (button) {
+                button.dataset.dbsSaving = 'true';
+                button.disabled = true;
+                button.textContent = 'Salvando equipamento…';
+            }
+
+            let equipamento = null;
+            const fields = ['tipo','modelo','gas','btu','ambiente','marca','serie','tag'];
+            const read = key => String(document.getElementById('pwa-eq-' + key + '-' + osId + '-' + formId)?.value || '').trim();
+            const values = {
+                tipo: read('tipo'),
+                modelo: read('modelo'),
+                gas: read('gas'),
+                capacidade: read('btu'),
+                ambiente: read('ambiente'),
+                marca: read('marca'),
+                serie: read('serie'),
+                tag: read('tag')
+            };
+            const normalize = value => String(value || '').trim().normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+            const sameEquipmentDetails = item => ['tipo','modelo','gas','capacidade','ambiente','marca','serie','tag']
+                .every(key => normalize(item?.[key]) === normalize(values[key]));
+            const refreshEquipmentLabel = () => {
+                const article = feedback?.closest?.('.employee-order');
+                const label = article?.querySelector?.('.employee-grid > div:nth-child(3) b');
+                if (!label) return;
+                const ids = [...new Set([
+                    ...(Array.isArray(os?.equipamentosIds) ? os.equipamentosIds : []),
+                    ...(Array.isArray(os?.equipamentoIds) ? os.equipamentoIds : []),
+                    ...(os?.equipamentoId ? [os.equipamentoId] : [])
+                ].map(String))];
+                const rows = (Array.isArray(ERP_STATE.equipamentos) ? ERP_STATE.equipamentos : [])
+                    .filter(item => ids.includes(String(item.id)));
+                label.textContent = rows.map(item =>
+                    [item.tag || item.tipo || 'Equipamento', item.marca, item.modelo].filter(Boolean).join(' · ')
+                ).join(' | ') || 'Não informado';
+            };
+
             try {
-                saveState();
-                setFeedback('Equipamento cadastrado e vinculado ao cliente desta OS. Aguarde a sincronização antes de sair.', false);
+                if (!os || !form) throw new Error('Não foi possível localizar esta OS ou formulário. Atualize a tela e tente novamente.');
+                const status = normalize(os.status ?? os.situacao);
+                if ((typeof isOSConcluida === 'function' && isOSConcluida(os))
+                    || ['cancelada','cancelado'].includes(status)) {
+                    throw new Error('Esta OS já foi encerrada ou cancelada. Não é possível cadastrar outro equipamento nela.');
+                }
+
+                // O cliente não é digitado/selecionado: sempre vem da própria OS.
+                const clienteId = String(os.clienteId ?? os.client_id ?? '').trim();
+                const cliente = (Array.isArray(ERP_STATE.clientes) ? ERP_STATE.clientes : [])
+                    .find(item => String(item.id) === clienteId);
+                if (!clienteId || !cliente) {
+                    throw new Error('A OS não possui um cliente válido vinculado. Nenhum equipamento foi criado.');
+                }
+                if (![values.tipo, values.modelo, values.marca, values.serie, values.tag].some(Boolean)) {
+                    throw new Error('Informe ao menos tipo, modelo, fabricante, número de série ou TAG para identificar o equipamento.');
+                }
+                if (values.tag.length > 120) throw new Error('A TAG deve ter no máximo 120 caracteres.');
+
+                if (!Array.isArray(ERP_STATE.equipamentos)) ERP_STATE.equipamentos = [];
+                const existingPending = ERP_STATE.equipamentos.find(item =>
+                    item?.__dbs_control_sync_state === 'pending'
+                    && item?.origemCadastro === 'tecnico_os'
+                    && String(item?.ordemServicoId) === String(os.id)
+                    && String(item?.clienteId ?? item?.client_id ?? '') === clienteId
+                    && sameEquipmentDetails(item)
+                ) || null;
+
+                if (values.tag) {
+                    const duplicate = ERP_STATE.equipamentos.some(item =>
+                        String(item?.id) !== String(existingPending?.id ?? '')
+                        && String(item?.clienteId ?? item?.client_id ?? '') === clienteId
+                        && normalize(item?.tag ?? item?.tag_code) === normalize(values.tag)
+                    );
+                    if (duplicate) throw new Error('Já existe um equipamento com esta TAG para este cliente. Confira o cadastro antes de continuar.');
+                }
+
+                equipamento = existingPending;
+                if (!equipamento) {
+                    if (typeof window.crypto?.randomUUID !== 'function') {
+                        throw new Error('Este aparelho não disponibilizou um identificador seguro. Abra o DBS CONTROL em uma conexão segura e tente novamente.');
+                    }
+                    equipamento = {
+                        id: window.crypto.randomUUID(),
+                        clienteId,
+                        client_id: clienteId,
+                        siteId: os.siteId ?? os.localId ?? null,
+                        tag: values.tag,
+                        tipo: values.tipo,
+                        marca: values.marca,
+                        modelo: values.modelo,
+                        serie: values.serie,
+                        capacidade: values.capacidade,
+                        gas: values.gas,
+                        tipoGas: values.gas,
+                        ambiente: values.ambiente,
+                        origemCadastro: 'tecnico_os',
+                        ordemServicoId: String(os.id),
+                        cadastradoEm: new Date().toISOString(),
+                        __dbs_control_sync_state: 'pending'
+                    };
+                    ERP_STATE.equipamentos.push(equipamento);
+                } else {
+                    // Retentativas reutilizam o UUID original: nunca duplicam o ativo.
+                    equipamento.__dbs_control_sync_state = 'pending';
+                }
+
+                const linkedIds = [...new Set([
+                    ...(Array.isArray(os.equipamentosIds) ? os.equipamentosIds : []),
+                    ...(Array.isArray(os.equipamentoIds) ? os.equipamentoIds : []),
+                    ...(os.equipamentoId ? [os.equipamentoId] : []),
+                    equipamento.id
+                ].map(String).filter(Boolean))];
+                os.equipamentosIds = linkedIds;
+                os.equipamentoIds = linkedIds.slice();
+                if (!os.equipamentoId) os.equipamentoId = equipamento.id;
+                os.equipamentoCadastradoNaOS = true;
+                os.equipamentoAtualizadoEm = equipamento.cadastradoEm || new Date().toISOString();
+                refreshEquipmentLabel();
+
+                if (typeof window.saveStateAndConfirmCloud !== 'function') {
+                    throw new Error('A confirmação segura da nuvem ainda não está disponível. O equipamento foi preservado no aparelho.');
+                }
+                const result = await window.saveStateAndConfirmCloud();
+                if (result?.ok === false) {
+                    throw new Error(result.error || 'A nuvem não confirmou o cadastro do equipamento.');
+                }
+                if (result?.queuedLocally) {
+                    equipamento.__dbs_control_sync_state = 'pending';
+                    window.persistDbsControlLocalStateOnly?.();
+                    setFeedback('Cadastro preservado neste aparelho e colocado na fila de sincronização. Mantenha o DBS CONTROL aberto até a conexão ser restabelecida.', 'pending');
+                    return;
+                }
+
+                delete equipamento.__dbs_control_sync_state;
+                if (form) {
+                    form.dataset.saved = 'true';
+                    form.querySelectorAll('input').forEach(input => { input.disabled = true; });
+                }
+                if (button) {
+                    button.disabled = true;
+                    button.textContent = '✓ Equipamento cadastrado';
+                }
+                window.persistDbsControlLocalStateOnly?.();
+                refreshEquipmentLabel();
+                setFeedback('Equipamento salvo na base oficial, vinculado ao cliente ' + (cliente.nome || cliente.trade_name || 'desta OS') + ' e associado à OS ' + String(os.protocolo || os.id) + '.', 'success');
             } catch (error) {
-                console.error('Falha ao salvar equipamento cadastrado na OS:', error);
-                setFeedback('Não foi possível salvar agora. Verifique a sincronização e tente novamente.', true);
+                const message = error instanceof Error ? error.message : 'Falha ao cadastrar o equipamento.';
+                const permanentValidation = /DBS_EQUIPMENT_(?:BASE_REQUIRED|ID_INVALID|OS_REQUIRED|OS_NOT_FOUND|OS_NOT_ASSIGNED|OS_CLOSED|CLIENT_MISMATCH|CLIENT_OUT_OF_SCOPE|CLIENT_NOT_FOUND|CLIENT_INACTIVE|SITE_INVALID|SITE_CLIENT_MISMATCH|TAG_INVALID|TAG_DUPLICATE|INVALID_DATE)/.test(message);
+                if (equipamento && permanentValidation) {
+                    ERP_STATE.equipamentos = (ERP_STATE.equipamentos || []).filter(item => String(item.id) !== String(equipamento.id));
+                    os.equipamentosIds = (Array.isArray(os.equipamentosIds) ? os.equipamentosIds : []).filter(id => String(id) !== String(equipamento.id));
+                    os.equipamentoIds = (Array.isArray(os.equipamentoIds) ? os.equipamentoIds : []).filter(id => String(id) !== String(equipamento.id));
+                    if (String(os.equipamentoId) === String(equipamento.id)) {
+                        os.equipamentoId = os.equipamentosIds[0] || os.equipamentoIds[0] || null;
+                    }
+                } else if (equipamento) {
+                    equipamento.__dbs_control_sync_state = 'pending';
+                }
+                window.persistDbsControlLocalStateOnly?.();
+                refreshEquipmentLabel();
+                setFeedback(message + (permanentValidation ? '' : ' O cadastro permaneceu preservado como pendente para nova tentativa.'), 'error');
+                console.error('Falha ao confirmar equipamento da OS:', error);
+            } finally {
+                if (button && form?.dataset?.saved !== 'true') {
+                    button.disabled = false;
+                    button.dataset.dbsSaving = 'false';
+                    button.textContent = 'Salvar equipamento e vincular à OS';
+                }
             }
         }
 
