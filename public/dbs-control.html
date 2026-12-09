@@ -5344,7 +5344,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         // A conclusão de OS é confirmada na nuvem quando possível. Em perda
         // temporária de conexão, a intenção/delta fica persistida no shell e o
         // técnico recebe confirmação local explícita, sem reabrir a OS.
-        async function saveStateAndConfirmCloud() {
+        async function saveStateAndConfirmCloud(options = {}) {
             if (window.parent === window) {
                 throw new Error('O atendimento precisa estar aberto pelo ambiente autenticado do DBS CONTROL.');
             }
@@ -5417,15 +5417,34 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     if (event.origin !== window.location.origin || event.source !== window.parent) return;
                     const msg = event.data || {};
                     if (msg.type !== 'DBS_CONTROL_SAVE_ACK' || msg.requestId !== requestId) return;
-                    if (msg.ok) finish(null, msg);
-                    else if (msg.queuedLocally) finish(null, { ...msg, ok: true, queuedLocally: true });
-                    else finish(new Error(msg.error || 'A nuvem recusou a gravação da OS.'));
+                    if (msg.queuedLocally) {
+                        finish(null, { ...msg, ok: true, queuedLocally: true });
+                    } else if (msg.ok) {
+                        const requiredOrderId = String(options?.requiredOrderId ?? '').trim();
+                        const isCompleted = value => ['concluida', 'concluída', 'concluido', 'concluído', 'completed', 'complete']
+                            .includes(String(value ?? '').trim().toLocaleLowerCase('pt-BR'));
+                        const committedOrder = (Array.isArray(msg.committedChanges?.ordens) ? msg.committedChanges.ordens : [])
+                            .find(order => [order?.id, order?.protocolo, order?.protocol, order?.numero]
+                                .some(value => String(value ?? '').trim() === requiredOrderId));
+                        const appliedOrder = (Array.isArray(msg.appliedOrders) ? msg.appliedOrders : [])
+                            .find(order => [order?.id, order?.protocol]
+                                .some(value => String(value ?? '').trim() === requiredOrderId));
+                        const confirmed = !requiredOrderId || msg.reconciled === true
+                            || Boolean((committedOrder && isCompleted(committedOrder.status)) || appliedOrder);
+                        if (!confirmed) {
+                            finish(new Error('A nuvem respondeu, mas não confirmou o fechamento desta OS. A assinatura e o atendimento foram preservados; tente sincronizar novamente.'));
+                        } else {
+                            finish(null, msg);
+                        }
+                    } else {
+                        finish(new Error(msg.error || 'A nuvem recusou a gravação da OS.'));
+                    }
                 };
                 const timeout = setTimeout(() => finish(
                     new Error('A nuvem não confirmou a gravação e a fila local também não confirmou o recebimento. A OS permanece como rascunho neste aparelho; reconecte e tente novamente.'),
                 ), 20000);
                 window.addEventListener('message', onMessage);
-                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', changes, requestId }, window.location.origin);
+                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', changes, requestId, critical: options?.critical === true }, window.location.origin);
             });
             // The global ACK handler has already applied only the committed
             // delta to the optimistic base. Do not replace that base with the
@@ -10447,14 +10466,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 
                 setProgress(atendimentoStatus === 'concluida' ? 'Confirmando OS na nuvem...' : 'Registrando resultado na nuvem...');
                 DBS_ACTIVE_EXECUTION_DRAFT_ID = String(osId);
-                const saveResult = await saveStateAndConfirmCloud();
+                const saveResult = await saveStateAndConfirmCloud({ critical: true, requiredOrderId: osId });
                 DBS_ACTIVE_EXECUTION_DRAFT_ID = null;
                 const queuedLocally = saveResult?.queuedLocally === true;
                 if (!queuedLocally) clearExecutionDraft(osId);
                 renderizarDbsControlCurrentMode(true);
                 const evidenceNote = attachmentWarnings.length ? ` ${attachmentWarnings.join(' e ')}; você pode anexar depois.` : '';
                 alert(queuedLocally
-                    ? `OS ${osId} registrada como "${atendimentoStatusLabel}" neste dispositivo. A sincronização será concluída automaticamente quando a conexão voltar.`
+                    ? `Fechamento da OS ${osId} guardado neste aparelho, mas ainda NÃO confirmado na nuvem. A administração ainda não verá a conclusão. Mantenha o DBS CONTROL instalado e conectado; a sincronização tentará novamente automaticamente.`
                     : atendimentoStatus === 'concluida'
                         ? `OS ${osId} concluída e confirmada na nuvem. A administração já pode consultar o atendimento.${evidenceNote}`
                         : `OS ${osId} registrada como "${atendimentoStatusLabel}" e confirmada na nuvem. A administração já pode acompanhar o próximo passo.${evidenceNote}`);
