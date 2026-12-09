@@ -846,7 +846,7 @@ assert.match(html, /data\.techniciansForManagement/, "A tela deve receber os té
 assert.match(html, /showArchived\[kind\] \|\| !isArchived\(row\)/, "O filtro deve permitir exibir e restaurar técnicos arquivados.");
 assert.match(route, /listRhEmployeeRegistryForManagement/, "O DBS CONTROL deve carregar a lista administrativa do RH.");
 assert.match(route, /employee\.is_active === true \|\| Boolean\(registration\.__dbs_control_archived_at\)/, "O DBS CONTROL deve mostrar apenas ativos e arquivados por esta ação, sem reativar inativos do RH por engano.");
-assert.match(route, /techniciansForManagement = \(employees \?\? \[\]\)\.map/, "A lista administrativa não deve ser gravada no estado operacional.");
+assert.match(route, /techniciansForManagement = \(employees \?\? \[\]\)\.filter/, "A lista administrativa deve ser filtrada separadamente do estado operacional.");
 assert.match(rhFunctions, /includeInactive \|\| \(!isArchivedRhEmployeeRecord\(employee\) && employee\.is_active === true\)/, "A consulta administrativa deve incluir arquivados e continuar excluindo excluídos.");
 assert.match(route, /20261209-technician-management-2/, "O shell deve receber uma nova versão de cache.");
 console.log("Cadastros DBS CONTROL: gestão flexível de técnicos, arquivamento/restauração e preservação do histórico verificados.");
