@@ -813,8 +813,7 @@ async function loadRhEmployeeRegistryRows(includeInactive: boolean) {
   const registry = (data ?? []).filter((employee: any) =>
     isCentralRhEmployeeRecord(employee) &&
     !isDeletedRhEmployeeRecord(employee) &&
-    !isArchivedRhEmployeeRecord(employee) &&
-    (includeInactive || employee.is_active === true)
+    (includeInactive || (!isArchivedRhEmployeeRecord(employee) && employee.is_active === true))
   );
   const userIds = [...new Set(registry.map((employee: any) => employee.ponto_portal_user_id).filter(Boolean))];
   const usersResult = userIds.length
@@ -844,7 +843,7 @@ export const listRhEmployeeRegistry = createServerFn({ method: "GET" })
     return loadRhEmployeeRegistryRows(false);
   });
 
-/** Consulta administrativa exclusiva para a tela de RH que mantém a visão de inativos/arquivados. */
+/** Consulta administrativa para gestão: inclui inativos/arquivados e omite excluídos/linhas auxiliares. */
 export const listRhEmployeeRegistryForManagement = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
