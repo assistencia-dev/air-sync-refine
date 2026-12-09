@@ -1126,7 +1126,7 @@ export const deleteDbsControlTechnician = createServerFn({ method: "POST" })
     if (updateError) throw new Error(updateError.message);
 
     const { error: accessError } = await supabaseAdmin.from("rh_employee_access")
-      .update({ access_enabled: false, dbs_control_access_enabled: false } as any)
+      .update({ access_enabled: false })
       .eq("employee_id", data.employee_id);
     if (accessError) throw new Error("O cadastro foi ocultado, mas não foi possível revogar todos os vínculos de acesso: " + accessError.message);
 
