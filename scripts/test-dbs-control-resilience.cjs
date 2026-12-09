@@ -206,8 +206,8 @@ assert.match(route, /DBS_CONTROL_OS_AUDIT_RESULT/, "A resposta do histórico pre
 assert.match(iframe, /DBS_CONTROL_OS_AUDIT_RESULT/, "O modal de OS precisa renderizar a resposta do histórico oficial.");
 assert.match(iframe, /Responsável:<\/strong>/, "Cada evento oficial deve mostrar quem executou a ação.");
 assert.match(iframe, /cópia local deste dispositivo, ainda não confirmada/, "Falha de consulta não pode rotular histórico local como histórico oficial.");
-assert.match(iframe, /A assinatura foi capturada, mas o armazenamento seguro ainda não confirmou o arquivo/, "A conclusão deve continuar protegida quando um upload online falhar sem poder ser guardado localmente.");
-assert.ok(iframe.includes("!signatureUpload.result?.pendingLocal && (!signatureUpload.result?.storagePath"), "Assinatura pode ficar pendente somente quando foi preservada na fila offline; caso contrário exige Storage confirmado.");
+assert.match(iframe, /A assinatura é obrigatória e ainda não foi confirmada no armazenamento seguro/, "A conclusão deve continuar protegida quando a assinatura não foi confirmada no Storage.");
+assert.ok(iframe.includes("signatureConfirmedInStorage") && iframe.includes("!signatureUpload?.result?.pendingLocal"), "Uma OS concluída exige assinatura vinculada ao Storage; upload apenas enfileirado não basta.");
 assert.ok(iframe.includes("stableRequestId = null"), "O upload de evidência precisa aceitar uma chave estável para retentativas idempotentes.");
 assert.ok(iframe.includes("item.result && !item.result.pendingLocal"), "Evidências pendentes locais não podem gravar Data URLs temporárias no registro da OS.");
 assert.ok(offlineEvidence.includes('createObjectStore(STORE, { keyPath: "id" })'), "Evidências offline precisam ser persistidas em IndexedDB, não apenas em memória.");
