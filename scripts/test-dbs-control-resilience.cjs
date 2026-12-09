@@ -276,3 +276,13 @@ assert.ok(route.includes("if (msg.critical === true)"), "O shell deve reconhecer
 assert.ok(route.includes("critical_work_order_close_immediate_flush"), "O fechamento crítico deve deixar trilha de diagnóstico no shell.");
 assert.ok(route.includes("protectedCompletedOrderIds"), "O shell só deve marcar como concluída a OS que o estado canônico confirma como concluída.");
 assert.ok(iframe.includes("const replay = saveState({ critical: true });"), "A tentativa após rebase deve manter prioridade imediata para não reintroduzir o atraso no fechamento.");
+
+
+// A regra de assinatura obrigatória deve valer também para conclusão manual no painel.
+assert.match(route, /"DBS_OS_SIGNATURE_REQUIRED"/,
+  "A rejeição por assinatura ausente deve ser um conflito permanente, sem retry automático.");
+assert.match(route, /Para concluir esta OS, primeiro registre a assinatura do cliente/,
+  "A interface deve orientar claramente como resolver a rejeição por assinatura ausente.");
+assert.match(iframe, /const savedSignaturePath = String\(order\.assinaturaStoragePath \|\| order\.assinatura_path \|\| order\.signature_path/,
+  "A conclusão manual do administrador deve exigir caminho de assinatura já salvo.");
+console.log("DBS CONTROL: conclusão manual bloqueada sem assinatura do cliente.");
