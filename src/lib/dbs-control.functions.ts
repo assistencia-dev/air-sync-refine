@@ -590,7 +590,7 @@ async function hydrateDbsControlStateFromCanonicalDb(
     })(),
     (() => {
       const query = supabaseAdmin.from("rh_employees")
-        .select("id,full_name,is_active,source_system,source_key,registration_data,updated_at");
+        .select("id,full_name,is_active,source_system,source_key,registration_data,registry_employee_id,benefit_configured,updated_at");
       return isScopedCollaborator ? query.eq("id", scopedEmployeeId) : query;
     })(),
     (() => {
