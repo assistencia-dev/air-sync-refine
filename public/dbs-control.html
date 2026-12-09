@@ -5429,9 +5429,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         const appliedOrder = (Array.isArray(msg.appliedOrders) ? msg.appliedOrders : [])
                             .find(order => [order?.id, order?.protocol]
                                 .some(value => String(value ?? '').trim() === requiredOrderId));
-                        const confirmed = !requiredOrderId || msg.reconciled === true
+                        const confirmed = !requiredOrderId || msg.protected === true
                             || Boolean((committedOrder && isCompleted(committedOrder.status)) || appliedOrder);
-                        if (!confirmed) {
+                        if (!confirmed && msg.reconciled === true) {
+                            // Rebase não é commit. O shell reenviará a intenção
+                            // sobre a versão canônica; mantenha o rascunho e
+                            // mostre ao técnico que a conclusão ainda está pendente.
+                            finish(null, { ...msg, ok: true, queuedLocally: true, rebased: true });
+                        } else if (!confirmed) {
                             finish(new Error('A nuvem respondeu, mas não confirmou o fechamento desta OS. A assinatura e o atendimento foram preservados; tente sincronizar novamente.'));
                         } else {
                             finish(null, msg);
