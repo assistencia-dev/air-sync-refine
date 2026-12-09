@@ -10041,8 +10041,8 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                                 <label>Foto antes <span class="field-optional">Opcional</span><input type="file" accept="image/*" capture="environment" id="dbs-mob-before-${o.id}"></label>
                                 <label>Foto depois <span class="field-optional">Opcional</span><input type="file" accept="image/*" capture="environment" id="dbs-mob-after-${o.id}"></label>
                               </div>
-                              <label>Assinatura do cliente <span class="field-optional">Opcional</span></label>
-                              <canvas id="sig-canvas-${o.id}" data-testid="sign-os" class="sig-canvas" tabindex="0" aria-label="Assinatura do cliente. Desenhe com o dedo ou mouse."></canvas>
+                              <label>Assinatura do cliente <span class="field-required">Obrigatória para concluir</span></label>
+                              <canvas id="sig-canvas-${o.id}" data-testid="sign-os" class="sig-canvas" tabindex="0" aria-required="true" aria-label="Assinatura obrigatória do cliente para concluir a OS. Desenhe com o dedo ou mouse."></canvas>
                               <div class="employee-inline employee-finish-row"><button class="btn btn-secondary btn-sm" onclick="limparCanvas('${o.id}')">Limpar assinatura</button><button class="btn btn-success btn-sm employee-finish" data-testid="save-os" onclick="concluirOSMobile('${o.id}')">Concluir atendimento</button><span class="employee-save-status" role="status" aria-live="polite"></span></div>
                             </div>
                           </details>
@@ -10360,8 +10360,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             // técnico de registrar um atendimento já realizado.
             if (!relatoTecnico) { alert('Informe o relato técnico do atendimento antes de concluir a OS.'); relatoInput?.focus(); return; }
             const signatureDraft = DBS_SIGNATURE_DRAFTS.get(String(osId)) || null;
-            const hasSignature = Boolean(signatureDraft || (canvas && canvas.dataset.dbsDirty === 'true'));
-            const signature = hasSignature ? (signatureDraft || canvas?.toDataURL('image/png') || null) : null;
+            const existingSignaturePath = String(os.assinaturaStoragePath || os.assinatura_path || os.signature_path || '').trim();
+            const canvasHasSignature = Boolean(canvas && canvas.dataset.dbsDirty === 'true');
+            const hasSignature = Boolean(signatureDraft || canvasHasSignature || existingSignaturePath);
+            const signature = signatureDraft || (canvasHasSignature ? (canvas?.toDataURL('image/png') || null) : null);
+            if (atendimentoStatus === 'concluida' && !hasSignature) {
+                alert('A assinatura do cliente é obrigatória para concluir esta OS. Solicite a assinatura no campo indicado e tente novamente.');
+                canvas?.focus();
+                canvas?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
             if (signature) {
                 DBS_SIGNATURE_DRAFTS.set(String(osId), signature);
                 // Persist the exact client signature locally before starting any network request.
@@ -10435,8 +10443,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const attachmentWarnings = photoReadWarnings.concat(uploadedAttachments.filter(item => item.error || item.result?.pendingLocal).map(item => { const label = item.field === 'assinatura' ? 'assinatura' : (item.field === 'fotoAntes' ? 'foto antes' : 'foto depois'); return item.result?.pendingLocal ? `${label} salva no aparelho; envio pendente` : `${label} não enviada`; }));
                 const attachmentFailed = field => uploadedAttachments.some(item => item.field === field && (item.error || item.result?.pendingLocal));
                 const signatureUpload = uploadedAttachments.find(item => item.field === 'assinatura');
-                if (signature && (!signatureUpload || signatureUpload.error || (!signatureUpload.result?.pendingLocal && (!signatureUpload.result?.storagePath || !signatureUpload.result?.signedUrl)))) {
-                    throw new Error('A assinatura foi capturada, mas o armazenamento seguro ainda não confirmou o arquivo. A OS NÃO será concluída. A assinatura e o relato permanecem salvos neste dispositivo; verifique a conexão e tente novamente.');
+                const uploadedSignaturePath = String(signatureUpload?.result?.storagePath || '').trim();
+                const signatureConfirmedInStorage = Boolean(
+                    existingSignaturePath
+                    || (uploadedSignaturePath && !signatureUpload?.error && !signatureUpload?.result?.pendingLocal)
+                );
+                if (atendimentoStatus === 'concluida' && !signatureConfirmedInStorage) {
+                    throw new Error('A assinatura é obrigatória e ainda não foi confirmada no armazenamento seguro. A OS NÃO será concluída. A assinatura e o relato permanecem salvos neste dispositivo; verifique a conexão e tente novamente.');
+                }
+                if (signature && signatureUpload?.error && atendimentoStatus !== 'concluida') {
+                    console.warn('Assinatura complementar não enviada; o resultado não foi marcado como concluído.', signatureUpload.error);
                 }
                 if (atendimentoStatus !== 'concluida' && pendingReason) {
                     const pendingKey = ['observacao', 'observacaoTecnico', 'observacaoComplementarTecnico']
