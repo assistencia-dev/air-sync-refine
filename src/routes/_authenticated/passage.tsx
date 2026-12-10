@@ -9,7 +9,15 @@ import { BrandLogo } from "@/components/BrandLogo";
 const NATIVE_ADMIN_USERNAMES = new Set(["DBS123", "DBSASSISTENCIA123"]);
 
 export const Route = createFileRoute("/_authenticated/passage")({
-  head: () => ({ meta: [{ title: "RH | DBS Air" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [
+    { title: "RH Integrado | DBS Air" },
+    { name: "description", content: "Gestão integrada de funcionários, jornada, folha e benefícios DBS AIR." },
+    { property: "og:title", content: "RH Integrado | DBS Air" },
+    { property: "og:description", content: "Cadastro central, ponto, Departamento Pessoal e benefícios DBS AIR." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+    { name: "robots", content: "noindex" },
+  ] }),
   component: HrRoute,
 });
 

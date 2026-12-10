@@ -23,3 +23,4 @@
 - Keep the existing read-only DBS Control OS viewer and all frontend improvements; backend configuration fixes must not remove or rewrite UI features.
 
 - Visual refinements use module-scoped selectors in the existing app and shared HTML stylesheets; why: presentation stays independent from data handlers and unrelated module themes.
+- RH grid filters use browser-safe shared predicates on queried rows, separately from totals and save handlers; why: filtering must not change payroll, benefit calculations or persisted records.

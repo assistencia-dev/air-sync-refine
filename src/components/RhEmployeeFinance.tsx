@@ -5,6 +5,8 @@ import { createRhEmployeeAdvance, cancelRhEmployeeAdvance, listRhEmployeeAdvance
 import { listRhEmployeeRegistry } from "@/lib/rh.functions";
 import { listRhPayroll } from "@/lib/rh.dp.functions";
 import { openRhPrint } from "@/lib/rh.exports";
+import { Button } from "@/components/ui/button";
+import { matchesRhGridFilters } from "@/utils/rhGridFilters";
 
 const money = (c: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(c || 0) / 100);
@@ -52,6 +54,8 @@ export function RhEmployeeFinance() {
   const [competence, setCompetence] = useState(localCompetence());
   const [authorized, setAuthorized] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
+  const [advanceSearch, setAdvanceSearch] = useState("");
+  const [advanceStatus, setAdvanceStatus] = useState("");
 
   const save = useMutation({
     mutationFn: () =>
@@ -94,6 +98,10 @@ export function RhEmployeeFinance() {
     ? toCents(String(salaryRaw))
     : 0;
   const selectedAdvances = active.filter((a) => a.employee_id === employeeId);
+  const displayedAdvances = selectedAdvances.filter(a =>
+    String(a.description ?? "").toLocaleLowerCase("pt-BR").includes(advanceSearch.trim().toLocaleLowerCase("pt-BR"))
+    && matchesRhGridFilters({ status: a.status }, { status: advanceStatus })
+  );
   const selectedNet = payroll.data
     ?.flatMap((p: any) => p.rh_payroll_runs ?? [])
     .find((r: any) => r.employee_id === employeeId);
@@ -138,7 +146,7 @@ export function RhEmployeeFinance() {
   };
 
   return (
-    <section className="space-y-5">
+    <section className="rh-panel space-y-5">
       <header className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div className="bg-[#0F172A] px-5 py-6 text-white sm:px-7">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -263,7 +271,13 @@ export function RhEmployeeFinance() {
                 <Kpi label="Total" value={money(selectedAdvances.reduce((n, a) => n + Number(a.amount_cents || 0), 0))} />
               </div>
               <div className="mt-4 space-y-2">
-                {selectedAdvances.map((a: any) => (
+                <div className="rh-grid-filters">
+                  <label className="rh-filter-label">Descrição<input aria-label="Buscar vale por descrição" value={advanceSearch} onChange={e => setAdvanceSearch(e.target.value)} placeholder="Buscar lançamento" /></label>
+                  <label className="rh-filter-label">Situação<select aria-label="Filtrar vales por situação" value={advanceStatus} onChange={e => setAdvanceStatus(e.target.value)}><option value="">Todas</option><option value="programado">Programado</option><option value="descontado">Descontado</option></select></label>
+                  <Button variant="outline" onClick={() => { setAdvanceSearch(""); setAdvanceStatus(""); }} disabled={!advanceSearch && !advanceStatus}>Limpar filtros</Button>
+                </div>
+                <p className="rh-result-count">{displayedAdvances.length} de {selectedAdvances.length} lançamentos</p>
+                {displayedAdvances.map((a: any) => (
                   <div key={a.id} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
                     <div className="min-w-0">
                       <p className="truncate text-xs font-bold text-slate-800">{a.description}</p>
@@ -282,6 +296,7 @@ export function RhEmployeeFinance() {
                   </div>
                 ))}
                 {!selectedAdvances.length && <p className="rounded-2xl bg-slate-50 p-5 text-xs text-slate-500">Nenhum vale registrado para este funcionário.</p>}
+                {selectedAdvances.length > 0 && !displayedAdvances.length && <p className="rh-result-count py-4">Nenhum lançamento corresponde aos filtros.</p>}
               </div>
             </>
           )}

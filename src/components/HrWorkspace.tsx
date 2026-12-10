@@ -5,6 +5,7 @@ import {
   IdCard, Utensils, WalletCards, Clock3, ShieldCheck, Calculator, Activity,
   UsersRound, BriefcaseBusiness, ChevronRight, Download, RefreshCw, AlertTriangle, FileWarning, UserRoundCheck, ClipboardList
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { RhBenefitPanel } from "@/components/RhBenefitPanel";
 import { RhEmployeeRegistry } from "@/components/RhEmployeeRegistry";
 import { RhPontoWorkspace } from "@/components/RhPontoWorkspace";
@@ -60,13 +61,9 @@ export function HrWorkspace({ embedded = false }: { embedded?: boolean }) {
     { key: "alimentacao", label: "Vale alimentação", icon: <Utensils className="h-4 w-4" />, group: "Benefícios & financeiro" },
   ];
 
-  const grouped = ["Visão geral", "Pessoas", "Jornada & folha", "Benefícios & financeiro"].map(group => ({
-    group,
-    items: tabs.filter(t => t.group === group),
-  }));
 
   return (
-    <div className="dbs-hr-workspace space-y-6">
+    <div className="dbs-hr-workspace rh-operational space-y-5">
       {failedQueries.length > 0 && (
         <section role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
           <p className="font-bold">Não foi possível carregar parte dos dados do RH</p>
@@ -74,79 +71,28 @@ export function HrWorkspace({ embedded = false }: { embedded?: boolean }) {
           <button type="button" onClick={() => void Promise.all(failedQueries.map(query => query.refetch()))} className="mt-3 min-h-11 rounded-xl border border-amber-300 bg-white px-4 py-2 text-xs font-bold">Carregar dados novamente</button>
         </section>
       )}
-      <header className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_18px_50px_-30px_rgba(15,23,42,.35)]">
-        <div className="relative bg-gradient-to-br from-[#0F172A] via-[#172554] to-[#0F172A] px-5 py-6 text-white sm:px-7 sm:py-7">
-          <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-sky-500/10 blur-3xl" />
-          <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-3xl">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-black uppercase tracking-[.16em] text-sky-300">
-                  <ShieldCheck className="h-3.5 w-3.5" /> Gestão de pessoas
-                </span>
-                {embedded && <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold text-emerald-300">Sessão integrada</span>}
-              </div>
-              <h1 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">RH — Gestão Integrada</h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
-                Um único ambiente para cadastro de funcionários, acessos, ponto, DP, folha, benefícios e descontos.
-                <span className="text-slate-400"> As funções existentes permanecem disponíveis dentro de cada área.</span>
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              {embedded && (
-                <button type="button" onClick={() => navigate({ to: "/admin" })} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
-                  <ChevronRight className="h-4 w-4 rotate-180" /> Voltar ao painel principal
-                </button>
-              )}
-              <div className="grid grid-cols-2 gap-2 sm:flex">
-                <MiniHeaderStat label="Funcionários" value={summary.employees} />
-                <MiniHeaderStat label="Acessos de ponto" value={summary.ponto} />
-              </div>
-            </div>
+      <header className="rh-workspace-header">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4">
+          <div>
+            <p className="rh-eyebrow flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> Gestão de pessoas</p>
+            <h1 className="mt-1 text-2xl font-semibold">RH — Gestão Integrada</h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm text-muted-foreground">{summary.employees} funcionários · {summary.ponto} acessos de ponto</span>
+            {embedded && <Button variant="outline" onClick={() => navigate({ to: "/admin" })}><ChevronRight className="h-4 w-4 rotate-180" /> Voltar ao painel principal</Button>}
           </div>
         </div>
-
-        <div className="border-t border-slate-200 bg-white p-3 sm:p-4">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-[9px] font-black uppercase tracking-[.18em] text-slate-400">Navegação do RH</p>
-              <p className="mt-0.5 text-[11px] text-slate-500">Todas as áreas ficam organizadas neste único menu.</p>
-            </div>
-            <span className="hidden rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-slate-500 sm:inline-flex">Dados centralizados</span>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            {grouped.map(({ group, items }) => (
-              <div key={group} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-1.5">
-                <p className="px-2 pb-1.5 pt-1 text-[9px] font-black uppercase tracking-[.14em] text-slate-400">{group}</p>
-                <div className="grid gap-1">
-                  {items.map(t => (
-                    <button
-                      key={t.key}
-                      onClick={() => setSection(t.key)}
-                      className={[
-                        "flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold transition-all",
-                        section === t.key
-                          ? "bg-[#0F172A] text-white shadow-sm"
-                          : "text-slate-600 hover:bg-white hover:text-slate-900 hover:shadow-sm",
-                      ].join(" ")}
-                    >
-                      <span className={section === t.key ? "text-sky-300" : "text-slate-400"}>{t.icon}</span>
-                      <span className="min-w-0 flex-1">{t.label}</span>
-                      {section === t.key && <ChevronRight className="h-3.5 w-3.5 text-slate-400" />}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <nav aria-label="Áreas do RH" className="rh-main-navigation">
+          {tabs.map(t => <Button key={t.key} variant="ghost" aria-pressed={section === t.key} onClick={() => setSection(t.key)} className="rh-nav-item" title={t.group}>{t.icon}<span>{t.label}</span></Button>)}
+        </nav>
       </header>
 
-      <section className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      {section === "resumo" && <section className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <QuickAction icon={<UsersRound />} title="Novo funcionário" text="Cadastro central" onClick={() => setSection("cadastro")} />
         <QuickAction icon={<Clock3 />} title="Conferir ponto" text="Espelho e jornada" onClick={() => setSection("ponto")} />
         <QuickAction icon={<BriefcaseBusiness />} title="Solicitações RH" text="Fila de atendimento" onClick={() => setSection("gestao")} />
         <QuickAction icon={<WalletCards />} title="Vale / adiantamento" text="Lançar desconto" onClick={() => setSection("financeiro")} />
-      </section>
+      </section>}
 
       {section === "resumo" && (
         <div className="space-y-5">
@@ -248,13 +194,6 @@ function AlertList({ title, count, items, icon, onOpen }: { title: string; count
     </div>
     {count > 5 && <button onClick={onOpen} className="mt-3 text-[10px] font-black uppercase tracking-wider text-sky-600">Abrir módulo e revisar todas</button>}
   </section>;
-}
-
-function MiniHeaderStat({ label, value }: { label: string; value: ReactNode }) {
-  return <div className="min-w-[120px] rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-    <p className="text-[9px] font-black uppercase tracking-wider text-slate-400">{label}</p>
-    <strong className="mt-1 block text-xl font-black text-white">{value}</strong>
-  </div>;
 }
 
 function SummaryCard({ icon, label, value, hint }: { icon: ReactNode; label: string; value: ReactNode; hint: string }) {

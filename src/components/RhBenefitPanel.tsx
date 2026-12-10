@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { matchesRhGridFilters, rhGridUnits } from "@/utils/rhGridFilters";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -214,7 +216,7 @@ export function RhBenefitPanel({ benefitType }: { benefitType: RhBenefitType }) 
   };
 
   return (
-    <section className={benefitType === "passagem" ? "overflow-hidden rounded-2xl border border-[#dfdbd0] bg-[#f6f4ed] shadow-sm" : "overflow-hidden rounded-2xl border border-slate-800 bg-[#1E293B] shadow-sm"}>
+    <section className="rh-panel rh-benefit-panel">
       <div className="flex flex-col gap-4 border-b border-slate-800 bg-[#0F172A] px-5 py-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-7">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#F59E0B]">Módulo RH · benefícios</p>
@@ -243,6 +245,7 @@ export function RhBenefitPanel({ benefitType }: { benefitType: RhBenefitType }) 
         ] as const).map(([key, label, Icon]) => (
           <button
             key={key}
+            aria-pressed={section === key}
             onClick={() => setSection(key)}
             className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition ${benefitType === "passagem" ? (section === key ? "bg-[#f7c945] text-[#1d3142] shadow-[0_3px_0_#dfaf30]" : "border border-[#e3ded2] bg-white/75 text-slate-600 hover:bg-white") : (section === key ? "bg-[#0F172A] text-white" : "bg-slate-800 text-slate-300 hover:bg-slate-700")}`}
           >
@@ -752,8 +755,10 @@ function EmployeeList({
   onEdit: (employee: Employee) => void;
   onDelete: (id: string) => void;
 }) {
+  const [unitFilter, setUnitFilter] = useState("");
   const filtered = employees.filter((employee) =>
     `${employee.full_name} ${employee.unit}`.toLocaleLowerCase("pt-BR").includes(search.trim().toLocaleLowerCase("pt-BR"))
+    && matchesRhGridFilters(employee, { unit: unitFilter })
   );
   return (
     <div>
@@ -769,6 +774,11 @@ function EmployeeList({
       <label className="mb-3 flex min-h-10 max-w-lg items-center gap-2 rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-slate-400">
         <Search className="h-4 w-4" /><input value={search} onChange={(e) => onSearchChange(e.target.value)} placeholder="Buscar por nome ou unidade" className="w-full bg-transparent text-xs text-slate-100 outline-none placeholder:text-slate-400" />
       </label>
+      <div className="rh-grid-filters mb-4">
+        <label className="rh-filter-label">Unidade<select aria-label="Filtrar benefício por unidade" value={unitFilter} onChange={e => setUnitFilter(e.target.value)}><option value="">Todas as unidades</option>{rhGridUnits(employees.map(e => e.unit)).map(unit => <option key={unit} value={unit}>{unit}</option>)}</select></label>
+        <span className="rh-result-count">{filtered.length} de {employees.length} colaboradores</span>
+        <Button variant="outline" onClick={() => { setUnitFilter(""); onSearchChange(""); }} disabled={!unitFilter && !search}>Limpar filtros</Button>
+      </div>
       <div className="overflow-x-auto rounded-xl border border-slate-800">
         <table className="w-full text-sm">
           <thead className="bg-[#141F33] text-left text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -1002,10 +1012,14 @@ function HistoryList({
   onSearchChange: (value: string) => void;
   onEdit: (topup: Topup) => void;
 }) {
+  const [unitFilter, setUnitFilter] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const employeeById = useMemo(() => new Map(employees.map((item) => [item.id, item])), [employees]);
   const filtered = topups.filter((item) =>
     `${item.employee_full_name ?? employeeById.get(item.employee_id)?.full_name ?? ""} ${item.employee_unit ?? employeeById.get(item.employee_id)?.unit ?? ""}`
       .toLocaleLowerCase("pt-BR").includes(search.trim().toLocaleLowerCase("pt-BR"))
+    && matchesRhGridFilters({ unit: item.employee_unit ?? employeeById.get(item.employee_id)?.unit ?? "", date: item.paid_at }, { unit: unitFilter, startDate, endDate })
   );
   return (
     <div>
@@ -1019,6 +1033,13 @@ function HistoryList({
       <label className="mb-3 flex min-h-10 max-w-lg items-center gap-2 rounded-lg border border-slate-700 bg-[#0F172A] px-3 text-slate-400">
         <Search className="h-4 w-4" /><input value={search} onChange={(e) => onSearchChange(e.target.value)} placeholder="Buscar por colaborador ou unidade" className="w-full bg-transparent text-xs text-slate-100 outline-none placeholder:text-slate-400" />
       </label>
+      <div className="rh-grid-filters mb-4">
+        <label className="rh-filter-label">Unidade<select aria-label="Filtrar histórico por unidade" value={unitFilter} onChange={e => setUnitFilter(e.target.value)}><option value="">Todas as unidades</option>{rhGridUnits(topups.map(item => item.employee_unit ?? employeeById.get(item.employee_id)?.unit)).map(unit => <option key={unit} value={unit}>{unit}</option>)}</select></label>
+        <label className="rh-filter-label">Crédito de<input aria-label="Data inicial dos créditos" type="date" value={startDate} max={endDate || undefined} onChange={e => setStartDate(e.target.value)} /></label>
+        <label className="rh-filter-label">Crédito até<input aria-label="Data final dos créditos" type="date" value={endDate} min={startDate || undefined} onChange={e => setEndDate(e.target.value)} /></label>
+        <Button variant="outline" onClick={() => { setUnitFilter(""); setStartDate(""); setEndDate(""); onSearchChange(""); }} disabled={!unitFilter && !startDate && !endDate && !search}>Limpar filtros</Button>
+      </div>
+      {startDate && endDate && startDate > endDate && <p role="alert" className="rh-filter-error mb-3">A data inicial deve ser anterior ou igual à data final.</p>}
       <div className="overflow-x-auto rounded-xl border border-slate-800">
         <table className="w-full text-sm">
           <thead className="bg-[#141F33] text-left text-[10px] font-bold uppercase tracking-wider text-slate-400">

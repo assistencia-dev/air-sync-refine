@@ -51,10 +51,10 @@ function RHDashboard() {
   }, []);
 
   return (
-    <div className="admin-mobile-shell rh-dashboard-shell min-h-screen pb-20 lg:pb-0" style={{ background: '#090D16' }}>
+    <div className="admin-mobile-shell rh-dashboard-shell rh-operational min-h-screen pb-20 lg:pb-0">
       {/* Header */}
-      <div className="border-b border-slate-800/80 sticky top-0 z-40" style={{ background: '#0F172A' }}>
-        <div className="container max-w-7xl mx-auto px-4 py-5">
+      <div className="rh-dashboard-masthead border-b sticky top-0 z-40">
+        <div className="mx-auto w-full px-4 py-5 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl flex items-center justify-center shadow-inner" style={{ background: 'rgba(245, 158, 11, 0.16)' }}>
               <Users className="w-6 h-6" style={{ color: '#F59E0B' }} />
@@ -72,7 +72,7 @@ function RHDashboard() {
       </div>
 
       {/* Tabs */}
-      <div className="container max-w-7xl mx-auto px-4 py-8">
+      <div className="mx-auto w-full px-4 py-5 sm:px-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           {/* Tab List */}
           <TabsList className="flex h-auto w-full flex-wrap gap-2 rounded-2xl border border-slate-700 bg-[#111827] p-2 shadow-lg">

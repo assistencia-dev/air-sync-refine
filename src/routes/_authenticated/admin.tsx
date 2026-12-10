@@ -206,7 +206,7 @@ function AdminPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-5 lg:pl-72 lg:pr-8 lg:py-8">
+      <main className={`mx-auto px-4 py-5 lg:pl-72 lg:pr-8 lg:py-8 ${tab === "passage" ? "w-full min-w-0" : "max-w-7xl"}`}>
         {tab === "tickets" ? (
           <TicketsPanel />
         ) : tab === "users" ? (

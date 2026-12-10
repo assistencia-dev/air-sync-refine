@@ -17,6 +17,7 @@ import {
   setDbsControlBaseClients,
 } from "@/lib/rh.functions";
 import { exportRhEmployeeFichaPdf, exportRhEmployeeRegistryPdf } from "@/lib/rh.exports";
+import { matchesRhGridFilters, rhGridUnits } from "@/utils/rhGridFilters";
 
 type Employee = {
   id: string;
@@ -74,6 +75,7 @@ export function RhEmployeeRegistry({ initialEmployeeId }: { initialEmployeeId?: 
   const [permanentDelete, setPermanentDelete] = useState<Employee | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [search, setSearch] = useState("");
+  const [unitFilter, setUnitFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<"todos" | "ativos" | "inativos">("ativos");
   const [accessFilter, setAccessFilter] = useState<"todos" | "com_acesso" | "sem_acesso">("todos");
   const [baseManagerOpen, setBaseManagerOpen] = useState(false);
@@ -95,9 +97,9 @@ export function RhEmployeeRegistry({ initialEmployeeId }: { initialEmployeeId?: 
       const matchesAccess = accessFilter === "todos"
         || (accessFilter === "com_acesso" && hasAccess)
         || (accessFilter === "sem_acesso" && !hasAccess);
-      return matchesSearch && matchesStatus && matchesAccess;
+      return matchesSearch && matchesStatus && matchesAccess && matchesRhGridFilters(employee, { unit: unitFilter });
     });
-  }, [employeeList, search, statusFilter, accessFilter]);
+  }, [employeeList, search, statusFilter, accessFilter, unitFilter]);
   useEffect(() => {
     if (!initialEmployeeId || employees.isLoading) return;
     const employee = employeeList.find((item) => item.id === initialEmployeeId);
@@ -108,7 +110,7 @@ export function RhEmployeeRegistry({ initialEmployeeId }: { initialEmployeeId?: 
   const activeCount = employeeList.filter((employee) => employee.is_active).length;
   const inactiveCount = employeeList.length - activeCount;
   const accessCount = employeeList.filter((employee) => employee.access?.access_enabled).length;
-  const activeFilterCount = Number(Boolean(search.trim())) + Number(statusFilter !== "ativos") + Number(accessFilter !== "todos");
+  const activeFilterCount = Number(Boolean(search.trim())) + Number(statusFilter !== "ativos") + Number(accessFilter !== "todos") + Number(Boolean(unitFilter));
   const exportEmployees = () => {
     const rows = [["Nome","Unidade","Cargo","CPF","Admissão","Salário","Status","Acesso"]];
     for (const e of filteredEmployees) {
@@ -120,7 +122,7 @@ export function RhEmployeeRegistry({ initialEmployeeId }: { initialEmployeeId?: 
     const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href=url; a.download="rh_funcionarios.csv"; a.click(); URL.revokeObjectURL(url);
   };
   return (
-    <section className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_18px_50px_-30px_rgba(15,23,42,.35)]">
+    <section className="rh-panel overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_18px_50px_-30px_rgba(15,23,42,.35)]">
       <div className="flex flex-col gap-4 border-b border-slate-200 bg-gradient-to-br from-[#0F172A] via-[#172554] to-[#0F172A] px-5 py-6 text-white sm:flex-row sm:items-center sm:justify-between sm:px-7">
         <div>
           <p className="text-[10px] font-black uppercase tracking-[.2em] text-sky-300">
@@ -162,11 +164,17 @@ export function RhEmployeeRegistry({ initialEmployeeId }: { initialEmployeeId?: 
               </div>
               <p className="mt-1 text-xs text-slate-500">A busca e os critérios também definem quais registros entram nos relatórios exportados.</p>
             </div>
-            <button type="button" onClick={() => { setSearch(""); setStatusFilter("ativos"); setAccessFilter("todos"); }} disabled={activeFilterCount === 0} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-sky-200 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-50">Limpar filtros</button>
+            <button type="button" onClick={() => { setSearch(""); setStatusFilter("ativos"); setAccessFilter("todos"); setUnitFilter(""); }} disabled={activeFilterCount === 0} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-sky-200 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-50">Limpar filtros</button>
           </div>
-          <div className="grid gap-3 lg:grid-cols-[minmax(240px,1fr)_repeat(2,minmax(170px,220px))]">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Buscar funcionário
               <input aria-label="Buscar funcionário por nome, unidade, cargo ou CPF" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nome, unidade, cargo ou CPF..." className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium normal-case tracking-normal text-slate-800 outline-none placeholder:text-slate-400 focus:border-sky-500" />
+            </label>
+            <label className="rh-filter-label">Unidade
+              <select aria-label="Filtrar funcionários por unidade" value={unitFilter} onChange={e => setUnitFilter(e.target.value)}>
+                <option value="">Todas as unidades</option>
+                {rhGridUnits(employeeList.map(e => e.unit)).map(unit => <option key={unit} value={unit}>{unit}</option>)}
+              </select>
             </label>
             <label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Situação
               <select aria-label="Filtrar funcionários por situação" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-bold text-slate-700">
