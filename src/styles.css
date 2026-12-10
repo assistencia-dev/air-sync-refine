@@ -1351,3 +1351,21 @@ table{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion: reduce) {
   :is(.dbs-operations-page,.dbs-operations-drawer,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace,.login-page) * { transition: none !important; }
 }
+
+
+/* Vale Passagem usa superfícies claras; neutraliza utilitários herdados do tema escuro. */
+.rh-operational .rh-benefit-panel--passage :is(
+  [class~="text-white"],
+  [class~="text-slate-50"],
+  [class~="text-slate-100"],
+  [class~="text-slate-200"],
+  [class~="text-slate-300"]
+) {
+  color: var(--rh-ink) !important;
+}
+.rh-operational .rh-benefit-panel--passage [class~="text-sky-300"] {
+  color: #075985 !important;
+}
+.rh-operational .rh-benefit-panel--passage [class~="text-rose-300"] {
+  color: #be123c !important;
+}

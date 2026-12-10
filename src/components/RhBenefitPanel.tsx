@@ -216,7 +216,7 @@ export function RhBenefitPanel({ benefitType }: { benefitType: RhBenefitType }) 
   };
 
   return (
-    <section className="rh-panel rh-benefit-panel">
+    <section className={`rh-panel rh-benefit-panel${benefitType === "passagem" ? " rh-benefit-panel--passage" : ""}`}>
       <div className="flex flex-col gap-4 border-b border-slate-800 bg-[#0F172A] px-5 py-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-7">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#F59E0B]">Módulo RH · benefícios</p>
