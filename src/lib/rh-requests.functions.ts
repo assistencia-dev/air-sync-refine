@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { validateUploadFile } from "@/lib/upload-validation";
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
@@ -433,18 +434,19 @@ export const uploadRequestAttachment = createServerFn({ method: "POST" })
     const binary = Buffer.from(data.data_base64, "base64");
     if (binary.byteLength === 0) throw new Error("Arquivo vazio.");
     if (binary.byteLength > MAX_BYTES) throw new Error("Arquivo acima do limite de 15 MB.");
+    const verifiedMime = validateUploadFile(binary, data.file_name, data.file_type, "benefit-request");
 
     const safeName = data.file_name.replace(/[^\w.-]+/g, "_");
     const path = `benefit-requests/${data.request_id}/${Date.now()}-${safeName}`;
     const { error: upErr } = await supabaseAdmin.storage
       .from(BUCKET)
-      .upload(path, binary, { contentType: data.file_type ?? "application/octet-stream" });
+      .upload(path, binary, { contentType: verifiedMime });
     if (upErr) throw new Error(upErr.message);
 
     const { error: insErr } = await db.from("rh_request_attachments").insert({
       request_id: data.request_id,
       file_name: data.file_name,
-      file_type: data.file_type,
+      file_type: verifiedMime,
       file_size: binary.byteLength,
       storage_path: path,
       uploaded_by: operator.id,
