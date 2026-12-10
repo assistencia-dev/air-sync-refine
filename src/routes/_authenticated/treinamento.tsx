@@ -22,6 +22,21 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { MobileAdminNavigation } from "@/components/MobileAdminNavigation";
 import { getRestrictedTrainingGuide } from "@/lib/training-guide.functions";
 
+type TrainingSection = {
+  id: string;
+  label: string;
+  eyebrow: string;
+  title: string;
+  description: string;
+  icon: string;
+  accent: string;
+  steps?: [string, string][];
+  details?: { title: string; bullets: string[] }[];
+  faqs?: [string, string][];
+  checklist: string[];
+  tip: string;
+};
+
 export const Route = createFileRoute("/_authenticated/treinamento")({
   head: () => ({
     meta: [
@@ -53,7 +68,7 @@ function TrainingPage() {
     queryFn: () => getRestrictedTrainingGuide(),
     retry: false,
   });
-  const trainingSections = guide.data ?? [];
+  const trainingSections = (guide.data ?? []) as TrainingSection[];
   const [activeId, setActiveId] = useState("inicio");
   const [query, setQuery] = useState("");
 
@@ -272,7 +287,7 @@ function TrainingPage() {
               </span>
             </div>
 
-            {"steps" in activeSection && (
+            {activeSection.steps && (
               <section className="mt-6">
                 <div className="mb-3 flex items-center gap-2">
                   <ClipboardCheck className="h-4 w-4 text-[#1769D1]" />
@@ -297,7 +312,7 @@ function TrainingPage() {
               </section>
             )}
 
-            {"details" in activeSection && (
+            {activeSection.details && (
               <section className="mt-6">
                 <div className="mb-3 flex items-center gap-2">
                   <BookOpen className="h-4 w-4 text-[#0891B2]" />
@@ -329,7 +344,7 @@ function TrainingPage() {
               </section>
             )}
 
-            {"faqs" in activeSection && (
+            {activeSection.faqs && (
               <section className="mt-6 space-y-3">
                 {activeSection.faqs.map(([question, answer]) => (
                   <details
