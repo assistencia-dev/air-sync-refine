@@ -1,6 +1,7 @@
 import { DBS_CONTROL_ADMIN_ROLES, isDbsControlAdminRole, isDbsControlRoleAllowed } from "@/lib/dbs-control-role-policy";
 import { createServerFn } from "@tanstack/react-start";
 import { isValidIsoCalendarDate, normalizeBrazilianTaxId } from "@/lib/dbs-inventory.validation";
+import { validateUploadFile } from "@/lib/upload-validation";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin as typedSupabaseAdmin } from "@/integrations/supabase/client.server";
@@ -1351,7 +1352,7 @@ export const uploadDbsControlOsAttachment = createServerFn({ method: "POST" })
     orderId: string; attachmentType: "foto_antes" | "foto_depois" | "assinatura";
     fileName: string; contentType: string; dataBase64: string; requestId: string;
   }) => {
-    if (!input?.orderId || !input?.dataBase64 || !input?.requestId) throw new Error("OS, arquivo e identificador da solicitação são obrigatórios.");
+    if (!input?.orderId || !input?.fileName || !input?.dataBase64 || !input?.requestId) throw new Error("OS, nome, arquivo e identificador da solicitação são obrigatórios.");
     if (!/^[a-zA-Z0-9_-]{1,160}$/.test(input.requestId)) throw new Error("Identificador idempotente do anexo inválido.");
     if (!["foto_antes", "foto_depois", "assinatura"].includes(input.attachmentType)) throw new Error("Tipo de anexo inválido.");
     if (!DBS_CONTROL_ATTACHMENT_TYPES[input.contentType]) throw new Error("Formato inválido. Use JPEG, PNG ou WebP.");
@@ -1429,7 +1430,8 @@ export const uploadDbsControlOsAttachment = createServerFn({ method: "POST" })
     try { bytes = Uint8Array.from(atob(raw), (character) => character.charCodeAt(0)); }
     catch { throw new Error("O conteúdo do arquivo está inválido."); }
     if (!bytes.byteLength || bytes.byteLength > DBS_CONTROL_ATTACHMENT_MAX_BYTES) throw new Error("O arquivo está vazio ou excede o limite de 10 MB.");
-    const extension = DBS_CONTROL_ATTACHMENT_TYPES[data.contentType];
+    const verifiedContentType = validateUploadFile(bytes, data.fileName, data.contentType, "dbs-image");
+    const extension = DBS_CONTROL_ATTACHMENT_TYPES[verifiedContentType];
     const path = `${data.orderId.replace(/[^a-zA-Z0-9_-]/g, "_")}/${data.attachmentType}/${data.requestId}.${extension}`;
     // Check ownership before an idempotent upsert. A repeated request may reuse
     // its own object, but it must never overwrite an attachment already owned
@@ -1452,7 +1454,7 @@ export const uploadDbsControlOsAttachment = createServerFn({ method: "POST" })
     // path. This makes a queued offline upload safe to retry without creating a
     // second physical file for the same captured evidence.
     const { error: uploadError } = await supabaseAdmin.storage.from(DBS_CONTROL_ATTACHMENT_BUCKET)
-      .upload(path, bytes, { contentType: data.contentType, cacheControl: "3600", upsert: true });
+      .upload(path, bytes, { contentType: verifiedContentType, cacheControl: "3600", upsert: true });
     if (uploadError) throw new Error(`Falha no upload do anexo: ${uploadError.message}`);
     const { data: signed, error: signedError } = await supabaseAdmin.storage.from(DBS_CONTROL_ATTACHMENT_BUCKET).createSignedUrl(path, 300);
     if (signedError || !signed?.signedUrl) {
@@ -1504,7 +1506,7 @@ export const uploadDbsControlOsAttachment = createServerFn({ method: "POST" })
       invalidateDbsControlHydrationCache();
     }
     return { storagePath: path, signedUrl: signed.signedUrl, fileName: data.fileName.slice(0, 180),
-      contentType: data.contentType, attachmentType: data.attachmentType };
+      contentType: verifiedContentType, attachmentType: data.attachmentType };
   });
 
 
