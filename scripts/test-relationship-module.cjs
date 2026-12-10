@@ -29,7 +29,7 @@ const clientPortalChat = read("src/components/ClientRelationshipChat.tsx");
 const clientPortalPublications = read("src/components/ClientRelationshipPublications.tsx");
 const trainingRoute = read("src/routes/_authenticated/treinamento.tsx");
 const trainingGuideFunctions = read("src/lib/training-guide.functions.ts");
-const trainingGuideData = read("src/lib/training-guide.data.ts");
+const trainingGuideData = read("src/lib/training-guide.data.server.ts");
 const chatIdentityMigration = read("supabase/migrations/20261208093000_relationship_chat_identity_support.sql");
 const contactMethodsMigration = read("supabase/migrations/20261208150000_relationship_contact_methods.sql");
 
@@ -70,6 +70,8 @@ assert.ok(trainingGuideFunctions.includes("middleware([requireSupabaseAuth])"), 
 assert.ok(trainingGuideFunctions.includes('profile.status !== "ativo"'), "A função deve rejeitar contas inativas.");
 assert.ok(trainingGuideFunctions.includes('profile.role_key === "SUPER_ADMIN"') && trainingGuideFunctions.includes('profile.role_key === "ADMIN_OPERACIONAL"'), "A função deve validar papéis administrativos no servidor.");
 assert.ok(trainingGuideFunctions.includes("NATIVE_ADMIN_USERNAMES") && trainingGuideFunctions.includes("restrictedTrainingGuide"), "A exceção dos logins nativos e a leitura do guia devem permanecer no handler autorizado.");
+assert.ok(trainingGuideFunctions.includes("await import("), "O guia deve ser carregado dinamicamente dentro do handler server-side.");
+assert.ok(!trainingGuideFunctions.includes('import { restrictedTrainingGuide from'), "O arquivo ServerFn não pode importar estaticamente o conteúdo do guia.");
 assert.ok(trainingGuideData.includes("POP operacional"), "O conteúdo do guia deve ficar no módulo não importado pela rota do navegador.");
 assert.match(adminFunctions, /linkRelationshipLeadToClient/, "O CRM deve permitir vincular um lead a um cliente já existente.");
 assert.match(adminPage, /Vincular a cliente existente/, "A interface deve oferecer o vínculo ao cadastro de cliente.");
