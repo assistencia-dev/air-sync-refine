@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin as typedSupabaseAdmin } from "@/integrations/supabase/client.server";
+import { validateUploadFile } from "@/lib/upload-validation";
 
 // Loosely typed on purpose: the generated types.ts is regenerated from the connected Cloud
 // backend, which lacks tables/RPCs of the official schema. Runtime errors are still surfaced
@@ -1598,18 +1599,19 @@ export const uploadRhEmployeeFicha = createServerFn({ method: "POST" })
       throw new Error("Ficha inválida.");
     if (!input.file_name.toLowerCase().endsWith(".pdf"))
       throw new Error("A ficha deve estar no formato PDF.");
-    return input;
+    return { employee_id: input.employee_id, file_name: input.file_name.slice(0, 180), data_base64: input.data_base64 };
   })
   .handler(async ({ context, data }) => {
     await requireNativeOperator(context);
     const binary = Buffer.from(data.data_base64, "base64");
     if (!binary.length || binary.length > 15 * 1024 * 1024)
       throw new Error("A ficha deve ter entre 1 byte e 15 MB.");
+    const verifiedMime = validateUploadFile(binary, data.file_name, "application/pdf", "employee-pdf");
     const safeName = data.file_name.replace(/[^\w.-]+/g, "_");
     const path = `rh-employees/${data.employee_id}/${Date.now()}-${safeName}`;
     const { error: uploadError } = await supabaseAdmin.storage
       .from("rh-files")
-      .upload(path, binary, { contentType: "application/pdf", upsert: false });
+      .upload(path, binary, { contentType: verifiedMime, upsert: false });
     if (uploadError) throw new Error(uploadError.message);
     const { error } = await supabaseAdmin
       .from("rh_employees")
