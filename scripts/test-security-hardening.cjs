@@ -64,7 +64,7 @@ const dispatch = read("supabase/functions/relationship-dispatch/index.ts");
 const pushPolicy = read("supabase/functions/_shared/push-endpoint.ts");
 includes(intake, "isAllowedPushEndpoint(subscription.endpoint)", "Public intake must validate push provider destinations.");
 includes(intake, '.eq("unsubscribe_token", token)', "Unsubscribe must operate on the exact bearer token row.");
-includes(intake, '.eq("verified_at", null)', "Email verification must claim the token only once.");
+includes(intake, '.is("verified_at", null)', "Email verification must claim the token only once.");
 includes(intake, '.eq("contact_id", contactId).eq("channel", "push")', "Push ownership updates must be scoped to the exact contact.");
 excludes(intake, 'onConflict: "endpoint"', "Push subscriptions must not be reassigned through endpoint upsert.");
 includes(pushPolicy, "ALLOWED_PUSH_HOSTS", "Push endpoint allowlist must be explicit.");
@@ -93,8 +93,8 @@ const guideMigration = read("supabase/migrations/20261210120000_restricted_train
 includes(guideFunctions, "restricted_training_guides", "Training guide must load from private server storage.");
 includes(guideFunctions, 'profile.status !== "ativo"', "Training guide must reject inactive accounts.");
 includes(guideFunctions, 'profile.role_key === "SUPER_ADMIN"', "Training guide must check privileged roles.");
-includes(guideMigration, "ENABLE ROW LEVEL SECURITY", "Training guide table must have RLS enabled.");
-includes(guideMigration, "FROM public, anon, authenticated", "Training guide table must revoke public client access.");
-includes(guideMigration, "TO service_role", "Training guide must only grant the privileged server role.");
+includes(guideMigration.toLowerCase(), "enable row level security", "Training guide table must have RLS enabled.");
+includes(guideMigration.toLowerCase(), "from public, anon, authenticated", "Training guide table must revoke public client access.");
+includes(guideMigration.toLowerCase(), "to service_role", "Training guide must only grant the privileged server role.");
 
 console.log("Security hardening static regression checks passed.");
