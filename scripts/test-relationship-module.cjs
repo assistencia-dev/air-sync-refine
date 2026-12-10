@@ -111,6 +111,12 @@ assert.match(widget, /data\.contactId && data\.conversationId && data\.conversat
 assert.match(widget, /data\.received === true && !data\.awaitingEmail/, "O cliente deve ver a confirmação de recebimento quando não houver sessão temporária.");
 assert.match(widget, /Mensagem recebida pela DBS/, "A tela não deve informar falsamente que o link foi enviado.");
 assert.match(intake, /action === "request_access"/, "A retomada localiza conversas existentes sem criar lead.");
+const publicAccessRequestStart = intake.indexOf('if (action === "request_access") {');
+const publicAccessRequestEnd = intake.indexOf('if (action === "subscribe_push") {', publicAccessRequestStart);
+const publicAccessRequest = intake.slice(publicAccessRequestStart, publicAccessRequestEnd);
+assert.ok(publicAccessRequestStart >= 0 && publicAccessRequestEnd > publicAccessRequestStart, "O pedido de novo link deve continuar disponível.");
+assert.doesNotMatch(publicAccessRequest, /neq\(["\']status["\'],\s*["\']closed["\']\)/, "Uma conversa pública encerrada também deve poder ser retomada por link seguro.");
+assert.match(conversation, /public_access_token_hash,source_type,thread_type/, "A Edge Function deve carregar a origem e o tipo antes de decidir se pode reabrir uma conversa.");
 const existingContactBranchStart = intake.indexOf("if (existing?.id) {");
 const existingContactBranchEnd = intake.indexOf("} else {", existingContactBranchStart);
 assert.ok(existingContactBranchStart >= 0 && existingContactBranchEnd > existingContactBranchStart, "O caminho para contatos existentes precisa ser explícito.");
