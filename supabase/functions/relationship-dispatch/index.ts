@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.110.8";
+import { isAllowedPushEndpoint } from "../_shared/push-endpoint.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -180,6 +181,15 @@ async function dispatchPush(limit: number) {
     if (!claimed) continue;
     const sub = row.relationship_subscriptions;
     try {
+      if (!isAllowedPushEndpoint(sub.endpoint)) {
+        // Defense in depth: never let a stored or legacy subscription reach an arbitrary URL.
+        await supabase.from("relationship_subscriptions").update({ active: false })
+          .eq("id", sub.id).eq("contact_id", sub.contact_id).eq("channel", "push");
+        await supabase.from("relationship_contact_consents").update({
+          granted: false, withdrawn_at: new Date().toISOString(),
+        }).eq("contact_id", sub.contact_id).eq("channel", "browser_push");
+        throw new Error("invalid_push_endpoint");
+      }
       await webPush.sendNotification({
         endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth_key },
       }, JSON.stringify(row.payload));

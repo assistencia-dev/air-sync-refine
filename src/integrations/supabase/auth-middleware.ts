@@ -91,6 +91,20 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
       throw new Error('Unauthorized: No user ID found in token');
     }
 
+    // A valid Supabase JWT must also belong to an active DBS application profile.
+    // This centrally revokes server-function access for accounts blocked after sign-in.
+    const { data: profile, error: profileError } = await supabase
+      .from("users")
+      .select("id,status")
+      .eq("auth_id", data.user.id)
+      .maybeSingle();
+    if (profileError) {
+      throw new Error("Não foi possível confirmar o status da conta. Entre novamente.");
+    }
+    if (profile && profile.status !== "ativo") {
+      throw new Error("Acesso suspenso. Entre em contato com a DBS Air.");
+    }
+
     return next({
       context: {
         supabase,

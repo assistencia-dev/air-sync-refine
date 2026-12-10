@@ -104,7 +104,7 @@ export function TicketAttachments({
         ref={inputRef}
         type="file"
         className="hidden"
-        accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx"
+        accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,application/pdf,.doc,.docx,.xls,.xlsx"
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { validateUploadFile } from "@/lib/upload-validation";
 
 const BUCKET = "ticket-files";
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -117,13 +118,14 @@ export const uploadTicketAttachment = createServerFn({ method: "POST" })
     const binary = Buffer.from(data.data_base64, "base64");
     if (binary.byteLength === 0) throw new Error("Arquivo vazio.");
     if (binary.byteLength > MAX_BYTES) throw new Error("Arquivo acima do limite de 15 MB.");
+    const verifiedMime = validateUploadFile(binary, data.file_name, data.file_type, "ticket");
 
     const safeName = data.file_name.replace(/[^\w.-]+/g, "_");
     const path = `${data.ticket_id}/${Date.now()}-${safeName}`;
 
     const { error: upErr } = await supabaseAdmin.storage
       .from(BUCKET)
-      .upload(path, binary, { contentType: data.file_type ?? "application/octet-stream" });
+      .upload(path, binary, { contentType: verifiedMime });
     if (upErr) throw new Error(upErr.message);
 
     const { error: insErr } = await supabaseAdmin.from("ticket_attachments").insert({
@@ -131,7 +133,7 @@ export const uploadTicketAttachment = createServerFn({ method: "POST" })
       file_url: path,
       storage_path: path,
       file_name: data.file_name,
-      file_type: data.file_type,
+      file_type: verifiedMime,
       file_size: binary.byteLength,
       uploaded_by: me.id,
       uploader_role: isStaff ? "DBS Air" : "Cliente",
