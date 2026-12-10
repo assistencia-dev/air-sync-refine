@@ -10,6 +10,12 @@
     return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   }
 
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"\']/g, function (char) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '\"': "&quot;", "\\'": "&#39;" })[char];
+    });
+  }
+
   function injectUI() {
     if (document.getElementById("tab-orcamentos")) return;
     var nav = document.querySelector(".nav-menu");
@@ -62,7 +68,7 @@
     if (!select) return;
     var list = ERP_STATE.equipamentos.filter(function (e) { return e.clienteId === id; });
     select.innerHTML = '<option value="">Serviço geral / sem equipamento</option>' + list.map(function (e) {
-      return '<option value="' + e.id + '">' + e.tag + ' - ' + e.tipo + ' (' + e.ambiente + ')</option>';
+      return '<option value="' + esc(e.id) + '">' + esc(e.tag) + ' - ' + esc(e.tipo) + ' (' + esc(e.ambiente) + ')</option>';
     }).join("");
   }
 
@@ -80,8 +86,8 @@
     ensureState();
     var c = document.getElementById("orc-cliente"), s = document.getElementById("orc-servico");
     if (!c || !s) return;
-    c.innerHTML = ERP_STATE.clientes.map(function (x) { return '<option value="' + x.id + '">' + x.nome + '</option>'; }).join("");
-    s.innerHTML = ERP_STATE.servicos.map(function (x) { return '<option value="' + x.id + '">' + x.nome + ' (' + money(x.valor) + ')</option>'; }).join("");
+    c.innerHTML = ERP_STATE.clientes.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.nome) + '</option>'; }).join("");
+    s.innerHTML = ERP_STATE.servicos.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.nome) + ' (' + money(x.valor) + ')</option>'; }).join("");
     refreshQuoteEquipment();
     refreshQuoteTotal();
   }
@@ -113,16 +119,28 @@
   }
 
   function renderQuotes() {
-    ensureState(); var body = document.getElementById("orc-table-body");
+    ensureState();
+    var body = document.getElementById("orc-table-body");
     if (!body) return;
-    var filter = document.getElementById("orc-filtro").value;
+    if (!body.dataset.quoteActionsBound) {
+      body.dataset.quoteActionsBound = "true";
+      body.addEventListener("click", function (event) {
+        var button = event.target && event.target.closest ? event.target.closest("button[data-quote-action]") : null;
+        if (!button || !body.contains(button)) return;
+        var id = button.getAttribute("data-quote-id") || "";
+        var action = button.getAttribute("data-quote-action");
+        if (action === "approve" && typeof window.quoteStatus === "function") window.quoteStatus(id, "Aprovado");
+        if (action === "convert" && typeof window.quoteToOs === "function") window.quoteToOs(id);
+      });
+    }
+    var filter = document.getElementById("orc-filtro") ? document.getElementById("orc-filtro").value : "TODOS";
     var rows = ERP_STATE.orcamentos.filter(function (o) { return filter === "TODOS" || o.status === filter; }).map(function (o) {
-      var c = ERP_STATE.clientes.find(function (x) { return x.id === o.clienteId; }) || {};
-      var s = ERP_STATE.servicos.find(function (x) { return x.id === (o.servicoId || o.serviceId); }) || {};
-      var action = '<button class="btn btn-secondary btn-sm" onclick="window.quoteStatus(\'' + o.id + '\',\'Aprovado\')">Aprovar</button>';
-      if (o.status === "Aprovado") action = '<button class="btn btn-success btn-sm" onclick="window.quoteToOs(\'' + o.id + '\')">Gerar OS</button>';
-      if (o.status === "Convertido em OS") action = '<span class="badge badge-concluido">' + (o.osId || "OS") + "</span>";
-      return "<tr><td><strong>" + o.id + "</strong></td><td>" + o.data + "</td><td>" + (c.nome || "-") + "</td><td>" + (s.nome || "-") + "</td><td>" + money(o.total) + "</td><td>" + o.validade + "</td><td><span class=\"badge " + (o.status === "Aprovado" ? "badge-concluido" : "badge-andamento") + "\">" + o.status + "</span></td><td>" + action + "</td></tr>";
+      var c = ERP_STATE.clientes.find(function (x) { return String(x.id) === String(o.clienteId); }) || {};
+      var s = ERP_STATE.servicos.find(function (x) { return String(x.id) === String(o.servicoId || o.serviceId); }) || {};
+      var action = '<button type="button" class="btn btn-secondary btn-sm" data-quote-action="approve" data-quote-id="' + esc(o.id) + '">Aprovar</button>';
+      if (o.status === "Aprovado") action = '<button type="button" class="btn btn-success btn-sm" data-quote-action="convert" data-quote-id="' + esc(o.id) + '">Gerar OS</button>';
+      if (o.status === "Convertido em OS") action = '<span class="badge badge-concluido">' + esc(o.osId || "OS") + "</span>";
+      return '<tr><td><strong>' + esc(o.id) + '</strong></td><td>' + esc(o.data) + '</td><td>' + esc(c.nome || "-") + '</td><td>' + esc(s.nome || "-") + '</td><td>' + money(o.total) + '</td><td>' + esc(o.validade) + '</td><td><span class="badge ' + (o.status === "Aprovado" ? "badge-concluido" : "badge-andamento") + '">' + esc(o.status) + '</span></td><td>' + action + '</td></tr>';
     }).join("");
     body.innerHTML = rows || '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:20px;">Nenhum orçamento registrado.</td></tr>';
   }
