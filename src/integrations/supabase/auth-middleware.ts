@@ -101,8 +101,8 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
     if (profileError) {
       throw new Error("Não foi possível confirmar o status da conta. Entre novamente.");
     }
-    if (profile && profile.status !== "ativo") {
-      throw new Error("Acesso suspenso. Entre em contato com a DBS Air.");
+    if (!profile || profile.status !== "ativo") {
+      throw new Error("Perfil DBS não encontrado ou inativo. Acesso bloqueado.");
     }
 
     return next({

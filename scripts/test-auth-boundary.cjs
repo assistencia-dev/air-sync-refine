@@ -63,7 +63,10 @@ function database(row) {
   await assert.rejects(boundary('not-a-jwt', () => { throw Error('must not create client'); }), /Invalid token/);
   await assert.rejects(boundary('forged.session.token', () => ({ auth: { getUser: async () => ({ data: { user: null }, error: Error('invalid signature') }) } })), /Supabase oficial/);
   await assert.rejects(profile({ userId: 'verified-user', supabase: database({ role_key: 'SUPER_ADMIN', status: 'bloqueado' }) }), /Acesso suspenso/);
-  assert.equal(await profile({ userId: 'verified-user', supabase: database(null) }), null);
+  await assert.rejects(boundary('valid.session.token', (url, key, options) => ({
+    auth: { getUser: async () => ({ data: { user: { id: 'verified-user' } }, error: null }) },
+    ...database(null),
+  })), /Perfil DBS não encontrado ou inativo/);
   console.log('Auth boundary: canonical project, remote token validation, forged-token rejection, self-profile RLS and inactive-account guard passed.');
 
   // Optional integration check: only a transient token is read; no credentials are saved.
