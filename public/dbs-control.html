@@ -2709,7 +2709,7 @@
     .dbs-history-body { padding:12px 14px 16px; }
   }
 </style>
-    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261201-visual-refine-1&rev=20261209-os-filter-combo-ux-1">
+    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261210-day-activities-grid-1">
     <style id="dbs-employee-experience-v2">
       body.dbs-control-employee-mode { background:#f3f7fc !important; color:#14243a; }
       /* Colaborador: área de trabalho própria, sem menu administrativo lateral. Ocultar navegação não remove nem altera funções/dados administrativos. */
@@ -4172,7 +4172,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     <table class="day-table">
                         <thead>
                             <tr>
-                                <th>OS</th><th>Tipo de OS</th><th>Cliente</th><th>Colaborador</th><th>Horário/Data</th><th>Status</th><th>Conferência da Execução</th><th>Conclusão</th><th style="text-align:right;">Ações</th>
+                                <th>OS</th><th>Tipo de OS</th><th>Cliente</th><th>Colaborador</th><th>Horário/Data</th><th>Situação</th><th>Conferência da Execução</th><th style="text-align:right;">Ações</th>
                             </tr>
                         </thead>
                         <tbody id="day-table-body"></tbody>
@@ -7828,7 +7828,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             ].map(([label,value]) => `<div class="day-kpi"><span>${label}</span><strong>${value}</strong></div>`).join('');
 
             if (!filtered.length) {
-                tbody.innerHTML = '<tr><td colspan="9" style="padding:34px;text-align:center;color:#64748b;">Nenhuma atividade encontrada para os filtros selecionados.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" style="padding:34px;text-align:center;color:#64748b;">Nenhuma atividade encontrada para os filtros selecionados.</td></tr>';
                 return;
             }
 
@@ -7850,15 +7850,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     ? `<span class="day-status ${complete ? 'ok' : 'missing'}">${complete ? 'Conferida' : 'Concluída com pendência'}</span>`
                     : '<span class="day-status pending">Em aberto</span>';
                 return `<tr data-dbs-route-order-id="${escDbsControl(o.id)}">
-                    <td><strong>${escDbsControl(o.id)}</strong></td>
-                    <td><span class="badge badge-pmoc dbs-os-type-chip">${escDbsControl(typeLabel)}</span></td>
-                    <td>${escDbsControl(cli)}</td>
-                    <td>${escDbsControl(tec)}</td>
-                    <td>${escDbsControl(formatarDataHoraHistorico((dataOSParaISO(o.completedAt || o.completed_at) === date ? (o.completedAt || o.completed_at) : dataOSParaISO(o.updatedAt || o.updated_at) === date ? (o.updatedAt || o.updated_at) : dataOSParaISO(o.createdAt || o.dataCriacao) === date ? (o.createdAt || o.dataCriacao) : (o.scheduledAt || o.scheduled_at || o.data)) || '—'))}</td>
-                    <td><span class="day-status ${statusClass}">${escDbsControl(o.status || 'Sem status')}</span></td>
-                    <td>${checkHtml}</td>
-                    <td>${conclusion}</td>
-                    <td style="text-align:right;white-space:nowrap;"><button class="btn btn-primary btn-sm" onclick="abrirVisualizacaoOS('${String(o.id).replace(/'/g,"\\'")}')">Ver</button> <button class="btn btn-secondary btn-sm" onclick="abrirHistoricoOS('${String(o.id).replace(/'/g,"\\'")}')">Histórico</button> <button class="btn btn-primary btn-sm" onclick="baixarPDFIndividual('${String(o.id).replace(/'/g,"\\'")}')">PDF</button></td>
+                    <td class="day-os-cell" data-label="OS"><code class="day-os-id" title="Clique para selecionar e copiar o identificador completo">${escDbsControl(o.id)}</code></td>
+                    <td data-label="Tipo de OS"><span class="badge badge-pmoc dbs-os-type-chip">${escDbsControl(typeLabel)}</span></td>
+                    <td data-label="Cliente" class="day-client-cell">${escDbsControl(cli)}</td>
+                    <td data-label="Colaborador" class="day-technician-cell">${escDbsControl(tec)}</td>
+                    <td data-label="Horário/Data" class="day-date-cell">${escDbsControl(formatarDataHoraHistorico((dataOSParaISO(o.completedAt || o.completed_at) === date ? (o.completedAt || o.completed_at) : dataOSParaISO(o.updatedAt || o.updated_at) === date ? (o.updatedAt || o.updated_at) : dataOSParaISO(o.createdAt || o.dataCriacao) === date ? (o.createdAt || o.dataCriacao) : (o.scheduledAt || o.scheduled_at || o.data)) || '—'))}</td>
+                    <td data-label="Situação" class="day-status-cell"><div class="day-status-stack"><span class="day-status ${statusClass}">${escDbsControl(o.status || 'Sem status')}</span>${conclusion}</div></td>
+                    <td data-label="Conferência da Execução" class="day-execution-cell">${checkHtml}</td>
+                    <td data-label="Ações" class="day-actions-cell"><button class="btn btn-primary btn-sm" onclick="abrirVisualizacaoOS('${String(o.id).replace(/'/g,"\\'")}')">Ver</button> <button class="btn btn-secondary btn-sm" onclick="abrirHistoricoOS('${String(o.id).replace(/'/g,"\\'")}')">Histórico</button> <button class="btn btn-primary btn-sm" onclick="baixarPDFIndividual('${String(o.id).replace(/'/g,"\\'")}')">PDF</button></td>
                 </tr>`;
             }).join('');
         }
