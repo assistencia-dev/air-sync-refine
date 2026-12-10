@@ -1333,3 +1333,94 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
   #tab-ordens .os-bulk-toolbar .os-selected-count { flex: 1 0 100%; }
   #tab-ordens .os-bulk-toolbar .btn { flex: 1 1 145px; min-height: 42px; }
 }
+
+
+/* Atividades do Dia — grade legível, sem alterar dados, filtros ou ações. */
+@media (min-width: 761px) {
+  body:not(.dbs-control-employee-mode):has(#tab-atividades.active) > aside {
+    width: 232px !important; flex: 0 0 232px !important;
+  }
+  body:not(.dbs-control-employee-mode):has(#tab-atividades.active) > main { min-width: 0 !important; }
+}
+#tab-atividades.tab-view { min-width: 0; padding: 12px 14px !important; }
+#tab-atividades .dbs-day-workspace { min-width: 0 !important; padding: 12px !important; overflow: visible !important; }
+#tab-atividades .day-table-wrap { width: 100%; min-width: 0; overflow: visible !important; }
+#tab-atividades .day-table {
+  width: 100%; min-width: 1080px !important; table-layout: fixed;
+  border-collapse: separate; border-spacing: 0;
+}
+#tab-atividades .day-table th, #tab-atividades .day-table td { padding: 8px 9px; vertical-align: middle; }
+#tab-atividades .day-table th:nth-child(1) { width: 17%; }
+#tab-atividades .day-table th:nth-child(2) { width: 8%; }
+#tab-atividades .day-table th:nth-child(3) { width: 16%; }
+#tab-atividades .day-table th:nth-child(4) { width: 9%; }
+#tab-atividades .day-table th:nth-child(5) { width: 11%; }
+#tab-atividades .day-table th:nth-child(6) { width: 11%; }
+#tab-atividades .day-table th:nth-child(7) { width: 11%; }
+#tab-atividades .day-table th:nth-child(8) { width: 17%; }
+#tab-atividades .day-os-id {
+  display: block; max-width: 100%; overflow: hidden; color: #23496b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9px; font-weight: 750; letter-spacing: -.035em; line-height: 1.45;
+  text-overflow: ellipsis; white-space: nowrap; user-select: all; cursor: copy;
+}
+#tab-atividades .day-client-cell, #tab-atividades .day-technician-cell {
+  white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: manual; line-height: 1.4;
+}
+#tab-atividades .day-date-cell { white-space: normal; overflow-wrap: normal; word-break: normal; font-size: 10px; line-height: 1.4; }
+#tab-atividades .day-status-stack { display: grid; justify-items: start; gap: 5px; min-width: 0; }
+#tab-atividades .day-status-stack .day-status { max-width: 100%; white-space: normal; line-height: 1.25; }
+#tab-atividades .day-execution-cell .day-check { font-size: 9px; line-height: 1.45; overflow-wrap: normal; word-break: normal; }
+#tab-atividades .day-actions-cell {
+  position: sticky; right: 0; z-index: 2; display: table-cell; background: #fff;
+  box-shadow: -8px 0 12px rgba(16,36,63,.045); text-align: right; white-space: nowrap;
+}
+#tab-atividades .day-table thead th:last-child {
+  position: sticky; right: 0; z-index: 3; background: #f1f5f9;
+  box-shadow: -8px 0 12px rgba(16,36,63,.045);
+}
+#tab-atividades .day-actions-cell .btn {
+  min-height: 28px; margin: 1px; padding: 4px 6px; font-size: 10px; white-space: nowrap;
+}
+@media (max-width: 1359px) {
+  #tab-atividades .dbs-day-workspace, #tab-atividades .day-table-wrap { overflow: visible !important; }
+  #tab-atividades .day-table {
+    display: block; width: 100%; min-width: 0 !important;
+    table-layout: auto; border-collapse: separate;
+  }
+  #tab-atividades .day-table thead { display: none; }
+  #tab-atividades .day-table tbody { display: grid; gap: 10px; }
+  #tab-atividades .day-table tbody tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0;
+    overflow: hidden; border: 1px solid #e2eaf2; border-radius: 10px;
+    background: #fff; box-shadow: 0 2px 8px rgba(16,36,63,.035);
+  }
+  #tab-atividades .day-table tbody td {
+    display: flex; min-width: 0; flex-direction: column; align-items: flex-start;
+    gap: 5px; padding: 10px 12px; border-bottom: 1px solid #edf2f7;
+    background: #fff; white-space: normal; overflow-wrap: normal; word-break: normal;
+  }
+  #tab-atividades .day-table tbody td::before {
+    content: attr(data-label); color: #71849a; font-size: 9px; font-weight: 850;
+    letter-spacing: .055em; line-height: 1.2; text-transform: uppercase;
+  }
+  #tab-atividades .day-table tbody td[data-label="OS"] { grid-column: 1 / -1; }
+  #tab-atividades .day-table tbody td[data-label="OS"] .day-os-id { font-size: 10px; }
+  #tab-atividades .day-table tbody td[data-label="Conferência da Execução"],
+  #tab-atividades .day-table tbody td[data-label="Ações"] { grid-column: 1 / -1; }
+  #tab-atividades .day-table tbody td.day-actions-cell {
+    position: static; flex-direction: row; align-items: center; flex-wrap: wrap;
+    justify-content: flex-start; box-shadow: none; border-bottom: 0;
+  }
+  #tab-atividades .day-actions-cell .btn { min-height: 36px; margin: 0; padding: 6px 10px; font-size: 11px; }
+  #tab-atividades .day-table tbody td[colspan] { display: block; grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  #tab-atividades.tab-view { padding: 10px !important; }
+  #tab-atividades .dbs-day-workspace { padding: 10px !important; }
+  #tab-atividades .day-table tbody tr { grid-template-columns: minmax(0, 1fr); }
+  #tab-atividades .day-table tbody td[data-label="OS"],
+  #tab-atividades .day-table tbody td[data-label="Conferência da Execução"],
+  #tab-atividades .day-table tbody td[data-label="Ações"] { grid-column: 1; }
+  #tab-atividades .day-table tbody td[data-label="Ações"] { gap: 7px; }
+}
