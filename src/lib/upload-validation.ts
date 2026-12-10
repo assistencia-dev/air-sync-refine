@@ -63,7 +63,11 @@ function hasValidSignature(bytes: Uint8Array, extension: string) {
     case "csv": {
       try {
         const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-        return !text.includes("\u0000") && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(text);
+        for (let index = 0; index < text.length; index += 1) {
+          const code = text.charCodeAt(index);
+          if (code <= 8 || code === 11 || code === 12 || (code >= 14 && code <= 31)) return false;
+        }
+        return true;
       } catch {
         return false;
       }
