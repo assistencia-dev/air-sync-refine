@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.110.8";
+import { isAllowedPushEndpoint } from "../_shared/push-endpoint.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -130,13 +131,20 @@ Deno.serve(async (request) => {
       return response({ ok: false, error: "verification_expired_or_invalid" }, 400, origin);
     }
     const now = new Date().toISOString();
-    const { error: verifyError } = await supabase.from("relationship_email_verifications")
-      .update({ verified_at: now }).eq("id", verification.id).is("verified_at", null);
+    // Atomically claim the one-time token; concurrent replays cannot confirm a different row.
+    const { data: claimed, error: verifyError } = await supabase.from("relationship_email_verifications")
+      .update({ verified_at: now }).eq("id", verification.id).is("verified_at", null)
+      .gt("expires_at", now).select("subscription_id").maybeSingle();
     if (verifyError) return response({ ok: false, error: "verification_failed" }, 500, origin);
+    if (!claimed || claimed.subscription_id !== verification.subscription_id) {
+      return response({ ok: false, error: "verification_expired_or_invalid" }, 400, origin);
+    }
+    // A stale verification link must not re-enable a subscription the contact already cancelled.
     const { data: subscription, error: subError } = await supabase.from("relationship_subscriptions")
-      .update({ email_verified_at: now, active: true }).eq("id", verification.subscription_id)
-      .select("contact_id").single();
+      .update({ email_verified_at: now }).eq("id", claimed.subscription_id)
+      .eq("channel", "email").eq("active", true).select("contact_id").maybeSingle();
     if (subError) return response({ ok: false, error: "subscription_update_failed" }, 500, origin);
+    if (!subscription) return response({ ok: false, error: "subscription_not_available" }, 409, origin);
     await supabase.from("relationship_contact_consents").update({
       granted: true, consented_at: now, withdrawn_at: null,
       evidence: { source: "email_confirmation", confirmed_at: now },
@@ -147,15 +155,18 @@ Deno.serve(async (request) => {
   if (action === "unsubscribe") {
     const token = String(input.token ?? "").trim();
     if (!token || token.length > 128) return response({ ok: false, error: "invalid_token" }, 400, origin);
-    const { data: subscription, error } = await supabase.from("relationship_subscriptions")
-      .select("id,contact_id,channel").eq("unsubscribe_token", token).maybeSingle();
-    if (error || !subscription) return response({ ok: false, error: "subscription_not_found" }, 404, origin);
     const now = new Date().toISOString();
-    await supabase.from("relationship_subscriptions").update({ active: false }).eq("id", subscription.id);
-    await supabase.from("relationship_contact_consents").update({
+    // Match and deactivate the exact bearer-token row in one database operation.
+    const { data: subscription, error } = await supabase.from("relationship_subscriptions")
+      .update({ active: false }).eq("unsubscribe_token", token)
+      .select("id,contact_id,channel").maybeSingle();
+    if (error) return response({ ok: false, error: "unsubscribe_failed" }, 500, origin);
+    if (!subscription) return response({ ok: false, error: "subscription_not_found" }, 404, origin);
+    const consentChannel = subscription.channel === "push" ? "browser_push" : "email_marketing";
+    const { error: consentError } = await supabase.from("relationship_contact_consents").update({
       granted: false, withdrawn_at: now, evidence: { source: "unsubscribe", withdrawn_at: now },
-    }).eq("contact_id", subscription.contact_id)
-      .eq("channel", subscription.channel === "push" ? "browser_push" : "email_marketing");
+    }).eq("contact_id", subscription.contact_id).eq("channel", consentChannel);
+    if (consentError) return response({ ok: false, error: "unsubscribe_failed" }, 500, origin);
     return response({ ok: true, unsubscribed: true }, 200, origin);
   }
 
@@ -191,8 +202,9 @@ Deno.serve(async (request) => {
     const subscription = input.subscription as Record<string, unknown> | undefined;
     const keys = subscription?.keys as Record<string, unknown> | undefined;
     if (!/^[0-9a-f-]{36}$/i.test(contactId) || !subscription ||
-      typeof subscription.endpoint !== "string" || !subscription.endpoint.startsWith("https://") ||
-      typeof keys?.p256dh !== "string" || typeof keys?.auth !== "string") {
+      !isAllowedPushEndpoint(subscription.endpoint) ||
+      typeof keys?.p256dh !== "string" || !/^[A-Za-z0-9_=-]{40,200}$/.test(keys.p256dh) ||
+      typeof keys?.auth !== "string" || !/^[A-Za-z0-9_=-]{16,64}$/.test(keys.auth)) {
       return response({ ok: false, error: "invalid_push_subscription" }, 400, origin);
     }
     const accessToken = String(input.token ?? "").trim();
@@ -213,11 +225,27 @@ Deno.serve(async (request) => {
       }
     }
     if (!authorizedContactId) return response({ ok: false, error: "conversation_not_found" }, 404, origin);
-    const { error: upsertError } = await supabase.from("relationship_subscriptions").upsert({
-      contact_id: contactId, channel: "push", endpoint: subscription.endpoint,
-      p256dh: keys.p256dh, auth_key: keys.auth, active: true,
-    }, { onConflict: "endpoint" });
-    if (upsertError) return response({ ok: false, error: "push_subscription_save_failed" }, 500, origin);
+    const endpoint = subscription.endpoint;
+    const { data: existingEndpoint, error: endpointError } = await supabase.from("relationship_subscriptions")
+      .select("id,contact_id,channel").eq("endpoint", endpoint).maybeSingle();
+    if (endpointError) return response({ ok: false, error: "push_subscription_check_failed" }, 500, origin);
+    if (existingEndpoint && (existingEndpoint.channel !== "push" || existingEndpoint.contact_id !== contactId)) {
+      return response({ ok: false, error: "push_endpoint_already_claimed" }, 409, origin);
+    }
+    if (existingEndpoint) {
+      const { data: updated, error: updateError } = await supabase.from("relationship_subscriptions")
+        .update({ p256dh: keys.p256dh, auth_key: keys.auth, active: true })
+        .eq("id", existingEndpoint.id).eq("contact_id", contactId).eq("channel", "push")
+        .select("id").maybeSingle();
+      if (updateError || !updated) return response({ ok: false, error: "push_subscription_save_failed" }, 409, origin);
+    } else {
+      // A unique-endpoint race may fail, but it can never transfer ownership to another contact.
+      const { error: insertError } = await supabase.from("relationship_subscriptions").insert({
+        contact_id: contactId, channel: "push", endpoint,
+        p256dh: keys.p256dh, auth_key: keys.auth, active: true,
+      });
+      if (insertError) return response({ ok: false, error: insertError.code === "23505" ? "push_endpoint_already_claimed" : "push_subscription_save_failed" }, insertError.code === "23505" ? 409 : 500, origin);
+    }
     await supabase.from("relationship_contact_consents").upsert({
       contact_id: contactId, channel: "browser_push", granted: true,
       consented_at: new Date().toISOString(), withdrawn_at: null, source: "website",
