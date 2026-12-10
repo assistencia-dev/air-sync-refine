@@ -108,10 +108,9 @@ export const resolveLogin = createServerFn({ method: "POST" })
     }
 
     if (!identity?.email) throw new Error(INVALID_LOGIN_MESSAGE);
-    if (identity.status && identity.status !== "ativo") {
-      throw new Error("Acesso suspenso. Entre em contato com a DBS Air.");
-    }
 
+    // Verify the password before applying internal account status so a blocked
+    // username/CPF cannot be enumerated by an unauthenticated caller.
     let authResponse: Response;
     try {
       authResponse = await fetch(`${DBS_SUPABASE_URL}/auth/v1/token?grant_type=password`, {
@@ -164,6 +163,9 @@ export const resolveLogin = createServerFn({ method: "POST" })
     if (typeof authPayload?.access_token !== "string" || typeof authPayload?.refresh_token !== "string") {
       console.error("[DBS Air] O Supabase Auth respondeu sem os tokens de sessão esperados.");
       throw new Error("O serviço de autenticação não confirmou a sessão. Tente novamente.");
+    }
+    if (identity.status && identity.status !== "ativo") {
+      throw new Error(INVALID_LOGIN_MESSAGE);
     }
 
     return {
