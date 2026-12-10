@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { restrictedTrainingGuide } from "@/lib/training-guide.data";
 
 const NATIVE_ADMIN_USERNAMES = new Set(["DBS123", "DBSASSISTENCIA123"]);
 
@@ -31,5 +30,6 @@ export const getRestrictedTrainingGuide = createServerFn({ method: "GET" })
       throw new Error("A central de treinamento está disponível somente para a administração autorizada.");
     }
 
+    const { restrictedTrainingGuide } = await import("@/lib/training-guide.data.server");
     return restrictedTrainingGuide;
   });
