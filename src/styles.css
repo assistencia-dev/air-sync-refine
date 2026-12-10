@@ -1351,3 +1351,30 @@ table{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion: reduce) {
   :is(.dbs-operations-page,.dbs-operations-drawer,.dbs-finance-overview,.dbs-material-requests,.dbs-warranty-workspace,.login-page) * { transition: none !important; }
 }
+
+
+/* Vale Passagem: reforça a legibilidade dos textos auxiliares sobre o fundo claro.
+   Regra restrita ao benefício de passagem; não altera estados, campos ou operações. */
+.rh-operational .rh-benefit-passage :is(
+  [class*="text-slate-400"],
+  [class*="text-slate-500"]
+) {
+  color: #475569 !important;
+}
+.rh-operational .rh-benefit-passage :is(
+  [class*="text-slate-600"],
+  [class*="text-gray-400"],
+  [class*="text-gray-500"]
+) {
+  color: #334155 !important;
+}
+.rh-operational .rh-benefit-passage :is(p, span, small, label) {
+  overflow-wrap: anywhere;
+}
+.rh-operational .rh-benefit-passage :is(h2, h3, h4, strong) {
+  color: #1d3142;
+}
+.rh-operational .rh-benefit-passage :is(button, a):focus-visible {
+  outline: 3px solid rgba(23, 105, 209, .35);
+  outline-offset: 2px;
+}
