@@ -212,7 +212,7 @@ function AdminPage() {
         ) : tab === "users" ? (
           <UsersPanel isSuperAdmin={isSuperAdmin} />
         ) : (
-          <HrWorkspace embedded />
+          <HrWorkspace />
         )}
       </main>
       <MobileAdminNavigation

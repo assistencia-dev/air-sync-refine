@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
   IdCard, Utensils, WalletCards, Clock3, ShieldCheck, Calculator, Activity,
@@ -22,8 +21,7 @@ type HrSection = "resumo" | "custos" | "financeiro" | "ponto" | "passagem" | "al
 
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 
-export function HrWorkspace({ embedded = false }: { embedded?: boolean }) {
-  const navigate = useNavigate();
+export function HrWorkspace() {
   const [section, setSection] = useState<HrSection>("resumo");
 
   const registry = useQuery({ queryKey: ["rh-workspace-registry"], queryFn: () => listRhEmployeeRegistry() });
@@ -79,7 +77,6 @@ export function HrWorkspace({ embedded = false }: { embedded?: boolean }) {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm text-muted-foreground">{summary.employees} funcionários · {summary.ponto} acessos de ponto</span>
-            {embedded && <Button variant="outline" onClick={() => navigate({ to: "/admin" })}><ChevronRight className="h-4 w-4 rotate-180" /> Voltar ao painel principal</Button>}
           </div>
         </div>
         <nav aria-label="Áreas do RH" className="rh-main-navigation">
