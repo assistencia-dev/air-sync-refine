@@ -30,6 +30,17 @@ export const getRestrictedTrainingGuide = createServerFn({ method: "GET" })
       throw new Error("A central de treinamento está disponível somente para a administração autorizada.");
     }
 
-    const { restrictedTrainingGuide } = await import("@/lib/training-guide.data.server");
-    return restrictedTrainingGuide;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const adminDb = supabaseAdmin as any;
+    const { data: guide, error: guideError } = await adminDb
+      .from("restricted_training_guides")
+      .select("sections")
+      .eq("guide_key", "admin_v1")
+      .maybeSingle();
+
+    if (guideError || !Array.isArray(guide?.sections)) {
+      throw new Error("O conteúdo da central de treinamento está indisponível.");
+    }
+
+    return guide.sections;
   });
