@@ -1106,3 +1106,230 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
   font-size: 10px;
   font-weight: 750;
 }
+
+/* Painel de filtros da grade de OS: combinação pesquisar + selecionar em um único controle. */
+#tab-ordens > .data-card {
+  overflow: visible !important;
+}
+#tab-ordens .os-table-workspace-header {
+  position: relative;
+  z-index: 5;
+  display: block !important;
+  overflow: visible !important;
+  padding: 18px 20px 13px;
+  background: linear-gradient(180deg, #fff 0%, #f8fbfe 100%);
+}
+#tab-ordens .os-filter-panel {
+  display: block !important;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+}
+#tab-ordens .os-filter-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin: 0 0 14px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid #e6edf4;
+}
+#tab-ordens .os-filter-heading strong {
+  color: #173b5d;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -.015em;
+}
+#tab-ordens .os-filter-heading span {
+  color: #71849a;
+  font-size: 11px;
+}
+#tab-ordens .os-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-areas:
+    "search search search search status status type type client client technician technician"
+    "classification classification classification priority priority dates dates dates actions actions actions actions";
+  align-items: end;
+  gap: 12px 10px;
+}
+#tab-ordens .os-filter-field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  align-content: end;
+}
+#tab-ordens .os-filter-field > span,
+#tab-ordens .dbs-searchable-filter > label {
+  overflow: hidden;
+  color: #526d86;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .025em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#tab-ordens .os-filter-field-search { grid-area: search; }
+#tab-ordens .os-filter-field-status { grid-area: status; }
+#tab-ordens .os-filter-field-type { grid-area: type; }
+#tab-ordens .os-filter-field-classification { grid-area: classification; }
+#tab-ordens .dbs-searchable-filter[aria-label="Filtrar por cliente"] { grid-area: client; }
+#tab-ordens .dbs-searchable-filter[aria-label="Filtrar por técnico"] { grid-area: technician; }
+#tab-ordens .os-filter-field-priority { grid-area: priority; }
+#tab-ordens .os-filter-field-dates { grid-area: dates; }
+#tab-ordens .os-filter-actions { grid-area: actions; display: flex; min-width: 0; align-items: end; justify-content: flex-end; gap: 7px; }
+#tab-ordens .os-filter-field > input,
+#tab-ordens .os-filter-field > select,
+#tab-ordens .os-filter-combo-control > input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid #cbd9e7 !important;
+  border-radius: 10px !important;
+  background: #fff !important;
+  color: #173b5d !important;
+  font-size: 12px !important;
+  box-shadow: 0 1px 2px rgba(20,48,77,.025);
+}
+#tab-ordens .os-filter-field > input:focus,
+#tab-ordens .os-filter-field > select:focus,
+#tab-ordens .os-filter-combo-control > input:focus {
+  border-color: #2381c2 !important;
+  box-shadow: 0 0 0 3px rgba(35,129,194,.12) !important;
+  outline: none;
+}
+#tab-ordens .dbs-searchable-filter:not(.is-enhanced) > .os-filter-combo-input { display: none; }
+#tab-ordens .dbs-searchable-filter:not(.is-enhanced) > select { display: block; }
+#tab-ordens .dbs-searchable-filter.is-enhanced { position: relative; z-index: 1; }
+#tab-ordens .dbs-searchable-filter.is-enhanced.is-open { z-index: 30; }
+#tab-ordens .os-filter-combo-control { position: relative; display: flex; min-width: 0; align-items: center; }
+#tab-ordens .os-filter-combo-control > .os-filter-combo-input { padding-right: 70px; text-overflow: ellipsis; }
+#tab-ordens .os-filter-combo-control > .os-filter-combo-input::placeholder { color: #8092a5; opacity: 1; }
+#tab-ordens .os-filter-combo-toggle,
+#tab-ordens .os-filter-combo-clear {
+  position: absolute;
+  top: 50%;
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #6b8095;
+  cursor: pointer;
+}
+#tab-ordens .os-filter-combo-toggle { right: 5px; font-size: 16px; }
+#tab-ordens .os-filter-combo-clear { right: 34px; font-size: 19px; }
+#tab-ordens .os-filter-combo-clear[hidden] { display: none !important; }
+#tab-ordens .os-filter-combo-toggle:hover,
+#tab-ordens .os-filter-combo-clear:hover { background: #edf5fb; color: #1769a7; }
+#tab-ordens .os-filter-combo-control:focus-within .os-filter-combo-toggle,
+#tab-ordens .os-filter-combo-control:focus-within .os-filter-combo-clear { color: #1769a7; }
+#tab-ordens .os-filter-combo-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  z-index: 40;
+  display: none;
+  max-height: min(300px, 44vh);
+  overflow: auto;
+  padding: 5px;
+  border: 1px solid #cbd9e7;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 14px 34px rgba(19,49,77,.18);
+  overscroll-behavior: contain;
+}
+#tab-ordens .dbs-searchable-filter.is-open .os-filter-combo-menu { display: block; }
+#tab-ordens .os-filter-combo-option {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: #fff;
+  color: #254660;
+  text-align: left;
+  font-size: 12px;
+  cursor: pointer;
+}
+#tab-ordens .os-filter-combo-option:hover,
+#tab-ordens .os-filter-combo-option.is-active { background: #edf5fb; color: #125b94; }
+#tab-ordens .os-filter-combo-option.is-selected { color: #125b94; font-weight: 800; }
+#tab-ordens .os-filter-combo-empty,
+#tab-ordens .os-filter-combo-note { padding: 11px 9px; color: #71849a; font-size: 11px; text-align: center; }
+#tab-ordens .os-filter-native-select {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+#tab-ordens .os-filter-date-range { display: grid; grid-template-columns: minmax(0,1fr) 22px minmax(0,1fr); align-items: center; gap: 8px; }
+#tab-ordens .os-filter-date-range > input { width: 100%; min-width: 0; min-height: 42px; padding: 8px 7px !important; font-size: 11px !important; }
+#tab-ordens .os-filter-date-range > span { color: #8293a5; font-size: 10px; text-align: center; }
+#tab-ordens .os-filter-actions .btn { min-height: 42px; white-space: nowrap; }
+#tab-ordens .os-filter-summary {
+  display: block;
+  margin: 13px 0 8px;
+  padding: 9px 12px;
+  border: 1px solid #dceaf5;
+  border-radius: 9px;
+  background: #f4f9fd;
+  color: #365a78;
+  font-size: 11px;
+  font-weight: 700;
+}
+#tab-ordens .os-table-workspace-header .dbs-table-help { display: block !important; margin: 0 0 10px; color: #71849a; font-size: 10px; }
+#tab-ordens .os-bulk-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 9px; border-top: 1px solid #e8eef4; }
+#tab-ordens .os-bulk-toolbar .os-selected-count { margin-right: auto; color: #365a78; font-size: 11px; font-weight: 800; }
+#tab-ordens .os-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: #a9bfd3 #f3f7fa; }
+#tab-ordens .os-table-scroll #os-table { min-width: 1040px; }
+
+@media (max-width: 1000px) {
+  #tab-ordens .os-filter-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "search search search search search search"
+      "status status type type client client"
+      "technician technician classification classification priority priority"
+      "dates dates dates actions actions actions";
+  }
+}
+@media (max-width: 640px) {
+  #tab-ordens .os-table-workspace-header { padding: 14px 12px 12px; }
+  #tab-ordens .os-filter-heading { margin-bottom: 12px; padding-bottom: 10px; }
+  #tab-ordens .os-filter-heading strong { font-size: 13px; }
+  #tab-ordens .os-filter-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "search"
+      "status"
+      "type"
+      "classification"
+      "client"
+      "technician"
+      "priority"
+      "dates"
+      "actions";
+    gap: 10px;
+  }
+  #tab-ordens .os-filter-field > input,
+  #tab-ordens .os-filter-field > select,
+  #tab-ordens .os-filter-combo-control > input,
+  #tab-ordens .os-filter-actions .btn { min-height: 44px; }
+  #tab-ordens .os-filter-actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  #tab-ordens .os-filter-actions .btn { width: 100%; padding-inline: 8px; font-size: 11px; }
+  #tab-ordens .os-bulk-toolbar { align-items: stretch; }
+  #tab-ordens .os-bulk-toolbar .os-selected-count { flex: 1 0 100%; }
+  #tab-ordens .os-bulk-toolbar .btn { flex: 1 1 145px; min-height: 42px; }
+}

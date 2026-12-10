@@ -167,6 +167,108 @@
     document.addEventListener("click",e=>{if(!e.target.closest(".dbs-os-combo"))closeOthers(null);});
     window.__dbsReliableOsCombosInstalled=true;
   }
+  function installOsGridFilterCombos(){
+    if(window.__dbsOsGridFilterCombosInstalled)return;
+    const definitions=[
+      ["os-filter-tipo","os-filter-search-tipo","Tipo de OS","Todos os tipos de OS","Pesquisar ou selecionar tipo"],
+      ["os-filter-cliente","os-filter-search-cliente","Cliente","Todos os clientes","Pesquisar ou selecionar cliente"],
+      ["os-filter-tecnico","os-filter-search-tecnico","Técnico","Todos os técnicos","Pesquisar ou selecionar técnico"]
+    ];
+    if(definitions.some(([selectId,inputId])=>!document.getElementById(selectId)||!document.getElementById(inputId)))return;
+    const records=new Map();
+    const normalize=value=>String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").trim();
+    function closeCombo(rec,restore=true){
+      rec.open=false;rec.showAll=false;rec.field.classList.remove("is-open");
+      rec.input.setAttribute("aria-expanded","false");rec.input.removeAttribute("aria-activedescendant");
+      if(restore)syncCombo(rec,true);
+    }
+    function closeOthers(except){records.forEach(rec=>{if(rec!==except&&rec.open)closeCombo(rec,true);});}
+    function selectedOption(rec){return Array.from(rec.select.options).find(option=>String(option.value)===String(rec.select.value))||rec.select.options[0]||null;}
+    function setActive(rec,index){
+      const options=Array.from(rec.menu.querySelectorAll('[role="option"]'));
+      if(!options.length)return;
+      const bounded=Math.max(0,Math.min(options.length-1,index));
+      options.forEach(option=>option.classList.remove("is-active"));
+      options[bounded].classList.add("is-active");
+      rec.input.setAttribute("aria-activedescendant",options[bounded].id);
+      options[bounded].scrollIntoView({block:"nearest"});
+    }
+    function choose(rec,option){
+      if(!option)return;
+      rec.select.value=String(option.value);
+      rec.select.dispatchEvent(new Event("change",{bubbles:true}));
+      closeCombo(rec,true);
+    }
+    function renderOptions(rec){
+      const allOptions=Array.from(rec.select.options);
+      const query=rec.showAll?"":normalize(rec.input.value);
+      const filtered=allOptions.filter((option,index)=>index===0||!query||normalize(option.textContent).includes(query));
+      rec.menu.replaceChildren();
+      if(!filtered.length){
+        const empty=document.createElement("div");empty.className="os-filter-combo-empty";empty.textContent=allOptions.length>1?"Nenhum resultado encontrado.":"Nenhum cadastro disponível.";rec.menu.appendChild(empty);rec.input.removeAttribute("aria-activedescendant");return;
+      }
+      filtered.slice(0,120).forEach((option,index)=>{
+        const item=document.createElement("button");item.type="button";item.id=rec.menu.id+"-option-"+index;item.className="os-filter-combo-option";
+        item.setAttribute("role","option");item.setAttribute("aria-selected",String(String(option.value)===String(rec.select.value)));
+        item.dataset.value=String(option.value);item.textContent=String(option.textContent||"").trim();
+        item.addEventListener("mousedown",event=>event.preventDefault());
+        rec.menu.appendChild(item);
+      });
+      if(filtered.length>120){const note=document.createElement("div");note.className="os-filter-combo-note";note.textContent="Refine a pesquisa para ver mais opções.";rec.menu.appendChild(note);}
+      const selected=rec.menu.querySelector('[aria-selected="true"]');
+      if(selected)selected.classList.add("is-selected");
+      rec.input.removeAttribute("aria-activedescendant");
+    }
+    function syncCombo(rec,force=false){
+      const selected=selectedOption(rec);
+      rec.clear.hidden=!rec.select.value;
+      rec.input.setAttribute("aria-valuetext",rec.select.value?(selected?.textContent||"").trim():rec.defaultLabel);
+      if(force||!rec.open||document.activeElement!==rec.input)rec.input.value=rec.select.value?(selected?.textContent||"").trim():"";
+      if(rec.open)renderOptions(rec);
+    }
+    function openCombo(rec,showAll=true){
+      closeOthers(rec);rec.open=true;rec.showAll=showAll;rec.field.classList.add("is-open");
+      rec.input.setAttribute("aria-expanded","true");renderOptions(rec);
+    }
+    definitions.forEach(([selectId,inputId,label,defaultLabel,placeholder])=>{
+      const select=document.getElementById(selectId),input=document.getElementById(inputId),field=input.closest(".dbs-searchable-filter");
+      if(!field||records.has(selectId))return;
+      const control=document.createElement("div");control.className="os-filter-combo-control";
+      const menu=document.createElement("div");menu.className="os-filter-combo-menu";menu.id="os-filter-combo-list-"+selectId;menu.setAttribute("role","listbox");
+      const toggle=document.createElement("button");toggle.type="button";toggle.className="os-filter-combo-toggle";toggle.setAttribute("aria-label","Mostrar opções de "+label.toLocaleLowerCase("pt-BR"));toggle.setAttribute("aria-expanded","false");toggle.setAttribute("tabindex","-1");toggle.innerHTML='<span aria-hidden="true">▾</span>';
+      const clear=document.createElement("button");clear.type="button";clear.className="os-filter-combo-clear";clear.setAttribute("aria-label","Limpar filtro de "+label.toLocaleLowerCase("pt-BR"));clear.textContent="×";clear.hidden=true;
+      input.parentNode.insertBefore(control,input);control.append(input,clear,toggle);
+      field.insertBefore(menu,select);
+      input.classList.add("os-filter-combo-input");input.setAttribute("role","combobox");input.setAttribute("aria-haspopup","listbox");input.setAttribute("aria-controls",menu.id);input.setAttribute("aria-autocomplete","list");input.setAttribute("aria-expanded","false");input.setAttribute("aria-label","Pesquisar e selecionar "+label.toLocaleLowerCase("pt-BR"));input.placeholder=placeholder;
+      select.classList.add("os-filter-native-select");select.setAttribute("aria-hidden","true");select.setAttribute("tabindex","-1");
+      const rec={select,input,field,menu,toggle,clear,defaultLabel,open:false,showAll:false};records.set(selectId,rec);
+      input.addEventListener("focus",()=>{openCombo(rec,true);try{input.select();}catch(_){}});
+      input.addEventListener("input",()=>{rec.showAll=false;if(!rec.open)openCombo(rec,false);else renderOptions(rec);});
+      input.addEventListener("keydown",event=>{
+        const options=Array.from(menu.querySelectorAll('[role="option"]'));
+        if(event.key==="Escape"){if(rec.open){event.preventDefault();closeCombo(rec,true);}return;}
+        if(event.key==="Tab"){closeCombo(rec,true);return;}
+        if((event.key==="ArrowDown"||event.key==="ArrowUp")&&options.length){event.preventDefault();const current=options.indexOf(menu.querySelector(".is-active"));setActive(rec,event.key==="ArrowDown"?Math.min(options.length-1,current<0?0:current+1):Math.max(0,current<0?0:current-1));}
+        if(event.key==="Enter"&&rec.open){event.preventDefault();const active=menu.querySelector(".is-active")||menu.querySelector(".is-selected")||options[0];if(active){const option=Array.from(select.options).find(candidate=>String(candidate.value)===String(active.getAttribute("data-value")));if(option)choose(rec,option);}}
+      });
+      menu.addEventListener("click",event=>{const item=event.target.closest('[role="option"]');if(item){const option=Array.from(select.options).find(candidate=>String(candidate.value)===String(item.getAttribute("data-value")));if(option)choose(rec,option);}});
+      toggle.addEventListener("mousedown",event=>event.preventDefault());
+      toggle.addEventListener("click",()=>{if(rec.open)closeCombo(rec,true);else{input.focus();openCombo(rec,true);}});
+      clear.addEventListener("mousedown",event=>event.preventDefault());
+      clear.addEventListener("click",()=>{const first=Array.from(select.options).find(option=>!option.value);if(first)choose(rec,first);});
+      select.addEventListener("change",()=>syncCombo(rec));
+      field.addEventListener("focusout",()=>setTimeout(()=>{if(!field.contains(document.activeElement)&&rec.open)closeCombo(rec,true);},0));
+      field.classList.add("is-enhanced");syncCombo(rec,true);
+    });
+    function syncAll(){records.forEach(rec=>syncCombo(rec));}
+    const originalPopulate=window.popularFiltrosOS;
+    if(typeof originalPopulate==="function"&&!originalPopulate.__dbsOsGridComboWrapped){
+      const wrapped=function(){const result=originalPopulate.apply(this,arguments);syncAll();return result;};
+      wrapped.__dbsOsGridComboWrapped=true;window.popularFiltrosOS=wrapped;
+    }
+    document.addEventListener("pointerdown",event=>{if(!event.target.closest(".dbs-searchable-filter.is-enhanced"))closeOthers(null);});
+    window.__dbsOsGridFilterCombosInstalled=true;
+  }
   function installReliableOsComboStyles(){
     if(document.getElementById("dbs-os-combo-styles"))return;
     const style=document.createElement("style");style.id="dbs-os-combo-styles";
@@ -185,6 +287,7 @@
       installMultiEquipmentSelector();
       installReliableOsComboStyles();
       installReliableOsComboboxes();
+      installOsGridFilterCombos();
       wrapOsSave();
       wrapOrderRender();
       wrapPwa();
