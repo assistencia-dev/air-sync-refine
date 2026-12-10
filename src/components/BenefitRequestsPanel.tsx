@@ -607,7 +607,7 @@ function RequestDetail({
             ref={fileRef}
             type="file"
             className="hidden"
-            accept="application/pdf,image/*,.xlsx,.xls,.csv"
+            accept="application/pdf,image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.xlsx,.xls,.csv"
             onChange={(e) => {
               const f = e.target.files?.[0];
               e.target.value = "";
@@ -618,7 +618,7 @@ function RequestDetail({
             ref={cameraRef}
             type="file"
             className="hidden"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif"
             capture="environment"
             onChange={(e) => {
               const f = e.target.files?.[0];
