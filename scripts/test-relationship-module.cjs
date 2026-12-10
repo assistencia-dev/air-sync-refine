@@ -29,7 +29,7 @@ const clientPortalChat = read("src/components/ClientRelationshipChat.tsx");
 const clientPortalPublications = read("src/components/ClientRelationshipPublications.tsx");
 const trainingRoute = read("src/routes/_authenticated/treinamento.tsx");
 const trainingGuideFunctions = read("src/lib/training-guide.functions.ts");
-const trainingGuideData = read("src/lib/training-guide.data.server.ts");
+const trainingGuideMigration = read("supabase/migrations/20261210120000_restricted_training_guides_private.sql");
 const chatIdentityMigration = read("supabase/migrations/20261208093000_relationship_chat_identity_support.sql");
 const contactMethodsMigration = read("supabase/migrations/20261208150000_relationship_contact_methods.sql");
 
@@ -69,10 +69,12 @@ assert.ok(!trainingRoute.includes("const trainingSections = [") && !trainingRout
 assert.ok(trainingGuideFunctions.includes("middleware([requireSupabaseAuth])"), "O conteúdo do treinamento precisa de sessão validada no servidor.");
 assert.ok(trainingGuideFunctions.includes('profile.status !== "ativo"'), "A função deve rejeitar contas inativas.");
 assert.ok(trainingGuideFunctions.includes('profile.role_key === "SUPER_ADMIN"') && trainingGuideFunctions.includes('profile.role_key === "ADMIN_OPERACIONAL"'), "A função deve validar papéis administrativos no servidor.");
-assert.ok(trainingGuideFunctions.includes("NATIVE_ADMIN_USERNAMES") && trainingGuideFunctions.includes("restrictedTrainingGuide"), "A exceção dos logins nativos e a leitura do guia devem permanecer no handler autorizado.");
-assert.ok(trainingGuideFunctions.includes("await import("), "O guia deve ser carregado dinamicamente dentro do handler server-side.");
-assert.ok(!trainingGuideFunctions.includes('import { restrictedTrainingGuide } from'), "O arquivo ServerFn não pode importar estaticamente o conteúdo do guia.");
-assert.ok(trainingGuideData.includes("POP operacional"), "O conteúdo do guia deve ficar no módulo não importado pela rota do navegador.");
+assert.ok(trainingGuideFunctions.includes("NATIVE_ADMIN_USERNAMES") && trainingGuideFunctions.includes("restricted_training_guides"), "O handler só pode consultar o guia privado depois de validar o perfil.");
+assert.ok(trainingGuideFunctions.includes('import("@/integrations/supabase/client.server")'), "A leitura deve usar o cliente privilegiado somente dentro do handler server-side.");
+assert.ok(trainingGuideFunctions.includes('.eq("guide_key", "admin_v1")'), "A leitura deve selecionar uma chave fixa do guia, sem aceitar IDs do cliente.");
+assert.ok(!trainingGuideFunctions.includes("training-guide.data"), "O conteúdo não pode permanecer em arquivos-fonte públicos.");
+assert.ok(trainingGuideMigration.includes("enable row level security") && trainingGuideMigration.includes("revoke all on table public.restricted_training_guides from public, anon, authenticated"), "A tabela do guia deve ter RLS e acesso SQL revogado para público/usuários.");
+assert.ok(trainingGuideMigration.includes("to service_role"), "Somente o servidor privilegiado deve poder ler o conteúdo.");
 assert.match(adminFunctions, /linkRelationshipLeadToClient/, "O CRM deve permitir vincular um lead a um cliente já existente.");
 assert.match(adminPage, /Vincular a cliente existente/, "A interface deve oferecer o vínculo ao cadastro de cliente.");
 assert.match(adminPage, /excludedDomains:\s*temporaryExcluded/, "Exclusões temporárias do Radar devem chegar ao servidor.");
