@@ -48,7 +48,7 @@ Deno.serve(async (request) => {
   const tokenHash = await sha256(token);
   let thread: Record<string, unknown> | null = null;
   const { data: sessionThread, error: threadError } = await supabase.from("relationship_conversations")
-    .select("id,contact_id,status,public_access_token_hash")
+    .select("id,contact_id,status,public_access_token_hash,source_type,thread_type")
     .eq("public_access_token_hash", tokenHash).maybeSingle();
   if (threadError) return json({ ok: false, error: "conversation_not_found" }, 404, origin);
   if (sessionThread) {
@@ -58,7 +58,7 @@ Deno.serve(async (request) => {
       .select("conversation_id,expires_at").eq("token_hash", tokenHash).gt("expires_at", new Date().toISOString()).maybeSingle();
     if (accessError || !accessLink) return json({ ok: false, error: "conversation_not_found" }, 404, origin);
     const { data: linkedThread, error: linkedError } = await supabase.from("relationship_conversations")
-      .select("id,contact_id,status,public_access_token_hash").eq("id", accessLink.conversation_id).maybeSingle();
+      .select("id,contact_id,status,public_access_token_hash,source_type,thread_type").eq("id", accessLink.conversation_id).maybeSingle();
     if (linkedError || !linkedThread) return json({ ok: false, error: "conversation_not_found" }, 404, origin);
     thread = linkedThread;
     await supabase.from("relationship_conversation_access_links").update({ last_used_at: new Date().toISOString() })
@@ -129,7 +129,12 @@ Deno.serve(async (request) => {
     return json({ ok: true, status: thread.status, contactId: thread.contact_id, conversationId: thread.id, messages: messages ?? [] }, 200, origin);
   }
   if (action !== "send") return json({ ok: false, error: "unsupported_action" }, 400, origin);
-  if (thread.status === "closed") return json({ ok: false, error: "conversation_closed" }, 409, origin);
+  const mayReopenClosedWebsiteChat =
+    thread.source_type === "website_chat" &&
+    (thread.thread_type === "commercial" || thread.thread_type === "relationship");
+  if (thread.status === "closed" && !mayReopenClosedWebsiteChat) {
+    return json({ ok: false, error: "conversation_closed" }, 409, origin);
+  }
   const message = String(input.message ?? "").trim().slice(0, 12000);
   if (message.length < 1) return json({ ok: false, error: "message_required" }, 400, origin);
   // Rate-limit by the unguessable conversation token, not caller-controlled IP headers.

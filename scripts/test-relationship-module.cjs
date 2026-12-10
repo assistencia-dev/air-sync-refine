@@ -27,6 +27,9 @@ const worker = read("public/relationship-push/sw.js");
 const clientFunctions = read("src/lib/relationship-client.functions.ts");
 const clientPortalChat = read("src/components/ClientRelationshipChat.tsx");
 const clientPortalPublications = read("src/components/ClientRelationshipPublications.tsx");
+const trainingRoute = read("src/routes/_authenticated/treinamento.tsx");
+const trainingGuideFunctions = read("src/lib/training-guide.functions.ts");
+const trainingGuideMigration = read("supabase/migrations/20261210120000_restricted_training_guides_private.sql");
 const chatIdentityMigration = read("supabase/migrations/20261208093000_relationship_chat_identity_support.sql");
 const contactMethodsMigration = read("supabase/migrations/20261208150000_relationship_contact_methods.sql");
 
@@ -61,6 +64,17 @@ assert.ok(mobileNavigation.indexOf("goRelationship") < mobileNavigation.indexOf(
 
 assert.match(adminFunctions, /profile\.role_key\s*!==\s*["']SUPER_ADMIN["']/, "As funções de servidor devem validar o Super Admin.");
 assert.match(adminFunctions, /profile\.status\s*!==\s*["']ativo["']/, "As funções de servidor devem exigir uma conta ativa.");
+assert.ok(trainingRoute.includes("getRestrictedTrainingGuide"), "A rota deve carregar o guia por uma função server-side autenticada.");
+assert.ok(!trainingRoute.includes("const trainingSections = [") && !trainingRoute.includes("Emitir, despachar e concluir OS com segurança"), "O conteúdo restrito não pode estar embutido no bundle do navegador.");
+assert.ok(trainingGuideFunctions.includes("middleware([requireSupabaseAuth])"), "O conteúdo do treinamento precisa de sessão validada no servidor.");
+assert.ok(trainingGuideFunctions.includes('profile.status !== "ativo"'), "A função deve rejeitar contas inativas.");
+assert.ok(trainingGuideFunctions.includes('profile.role_key === "SUPER_ADMIN"') && trainingGuideFunctions.includes('profile.role_key === "ADMIN_OPERACIONAL"'), "A função deve validar papéis administrativos no servidor.");
+assert.ok(trainingGuideFunctions.includes("NATIVE_ADMIN_USERNAMES") && trainingGuideFunctions.includes("restricted_training_guides"), "O handler só pode consultar o guia privado depois de validar o perfil.");
+assert.ok(trainingGuideFunctions.includes('import("@/integrations/supabase/client.server")'), "A leitura deve usar o cliente privilegiado somente dentro do handler server-side.");
+assert.ok(trainingGuideFunctions.includes('.eq("guide_key", "admin_v1")'), "A leitura deve selecionar uma chave fixa do guia, sem aceitar IDs do cliente.");
+assert.ok(!trainingGuideFunctions.includes("training-guide.data"), "O conteúdo não pode permanecer em arquivos-fonte públicos.");
+assert.ok(trainingGuideMigration.includes("enable row level security") && trainingGuideMigration.includes("revoke all on table public.restricted_training_guides from public, anon, authenticated"), "A tabela do guia deve ter RLS e acesso SQL revogado para público/usuários.");
+assert.ok(trainingGuideMigration.includes("to service_role"), "Somente o servidor privilegiado deve poder ler o conteúdo.");
 assert.match(adminFunctions, /linkRelationshipLeadToClient/, "O CRM deve permitir vincular um lead a um cliente já existente.");
 assert.match(adminPage, /Vincular a cliente existente/, "A interface deve oferecer o vínculo ao cadastro de cliente.");
 assert.match(adminPage, /excludedDomains:\s*temporaryExcluded/, "Exclusões temporárias do Radar devem chegar ao servidor.");
@@ -101,6 +115,19 @@ assert.match(widget, /data\.contactId && data\.conversationId && data\.conversat
 assert.match(widget, /data\.received === true && !data\.awaitingEmail/, "O cliente deve ver a confirmação de recebimento quando não houver sessão temporária.");
 assert.match(widget, /Mensagem recebida pela DBS/, "A tela não deve informar falsamente que o link foi enviado.");
 assert.match(intake, /action === "request_access"/, "A retomada localiza conversas existentes sem criar lead.");
+const publicAccessRequestStart = intake.indexOf('if (action === "request_access") {');
+const publicAccessRequestEnd = intake.indexOf('if (action === "subscribe_push") {', publicAccessRequestStart);
+const publicAccessRequest = intake.slice(publicAccessRequestStart, publicAccessRequestEnd);
+assert.ok(publicAccessRequestStart >= 0 && publicAccessRequestEnd > publicAccessRequestStart, "O pedido de novo link deve continuar disponível.");
+assert.doesNotMatch(publicAccessRequest, /neq\(["\']status["\'],\s*["\']closed["\']\)/, "Uma conversa pública encerrada também deve poder ser retomada por link seguro.");
+assert.match(conversation, /public_access_token_hash,source_type,thread_type/, "A Edge Function deve carregar a origem e o tipo antes de decidir se pode reabrir uma conversa.");
+const existingContactBranchStart = intake.indexOf("if (existing?.id) {");
+const existingContactBranchEnd = intake.indexOf("} else {", existingContactBranchStart);
+assert.ok(existingContactBranchStart >= 0 && existingContactBranchEnd > existingContactBranchStart, "O caminho para contatos existentes precisa ser explícito.");
+const existingContactBranch = intake.slice(existingContactBranchStart, existingContactBranchEnd);
+assert.ok(existingContactBranch.includes("hasEmailDeliveryConfig") && existingContactBranch.includes("enqueueConversationAccess") && existingContactBranch.includes("awaitingEmail: true"), "Contatos existentes só podem continuar após link pessoal enviado por e-mail.");
+assert.ok(!existingContactBranch.includes("relationship_messages") && !existingContactBranch.includes("last_activity_at"), "Um visitante não verificado não pode escrever nem alterar atividade de um contato existente.");
+assert.ok(conversation.includes("mayReopenClosedWebsiteChat") && conversation.includes('thread.source_type === "website_chat"'), "Somente um token válido de chat público pode retomar uma conversa comercial encerrada.");
 assert.match(intake, /enqueueConversationAccess/, "A confirmação do e-mail deve usar um link seguro.");
 assert.match(intake, /awaitingEmail: emailLinkSent/, "A retomada por link permanece condicionada ao envio real do e-mail.");
 assert.match(radar, /search_api_key_invalid/, "O Radar deve identificar uma chave Serper inválida.");
