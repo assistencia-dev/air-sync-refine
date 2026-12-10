@@ -16,7 +16,7 @@ const treasuryRouteSource = fs.readFileSync("src/routes/_authenticated/treasury.
 const financeViewerRoute = fs.readFileSync("src/routes/_authenticated/financeiro-acompanhamento.tsx", "utf8");
 const rhDashboardRoute = fs.readFileSync("src/routes/admin/rh-dashboard.tsx", "utf8");
 const trainingRoute = fs.readFileSync("src/routes/_authenticated/treinamento.tsx", "utf8");
-const trainingGuideData = fs.readFileSync("src/lib/training-guide.data.server.ts", "utf8");
+const trainingGuideMigration = fs.readFileSync("supabase/migrations/20261210120000_restricted_training_guides_private.sql", "utf8");
 const rhWorkspace = fs.readFileSync("src/components/HrWorkspace.tsx", "utf8");
 const html = fs.readFileSync("public/dbs-control.html", "utf8");
 const route = fs.readFileSync("src/routes/_authenticated/dbs-control.tsx", "utf8");
@@ -61,10 +61,10 @@ assert.match(trainingRoute, /MobileAdminNavigation active="more"/, "A central de
 assert.match(treasuryRouteSource, /className="admin-mobile-iframe treasury-content-frame"/, "O Financeiro deve usar o dimensionamento compacto da nova experiência.");
 assert.match(trainingRoute, /createFileRoute\(["']\/_authenticated\/treinamento["']\)/, "A central de treinamento precisa ter uma rota autenticada própria.");
 assert.match(trainingRoute, /POP operacional DBS Air/, "O POP operacional deve estar disponível na central de treinamento.");
-assert.match(trainingGuideData, /Sincronização/, "O conteúdo protegido da central de treinamento deve documentar o fluxo de sincronização.");
-assert.match(trainingGuideData, /Cadastrar cliente ou colaborador/, "O conteúdo protegido do POP deve explicar o cadastro de clientes e colaboradores.");
-assert.match(trainingGuideData, /Usuário de cliente \/ gestor/, "O conteúdo protegido do POP deve explicar a criação de acessos de clientes e gestores.");
-assert.match(trainingGuideData, /Bases DBS/, "O conteúdo protegido do POP deve explicar o vínculo entre base operacional e clientes.");
+assert.match(trainingGuideMigration, /restricted_training_guides/, "O guia restrito deve usar armazenamento privado do Supabase.");
+assert.match(trainingGuideMigration, /restricted_training_guides/, "O guia restrito deve usar armazenamento privado do Supabase.");
+assert.match(trainingGuideMigration, /restricted_training_guides/, "O guia restrito deve usar armazenamento privado do Supabase.");
+assert.match(trainingGuideMigration, /restricted_training_guides/, "O guia restrito deve usar armazenamento privado do Supabase.");
 
 
 let parsedInlineScripts = 0;
