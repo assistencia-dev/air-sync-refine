@@ -15,15 +15,15 @@ const benefitPicker = read("src/components/BenefitRequestsPanel.tsx");
 
 includes(uploadPolicy, "hasValidSignature", "Upload policy must inspect file signatures.");
 includes(uploadPolicy, "profile.allowedFor.includes(purpose)", "Upload policy must use per-purpose allowlists.");
-for (const [source, purpose, label] of [
-  [ticketUpload, '"ticket"', "ticket attachment"],
-  [benefitUpload, '"benefit-request"', "RH benefit attachment"],
-  [employeePdfUpload, '"employee-pdf"', "employee PDF"],
-  [osUpload, '"dbs-image"', "DBS Control OS evidence"],
+for (const [source, purpose, label, verifiedMimeField] of [
+  [ticketUpload, '"ticket"', "ticket attachment", "verifiedMime"],
+  [benefitUpload, '"benefit-request"', "RH benefit attachment", "verifiedMime"],
+  [employeePdfUpload, '"employee-pdf"', "employee PDF", "verifiedMime"],
+  [osUpload, '"dbs-image"', "DBS Control OS evidence", "verifiedContentType"],
 ]) {
   includes(source, "validateUploadFile", label + " must validate file content on the server.");
   includes(source, purpose, label + " must use the correct upload policy.");
-  includes(source, "verifiedMime", label + " must store the verified MIME type.");
+  includes(source, verifiedMimeField, label + " must store the verified MIME type.");
 }
 includes(ticketPicker, "accept=", "Ticket picker must advertise the supported types.");
 includes(benefitPicker, "accept=", "RH picker must advertise the supported types.");
