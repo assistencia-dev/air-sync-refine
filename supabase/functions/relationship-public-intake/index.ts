@@ -175,7 +175,7 @@ Deno.serve(async (request) => {
     if (contactError || !contact) return response({ ok: true, message: genericMessage }, 200, origin);
     const { data: thread, error: threadError } = await supabase.from("relationship_conversations")
       .select("id").eq("contact_id", contact.id).eq("source_type", "website_chat")
-      .in("thread_type", ["commercial", "relationship"]).neq("status", "closed")
+      .in("thread_type", ["commercial", "relationship"])
       .order("last_message_at", { ascending: false }).limit(1).maybeSingle();
     if (threadError || !thread) return response({ ok: true, message: genericMessage }, 200, origin);
     const queued = await enqueueConversationAccess(thread.id, email, String(contact.full_name ?? ""));
@@ -247,12 +247,49 @@ Deno.serve(async (request) => {
     .select("id").eq("email_normalized", email).maybeSingle();
   if (findError) return response({ ok: false, error: "contact_lookup_failed" }, 500, origin);
   if (existing?.id) {
-    contactId = existing.id;
-    // A public visitor must never overwrite an existing CRM identity by merely knowing its email.
-    // Keep submitted details on the conversation message; update activity only.
-    await supabase.from("relationship_contacts").update({
-      last_activity_at: new Date().toISOString(),
-    }).eq("id", contactId);
+    // Never append a public message to a CRM contact's existing conversation
+    // based only on a caller-supplied email address. First prove mailbox control.
+    if (!hasEmailDeliveryConfig()) {
+      return response({ ok: false, error: "email_delivery_not_configured" }, 503, origin);
+    }
+
+    const { data: existingThread, error: existingThreadError } = await supabase.from("relationship_conversations")
+      .select("id").eq("contact_id", existing.id).eq("source_type", "website_chat")
+      .in("thread_type", ["commercial", "relationship"])
+      .order("last_message_at", { ascending: false }).limit(1).maybeSingle();
+    if (existingThreadError) {
+      return response({ ok: false, error: "conversation_lookup_failed" }, 500, origin);
+    }
+
+    let verifiedThread = existingThread;
+    if (!verifiedThread) {
+      // Keep a new thread closed until the recipient proves access through the
+      // one-time link delivered to the address already stored in the CRM.
+      const createdThread = await supabase.from("relationship_conversations").insert({
+        contact_id: existing.id,
+        thread_type: "commercial",
+        subject: company ? "Contato comercial · " + company : "Contato pelo site DBS Air",
+        status: "closed",
+        source_type: "website_chat",
+      }).select("id").single();
+      if (createdThread.error || !createdThread.data) {
+        return response({ ok: false, error: "conversation_creation_failed" }, 500, origin);
+      }
+      verifiedThread = createdThread.data;
+    }
+
+    const accessQueued = await enqueueConversationAccess(verifiedThread.id, email, name);
+    if (!accessQueued.ok) {
+      console.error("[relationship] existing contact verification link failed", accessQueued.error);
+      return response({ ok: false, error: "secure_email_access_unavailable" }, 503, origin);
+    }
+    return response({
+      ok: true,
+      received: false,
+      awaitingEmail: true,
+      emailLinkSent: accessQueued.sent === true,
+      message: "Por segurança, este e-mail já está associado a um cadastro DBS Air. Enviamos um link seguro para confirmar que você controla esse endereço. Abra o link e envie sua mensagem diretamente na conversa.",
+    }, 200, origin);
   } else {
     const { data: created, error: createError } = await supabase.from("relationship_contacts").insert({
       full_name: name, email, company_name: company || null, phone: phone || null,
