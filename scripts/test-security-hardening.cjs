@@ -1,0 +1,100 @@
+const fs = require("node:fs");
+const assert = require("node:assert/strict");
+
+const read = (path) => fs.readFileSync(path, "utf8");
+const includes = (source, value, message) => assert.ok(source.includes(value), message);
+const excludes = (source, value, message) => assert.ok(!source.includes(value), message);
+
+const uploadPolicy = read("src/lib/upload-validation.ts");
+const ticketUpload = read("src/lib/attachments.functions.ts");
+const benefitUpload = read("src/lib/rh-requests.functions.ts");
+const employeePdfUpload = read("src/lib/rh.functions.ts");
+const osUpload = read("src/lib/dbs-control.functions.ts");
+const ticketPicker = read("src/components/TicketAttachments.tsx");
+const benefitPicker = read("src/components/BenefitRequestsPanel.tsx");
+
+includes(uploadPolicy, "hasValidSignature", "Upload policy must inspect file signatures.");
+includes(uploadPolicy, "profile.allowedFor.includes(purpose)", "Upload policy must use per-purpose allowlists.");
+for (const [source, purpose, label] of [
+  [ticketUpload, '"ticket"', "ticket attachment"],
+  [benefitUpload, '"benefit-request"', "RH benefit attachment"],
+  [employeePdfUpload, '"employee-pdf"', "employee PDF"],
+  [osUpload, '"dbs-image"', "DBS Control OS evidence"],
+]) {
+  includes(source, "validateUploadFile", label + " must validate file content on the server.");
+  includes(source, purpose, label + " must use the correct upload policy.");
+  includes(source, "verifiedMime", label + " must store the verified MIME type.");
+}
+includes(ticketPicker, "accept=", "Ticket picker must advertise the supported types.");
+includes(benefitPicker, "accept=", "RH picker must advertise the supported types.");
+
+const auth = read("src/lib/auth.functions.ts");
+const login = read("src/routes/login.tsx");
+const middleware = read("src/integrations/supabase/auth-middleware.ts");
+const authCheck = auth.indexOf('if (identity.status && identity.status !== "ativo")');
+const tokenCheck = auth.indexOf('typeof authPayload?.access_token !== "string"');
+assert.ok(tokenCheck >= 0 && authCheck > tokenCheck, "Blocked-account status must be checked only after password authentication.");
+includes(auth, "throw new Error(INVALID_LOGIN_MESSAGE);", "Blocked accounts must not receive a distinct public login message.");
+includes(login, '.select("role_key,status")', "Login routing must retrieve active profile status.");
+includes(login, "await supabase.auth.signOut()", "Inactive sessions must be signed out.");
+includes(middleware, '.select("id,status")', "Authenticated server functions must check current account status.");
+includes(middleware, 'profile.status !== "ativo"', "Inactive accounts must fail closed centrally.");
+
+const rhDp = read("src/lib/rh.dp.functions.ts");
+const rhUi = read("src/components/RhDpTools.tsx");
+includes(rhDp, "requireRhMasterDataAdmin", "RH master data must have a stronger permission gate.");
+for (const marker of [
+  "saveRhDepartment=createServerFn",
+  "saveRhPosition=createServerFn",
+  "saveRhWorkSchedule=createServerFn",
+]) {
+  const index = rhDp.indexOf(marker);
+  assert.ok(index >= 0, marker + " must remain present.");
+  const handler = rhDp.slice(index, rhDp.indexOf("});", index) > 0 ? rhDp.indexOf("});", index) : index + 1000);
+  includes(handler, "requireRhMasterDataAdmin(context)", marker + " must use the administrator-only permission gate.");
+}
+includes(rhDp, 'insert({employee_id:data.employee_id,full_name:data.full_name', "Dependent creation must explicitly whitelist persisted fields.");
+excludes(rhDp, "insert({...data,full_name:", "Dependent creation must not spread untrusted fields.");
+includes(rhDp, 'insert({employee_id:data.employee_id,start_date:data.start_date', "Vacation requests must explicitly whitelist persisted fields.");
+excludes(rhDp, 'insert({...data,status:"solicitada"})', "Vacation requests must not spread untrusted fields.");
+includes(rhUi, "canManageMasterData", "RH UI must receive the server-side master-data permission.");
+
+const intake = read("supabase/functions/relationship-public-intake/index.ts");
+const dispatch = read("supabase/functions/relationship-dispatch/index.ts");
+const pushPolicy = read("supabase/functions/_shared/push-endpoint.ts");
+includes(intake, "isAllowedPushEndpoint(subscription.endpoint)", "Public intake must validate push provider destinations.");
+includes(intake, '.eq("unsubscribe_token", token)', "Unsubscribe must operate on the exact bearer token row.");
+includes(intake, '.eq("verified_at", null)', "Email verification must claim the token only once.");
+includes(intake, '.eq("contact_id", contactId).eq("channel", "push")', "Push ownership updates must be scoped to the exact contact.");
+excludes(intake, 'onConflict: "endpoint"', "Push subscriptions must not be reassigned through endpoint upsert.");
+includes(pushPolicy, "ALLOWED_PUSH_HOSTS", "Push endpoint allowlist must be explicit.");
+includes(dispatch, "isAllowedPushEndpoint(sub.endpoint)", "Dispatcher must revalidate stored push endpoints before sending.");
+const conversation = read("supabase/functions/relationship-public-conversation/index.ts");
+includes(conversation, '.eq("contact_id", thread.contact_id)', "Public notification reads must be limited to the token owner's contact.");
+includes(conversation, '.eq("conversation_id", thread.id)', "Public messages must be limited to the token owner's conversation.");
+
+const quoteV2 = read("public/dbs-control-orcamentos-v2.js");
+const quoteLegacy = read("public/dbs-control-orcamentos.js");
+for (const [source, name] of [[quoteV2, "active v2 quote script"], [quoteLegacy, "legacy quote script"]]) {
+  includes(source, "function esc(value)", name + " must escape untrusted HTML values.");
+  includes(source, "data-quote-action", name + " must use delegated actions rather than dynamic inline handlers.");
+  excludes(source, 'onclick="window.quoteStatus', name + " must not generate inline approval handlers.");
+  excludes(source, 'onclick="window.quoteToOs', name + " must not generate inline conversion handlers.");
+  includes(source, "esc(c.nome", name + " must escape customer names.");
+  includes(source, "esc(s.nome", name + " must escape service names.");
+  excludes(source, "new Function(", name + " must not construct executable code dynamically.");
+  excludes(source, "eval(", name + " must not evaluate dynamic JavaScript.");
+}
+const quoteFlex = read("public/dbs-control-orcamentos-flex.js");
+includes(quoteFlex, "var esc = function", "Flexible quote form must keep its existing HTML escaping helper.");
+
+const guideFunctions = read("src/lib/training-guide.functions.ts");
+const guideMigration = read("supabase/migrations/20261210120000_restricted_training_guides_private.sql");
+includes(guideFunctions, "restricted_training_guides", "Training guide must load from private server storage.");
+includes(guideFunctions, 'profile.status !== "ativo"', "Training guide must reject inactive accounts.");
+includes(guideFunctions, 'profile.role_key === "SUPER_ADMIN"', "Training guide must check privileged roles.");
+includes(guideMigration, "ENABLE ROW LEVEL SECURITY", "Training guide table must have RLS enabled.");
+includes(guideMigration, "FROM public, anon, authenticated", "Training guide table must revoke public client access.");
+includes(guideMigration, "TO service_role", "Training guide must only grant the privileged server role.");
+
+console.log("Security hardening static regression checks passed.");
