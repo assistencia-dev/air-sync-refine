@@ -23,17 +23,23 @@ function LoginPage() {
   const profileAccessError =
     "A autenticação ocorreu, mas não foi possível carregar seu perfil e as permissões. Nenhum módulo foi aberto. Tente entrar novamente; se persistir, é necessário verificar a conexão das funções do servidor com o Supabase.";
 
-  async function resolveAuthenticatedRoleProfile(authUserId: string): Promise<{ role_key: string | null } | null> {
+  async function resolveAuthenticatedRoleProfile(authUserId: string): Promise<{ role_key: string | null; status: string | null } | null> {
     // Prefer the normal user-scoped lookup. If RLS or a transient session timing
     // issue blocks it, retry briefly and use the server-side profile resolver.
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const { data, error: lookupError } = await supabase
         .from("users")
-        .select("role_key")
+        .select("role_key,status")
         .eq("auth_id", authUserId)
         .maybeSingle();
 
-      if (data?.role_key) return { role_key: data.role_key };
+      if (data?.role_key) {
+        if (data.status !== "ativo") {
+          await supabase.auth.signOut();
+          throw new Error("Acesso suspenso. Entre em contato com a DBS Air.");
+        }
+        return { role_key: data.role_key, status: data.status };
+      }
       if (lookupError) {
         console.error("DBS Air: falha ao consultar o perfil do usuário autenticado.", lookupError);
       }
@@ -42,7 +48,13 @@ function LoginPage() {
 
     try {
       const profile = await getMyProfile();
-      if (profile?.role_key) return { role_key: profile.role_key };
+      if (profile?.role_key) {
+        if (profile.status !== "ativo") {
+          await supabase.auth.signOut();
+          throw new Error("Acesso suspenso. Entre em contato com a DBS Air.");
+        }
+        return { role_key: profile.role_key, status: profile.status ?? null };
+      }
     } catch (profileError) {
       // Do not silently route an administrator into the customer portal when
       // the server-side authorization/profile service is unavailable.
