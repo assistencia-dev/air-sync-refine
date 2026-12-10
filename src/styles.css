@@ -1135,6 +1135,31 @@ table{font-variant-numeric:tabular-nums}
   color-scheme: light;
 }
 .rh-operational label { letter-spacing: 0 !important; line-height: 1.45; }
+/* Muted utility colors are darkened against the new light RH surfaces. */
+.rh-operational :is(
+  [class*="text-slate-400"],
+  [class*="text-slate-500"],
+  [class*="text-slate-600"]
+) { color: var(--rh-label) !important; }
+.rh-operational :is(
+  [class*="text-emerald-100"],
+  [class*="text-emerald-200"],
+  [class*="text-emerald-300"],
+  [class*="text-emerald-400"]
+) { color: var(--rh-success) !important; }
+.rh-operational :is(
+  [class*="text-red-200"],
+  [class*="text-red-300"],
+  [class*="text-rose-200"],
+  [class*="text-rose-300"]
+) { color: var(--rh-danger) !important; }
+.rh-operational :is(
+  [class*="text-amber-100"],
+  [class*="text-amber-200"],
+  [class*="text-amber-300"]
+) { color: var(--rh-warning) !important; }
+.rh-operational a { color: var(--primary); }
+.rh-operational a:hover { text-decoration: underline; }
 .rh-operational table {
   width: 100%;
   border-collapse: collapse;
