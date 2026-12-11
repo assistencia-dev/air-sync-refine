@@ -1035,20 +1035,27 @@ assert.match(theme, /#tab-atividades\.tab-view \.day-actions-inline[\s\S]*?flex-
   "As ações devem permanecer em uma linha, sem encolher ou quebrar seus rótulos.");
 assert.match(theme, /#tab-atividades\.tab-view \.day-person-value[\s\S]*?text-overflow: ellipsis[\s\S]*?white-space: nowrap/,
   "Os valores de pessoa e data devem truncar sem invadir outras colunas.");
-assert.match(dayRenderer, /day-os-heading[\\s\\S]*?day-os-copy[\\s\\S]*?day-type-badge/,
+assert.match(dayRenderer, /day-os-heading[\s\S]*?day-os-copy[\s\S]*?day-type-badge/,
   "O identificador e o tipo da OS devem aparecer agrupados no início de cada linha.");
-assert.match(theme, /day-table tbody[\\s\\S]*?display: flex !important;[\\s\\S]*?flex-direction: column/,
+assert.match(theme, /day-table tbody\s*\{\s*display: flex !important;\s*flex-direction: column/,
   "As atividades devem continuar em uma lista vertical de itens.");
 assert.match(theme, /grid-template-areas: "os client tech date status progress actions"/,
   "Cada OS deve permanecer organizada como uma linha única em telas amplas.");
-assert.match(theme, /day-table tbody tr[\\s\\S]*?border-bottom: 1px solid[\\s\\S]*?border-radius: 0[\\s\\S]*?box-shadow: none/,
+assert.match(theme, /day-table tbody tr\s*\{[\s\S]*?border-bottom: 1px solid[\s\S]*?border-radius: 0[\s\S]*?box-shadow: none/,
   "Os itens devem ser separados por divisórias, sem moldura ou sombra de cartão.");
-assert.match(theme, /@media \\(max-width: 760px\\)[\\s\\S]*?grid-template-areas:[\\s\\S]*?"os client"[\\s\\S]*?"tech date"[\\s\\S]*?"status status"[\\s\\S]*?"progress progress"[\\s\\S]*?"actions actions"/,
+assert.match(theme, /@media \(max-width: 760px\)[\s\S]*?grid-template-areas:[\s\S]*?"os client"[\s\S]*?"tech date"[\s\S]*?"status status"[\s\S]*?"progress progress"[\s\S]*?"actions actions"/,
   "Em telas estreitas, cada OS continua como item de lista com campos reorganizados.");
-assert.match(theme, /day-table tbody tr[\\s\\S]*?padding: 14px 8px/ && /day-table-wrap[\\s\\S]*?padding: 10px 2px 4px/,
-  "As linhas devem ter espaçamento e respiro superior para não cortar o primeiro item.");
+assert.match(theme, /day-table tbody tr[\s\S]*?padding: 14px 8px/,
+  "Cada item da lista deve ter espaçamento interno suficiente.");
+assert.match(theme, /day-table-wrap[\s\S]*?padding: 10px 2px 4px/,
+  "A lista deve ter respiro superior para não cortar a primeira linha.");
+const dayListCssStart = theme.indexOf("/* Atividades do Dia — lista por linhas");
+assert.ok(dayListCssStart >= 0, "A camada final de lista deve existir.");
+const dayListCss = theme.slice(dayListCssStart);
+assert.doesNotMatch(dayListCss, /border-radius: 12px|box-shadow: 0 2px 8px/,
+  "O modo card individual não pode voltar para Atividades do Dia.");
 assert.match(html, /dbs-control-theme\.css\?v=20261211-day-activities-list-only-1/,
-  "A folha da grade deve invalidar o cache após a refatoração.");
+  "A folha da lista deve invalidar o cache após a refatoração.");
 assert.match(route, /20261211-day-activities-list-only-1/,
-  "O iframe do DBS Control deve carregar a versão atualizada da grade.");
+  "O iframe do DBS Control deve carregar a versão atualizada da lista.");
 console.log("DBS CONTROL Atividades do Dia: layout responsivo, truncamento, badges, checklist, ID copiável e ações verificados.");
