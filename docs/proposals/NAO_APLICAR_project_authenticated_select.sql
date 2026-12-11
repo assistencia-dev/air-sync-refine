@@ -1,0 +1,87 @@
+-- ============================================================================
+-- NÃO APLICAR SEM REVISÃO HUMANA
+-- DBS Air — proposta isolada de revisão da policy public.project
+-- ============================================================================
+--
+-- ESTE ARQUIVO NÃO É UMA MIGRATION ATIVA.
+-- Localização deliberada: docs/proposals/, fora de supabase/migrations/.
+-- Nada neste arquivo foi executado no Supabase oficial.
+--
+-- Origem da evidência no repositório:
+-- supabase/migrations/20260930180000_20260930180000_security_hardening.sql
+-- declara:
+--   CREATE POLICY project_authenticated_select
+--     ON public.project
+--     FOR SELECT TO authenticated
+--     USING (true);
+--
+-- Isso demonstra a definição pretendida pelo histórico local, não confirma
+-- que a policy ainda existe hoje na produção nem que a tabela não é usada por
+-- integrações externas. A tabela foi descrita na migration como template
+-- não utilizado pelo DBS AIR, mas essa afirmação precisa ser confirmada antes
+-- de qualquer mudança real.
+--
+-- ETAPA 1 — PRÉ-VERIFICAÇÃO SOMENTE LEITURA (pode ser executada para revisão):
+--
+-- SELECT
+--   schemaname,
+--   tablename,
+--   policyname,
+--   permissive,
+--   roles,
+--   cmd,
+--   qual,
+--   with_check
+-- FROM pg_policies
+-- WHERE schemaname = 'public'
+--   AND tablename = 'project'
+-- ORDER BY policyname;
+--
+-- SELECT
+--   to_regclass('public.project') AS project_table,
+--   c.relrowsecurity AS rls_enabled,
+--   c.relforcerowsecurity AS rls_forced
+-- FROM pg_class c
+-- WHERE c.oid = to_regclass('public.project');
+--
+-- ETAPA 2 — REVISÃO HUMANA OBRIGATÓRIA:
+-- 1. Confirmar que public.project existe e identificar o owner da tabela.
+-- 2. Confirmar a policy atual e todas as demais policies/grants associados.
+-- 3. Identificar aplicação, integração, usuário autenticado ou job que dependa
+--    de SELECT em public.project.
+-- 4. Confirmar com o responsável funcional que a tabela é realmente template
+--    sem consumidores operacionais.
+-- 5. Revisar efeito sobre usuários authenticated de todos os papéis e sobre
+--    qualquer RLS policy que use public.project.
+-- 6. Fazer backup/registro da definição atual antes de alterar qualquer coisa.
+-- 7. Só depois abrir uma migration real, revisada, versionada e aprovada.
+--
+-- ETAPA 3 — DDL CANDIDATO (PERMANECE COMENTADO PARA NÃO SER EXECUTADO):
+--
+-- BEGIN;
+-- DROP POLICY IF EXISTS project_authenticated_select ON public.project;
+-- -- Conferir resultado em pg_policies dentro da transação.
+-- -- Somente após aprovação expressa e validação, o responsável pode COMMIT.
+-- ROLLBACK;
+--
+-- A linha ROLLBACK é intencional para que uma cópia de teste desta proposta
+-- encerre sem persistir alterações. Não substitua por COMMIT sem aprovação.
+--
+-- ROLLBACK CANDIDATE — somente se a definição anterior foi confirmada como
+-- exatamente a mesma acima e a remoção precisar ser revertida:
+--
+-- CREATE POLICY project_authenticated_select
+--   ON public.project
+--   FOR SELECT TO authenticated
+--   USING (true);
+--
+-- A recriação acima restaura o acesso amplo anterior; não a execute como
+-- resposta automática a qualquer falha. Reavalie primeiro a autorização.
+--
+-- PROIBIDO:
+-- - colocar este arquivo em supabase/migrations/ sem revisão;
+-- - executar via supabase db push ou workflow de aplicação automática;
+-- - alterar outras policies, grants, tabela, linhas ou dados;
+-- - tratar a definição de migration como prova do catálogo atual de produção.
+--
+-- Status: PROPOSTA DOCUMENTAL / NÃO APLICADA / AGUARDANDO REVISÃO HUMANA.
