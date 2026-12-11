@@ -34,6 +34,15 @@ for (const file of files) {
 }
 assert.deepEqual(failures, [], failures.join("\n"));
 
+const authenticatedParent = fs.readFileSync("src/routes/_authenticated/dbs-control.tsx", "utf8");
+const parentWildcard = /\.postMessage\s*\([\s\S]{0,3000}?,\s*(['"])\*\1\s*\)/g;
+assert.deepEqual([...authenticatedParent.matchAll(parentWildcard)], [], "Authenticated DBS Control parent must never postMessage to wildcard origin");
+assert.match(authenticatedParent, /if \(event\.origin !== window\.location\.origin\) return;\s*if \(event\.source !== iframeRef\.current\?\.contentWindow\) return;/, "Authenticated parent must validate both iframe origin and source");
+assert.match(authenticatedParent, /const src = employeeMode[\s\S]*?\/dbs-control\.html/, "DBS Control iframe must remain same-origin");
+assert.match(authenticatedParent, /DBS_CONTROL_SAVE_ACK/);
+assert.match(authenticatedParent, /DBS_CONTROL_CLOUD_STATE/);
+assert.match(authenticatedParent, /DBS_CONTROL_SYNC_STATUS/);
+
 for (const file of ["public/dbs-control.html", "public/dbs-control-shell.html", "public/treasury.html"]) {
   const source = fs.readFileSync(file, "utf8");
   const listeners = source.match(/addEventListener\s*\(\s*(['"])message\1/g) || [];
