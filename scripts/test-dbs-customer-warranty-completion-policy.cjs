@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const migration = fs.readFileSync("supabase/migrations/20261127240000_dbs_control_customer_warranty_completion_policy.sql", "utf8");
 const functions = fs.readFileSync("src/lib/dbs-warranty.functions.ts", "utf8");
 const component = fs.readFileSync("src/components/DbsWarrantyManagementPage.tsx", "utf8");
-const backup = fs.readFileSync("scripts/backup-supabase.mjs", "utf8");
+const backup = fs.readFileSync("scripts/backup-table-coverage.mjs", "utf8");
 
 assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.dbs_control_customer_warranty_policies/i);
 assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.dbs_control_customer_warranty_policy_history/i);

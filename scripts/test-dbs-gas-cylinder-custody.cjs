@@ -2,7 +2,7 @@ const fs=require("node:fs");
 const assert=require("node:assert/strict");
 const migration=fs.readFileSync("supabase/migrations/20261127200000_dbs_control_gas_cylinder_movements.sql","utf8");
 const gas=fs.readFileSync("supabase/migrations/20261111165016_20261111171000_dbs_control_phase3_gas_cylinders.sql","utf8");
-const backup=fs.readFileSync("scripts/backup-supabase.mjs","utf8");
+const backup=fs.readFileSync("scripts/backup-table-coverage.mjs","utf8");
 assert.match(migration,/CREATE TABLE IF NOT EXISTS public\.dbs_control_gas_cylinder_movements/i);
 assert.match(migration,/'assigned','transferred','vehicle_changed','refilled','status_changed','usage_registered'/i);
 assert.match(migration,/AFTER INSERT OR UPDATE ON public\.dbs_control_gas_cylinders/i);
