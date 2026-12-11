@@ -4,11 +4,16 @@
   const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function safeImageSrc(value) {
     const raw = String(value ?? "").trim();
-    if (/^data:image\/(?:png|jpe?g|webp|gif);base64,[a-z0-9+/]+(?:=|==)?$/i.test(raw)) return raw;
+    if (/^data:image\\/(?:png|jpe?g|webp|gif);base64,[a-z0-9+/]+(?:=|==)?$/i.test(raw)) return raw;
     try {
+      if (/^https:\\/\\//i.test(raw)) {
+        const url = new URL(raw);
+        if (url.protocol === "https:" && !url.username && !url.password) return url.href;
+        return "";
+      }
+      if (!raw.startsWith("/") || raw.startsWith("//")) return "";
       const url = new URL(raw, window.location.origin);
-      if (url.protocol === "https:" && !url.username && !url.password) return url.href;
-      if (url.origin === window.location.origin && /^\/storage\/v1\/(?:object|render\/image)\//.test(url.pathname))
+      if (url.origin === window.location.origin && /^\\/storage\\/v1\\/(?:object|render\\/image)\\//.test(url.pathname))
         return url.pathname + url.search + url.hash;
     } catch {}
     return "";
