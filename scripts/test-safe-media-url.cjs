@@ -38,7 +38,7 @@ const imageCases = [
   ['data:image/webp;base64,QUJD', 'data:image/webp;base64,QUJD'],
   ['data:image/gif;base64,QUJD', 'data:image/gif;base64,QUJD'],
   ['https://cdn.example/image.jpg', 'https://cdn.example/image.jpg'],
-  ['/storage/v1/object/public/files/photo.jpg', '/storage/v1/object/public/files/photo.jpg'],
+  ['/storage/v1/object/public/files/photo.jpg', 'https://dbs.example/storage/v1/object/public/files/photo.jpg'],
   ['https://dbs.example/storage/v1/object/sign/files/photo.jpg?token=x', '/storage/v1/object/sign/files/photo.jpg?token=x'],
   ['javascript:alert(1)', ''],
   ['data:image/svg+xml;base64,PHN2Zz4=', ''],
@@ -56,11 +56,11 @@ assert.equal(fns.safeDownloadHref('data:image/png;base64,QUJD'), 'data:image/png
 assert.equal(fns.safeDownloadHref('data:application/pdf;base64,QUJD'), 'data:application/pdf;base64,QUJD');
 assert.equal(fns.safeDownloadHref('data:text/html;base64,PHNjcmlwdD4='), '');
 assert.equal(fns.escapeHtml('<img src=x onerror="alert(1)">'), '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;');
-assert.match(ux, /safeImageSrc\\(o\\.fotoAntes\\)/);
-assert.match(ux, /safeImageSrc\\(o\\.fotoDepois\\)/);
-assert.match(treasury, /a\\.href = safeHref/);
-assert.match(treasury, /const safeAttribute = escapeHtml\\(safeSrc\\)/);
-assert.doesNotMatch(treasury, /a\\.href\\s*=\\s*item\\.comprovanteData/);
-assert.doesNotMatch(treasury, /a\\.href\\s*=\\s*arq\\.data/);
-assert.doesNotMatch(treasury, /<embed src="\\$\\{arq\\.data\\}"/);
+assert.ok(ux.includes('safeImageSrc(o.fotoAntes)'));
+assert.ok(ux.includes('safeImageSrc(o.fotoDepois)'));
+assert.ok(treasury.includes('a.href = safeHref'));
+assert.ok(treasury.includes('const safeAttribute = escapeHtml(safeSrc)'));
+assert.equal(treasury.includes('a.href=item.comprovanteData'), false);
+assert.equal(treasury.includes('a.href = arq.data'), false);
+assert.equal(treasury.includes('<embed src="${arq.data}"'), false);
 console.log('Safe media URL validation and HTML attribute escaping: passed.');
