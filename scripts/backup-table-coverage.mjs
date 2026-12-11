@@ -106,7 +106,7 @@ const REQUIRED_TABLES = [
 
 export function isMissingOptionalTableError(error) {
   const message = String(error?.message ?? error);
-  return /\bPGRST205\b|\b404\b/i.test(message);
+  return /\bPGRST205\b|\(404\)/i.test(message);
 }
 function stripSqlComments(sql) {
   return String(sql).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*--.*$/gm, "");

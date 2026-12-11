@@ -7,6 +7,7 @@ const fs = require("node:fs");
   assert.equal(isMissingOptionalTableError('GET /rest/v1/example (404): not found'), true);
   assert.equal(isMissingOptionalTableError('GET /rest/v1/example (403): forbidden'), false);
   assert.equal(isMissingOptionalTableError('GET /rest/v1/example (500): server error'), false);
+  assert.equal(isMissingOptionalTableError('GET /rest/v1/example (500): upstream message mentioned 404'), false);
   assert.equal(isMissingOptionalTableError('network timeout'), false);
   const repositoryCoverage = await loadBackupTableCoverage();
   assert.equal(repositoryCoverage.required_tables.length, 99);
