@@ -30,3 +30,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local environment overrides (keep the tracked .env canonical)
+.env.local
+.env*.local
