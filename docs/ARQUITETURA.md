@@ -31,7 +31,7 @@ As telas autenticadas cobrem, entre outras áreas, DBS Control, chamados, estoqu
 
 A página React `src/routes/_authenticated/dbs-control.tsx` atua como shell do DBS Control. Ela monta `/dbs-control.html` em iframe de mesma origem e integra a tela legada às funções autenticadas do servidor.
 
-A comunicação entre shell e iframe usa `window.postMessage`. O destino de mensagens deve ser a origem atual (`window.location.origin`); o listener deve validar a origem recebida e manter a validação de `event.source) contra a janela do iframe esperado. Não reintroduzir o curinga `*` nem relaxar essas verificações.
+A comunicação entre shell e iframe usa `window.postMessage`. O destino de mensagens deve ser a origem atual (`window.location.origin`); o listener deve validar a origem recebida e manter a validação de `event.source` contra a janela do iframe esperado. Não reintroduzir o curinga `*` nem relaxar essas verificações.
 
 A interface legada e seus scripts ficam em `public/`. Alterações de comportamento devem preservar o contrato de mensagens, compatibilidade offline, assinaturas, documentos e fluxos atuais. A migração gradual de telas para React não autoriza remover a interface legada nem duplicar a lógica de persistência.
 
