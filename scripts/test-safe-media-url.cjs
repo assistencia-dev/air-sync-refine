@@ -59,8 +59,8 @@ assert.equal(fns.escapeHtml('<img src=x onerror="alert(1)">'), '&lt;img src=x on
 assert.ok(ux.includes('safeImageSrc(o.fotoAntes)'));
 assert.ok(ux.includes('safeImageSrc(o.fotoDepois)'));
 assert.ok(treasury.includes('a.href = safeHref'));
-assert.equal((treasury.match(/\\.pdf,image\\/\\*/g) || []).length, 0, 'Proof uploads must not accept active SVG images.');
-assert.equal((treasury.match(/\\.pdf,image\\/(?:png|jpeg|webp|gif)/g) || []).length, 4, 'All proof upload inputs must allow the safe raster formats.');
+assert.equal(treasury.split('.pdf,image/*').length - 1, 0, 'Proof uploads must not accept active SVG images.');
+assert.equal(treasury.split('.pdf,image/png,image/jpeg,image/webp,image/gif').length - 1, 4, 'All proof upload inputs must allow the safe raster formats.');
 assert.ok(treasury.includes('const safeAttribute = escapeHtml(safeSrc)'));
 assert.equal(treasury.includes('a.href=item.comprovanteData'), false);
 assert.equal(treasury.includes('a.href = arq.data'), false);
