@@ -1,8 +1,18 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 (async () => {
-  const { scanPublicTableEvents, classifyBackupTables, REQUIRED_BACKUP_TABLES } =
+  const { scanPublicTableEvents, classifyBackupTables, loadBackupTableCoverage, REQUIRED_BACKUP_TABLES } =
     await import("./backup-table-coverage.mjs");
+  const repositoryCoverage = await loadBackupTableCoverage();
+  assert.equal(repositoryCoverage.required_tables.length, 99);
+  assert.equal(repositoryCoverage.classified_table_count, repositoryCoverage.required_tables.length
+    + repositoryCoverage.pending_deploy_tables.length + repositoryCoverage.excluded_tables.length);
+  const allClassified = [
+    ...repositoryCoverage.required_tables,
+    ...repositoryCoverage.pending_deploy_tables.map((item) => item.table),
+    ...repositoryCoverage.excluded_tables.map((item) => item.table),
+  ];
+  assert.equal(new Set(allClassified).size, allClassified.length, "every migration table must have exactly one classification");
   const events = scanPublicTableEvents(`
 -- CREATE TABLE public.commented_out (id int);
 CREATE TABLE IF NOT EXISTS public.core_table (id int);

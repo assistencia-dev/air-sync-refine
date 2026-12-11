@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const REQUIRED_TABLES = [
   "project",
@@ -177,7 +178,7 @@ export async function loadBackupTableCoverage({
 
 export const REQUIRED_BACKUP_TABLES = Object.freeze([...REQUIRED_TABLES]);
 
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
     const report = await loadBackupTableCoverage();
     console.log(JSON.stringify({
