@@ -93,8 +93,27 @@ test("criar OS, assinar, operar offline, reconciliar a outbox e persistir após 
   const frame = await controlFrame(page);
   const { order, protocol } = await openNewOrder(frame);
 
-  await order.locator("details.employee-execution summary").click();
-  await expect(order.getByTestId("technical-report")).toBeVisible({ timeout: 15_000 });
+  const execution = order.locator("details.employee-execution");
+  await execution.locator("summary").click();
+  await expect(execution).toHaveAttribute("open", "");
+
+  // Reproduz o bug: o teclado perdeu o foco e chega uma atualização/ACK.
+  // A execução precisa continuar aberta, com o relato digitado preservado.
+  const draftReport = "Rascunho de execução preservado após atualização do estado.";
+  const report = order.getByTestId("technical-report");
+  await expect(report).toBeVisible({ timeout: 15_000 });
+  await report.fill(draftReport);
+  await report.blur();
+  await page.waitForTimeout(250);
+  await frame.locator("body").evaluate(() => {
+    const renderer = (window as unknown as { renderizarDbsControlCurrentMode?: (force?: boolean) => void })
+      .renderizarDbsControlCurrentMode;
+    if (typeof renderer !== "function") throw new Error("Renderizador de estado do DBS CONTROL não foi encontrado.");
+    renderer();
+  });
+  await expect(execution).toHaveAttribute("open", "");
+  await expect(order.getByTestId("technical-report")).toHaveValue(draftReport);
+
   await drawSignature(page, order.getByTestId("sign-os"));
 
   await context.setOffline(true);
