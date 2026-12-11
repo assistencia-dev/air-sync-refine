@@ -1426,7 +1426,7 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
 #tab-atividades.tab-view .day-technician-cell { grid-area: tech; }
 #tab-atividades.tab-view .day-date-cell { grid-area: date; }
 #tab-atividades.tab-view .day-status-cell { grid-area: status; }
-#tab-atividades.tab-view .day-execution-cell { grid-area: progress; min-width: 0; }
+#tab-atividades.tab-view .day-execution-cell { grid-area: progress; min-width: 150px; }
 #tab-atividades.tab-view .day-actions-cell { grid-area: actions; min-width: 174px; }
 #tab-atividades.tab-view .day-os-heading {
   display: flex;
@@ -1538,7 +1538,7 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
 #tab-atividades.tab-view .day-execution-content,
 #tab-atividades.tab-view .day-check {
   width: 100%;
-  min-width: 0 !important;
+  min-width: 150px !important;
   max-width: 100%;
 }
 #tab-atividades.tab-view .day-check {
@@ -1607,7 +1607,7 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
   padding: 24px 16px !important;
   text-align: center;
 }
-@media (max-width: 1320px) {
+@media (max-width: 1450px) {
   #tab-atividades.tab-view .day-table tbody tr {
     grid-template-columns:
       minmax(190px, 1.2fr)
