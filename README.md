@@ -35,7 +35,7 @@ Consulte [docs/ARQUITETURA.md](docs/ARQUITETURA.md) para o fluxo de autenticaç�
 
 ## Desenvolvimento local
 
-Requisito: Bun. O CI configura Bun 1.4.5.
+Requisito: Bun para o desenvolvimento e a validação principal (Bun 1.4.5 no workflow `validate.yml`). O teste Playwright offline isolado configura pnpm 11.25.0 e usa `pnpm-lock.yaml` no workflow `dbs-control-browser.yml`; mantenha os dois lockfiles.
 
 ```bash
 git clone https://github.com/assistencia-dev/air-sync-refine.git
@@ -71,7 +71,7 @@ bun run test:security
 bun run test:backup-coverage
 ```
 
-O workflow [Validate](.github/workflows/validate.yml) é a referência da validação automatizada em pull requests. Nem todos os testes são executados pelo mesmo comando; consulte `scripts` e `package.json` para a lista atualizada.
+O workflow [Validate](.github/workflows/validate.yml) usa Bun na validação principal; o job Playwright offline isolado em [DBS Control real browser](.github/workflows/dbs-control-browser.yml) usa pnpm 11.25.0. Os lockfiles correspondentes são mantidos por esses fluxos. Nem todos os testes são executados pelo mesmo comando; consulte `scripts` e `package.json` para a lista atualizada.
 
 ## Supabase e configuração
 
