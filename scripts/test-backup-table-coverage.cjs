@@ -38,7 +38,7 @@ DROP TABLE public.future_table;
 
   const backup = fs.readFileSync("scripts/backup-supabase.mjs", "utf8");
   assert.match(backup, /loadBackupTableCoverage/);
-  assert.match(backup, /PGRST205/);
+  assert.match(backup, /isMissingOptionalTableError/);
   assert.match(backup, /table_coverage:/);
   assert.doesNotMatch(backup, /tables\.length !== 99/);
   const restore = fs.readFileSync("scripts/restore-backup-json.mjs", "utf8");
