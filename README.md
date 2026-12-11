@@ -1,65 +1,106 @@
 # DBS Air Solutions
 
-Por favor, com base no novo código HTML/CSS fornecido pelo Claude, aplique as seguintes correções cirúrgicas para que o site funcione perfeitamente:
+ERP interno da DBS Air para operação de climatização corporativa: atendimento, ordens de serviço, cadastro técnico, estoque, financeiro, RH e relacionamento. O projeto está conectado ao Lovable e é mantido em GitHub; a branch `main` é a referência publicada.
 
-1. CORREÇÃO DA LOGO (CABEÇALHO E RODAPÉ):
+- Aplicação: https://air-sync-refine.lovable.app/
+- Projeto Lovable: https://lovable.dev/projects/ad3dfd84-66c1-403e-9732-79cc4f2d70df
+- Repositório: https://github.com/assistencia-dev/air-sync-refine
 
-   Como não temos a imagem local "logo-dbs-air.jpg", substitua a tag <img> da logo tanto no <header> quanto no <footer> por um elemento de texto estilizado em HTML/CSS para que nunca apareça quebrado:
+## Módulos
 
-   - Use uma estrutura como: 
+As rotas autenticadas ficam em `src/routes/_authenticated/`:
 
-     <div class="brand" style="font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:20px; letter-spacing:-0.02em;">
+- **DBS Control** — OS, clientes, equipamentos, técnicos, programação, execução e sincronização.
+- **Chamados e portal** — atendimento e acompanhamento de solicitações.
+- **Estoque e compras** — catálogo e movimentações operacionais, com fronteira de acesso ao Financeiro.
+- **Financeiro e Tesouraria** — aprovações, acompanhamento e Ledger.
+- **RH e Folha de Ponto** — colaboradores, ponto, benefícios, vale-transporte e rotinas administrativas.
+- **Relacionamento** — comunicação, leads e conversas.
+- **Treinamento e usuários** — conteúdo interno e administração de acessos.
 
-       <span style="color:#FFFFFF; background:#1E8F66; padding:2px 8px; border-radius:2px; margin-right:6px;">DBS</span>
+Os nomes e telas ativos devem ser conferidos nas rotas e permissões do código; a lista acima é um resumo funcional, não uma matriz de autorização.
 
-       <span style="color:#0E1A2E;">AIR</span>
+## Arquitetura e diretórios
 
-     </div>
+- `src/routes/`: rotas React/TanStack Router; `_authenticated/` reúne as áreas protegidas.
+- `src/components/`: componentes e telas reutilizáveis.
+- `src/lib/*.functions.ts`: funções de servidor por domínio.
+- `src/integrations/supabase/`: clientes, autenticação, configuração pública e tipos gerados.
+- `public/`: recursos estáticos e telas legadas. O DBS Control é apresentado por um shell React que carrega `/dbs-control.html` em iframe de mesma origem.
+- `supabase/migrations/`: histórico versionado de alterações de schema e políticas.
+- `scripts/`: testes de regressão, validações e ferramentas operacionais.
+- `docs/`: arquitetura, operação, backup, reconciliação e registros técnicos.
 
-   - No footer, ajuste as cores para que o texto contraste com o fundo escuro (DBS com fundo verde e AIR em branco).
+Consulte [docs/ARQUITETURA.md](docs/ARQUITETURA.md) para o fluxo de autenticação, persistência relacional, sincronização offline e limites de segurança.
 
-2. CORREÇÃO DA ANIMAÇÃO DO COMPLIANCE STRIP (CSS):
+## Desenvolvimento local
 
-   Para que a faixa de leis com efeito de letreiro (strip-track) deslize de forma infinitamente suave e sem quebras, atualize o CSS da classe `.strip` e `.strip-track` para:
+Requisito: Bun. O CI configura Bun 1.4.5.
 
-   - `.strip { background: var(--navy-700); border-bottom: 1px solid rgba(255,255,255,0.08); overflow: hidden; width: 100%; }`
-
-   - `.strip-track { display: flex; gap: 56px; padding: 13px 0; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: #B7C6D0; letter-spacing: 0.03em; width: max-content; animation: scroll 40s linear infinite; }`
-
-3. MENSAGEM DO WHATSAPP DE CONVERSÃO B2B:
-
-   Substitua todos os links de WhatsApp ("https://wa.me/5521998256991") pelo seguinte link com mensagem profissional pré-configurada para facilitar o contato do gestor:
-
-   "https://wa.me/5521998256991?text=Olá.%20Gostaria%20de%20solicitar%20um%20contato%20técnico%20comercial%20para%20avaliar%20a%20climatização/PMOC%20da%20minha%20empresa."
-
-Mantenha toda a estrutura excelente de design, fontes e cores que o Claude gerou.https://dbsairweb-w372yhdd.manus.space/sei que voce e bom com design quero que faça uma landing page em  html para minha empresa, somos uma empresa de manuntenção de ar condicionado e nosso foco é o b2b business to business quero que seja atrativo em vendas portanto temos uma pagina no intagram que e https://www.instagram.com/dbs.air/ o contato e por email contato@dbsair.com.br  assistencia@dbsair.com.br e o whatsapp é +55 21 99825-6991 o endereço Rua Nabôr do Rêgo, 481 - Ramos, Rio de Janeiro - RJ, 21031-720, Brasil o site https://dbs-air-solucoes-em-refrigeracao-e.negocio.site/?m=true pode usar referencia logo tudo desse site os serviços toda a estrutura nossa logo esta no intagram use ela e uma boa identidade visual use a logo
-
-This project was built with [Lovable](https://lovable.dev).
-
-**Live app**: https://air-sync-refine.lovable.app
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/ad3dfd84-66c1-403e-9732-79cc4f2d70df).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+```bash
+git clone https://github.com/assistencia-dev/air-sync-refine.git
+cd air-sync-refine
+bun install --frozen-lockfile
+bun run dev
 ```
 
+O Vite inicia a aplicação local. Para validar uma alteração:
 
-## Segurança do DBS Control e da função de Outbox
+```bash
+bun run lint
+bun run build
+```
 
-A função Supabase `dbs-control-outbox-worker` depende obrigatoriamente de `verify_jwt = true` na configuração da Edge Function. **Não use** `--no-verify-jwt`, não desative a validação JWT no Dashboard e não remova a verificação do gateway. O código também compara o Bearer recebido com `SUPABASE_SERVICE_ROLE_KEY`; a decodificação isolada do payload JWT não é uma validação de assinatura.
+O comando `bun run build` executa também o script `prebuild`, que contém uma suíte extensa de regressões do produto antes da compilação.
 
-A configuração de cabeçalhos HTTP aplica `X-Frame-Options`, `Content-Security-Policy` restrita a `frame-ancestors 'self'`, `X-Content-Type-Options` e `Referrer-Policy`. A política CSP completa permanece em `Content-Security-Policy-Report-Only` para observação prévia, pois as telas legadas em `public/` ainda contêm scripts inline e integrações de mapa.
+## Testes úteis
+
+Os comandos abaixo estão declarados em `package.json`:
+
+```bash
+bun run test:dbs-control
+bun run test:dbs-control-offline
+bun run test:dbs-control-50-sessions
+bun run test:rh-point
+bun run test:rh-benefits
+bun run test:treasury-ledger
+bun run test:inventory-financial
+bun run test:data-protection
+bun run test:relationship
+bun run test:security
+bun run test:backup-coverage
+```
+
+O workflow [Validate](.github/workflows/validate.yml) é a referência da validação automatizada em pull requests. Nem todos os testes são executados pelo mesmo comando; consulte `scripts` e `package.json` para a lista atualizada.
+
+## Supabase e configuração
+
+O único projeto Supabase oficial deste repositório é:
+
+- **Project ref:** `gdglototcrehvhkvcqsq`
+- **URL:** `https://gdglototcrehvhkvcqsq.supabase.co`
+
+A URL pública e a publishable key do navegador são definidas em `src/integrations/supabase/project-config.ts`. O cliente do navegador usa a chave pública e mantém as requisições sujeitas à autenticação e às políticas RLS.
+
+As operações administrativas usam o cliente de servidor em `src/integrations/supabase/client.server.ts`, que pode ignorar RLS. A chave de servidor deve existir somente como secret no ambiente de hospedagem (preferencialmente `DBS_SUPABASE_SERVICE_ROLE_KEY`); nunca a coloque no frontend, em arquivos versionados ou em variáveis `VITE_*`.
+
+**Não altere** `project-config.ts`, o `.env` versionado ou `supabase/config.toml` para apontar a outro projeto. Siga [AGENTS.md](AGENTS.md). Não use um projeto de preview como destino de produção.
+
+## Regras de mudança e publicação
+
+1. Crie uma branch e um pull request; mantenha `main` como fonte da verdade.
+2. Preserve funcionalidades, contas, OS, assinaturas, histórico e dados existentes.
+3. Mudanças de schema devem ser aditivas e idempotentes, após comparar o histórico de migrations com o catálogo oficial. Nunca use `DROP`, `TRUNCATE` ou `DELETE` para limpar dados de produção.
+4. Não altere políticas RLS ou grants sem validar o modelo de autorização e obter revisão explícita.
+5. Não coloque secrets no repositório. Não rode migrations contra produção sem procedimento e aprovação separados.
+6. Publique pelo projeto Lovable conectado somente depois da revisão e aprovação do PR.
+
+## Documentação operacional
+
+- [AGENTS.md](AGENTS.md) — regras obrigatórias do repositório.
+- [Arquitetura atual](docs/ARQUITETURA.md) — fluxo técnico e fronteiras de segurança.
+- [Backup diário](docs/DAILY-DATA-BACKUP.md) — cobertura e execução.
+- [Backup e restauração](docs/BACKUP_RESTAURACAO.md) — drill e recuperação segura.
+- [Registro de execução](docs/DBS_AIR_EXECUTION_REGISTER.md) — decisões e estado técnico registrado.
+- [Drift de migrations](docs/MIGRACOES_DRIFT.md) — divergências conhecidas.
+- [Checklist de segurança histórico](docs/SECURITY_CHECKLIST.md) — referência antiga preservada; não é runbook atual.
