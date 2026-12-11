@@ -74,7 +74,7 @@ O módulo `src/lib/dbs-control.local-sync.ts` mantém uma fila local no IndexedD
 
 - banco: `dbs-control-local-sync`;
 - object store: `sync_commands`;
-- estados previstos: `pending`, `sending`, `conflict`, `error` e `quarantined).
+- estados previstos: `pending`, `sending`, `conflict`, `error` e `quarantined`.
 
 A fila conserva as alterações aguardando envio, tentativas, horários de próxima tentativa e informações de conflito. O shell tenta reenviar comandos elegíveis; erros transitórios são tratados como recuperáveis. A confirmação de que uma alteração offline foi guardada de forma durável depende da gravação bem-sucedida no IndexedDB; o fallback em memória não é garantia de persistência após fechar a página.
 
