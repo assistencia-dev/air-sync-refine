@@ -38,7 +38,7 @@ const imageCases = [
   ['data:image/webp;base64,QUJD', 'data:image/webp;base64,QUJD'],
   ['data:image/gif;base64,QUJD', 'data:image/gif;base64,QUJD'],
   ['https://cdn.example/image.jpg', 'https://cdn.example/image.jpg'],
-  ['/storage/v1/object/public/files/photo.jpg', 'https://dbs.example/storage/v1/object/public/files/photo.jpg'],
+  ['/storage/v1/object/public/files/photo.jpg', '/storage/v1/object/public/files/photo.jpg'],
   ['https://dbs.example/storage/v1/object/sign/files/photo.jpg?token=x', 'https://dbs.example/storage/v1/object/sign/files/photo.jpg?token=x'],
   ['javascript:alert(1)', ''],
   ['data:image/svg+xml;base64,PHN2Zz4=', ''],
