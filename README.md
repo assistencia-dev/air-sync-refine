@@ -60,7 +60,7 @@ Os comandos abaixo estão declarados em `package.json`:
 ```bash
 bun run test:dbs-control
 bun run test:dbs-control-offline
-bun run test:dbs-control-50-sessions
+bun run test:dbs-50-sessions
 bun run test:rh-point
 bun run test:rh-benefits
 bun run test:treasury-ledger
