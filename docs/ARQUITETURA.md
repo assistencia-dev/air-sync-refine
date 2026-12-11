@@ -122,7 +122,7 @@ Consulte:
 
 ## 11. Verificações de desenvolvimento
 
-O projeto usa Bun no CI (Bun 1.4.5). Comandos usuais:
+A validação principal no CI usa Bun 1.4.5. O job Playwright offline isolado do workflow `dbs-control-browser.yml` configura pnpm 11.25.0 e executa `pnpm install --frozen-lockfile`; por isso o repositório mantém `bun.lock` e `pnpm-lock.yaml`. Comandos usuais para desenvolvimento e validação principal:
 
 ```bash
 bun install --frozen-lockfile
