@@ -1035,14 +1035,20 @@ assert.match(theme, /#tab-atividades\.tab-view \.day-actions-inline[\s\S]*?flex-
   "As ações devem permanecer em uma linha, sem encolher ou quebrar seus rótulos.");
 assert.match(theme, /#tab-atividades\.tab-view \.day-person-value[\s\S]*?text-overflow: ellipsis[\s\S]*?white-space: nowrap/,
   "Os valores de pessoa e data devem truncar sem invadir outras colunas.");
-assert.match(theme, /@media \(max-width: 1550px\)[\s\S]*?day-table tbody[\s\S]*?display: grid[\s\S]*?gap: 12px/,
-  "A grade deve virar cartões com espaçamento de 12px em larguras de notebook.");
-assert.match(theme, /day-table tbody td[\s\S]*?padding: 16px/,
-  "Os cartões responsivos devem ter padding interno consistente.");
-assert.match(theme, /day-table-wrap[\s\S]*?padding: 6px 2px 3px/,
-  "A primeira linha deve ter respiro superior e não ficar cortada no container.");
-assert.match(html, /dbs-control-theme\.css\?v=20261211-day-activities-grid-responsive-1/,
+assert.match(dayRenderer, /day-os-heading[\\s\\S]*?day-os-copy[\\s\\S]*?day-type-badge/,
+  "O identificador e o tipo da OS devem aparecer agrupados no início de cada linha.");
+assert.match(theme, /day-table tbody[\\s\\S]*?display: flex !important;[\\s\\S]*?flex-direction: column/,
+  "As atividades devem continuar em uma lista vertical de itens.");
+assert.match(theme, /grid-template-areas: "os client tech date status progress actions"/,
+  "Cada OS deve permanecer organizada como uma linha única em telas amplas.");
+assert.match(theme, /day-table tbody tr[\\s\\S]*?border-bottom: 1px solid[\\s\\S]*?border-radius: 0[\\s\\S]*?box-shadow: none/,
+  "Os itens devem ser separados por divisórias, sem moldura ou sombra de cartão.");
+assert.match(theme, /@media \\(max-width: 760px\\)[\\s\\S]*?grid-template-areas:[\\s\\S]*?"os client"[\\s\\S]*?"tech date"[\\s\\S]*?"status status"[\\s\\S]*?"progress progress"[\\s\\S]*?"actions actions"/,
+  "Em telas estreitas, cada OS continua como item de lista com campos reorganizados.");
+assert.match(theme, /day-table tbody tr[\\s\\S]*?padding: 14px 8px/ && /day-table-wrap[\\s\\S]*?padding: 10px 2px 4px/,
+  "As linhas devem ter espaçamento e respiro superior para não cortar o primeiro item.");
+assert.match(html, /dbs-control-theme\.css\?v=20261211-day-activities-list-only-1/,
   "A folha da grade deve invalidar o cache após a refatoração.");
-assert.match(route, /20261211-day-activities-grid-responsive-1/,
+assert.match(route, /20261211-day-activities-list-only-1/,
   "O iframe do DBS Control deve carregar a versão atualizada da grade.");
 console.log("DBS CONTROL Atividades do Dia: layout responsivo, truncamento, badges, checklist, ID copiável e ações verificados.");
