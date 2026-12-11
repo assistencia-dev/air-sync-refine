@@ -97,4 +97,7 @@ includes(guideMigration.toLowerCase(), "enable row level security", "Training gu
 includes(guideMigration.toLowerCase(), "from public, anon, authenticated", "Training guide table must revoke public client access.");
 includes(guideMigration.toLowerCase(), "to service_role", "Training guide must only grant the privileged server role.");
 
+const attachmentFunctions = read("src/lib/attachments.functions.ts");
+includes(attachmentFunctions, "Somente o administrador pode remover um anexo.", "Attachment deletion must describe the attachment, not an OS.");
+excludes(attachmentFunctions, "Somente o administrador pode remover uma OS.", "Attachment deletion must not report the wrong resource.");
 console.log("Security hardening static regression checks passed.");
