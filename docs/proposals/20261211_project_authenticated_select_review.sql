@@ -1,0 +1,46 @@
+-- ============================================================================
+-- NÃO APLICAR SEM REVISÃO HUMANA.
+-- ============================================================================
+-- PROPOSTA DE REVISÃO, NÃO É UMA MIGRATION ATIVA.
+--
+-- Este arquivo fica em docs/proposals (fora de supabase/migrations) para não
+-- ser aplicado automaticamente pelo Supabase CLI.
+--
+-- O histórico local contém a criação da policy
+-- "project_authenticated_select" na migration
+-- 20260930180000_20260930180000_security_hardening.sql:
+--
+--   CREATE POLICY project_authenticated_select
+--     ON public.project
+--     FOR SELECT TO authenticated
+--     USING (true);
+--
+-- Isso NÃO comprova que a policy ainda exista no Supabase oficial, nem que
+-- removê-la seja seguro. Nenhuma consulta ao catálogo de produção foi feita.
+--
+-- PRÉ-REQUISITOS OBRIGATÓRIOS:
+-- 1. No projeto gdglototcrehvhkvcqsq, executar somente a consulta de inspeção
+--    abaixo e guardar o resultado:
+--
+--    SELECT schemaname, tablename, policyname, permissive, roles, cmd, qual, with_check
+--    FROM pg_policies
+--    WHERE schemaname = 'public'
+--      AND tablename = 'project'
+--      AND policyname = 'project_authenticated_select';
+--
+-- 2. Confirmar se a policy existe, quais roles/ações realmente cobre e se a
+--    tabela public.project é consumida por algum fluxo ativo.
+-- 3. Revisar privilégios de tabela, demais policies, RLS habilitado e impactos
+--    em usuários autenticados; não presumir que a ausência desta policy deixa
+--    o acesso correto.
+-- 4. Obter aprovação humana específica para a mudança de autorização.
+--
+-- SQL PROPOSTO (mantido comentado de propósito):
+--
+-- BEGIN;
+-- DROP POLICY IF EXISTS project_authenticated_select ON public.project;
+-- COMMIT;
+--
+-- Não descomente nem execute antes de cumprir todos os pré-requisitos. A
+-- alteração de policy não remove registros, mas muda autorização de leitura.
+-- Se a verificação apontar diferenças, interrompa e reavalie a proposta.
