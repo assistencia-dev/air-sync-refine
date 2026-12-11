@@ -30,7 +30,7 @@ Arquivos de referência: src/integrations/supabase/auth-middleware.ts, src/integ
 - [ ] Comparar migration local, histórico supabase_migrations.schema_migrations e catálogo do projeto oficial antes de propor alteração.
 - [ ] Tratar a policy project_authenticated_select em public.project como item de revisão: a migration histórica 20260930180000 a cria com USING (true). A remoção está apenas como proposta em docs/proposals/ e não deve ser aplicada sem revisão humana do uso da tabela e do efeito para usuários autenticados.
 
-Não execute scripts de alteração RLS no banco de produção durante auditoria documental. Para comandos de reconciliação, use docs/MIGRACOES_DRIFT.md e docs/RECONCILIACAO_PRODUCAO.md, quando disponíveis.
+Não execute scripts de alteração RLS no banco de produção durante auditoria documental. Para validar o histórico de migrations, use docs/MIGRACOES_DRIFT.md e siga os limites de acesso descritos em AGENTS.md.
 
 ## 4. Segredos e configuração
 
