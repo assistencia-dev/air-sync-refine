@@ -1,10 +1,20 @@
 # Backup diário da base DBS Air
 
-A rotina de backup exporta diariamente as tabelas operacionais do Supabase e copia os objetos dos buckets privados `dbs-control-os`, `rh-files` e `ticket-files` para `db-backups`. O snapshot JSON e cada documento recebem SHA-256, são baixados e lidos novamente para verificação, e o manifesto verificado (incluindo os buckets cobertos) é registrado em `dbs_control_backup_manifests`. Nada é publicado como arquivo público.
+A rotina de backup lógico exporta as tabelas classificadas para um snapshot JSON e copia os objetos dos buckets privados `dbs-control-os`, `rh-files` e `ticket-files` para `db-backups`. O snapshot e cada documento recebem SHA-256 e são lidos novamente para verificação. O manifesto inclui contagens, classificação das tabelas e inventário dos documentos; nada é publicado como arquivo público.
 
-## Tabelas protegidas
+## Cobertura de tabelas
 
-A rotina inclui `users`, `companies`, `units`, `tickets`, `ticket_attachments`, `ticket_timeline`, `audit_log`, `rh_employees` e `rh_topups`.
+A cobertura é calculada localmente por `scripts/backup-table-coverage.mjs`, a partir das migrations ativas e da lista de tabelas operacionais já protegidas:
+
+- **REQUIRED:** tabelas essenciais já protegidas. Qualquer erro de leitura interrompe o backup.
+- **PENDING_DEPLOY:** tabelas declaradas em migrations do repositório cuja presença em produção não é presumida. São consultadas normalmente quando instaladas; somente os erros `PGRST205` ou HTTP `404` são tratados como “não instalada”. Falhas de permissão, rede, servidor ou consulta interrompem o backup.
+- **EXCLUDED:** tabelas cuja última declaração em migration ativa é uma remoção explícita; a justificativa e o arquivo da migration ficam no relatório.
+
+O manifesto registra a situação (`included` ou `not_installed`), a contagem de cada tabela e as listas REQUIRED/PENDING_DEPLOY/EXCLUDED. Tabelas pendentes que já existam são incluídas no snapshot. Tabelas ausentes ficam explicitamente marcadas, sem serem confundidas com falha de leitura. A checagem de cobertura é local e não consulta produção:
+
+```bash
+bun run test:backup-coverage
+```
 
 ## Configuração necessária
 
@@ -12,22 +22,20 @@ No repositório privado do GitHub, em **Settings → Secrets and variables → A
 
 | Secret | Conteúdo |
 |---|---|
-| `SUPABASE_URL` | URL do projeto Supabase que realmente alimenta o portal DBS Air |
+| `SUPABASE_URL` | URL do projeto Supabase oficial que alimenta o portal DBS Air |
 | `SUPABASE_SERVICE_ROLE_KEY` | Service role key do mesmo projeto; nunca colocar no código ou no Lovable |
 
-O workflow `.github/workflows/daily-supabase-backup.yml` executa diariamente às 03:17 UTC e também pode ser iniciado manualmente pelo botão **Run workflow**. A variável `SUPABASE_DOCUMENT_BUCKETS` mantém a cobertura explícita dos três buckets de documentos; se um bucket não existir e houver metadado relacional correspondente, o backup falha fechado.
+O workflow `.github/workflows/daily-supabase-backup.yml` executa diariamente às 03:17 UTC e também pode ser iniciado manualmente. A variável `SUPABASE_DOCUMENT_BUCKETS` mantém a cobertura explícita dos três buckets de documentos; se um bucket não existir e houver metadado relacional correspondente, o backup falha fechado.
 
 ## Regra de segurança
 
-O bucket deve ser privado. O service role key só fica no secret do GitHub Actions e nunca é exposto ao navegador, ao frontend, ao chat do Lovable ou ao usuário. A rotina é somente de leitura nas tabelas e grava apenas no bucket de backup.
+O bucket deve ser privado. O service role key só fica no secret do GitHub Actions e nunca é exposto ao navegador, frontend, Lovable ou usuário. O backup faz leituras paginadas e grava apenas artefatos no bucket privado e o manifesto operacional existente. A leitura integral pode consumir recursos do banco, mesmo sem alterar registros; não iniciar backup manual durante o expediente sem janela aprovada.
 
-## Verificação
+## Verificação e restauração
 
-Cada execução deve exibir no log a quantidade de registros exportados por tabela e o hash do arquivo. Uma execução só deve ser considerada bem-sucedida quando o manifesto e o arquivo JSON forem gravados no bucket.
+Uma execução só é válida quando manifesto, snapshot e documentos são gravados e conferidos por SHA-256. O drill de restauração usa PostgreSQL efêmero e compara as contagens com o próprio manifesto; a quantidade de tabelas é dinâmica, sem número fixo nos scripts.
 
-## Restauração
-
-A restauração não é automática e não deve sobrescrever a produção. Primeiro deve-se baixar uma cópia para análise, comparar o manifesto e os checksums com a produção e restaurar apenas registros/objetos ausentes usando chaves primárias e `upsert` controlado. Qualquer restauração deve ser autorizada e registrada separadamente. Se houver metadado relacional de anexo sem objeto correspondente, a rotina falha fechada em vez de marcar um backup incompleto como sucesso.
+A restauração nunca deve apontar para produção. Qualquer recuperação operacional exige instância separada, comparação com o estado atual, autorização administrativa e registro próprio.
 
 ## Worker da outbox do DBS CONTROL
 

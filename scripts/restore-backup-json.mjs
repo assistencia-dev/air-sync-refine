@@ -60,8 +60,18 @@ if (!Number.isInteger(manifest.snapshot_size_bytes) || manifest.snapshot_size_by
 if (!manifest.tables || typeof manifest.tables !== "object") {
   throw new Error("Manifesto sem mapa de contagem das tabelas.");
 }
-if (Object.keys(manifest.tables).length !== 78) {
-  throw new Error(`Manifesto incompleto: esperado 78 tabelas, encontrado ${Object.keys(manifest.tables).length}.`);
+const manifestTableNames = Object.keys(manifest.tables);
+if (manifestTableNames.length === 0 || manifestTableNames.some((table) => !/^[a-z_][a-z0-9_]*$/i.test(table))) {
+  throw new Error("Manifesto incompleto: mapa de tabelas vazio ou com nomes inválidos.");
+}
+if (manifest.table_coverage?.version === 1) {
+  const covered = new Set([
+    ...(manifest.table_coverage.required || []),
+    ...(manifest.table_coverage.pending_deploy || []).map((item) => item.table),
+  ]);
+  if (covered.size !== manifestTableNames.length || manifestTableNames.some((table) => !covered.has(table))) {
+    throw new Error("Manifesto inconsistente: classificação e tabelas exportadas divergem.");
+  }
 }
 if (Number(manifest.document_count) !== (manifest.document_manifest || []).length) {
   throw new Error("Manifesto inconsistente: document_count não confere com document_manifest.");

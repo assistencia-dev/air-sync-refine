@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { loadBackupTableCoverage } from "./backup-table-coverage.mjs";
 
 const url = process.env.SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -23,118 +24,11 @@ const headers = {
   "Content-Type": "application/json",
 };
 
-const tables = [
-  // Core/administrative tables: keep the logical backup useful for a full
-  // recovery, not only for the DBS Control screens.
-  "project",
-  "users",
-  "companies",
-  "units",
-  "assets",
-  "tickets",
-  "ticket_attachments",
-  "ticket_timeline",
-  "audit_log",
-  "rh_employees",
-  "rh_topups",
-  "rh_benefit_requests",
-  "rh_request_attachments",
-  "rh_request_audit",
-  "rh_ponto_records",
-  "rh_ponto_audit",
-  "rh_departments",
-  "rh_positions",
-  "rh_employee_access",
-  "rh_employee_contracts",
-  "rh_employee_dependents",
-  "rh_employee_documents",
-  "rh_work_schedules",
-  "rh_employee_schedule_assignments",
-  "rh_employee_events",
-  "rh_audit_log",
-  "rh_vacation_periods",
-  "rh_vacation_requests",
-  "rh_leave_records",
-  "rh_payroll_periods",
-  "rh_payroll_items",
-  "rh_payroll_runs",
-  "rh_payroll_rules",
-  "rh_time_adjustments",
-  "rh_time_closures",
-  "rh_admission_processes",
-  "rh_termination_processes",
-  "rh_medical_exams",
-  "rh_safety_events",
-  "rh_employee_requests",
-  "rh_employee_advances",
-  "treasury_snapshots",
-  "treasury_viewer_access",
-  // DBS Control: preserve OS, cadastro, vínculos, anexos e integração FieldControl.
-  "dbs_control_bases",
-  "dbs_control_base_clients",
-  "dbs_control_clients",
-  "dbs_control_sites",
-  "dbs_control_equipment",
-  "dbs_control_service_catalog",
-  "dbs_control_parts",
-  "dbs_control_suppliers",
-  "dbs_control_measure_units",
-  "dbs_control_unit_conversions",
-  "dbs_control_work_orders",
-  "dbs_control_work_order_equipment",
-  "dbs_control_work_order_parts",
-  "dbs_control_work_order_services",
-  "dbs_control_work_order_events",
-  "dbs_control_work_order_attachments",
-  "dbs_control_snapshots",
-  "dbs_control_snapshot_history",
-  "dbs_control_integrations",
-  "dbs_control_external_refs",
-  "dbs_control_sync_runs",
-  "dbs_control_sync_commands",
-  "dbs_control_entity_records",
-  "dbs_control_outbox",
-  "dbs_control_outbox_dlq",
-  "dbs_control_work_order_status_catalog",
-  "dbs_control_legacy_id_map",
-  "dbs_control_sync_metrics",
-  "dbs_control_backup_manifests",
-  // Inventory/Finance bridge: these tables are the relational source of
-  // truth for parts, purchases, stock movements and the double-entry links.
-  // Keep them in the same logical backup as the OS so a restore cannot leave
-  // a purchase without its stock or Ledger trail.
-  "dbs_control_purchases",
-  "dbs_control_purchase_items",
-  "dbs_control_purchase_approval_history",
-  "dbs_control_purchase_receipts",
-  "dbs_control_purchase_receipt_items",
-  "dbs_control_material_requests",
-  "dbs_control_material_request_purchase_links",
-  "dbs_control_material_request_fulfillments",
-  "dbs_control_supplier_warranties",
-  "dbs_control_customer_warranties",
-  "dbs_control_customer_warranty_policies",
-  "dbs_control_customer_warranty_policy_history",
-  "dbs_control_customer_warranty_history",
-  "dbs_control_warranty_claims",
-  "dbs_control_warranty_claim_history",
-  "dbs_control_gas_refill_events",
-  "dbs_control_gas_cylinder_movements",
-  "dbs_control_tool_assets",
-  "dbs_control_tool_asset_movements",
-  "dbs_control_work_order_part_receipt_allocations",
-  "dbs_control_inventory_movements",
-  "dbs_control_inventory_commands",
-  "dbs_control_work_order_financials",
-  "treasury_accounts",
-  "treasury_ledger_entries",
-  "treasury_ledger_lines",
-  "treasury_ledger_outbox",
-];
-
-if (tables.length !== 99 || new Set(tables).size !== tables.length) {
-  throw new Error(`Lista de backup inválida: esperadas 99 tabelas únicas, encontradas ${tables.length}.`);
-}
+const tableCoverage = await loadBackupTableCoverage();
+const tables = tableCoverage.backup_tables;
+const requiredTableSet = new Set(tableCoverage.required_tables);
+const pendingTableSet = new Set(tableCoverage.pending_deploy_tables.map(({ table }) => table));
+if (tables.length !== new Set(tables).size) throw new Error("Lista de backup contém tabelas duplicadas.");
 
 async function request(path, options = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
@@ -222,20 +116,18 @@ async function ensureBucket() {
   }
 }
 
-async function readTable(table) {
+async function readTable(table, { allowMissing = false } = {}) {
   const rows = [];
   for (let offset = 0; ; offset += pageSize) {
     let page;
     try {
       page = await request(`/rest/v1/${table}?select=*&limit=${pageSize}&offset=${offset}`);
     } catch (error) {
-      throw new Error(`Falha ao ler a tabela obrigatória "${table}" (offset ${offset}): ${error.message}`, {
-        cause: error,
-      });
+      const message = String(error?.message || error);
+      if (allowMissing && /PGRST205|\\(404\\)/i.test(message)) return null;
+      throw new Error(`Falha ao ler a tabela ${allowMissing ? "pendente" : "obrigatória"} "${table}" (offset ${offset}): ${message}`, { cause: error });
     }
-    if (!Array.isArray(page)) {
-      throw new Error(`Falha ao ler a tabela obrigatória "${table}" (offset ${offset}): a API não retornou uma lista.`);
-    }
+    if (!Array.isArray(page)) throw new Error(`Falha ao ler a tabela "${table}" (offset ${offset}): a API não retornou uma lista.`);
     rows.push(...page);
     if (page.length < pageSize) return rows;
   }
@@ -244,9 +136,17 @@ async function readTable(table) {
 const now = new Date();
 const stamp = now.toISOString().replace(/[:.]/g, "-");
 const snapshot = { generated_at: now.toISOString(), source: baseUrl, tables: {} };
+const tableStatuses = {};
 for (const table of tables) {
-  snapshot.tables[table] = await readTable(table);
-  console.log(`${table}: ${snapshot.tables[table].length} registros`);
+  const isPending = pendingTableSet.has(table);
+  const rows = await readTable(table, { allowMissing: isPending });
+  snapshot.tables[table] = rows ?? [];
+  tableStatuses[table] = {
+    classification: requiredTableSet.has(table) ? "REQUIRED" : "PENDING_DEPLOY",
+    status: rows === null ? "not_installed" : "included",
+    row_count: snapshot.tables[table].length,
+  };
+  console.log(`${table}: ${rows === null ? "não instalada" : `${rows.length} registros`}`);
 }
 
 const payload = Buffer.from(JSON.stringify(snapshot, null, 2));
@@ -313,6 +213,16 @@ const manifest = {
   sha256,
   snapshot_size_bytes: payload.byteLength,
   tables: Object.fromEntries(Object.entries(snapshot.tables).map(([name, rows]) => [name, rows.length])),
+  table_coverage: {
+    version: 1,
+    required: tableCoverage.required_tables,
+    pending_deploy: tableCoverage.pending_deploy_tables.map((item) => ({
+      ...item,
+      status: tableStatuses[item.table]?.status ?? "not_installed",
+    })),
+    excluded: tableCoverage.excluded_tables,
+    status: tableStatuses,
+  },
   // Keep the old scalar field for readers already deployed, while the array
   // makes the source coverage explicit for all document buckets.
   document_bucket: documentBuckets.join(","),
