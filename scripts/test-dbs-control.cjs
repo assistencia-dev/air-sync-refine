@@ -977,3 +977,27 @@ assert.doesNotMatch(signatureRequiredMigration, /DROP\s+(?:TABLE|COLUMN)|TRUNCAT
 assert.match(route, /20261209-technician-lifecycle-1/,
   "O navegador deve carregar o fluxo com assinatura obrigatória, sem usar cache antigo.");
 console.log("DBS CONTROL: assinatura do cliente obrigatória e confirmada no Storage antes da conclusão.");
+
+
+// Execução do colaborador: uma atualização remota/ACK não pode desmontar
+// o formulário enquanto o detalhe "Executar atendimento" estiver aberto.
+const executionGuardStart = html.indexOf("function shouldDeferDbsControlEmployeeExecutionRender");
+const executionRendererStart = html.indexOf("function renderizarPWAScreen(force = false)");
+const employeeOrderCardStart = html.indexOf('<article class="employee-order" data-dbs-order-id="${escHtml(o.id)}">');
+assert.ok(executionGuardStart >= 0 && executionRendererStart > executionGuardStart,
+  "A proteção da execução precisa ser declarada antes do renderizador PWA.");
+assert.match(html, /if \(collaboratorSession && shouldDeferDbsControlEmployeeExecutionRender\(force\)\) return;/,
+  "O renderizador direto do colaborador também deve respeitar a execução aberta.");
+assert.ok(employeeOrderCardStart >= 0,
+  "Cada cartão do colaborador deve ter o ID canônico da OS para persistir o rascunho certo.");
+assert.match(html, /document\.addEventListener\('toggle'[\s\S]*?flushDeferredDbsControlEmployeeRender/,
+  "Ao fechar a execução, a atualização adiada deve ser liberada de forma controlada.");
+assert.match(html, /hasPendingEmployeeExecutionFiles\(\)/,
+  "Fotos escolhidas pelo colaborador devem impedir a desmontagem dos inputs de arquivo.");
+assert.match(html, /orderIds\.forEach\(orderId => saveExecutionDraft\(orderId\)\)/,
+  "O rascunho deve ser persistido antes de adiar uma reconstrução da tela.");
+assert.match(html, /function renderizarDbsControlCurrentMode\(force = false\)[\s\S]*?renderizarPWAScreen\(force\)/,
+  "Uma atualização forçada após o envio deve continuar podendo atualizar o estado da OS.");
+assert.match(route, /20261211-employee-execution-stability-1/,
+  "O iframe do colaborador deve invalidar o cache após esta correção.");
+console.log("DBS CONTROL colaborador: proteção da tela de execução contra rerender, ACK e perda de anexos verificada.");
