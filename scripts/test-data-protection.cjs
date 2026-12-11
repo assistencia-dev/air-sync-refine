@@ -74,8 +74,8 @@ assert.match(restoreWorkflow, /SUPABASE_SERVICE_ROLE_KEY/);
 assert.match(restoreWorkflow, /SUPABASE_REQUIRE_DOCUMENT_BACKUP/);
 console.log("Data protection: immutable OS history, document checksums, verified manifests, daily workflow and duplicate-punch guard passed.");
 
-assert.match(backup, /"dbs_control_purchase_receipts"/);
-assert.match(backup, /"dbs_control_purchase_receipt_items"/);
+assert.match(backupCoverage, /"dbs_control_purchase_receipts"/);
+assert.match(backupCoverage, /"dbs_control_purchase_receipt_items"/);
 for (const table of [
   "dbs_control_material_requests",
   "dbs_control_material_request_purchase_links",
@@ -86,6 +86,6 @@ for (const table of [
   "dbs_control_warranty_claim_history",
   "dbs_control_gas_refill_events",
 ]) {
-  assert.match(backup, new RegExp(`"${table}"`), `Backup must include ${table}.`);
+  assert.match(backupCoverage, new RegExp(`"${table}"`), `Backup coverage must include ${table}.`);
 }
 
