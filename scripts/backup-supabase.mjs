@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { loadBackupTableCoverage } from "./backup-table-coverage.mjs";
+import { isMissingOptionalTableError, loadBackupTableCoverage } from "./backup-table-coverage.mjs";
 
 const url = process.env.SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -124,7 +124,7 @@ async function readTable(table, { allowMissing = false } = {}) {
       page = await request(`/rest/v1/${table}?select=*&limit=${pageSize}&offset=${offset}`);
     } catch (error) {
       const message = String(error?.message || error);
-      if (allowMissing && /PGRST205|\\(404\\)/i.test(message)) return null;
+      if (allowMissing && isMissingOptionalTableError(message)) return null;
       throw new Error(`Falha ao ler a tabela ${allowMissing ? "pendente" : "obrigatória"} "${table}" (offset ${offset}): ${message}`, { cause: error });
     }
     if (!Array.isArray(page)) throw new Error(`Falha ao ler a tabela "${table}" (offset ${offset}): a API não retornou uma lista.`);

@@ -1,8 +1,13 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 (async () => {
-  const { scanPublicTableEvents, classifyBackupTables, loadBackupTableCoverage, REQUIRED_BACKUP_TABLES } =
+  const { scanPublicTableEvents, classifyBackupTables, loadBackupTableCoverage, isMissingOptionalTableError, REQUIRED_BACKUP_TABLES } =
     await import("./backup-table-coverage.mjs");
+  assert.equal(isMissingOptionalTableError('PGRST205: table not found'), true);
+  assert.equal(isMissingOptionalTableError('GET /rest/v1/example (404): not found'), true);
+  assert.equal(isMissingOptionalTableError('GET /rest/v1/example (403): forbidden'), false);
+  assert.equal(isMissingOptionalTableError('GET /rest/v1/example (500): server error'), false);
+  assert.equal(isMissingOptionalTableError('network timeout'), false);
   const repositoryCoverage = await loadBackupTableCoverage();
   assert.equal(repositoryCoverage.required_tables.length, 99);
   assert.equal(repositoryCoverage.classified_table_count, repositoryCoverage.required_tables.length

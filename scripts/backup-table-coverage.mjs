@@ -104,6 +104,10 @@ const REQUIRED_TABLES = [
   "treasury_ledger_outbox"
 ];
 
+export function isMissingOptionalTableError(error) {
+  const message = String(error?.message ?? error);
+  return /\bPGRST205\b|\b404\b/i.test(message);
+}
 function stripSqlComments(sql) {
   return String(sql).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*--.*$/gm, "");
 }
