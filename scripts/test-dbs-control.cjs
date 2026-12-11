@@ -1037,6 +1037,8 @@ assert.match(theme, /#tab-atividades\.tab-view \.day-person-value[\s\S]*?text-ov
   "Os valores de pessoa e data devem truncar sem invadir outras colunas.");
 assert.match(dayRenderer, /day-os-heading[\s\S]*?day-os-copy[\s\S]*?day-type-badge/,
   "O identificador e o tipo da OS devem aparecer agrupados no início de cada linha.");
+assert.match(dayRenderer, /colspan="7"/,
+  "O estado vazio deve ocupar as sete colunas da lista após agrupar OS e tipo.");
 assert.match(theme, /day-table tbody\s*\{\s*display: flex !important;\s*flex-direction: column/,
   "As atividades devem continuar em uma lista vertical de itens.");
 assert.match(theme, /grid-template-areas: "os client tech date status progress actions"/,
