@@ -1,3 +1,25 @@
+# Arquitetura atual do DBS Air — 11/12/2026
+
+> Esta seção descreve o código atualmente versionado. O diagnóstico legado preservado abaixo não deve ser usado como descrição da arquitetura atual.
+
+- **Aplicação web:** React com TanStack Router/Start e Vite. O ponto raiz configura o roteador, React Query, tratamento de erros e carregamento das rotas.
+- **Áreas autenticadas:** as telas ficam em `src/routes/_authenticated/`; as operações por domínio ficam principalmente em `src/lib/*.functions.ts`.
+- **DBS Control:** a rota React autenticada funciona como shell e carrega `/dbs-control.html` em um iframe de mesma origem. O shell e a tela conversam por `postMessage`; a origem e a janela de origem são verificadas, e as mensagens de saída usam a origem atual.
+- **Persistência de OS:** o fluxo normal de novas alterações de OS usa deltas relacionais, versão esperada e idempotência. A gravação relacional não depende de regravar o snapshot inteiro. O snapshot legado permanece no código como compatibilidade/recuperação para fluxos que ainda dependem dele.
+- **Sincronização:** intenções offline são enfileiradas no IndexedDB do navegador (`dbs-control-local-sync` / `sync_commands`) e reenviadas quando a conexão permite. Conflitos de versão, falhas e itens em quarentena têm estados separados.
+- **Outbox:** comandos relacionais geram eventos/outbox na mesma transação do banco; o worker de outbox publica os eventos pendentes. Chaves de idempotência e versão do agregado protegem contra repetição e gravações concorrentes silenciosas.
+- **Supabase:** o único destino oficial é o projeto `gdglototcrehvhkvcqsq`. O cliente do navegador usa a publishable key de `src/integrations/supabase/project-config.ts`; o cliente administrativo fica em `client.server.ts`, usa secret apenas no servidor e ignora RLS. Por isso, os handlers devem validar sessão, perfil ativo, papel e escopo antes de operações privilegiadas.
+- **Autorização:** autenticação central em `src/integrations/supabase/auth-middleware.ts`; autorização de domínio nos helpers e funções correspondentes; políticas RLS e permissões SQL no histórico de `supabase/migrations/`. Não presumir que service role respeita RLS.
+- **Documentos e evidências:** telas/recursos estáticos ficam em `public/`; documentos operacionais e decisões ficam em `docs/`; validações automatizadas ficam em `scripts/` e nos workflows de GitHub Actions.
+
+Para o fluxo detalhado, consulte [docs/ARQUITETURA.md](../docs/ARQUITETURA.md).
+
+---
+
+# Diagnóstico histórico — não usar como arquitetura atual
+
+> O conteúdo abaixo foi preservado para rastreabilidade. Ele descreve uma fase anterior do DBS Control e contém afirmações que já não correspondem ao código atual (por exemplo, tratar todo o ERP como um único snapshot sem versionamento). Use a seção acima e `docs/ARQUITETURA.md` para entender o estado atual.
+
 # Auditoria DBS CONTROL e plano incremental
 
 Nada foi alterado. Este é o diagnóstico baseado no código atual e um plano em fases. Nenhuma fase apaga dados.

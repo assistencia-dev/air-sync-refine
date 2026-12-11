@@ -1,3 +1,14 @@
+# Checklist de segurança — arquivo histórico
+
+> **Status: referência histórica, não é um checklist operacional vigente.**
+>
+> Este arquivo foi migrado de `src/utils/SECURITY_CHECKLIST.ts` em 11/12/2026. A busca de referências no repositório não encontrou imports ou consumidores do módulo. O arquivo original foi preservado abaixo, sem executar seu conteúdo.
+>
+> O checklist contém instruções genéricas e pontos desatualizados em relação ao DBS Air atual (incluindo comandos npm, referências a Vercel, recomendações de RLS não verificadas e comandos de alteração de schema). **Não execute os comandos abaixo em produção.** Eles exigem revisão contra `AGENTS.md`, o código atual, as migrations e o catálogo do Supabase oficial. A existência deste arquivo não comprova que qualquer item esteja pendente ou concluído.
+
+## Fonte original preservada
+
+```ts
 /**
  * SECURITY CHECKLIST & DEPLOYMENT GUIDE
  * ============================================================================
@@ -332,3 +343,14 @@ export const CRITICAL_FIXES = [
 ];
 
 export default SECURITY_CHECKLIST;
+```
+
+## Fontes vigentes para revisão
+
+- [Regras obrigatórias do repositório](../AGENTS.md)
+- [Arquitetura atual](ARQUITETURA.md)
+- [Hardening RLS existente no histórico de migrations](../supabase/migrations/20260930180000_20260930180000_security_hardening.sql)
+- [Cobertura e operação de backup](DAILY-DATA-BACKUP.md)
+- [Backup e restauração](BACKUP_RESTAURACAO.md)
+
+Qualquer mudança em policies, grants, credenciais ou schema exige revisão humana específica e não deve ser inferida deste checklist histórico.
