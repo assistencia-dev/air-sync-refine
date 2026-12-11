@@ -336,7 +336,7 @@ assert.match(html, /const queuedLocally = saveResult\?\.queuedLocally === true/,
 assert.match(html, /renderizarDbsControlCurrentMode\(true\)/, "A conclusão deve renderizar apenas a tela operacional depois do ACK, sem desmontar o shell inteiro.");
 assert.match(html, /function dbsControlCompactLocalState\(state\)/, "A cópia local deve compactar evidências binárias para evitar estouro no celular.");
 assert.match(html, /function saveExecutionDraft\(osId\)/, "O preenchimento da execução deve ter rascunho durável por OS.");
-assert.match(html, /if \(employeeMode && !force && \(document\.querySelector\('\.employee-execution-body:focus-within'\) \|\| document\.querySelector\('\.employee-execution-body canvas\.sig-canvas\[data-dbs-drawing="true"\]'\)\)\)\s*\{/, "Eventos de sincronização não podem desmontar o formulário durante edição ou assinatura.");
+assert.ok(html.includes("function shouldDeferDbsControlEmployeeExecutionRender(force = false)") && html.includes("document.querySelectorAll('.employee-execution[open]')") && html.includes("document.querySelector('.employee-execution-body:focus-within')") && html.includes('document.querySelector(\'.employee-execution-body canvas.sig-canvas[data-dbs-drawing="true"]\')'), "Eventos de sincronização devem preservar o acordeão aberto, o foco de edição e o canvas de assinatura.");
 assert.match(html, /const beforeCompletion = JSON\.parse\(JSON\.stringify\(os\)\)/, "A conclusão deve guardar o estado anterior para rollback seguro.");
 assert.match(html, /ERP_STATE\.ordens\[currentIndex\] = beforeCompletion/, "Uma conclusão sem ACK deve restaurar a OS anterior.");
 assert.match(html, /mergeCollaboratorCloudState\(stateForHydration\)/, "Leitura atrasada não pode reabrir visualmente uma OS concluída.");
@@ -977,3 +977,27 @@ assert.doesNotMatch(signatureRequiredMigration, /DROP\s+(?:TABLE|COLUMN)|TRUNCAT
 assert.match(route, /20261209-technician-lifecycle-1/,
   "O navegador deve carregar o fluxo com assinatura obrigatória, sem usar cache antigo.");
 console.log("DBS CONTROL: assinatura do cliente obrigatória e confirmada no Storage antes da conclusão.");
+
+
+// Execução do colaborador: uma atualização remota/ACK não pode desmontar
+// o formulário enquanto o detalhe "Executar atendimento" estiver aberto.
+const executionGuardStart = html.indexOf("function shouldDeferDbsControlEmployeeExecutionRender");
+const executionRendererStart = html.indexOf("function renderizarPWAScreen(force = false)");
+const employeeOrderCardStart = html.indexOf('<article class="employee-order" data-dbs-order-id="${escHtml(o.id)}">');
+assert.ok(executionGuardStart >= 0 && executionRendererStart > executionGuardStart,
+  "A proteção da execução precisa ser declarada antes do renderizador PWA.");
+assert.ok(html.includes("if (collaboratorSession && shouldDeferDbsControlEmployeeExecutionRender(force)) return;"),
+  "O renderizador direto do colaborador também deve respeitar a execução aberta.");
+assert.ok(employeeOrderCardStart >= 0,
+  "Cada cartão do colaborador deve ter o ID canônico da OS para persistir o rascunho certo.");
+assert.ok(html.includes("document.addEventListener('toggle'") && html.includes("flushDeferredDbsControlEmployeeRender"),
+  "Ao fechar a execução, a atualização adiada deve ser liberada de forma controlada.");
+assert.ok(html.includes("function hasPendingEmployeeExecutionFiles()") && html.includes("if (hasPendingEmployeeExecutionFiles()) return;"),
+  "Fotos escolhidas pelo colaborador devem impedir a desmontagem dos inputs de arquivo.");
+assert.ok(html.includes("orderIds.forEach(orderId => saveExecutionDraft(orderId))"),
+  "O rascunho deve ser persistido antes de adiar uma reconstrução da tela.");
+assert.ok(html.includes("function renderizarDbsControlCurrentMode(force = false)") && html.includes("if (employeeMode) renderizarPWAScreen(force);"),
+  "Uma atualização forçada após o envio deve continuar podendo atualizar o estado da OS.");
+assert.ok(route.includes("20261211-employee-execution-stability-1"),
+  "O iframe do colaborador deve invalidar o cache após esta correção.");
+console.log("DBS CONTROL colaborador: proteção da tela de execução contra rerender, ACK e perda de anexos verificada.");

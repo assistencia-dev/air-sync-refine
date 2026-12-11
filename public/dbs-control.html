@@ -10078,27 +10078,96 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             return next;
         }
 
+        let DBS_CONTROL_EMPLOYEE_RENDER_PENDING = false;
+
+        function hasPendingEmployeeExecutionFiles() {
+            return Array.from(document.querySelectorAll('.employee-execution-body input[type="file"]'))
+                .some(input => Boolean(input.files && input.files.length));
+        }
+
+        function shouldDeferDbsControlEmployeeExecutionRender(force = false) {
+            if (force) {
+                DBS_CONTROL_EMPLOYEE_RENDER_PENDING = false;
+                return false;
+            }
+
+            const openExecutions = Array.from(document.querySelectorAll('.employee-execution[open]'));
+            const executionHasFocus = Boolean(document.querySelector('.employee-execution-body:focus-within'));
+            const signatureIsDrawing = Boolean(document.querySelector('.employee-execution-body canvas.sig-canvas[data-dbs-drawing="true"]'));
+            const selectedFilesMustStayMounted = DBS_CONTROL_EMPLOYEE_RENDER_PENDING && hasPendingEmployeeExecutionFiles();
+
+            if (!openExecutions.length && !executionHasFocus && !signatureIsDrawing && !selectedFilesMustStayMounted) {
+                return false;
+            }
+
+            DBS_CONTROL_EMPLOYEE_RENDER_PENDING = true;
+            const orderIds = new Set();
+
+            openExecutions.forEach(details => {
+                const orderId = String(details.closest('.employee-order')?.getAttribute('data-dbs-order-id') || '').trim();
+                if (orderId) orderIds.add(orderId);
+            });
+
+            if (selectedFilesMustStayMounted) {
+                document.querySelectorAll('.employee-order').forEach(card => {
+                    const hasSelectedFile = Array.from(card.querySelectorAll('.employee-execution-body input[type="file"]'))
+                        .some(input => Boolean(input.files && input.files.length));
+                    const orderId = String(card.getAttribute('data-dbs-order-id') || '').trim();
+                    if (hasSelectedFile && orderId) orderIds.add(orderId);
+                });
+            }
+
+            const focused = document.activeElement?.id || '';
+            const match = focused.match(/^dbs-mob-(?:result|pending-note|relato|observacao|no-parts)-(.+)$/);
+            if (match) orderIds.add(match[1]);
+
+            // Grave os campos e a assinatura antes de adiar qualquer reconstrução
+            // do HTML. O rascunho é recuperado quando a lista for atualizada.
+            orderIds.forEach(orderId => saveExecutionDraft(orderId));
+            return true;
+        }
+
+        function flushDeferredDbsControlEmployeeRender() {
+            if (!DBS_CONTROL_EMPLOYEE_RENDER_PENDING) return;
+            if (document.querySelector('.employee-execution[open]')) return;
+            // FileList não é serializável para o rascunho local. Enquanto houver
+            // foto selecionada, mantenha os mesmos inputs montados até o envio
+            // ou até o técnico limpar a seleção.
+            if (hasPendingEmployeeExecutionFiles()) return;
+
+            const tab = document.getElementById('tab-pwa');
+            const previousScrollTop = tab?.scrollTop || 0;
+            DBS_CONTROL_EMPLOYEE_RENDER_PENDING = false;
+            renderizarPWAScreen(true);
+            if (tab) tab.scrollTop = previousScrollTop;
+        }
+
+        document.addEventListener('toggle', event => {
+            const details = event.target;
+            if (!details?.matches?.('details.employee-execution') || details.open) return;
+            window.setTimeout(flushDeferredDbsControlEmployeeRender, 0);
+        }, true);
+
+        document.addEventListener('change', event => {
+            const input = event.target;
+            if (!input?.matches?.('.employee-execution-body input[type="file"]')) return;
+            if (input.files && input.files.length) return;
+            window.setTimeout(flushDeferredDbsControlEmployeeRender, 0);
+        }, true);
+
         function renderizarDbsControlCurrentMode(force = false) {
             const employeeMode = new URLSearchParams(window.location.search).get('mode') === 'employee';
-            // Realtime/ACK de outra operação não pode desmontar o formulário
-            // que o técnico está preenchendo. Os campos já têm rascunho
-            // durável; aqui preservamos também o DOM para evitar tremor.
-            if (employeeMode && !force && (document.querySelector('.employee-execution-body:focus-within') || document.querySelector('.employee-execution-body canvas.sig-canvas[data-dbs-drawing="true"]'))) {
-                const focused = document.activeElement?.id || '';
-                const match = focused.match(/^dbs-mob-(?:result|pending-note|relato|observacao|no-parts)-(.+)$/);
-                if (match) agendarRascunhoExecucaoMobile(match[1]);
-                return;
-            }
-            if (employeeMode) renderizarPWAScreen();
+            if (employeeMode) renderizarPWAScreen(force);
             else renderizarTudo();
         }
 
-        function renderizarPWAScreen() {
+        function renderizarPWAScreen(force = false) {
             const area = document.getElementById('pwa-content-area');
             if (!area) return;
 
             const params = new URLSearchParams(window.location.search);
             const collaboratorSession = params.get('mode') === 'employee';
+            if (collaboratorSession && shouldDeferDbsControlEmployeeExecutionRender(force)) return;
             // O acesso já foi validado pelo portal React. Reconstitui somente a
             // identidade visual da sessão para que uma troca de aba/hot-reload
             // nunca devolva o colaborador à tela de “segundo login”.
@@ -10258,7 +10327,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                       ? `<a class='employee-map-link' href='${escHtml(mapsUrl)}' data-dbs-maps-url='${escHtml(mapsUrl)}' aria-label='Abrir o endereço de ${escHtml(cli.nome || 'cliente')} no Google Maps'><span class='employee-map-pin' aria-hidden='true'>⌖</span><b>${escHtml(address)}</b><span class='employee-map-action'>Abrir rota no Maps&nbsp;→</span></a>`
                       : '<b>Não informado</b>';
                     return `
-                      <article class="employee-order">
+                      <article class="employee-order" data-dbs-order-id="${escHtml(o.id)}">
                         <div class="employee-order-top">
                           <div>
                             <span class="employee-protocol">OS ${escHtml(o.id)}</span>
