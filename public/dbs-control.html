@@ -2709,7 +2709,7 @@
     .dbs-history-body { padding:12px 14px 16px; }
   }
 </style>
-    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261211-day-activities-grid-responsive-1">
+    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261211-day-activities-list-only-1">
     <style id="dbs-employee-experience-v2">
       body.dbs-control-employee-mode { background:#f3f7fc !important; color:#14243a; }
       /* Colaborador: área de trabalho própria, sem menu administrativo lateral. Ocultar navegação não remove nem altera funções/dados administrativos. */
@@ -4172,7 +4172,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     <table class="day-table">
                         <thead>
                             <tr>
-                                <th>OS</th><th>Tipo de OS</th><th>Cliente</th><th>Colaborador</th><th>Horário/Data</th><th>Situação</th><th>Conferência da Execução</th><th style="text-align:right;">Ações</th>
+                                <th>OS / Tipo</th><th>Local</th><th>Técnico</th><th>Data / hora</th><th>Status</th><th>Progresso</th><th>Ações</th>
                             </tr>
                         </thead>
                         <tbody id="day-table-body"></tbody>
@@ -7871,7 +7871,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             }
 
             if (!filtered.length) {
-                tbody.innerHTML = '<tr><td colspan="8" style="padding:34px;text-align:center;color:#64748b;">Nenhuma atividade encontrada para os filtros selecionados.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="7" style="padding:34px;text-align:center;color:#64748b;">Nenhuma atividade encontrada para os filtros selecionados.</td></tr>';
                 return;
             }
 
@@ -7917,21 +7917,25 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     ? `<span class="day-status ${complete ? 'ok' : 'missing'}" title="${complete ? 'Conferida: diagnóstico, execução e assinatura registrados' : 'Concluída com pendência de conferência'}">${complete ? 'Conferida' : 'Concluída com pendência'}</span>`
                     : '<span class="day-status pending" title="Ordem ainda não concluída">Em aberto</span>';
                 return `<tr data-dbs-route-order-id="${escDbsControl(osId)}">
-                    <td class="day-os-cell" data-label="OS">
-                        <button type="button" class="day-os-copy" data-dbs-copy-os-id="${escDbsControl(osId)}"
-                            data-copy-title="${escDbsControl('Clique para copiar: ' + osId)}"
-                            data-copy-label="${escDbsControl('Copiar identificador completo da OS ' + osId)}"
-                            title="${escDbsControl('Clique para copiar: ' + osId)}"
-                            aria-label="${escDbsControl('Copiar identificador completo da OS ' + osId)}">
-                            <code class="day-os-id">${escDbsControl(osId)}</code><span class="day-os-copy-icon" aria-hidden="true">⧉</span>
-                        </button>
+                    <td class="day-os-cell" data-label="OS / Tipo">
+                        <div class="day-os-heading">
+                            <button type="button" class="day-os-copy" data-dbs-copy-os-id="${escDbsControl(osId)}"
+                                data-copy-title="${escDbsControl('Clique para copiar: ' + osId)}"
+                                data-copy-label="${escDbsControl('Copiar identificador completo da OS ' + osId)}"
+                                title="${escDbsControl('Clique para copiar: ' + osId)}"
+                                aria-label="${escDbsControl('Copiar identificador completo da OS ' + osId)}">
+                                <code class="day-os-id">${escDbsControl(osId)}</code><span class="day-os-copy-icon" aria-hidden="true">⧉</span>
+                            </button>
+                            <div class="day-badge-row">
+                                <span class="badge badge-pmoc dbs-os-type-chip day-type-badge" title="${escDbsControl(typeLabel)}">${escDbsControl(typeLabel)}</span>
+                            </div>
+                        </div>
                     </td>
-                    <td data-label="Tipo de OS" class="day-type-cell"><div class="day-badge-row"><span class="badge badge-pmoc dbs-os-type-chip day-type-badge" title="${escDbsControl(typeLabel)}">${escDbsControl(typeLabel)}</span></div></td>
-                    <td data-label="Cliente" class="day-client-cell"><span class="day-client-value" title="${escDbsControl(cli)}">${escDbsControl(cli)}</span></td>
-                    <td data-label="Colaborador" class="day-technician-cell"><span class="day-person-value" title="${escDbsControl(tec)}">${escDbsControl(tec)}</span></td>
-                    <td data-label="Horário/Data" class="day-date-cell"><span class="day-date-value" title="${escDbsControl(activityDateLabel)}">${escDbsControl(activityDateLabel)}</span></td>
-                    <td data-label="Situação" class="day-status-cell"><div class="day-status-stack"><div class="day-badge-row"><span class="day-status ${statusClass}" title="${escDbsControl(statusLabel)}">${escDbsControl(statusLabel)}</span>${conclusion}</div></div></td>
-                    <td data-label="Conferência da Execução" class="day-execution-cell"><div class="day-execution-content">${checkHtml}</div></td>
+                    <td data-label="Local" class="day-client-cell"><span class="day-client-value" title="${escDbsControl(cli)}">${escDbsControl(cli)}</span></td>
+                    <td data-label="Técnico" class="day-technician-cell"><span class="day-person-value" title="${escDbsControl(tec)}">${escDbsControl(tec)}</span></td>
+                    <td data-label="Data / hora" class="day-date-cell"><span class="day-date-value" title="${escDbsControl(activityDateLabel)}">${escDbsControl(activityDateLabel)}</span></td>
+                    <td data-label="Status" class="day-status-cell"><div class="day-status-stack"><div class="day-badge-row"><span class="day-status ${statusClass}" title="${escDbsControl(statusLabel)}">${escDbsControl(statusLabel)}</span>${conclusion}</div></div></td>
+                    <td data-label="Progresso" class="day-execution-cell"><div class="day-execution-content">${checkHtml}</div></td>
                     <td data-label="Ações" class="day-actions-cell">
                         <div class="day-actions-inline">
                             <button type="button" class="btn btn-primary btn-sm" onclick="abrirVisualizacaoOS('${actionOsId}')">Ver</button>

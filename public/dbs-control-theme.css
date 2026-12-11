@@ -1335,8 +1335,8 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
 }
 
 
-/* Atividades do Dia — grade/lista responsiva 2026-12-11.
-   Escopo exclusivo da seção; preserva filtros, conteúdo e ações das OS. */
+/* Atividades do Dia — lista por linhas em todas as larguras (2026-12-11).
+   Cada OS permanece um item de lista; sem cartões, sombras ou molduras individuais. */
 @media (min-width: 761px) {
   body:not(.dbs-control-employee-mode):has(#tab-atividades.active) > aside {
     width: 232px !important;
@@ -1356,52 +1356,92 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
 #tab-atividades.tab-view .day-table-wrap {
   width: 100%;
   min-width: 0 !important;
-  padding: 6px 2px 3px;
-  overflow-x: auto;
-  overflow-y: visible;
-  overscroll-behavior-x: contain;
-  scrollbar-width: thin;
+  padding: 10px 2px 4px;
+  overflow: visible !important;
 }
 #tab-atividades.tab-view .day-table {
+  display: block !important;
   width: 100%;
-  min-width: 1280px !important;
-  table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 0;
+  min-width: 0 !important;
+  table-layout: auto;
+  border-collapse: collapse;
 }
-#tab-atividades.tab-view .day-table th,
-#tab-atividades.tab-view .day-table td {
+#tab-atividades.tab-view .day-table thead { display: none !important; }
+#tab-atividades.tab-view .day-table tbody {
+  display: flex !important;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  padding: 0;
+}
+#tab-atividades.tab-view .day-table tbody tr {
+  display: grid !important;
+  grid-template-columns:
+    minmax(220px, 1.25fr)
+    minmax(145px, .85fr)
+    minmax(165px, 1fr)
+    minmax(125px, .8fr)
+    minmax(145px, .9fr)
+    minmax(220px, 1.35fr)
+    minmax(174px, 1fr);
+  grid-template-areas: "os client tech date status progress actions";
+  align-items: center;
+  gap: 12px;
+  width: 100%;
   min-width: 0;
-  padding: 12px 9px;
-  vertical-align: middle;
+  padding: 14px 8px;
+  border: 0;
+  border-bottom: 1px solid #e5edf4;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
-#tab-atividades.tab-view .day-table th:nth-child(1) { width: 9%; }
-#tab-atividades.tab-view .day-table th:nth-child(2) { width: 11%; }
-#tab-atividades.tab-view .day-table th:nth-child(3) { width: 13%; }
-#tab-atividades.tab-view .day-table th:nth-child(4) { width: 12%; }
-#tab-atividades.tab-view .day-table th:nth-child(5) { width: 10%; }
-#tab-atividades.tab-view .day-table th:nth-child(6) { width: 13%; }
-#tab-atividades.tab-view .day-table th:nth-child(7) { width: 16%; }
-#tab-atividades.tab-view .day-table th:nth-child(8) { width: 16%; }
-#tab-atividades.tab-view .day-table tbody tr:not(:last-child) td {
-  border-bottom: 1px solid #e8eef5;
-}
-#tab-atividades.tab-view .day-os-cell,
-#tab-atividades.tab-view .day-type-cell,
-#tab-atividades.tab-view .day-client-cell,
-#tab-atividades.tab-view .day-technician-cell,
-#tab-atividades.tab-view .day-date-cell,
-#tab-atividades.tab-view .day-status-cell,
-#tab-atividades.tab-view .day-execution-cell,
-#tab-atividades.tab-view .day-actions-cell {
+#tab-atividades.tab-view .day-table tbody tr:first-child { border-top: 1px solid #e5edf4; }
+#tab-atividades.tab-view .day-table tbody td {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
   min-width: 0;
+  max-width: 100%;
+  padding: 0;
   overflow: hidden;
+  border: 0;
+  background: transparent;
+}
+#tab-atividades.tab-view .day-table tbody td::before {
+  content: attr(data-label);
+  display: block;
+  flex: 0 0 auto;
+  color: #71849a;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .045em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+#tab-atividades.tab-view .day-os-cell { grid-area: os; }
+#tab-atividades.tab-view .day-client-cell { grid-area: client; }
+#tab-atividades.tab-view .day-technician-cell { grid-area: tech; }
+#tab-atividades.tab-view .day-date-cell { grid-area: date; }
+#tab-atividades.tab-view .day-status-cell { grid-area: status; }
+#tab-atividades.tab-view .day-execution-cell { grid-area: progress; min-width: 150px; }
+#tab-atividades.tab-view .day-actions-cell { grid-area: actions; min-width: 174px; }
+#tab-atividades.tab-view .day-os-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
 }
 #tab-atividades.tab-view .day-os-copy {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
-  width: 100%;
+  gap: 5px;
+  width: 112px;
   max-width: 100%;
   min-width: 0;
   padding: 4px 5px;
@@ -1413,9 +1453,7 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
   cursor: copy;
 }
 #tab-atividades.tab-view .day-os-copy:hover,
-#tab-atividades.tab-view .day-os-copy:focus-visible {
-  background: #eaf2fb;
-}
+#tab-atividades.tab-view .day-os-copy:focus-visible { background: #eaf2fb; }
 #tab-atividades.tab-view .day-os-id {
   display: block;
   flex: 1 1 auto;
@@ -1439,8 +1477,18 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
   line-height: 1;
   text-align: center;
 }
-#tab-atividades.tab-view .day-os-copy.is-copied .day-os-copy-icon {
-  color: #15803d;
+#tab-atividades.tab-view .day-os-copy.is-copied .day-os-copy-icon { color: #15803d; }
+#tab-atividades.tab-view .day-type-badge {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  padding: 5px 8px;
+  overflow: hidden;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap !important;
 }
 #tab-atividades.tab-view .day-client-value,
 #tab-atividades.tab-view .day-person-value,
@@ -1454,10 +1502,7 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
   white-space: nowrap;
   line-height: 1.45;
 }
-#tab-atividades.tab-view .day-person-value {
-  color: #1e3a5f;
-  font-weight: 650;
-}
+#tab-atividades.tab-view .day-person-value { color: #1e3a5f; font-weight: 650; }
 #tab-atividades.tab-view .day-date-value {
   color: #52677e;
   font-size: 11px;
@@ -1465,38 +1510,35 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
 }
 #tab-atividades.tab-view .day-badge-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: flex-start;
   flex-wrap: wrap;
   gap: 7px;
   min-width: 0;
   max-width: 100%;
 }
-#tab-atividades.tab-view .day-type-badge,
+#tab-atividades.tab-view .day-status-stack {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
 #tab-atividades.tab-view .day-status-stack .day-status {
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
-  min-width: 0;
   max-width: 100%;
-  overflow: hidden;
+  min-width: 0;
   padding: 5px 8px;
+  overflow: hidden;
   line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap !important;
 }
-#tab-atividades.tab-view .day-status-stack {
-  display: block;
-  min-width: 0;
-  max-width: 100%;
-}
-#tab-atividades.tab-view .day-execution-cell {
-  min-width: 150px;
-}
 #tab-atividades.tab-view .day-execution-content,
 #tab-atividades.tab-view .day-check {
   width: 100%;
-  min-width: 150px;
+  min-width: 150px !important;
   max-width: 100%;
 }
 #tab-atividades.tab-view .day-check {
@@ -1521,14 +1563,12 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
   gap: 4px;
   white-space: nowrap;
 }
-#tab-atividades.tab-view .day-check-step b {
-  color: #334155;
-}
+#tab-atividades.tab-view .day-check-step b { color: #334155; }
 #tab-atividades.tab-view .day-check-meta {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
   min-width: 0;
 }
 #tab-atividades.tab-view .day-check-evidence,
@@ -1539,26 +1579,8 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
   overflow-wrap: normal;
   word-break: normal;
 }
-#tab-atividades.tab-view .day-checklist-status {
-  color: #334e68;
-  font-weight: 700;
-}
-#tab-atividades.tab-view .day-actions-cell {
-  position: sticky;
-  right: 0;
-  z-index: 2;
-  background: #fff;
-  box-shadow: -8px 0 12px rgba(16,36,63,.045);
-  text-align: left;
-  white-space: nowrap;
-}
-#tab-atividades.tab-view .day-table thead th:last-child {
-  position: sticky;
-  right: 0;
-  z-index: 3;
-  background: #f1f5f9;
-  box-shadow: -8px 0 12px rgba(16,36,63,.045);
-}
+#tab-atividades.tab-view .day-checklist-status { color: #334e68; font-weight: 700; }
+#tab-atividades.tab-view .day-actions-cell { align-items: flex-start; white-space: nowrap; }
 #tab-atividades.tab-view .day-actions-inline {
   display: flex;
   align-items: center;
@@ -1580,98 +1602,51 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
   white-space: nowrap;
 }
 #tab-atividades.tab-view .day-table tbody td[colspan] {
+  display: block;
+  grid-column: 1 / -1;
   padding: 24px 16px !important;
   text-align: center;
 }
-@media (max-width: 1550px) {
-  #tab-atividades.tab-view .day-table-wrap {
-    overflow: visible !important;
-    padding-top: 8px;
-  }
-  #tab-atividades.tab-view .day-table {
-    display: block;
-    width: 100%;
-    min-width: 0 !important;
-    table-layout: auto;
-    border-collapse: separate;
-  }
-  #tab-atividades.tab-view .day-table thead {
-    display: none;
-  }
-  #tab-atividades.tab-view .day-table tbody {
-    display: grid;
-    gap: 12px;
-    padding: 2px 0 4px;
-  }
+@media (max-width: 1450px) {
   #tab-atividades.tab-view .day-table tbody tr {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0;
-    overflow: hidden;
-    border: 1px solid #e2eaf2;
-    border-radius: 12px;
-    background: #fff;
-    box-shadow: 0 2px 8px rgba(16,36,63,.045);
-  }
-  #tab-atividades.tab-view .day-table tbody td {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-    min-width: 0;
-    padding: 16px;
-    border-bottom: 1px solid #edf2f7;
-    background: #fff;
-    overflow: hidden;
-  }
-  #tab-atividades.tab-view .day-table tbody td::before {
-    content: attr(data-label);
-    display: block;
-    flex: 0 0 auto;
-    color: #71849a;
-    font-size: 9px;
-    font-weight: 850;
-    letter-spacing: .055em;
-    line-height: 1.2;
-    text-transform: uppercase;
-  }
-  #tab-atividades.tab-view .day-table tbody td[data-label="OS"],
-  #tab-atividades.tab-view .day-table tbody td[data-label="Conferência da Execução"],
-  #tab-atividades.tab-view .day-table tbody td[data-label="Ações"] {
-    grid-column: 1 / -1;
-  }
-  #tab-atividades.tab-view .day-table tbody td.day-actions-cell {
-    position: static;
-    align-items: flex-start;
-    box-shadow: none;
-    border-bottom: 0;
-  }
-  #tab-atividades.tab-view .day-table tbody td[colspan] {
-    display: block;
-    grid-column: 1 / -1;
-    padding: 24px 16px !important;
+    grid-template-columns:
+      minmax(190px, 1.2fr)
+      minmax(140px, .9fr)
+      minmax(165px, 1fr)
+      minmax(180px, 1fr);
+    grid-template-areas:
+      "os client tech date"
+      "status progress progress actions";
+    gap: 12px 14px;
+    padding: 14px 8px;
   }
 }
-@media (max-width: 640px) {
-  #tab-atividades.tab-view {
-    padding: 12px 10px 24px !important;
+@media (max-width: 760px) {
+  #tab-atividades.tab-view { padding: 12px 10px 24px !important; }
+  #tab-atividades.tab-view .dbs-day-workspace { padding: 12px !important; }
+  #tab-atividades.tab-view .day-table tbody tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "os client"
+      "tech date"
+      "status status"
+      "progress progress"
+      "actions actions";
+    gap: 12px 14px;
+    padding: 14px 4px;
   }
-  #tab-atividades.tab-view .dbs-day-workspace {
-    padding: 12px !important;
-  }
+  #tab-atividades.tab-view .day-actions-inline { gap: 7px; }
+}
+@media (max-width: 380px) {
   #tab-atividades.tab-view .day-table tbody tr {
     grid-template-columns: minmax(0, 1fr);
-  }
-  #tab-atividades.tab-view .day-table tbody td {
-    padding: 14px;
-    gap: 10px;
-  }
-  #tab-atividades.tab-view .day-table tbody td[data-label="OS"],
-  #tab-atividades.tab-view .day-table tbody td[data-label="Conferência da Execução"],
-  #tab-atividades.tab-view .day-table tbody td[data-label="Ações"] {
-    grid-column: 1;
-  }
-  #tab-atividades.tab-view .day-actions-inline {
-    gap: 7px;
+    grid-template-areas:
+      "os"
+      "client"
+      "tech"
+      "date"
+      "status"
+      "progress"
+      "actions";
   }
 }
