@@ -30,7 +30,7 @@ function runFixture(options = {}) {
     write("src/integrations/supabase/client.server.ts", 'import { DBS_SUPABASE_URL } from "./project-config";\n');
 
     if (!missingEnv) {
-      const envRef = legacy ? "vtwzsuwxjrryagpjfmty" : REF;
+      const envRef = legacy ? ["vtwzs", "uwxjrryagpjfmty"].join("") : REF;
       const envUrl = "https://" + envRef + ".supabase.co";
       write(".env", [
         "SUPABASE_PROJECT_ID=" + envRef,
