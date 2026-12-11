@@ -1001,3 +1001,48 @@ assert.ok(html.includes("function renderizarDbsControlCurrentMode(force = false)
 assert.ok(route.includes("20261211-employee-execution-stability-1"),
   "O iframe do colaborador deve invalidar o cache após esta correção.");
 console.log("DBS CONTROL colaborador: proteção da tela de execução contra rerender, ACK e perda de anexos verificada.");
+
+
+// Atividades do Dia: células contidas, checklist legível, ações preservadas e cópia real do ID.
+const dayRendererStart = html.indexOf("function renderizarAtividadesDia()");
+const dayRendererEnd = html.indexOf("// Rota auxiliar: lê apenas as OS atualmente visíveis", dayRendererStart);
+assert.ok(dayRendererStart >= 0 && dayRendererEnd > dayRendererStart,
+  "O renderizador da grade de Atividades do Dia deve continuar disponível.");
+const dayRenderer = html.slice(dayRendererStart, dayRendererEnd);
+assert.match(dayRenderer, /day-person-value[\s\S]*?title="\$\{escDbsControl\(tec\)\}"/,
+  "O nome do colaborador deve ser truncável sem perder seu valor completo no title.");
+assert.match(dayRenderer, /day-date-value[\s\S]*?title="\$\{escDbsControl\(activityDateLabel\)\}"/,
+  "A data/hora deve ter célula própria e title com o conteúdo completo.");
+assert.match(dayRenderer, /data-dbs-copy-os-id[\s\S]*?day-os-id/,
+  "O identificador da OS deve continuar em fonte monoespaçada e oferecer cópia pelo botão.");
+assert.match(dayRenderer, /navigator\.clipboard\?\.writeText[\s\S]*?document\.execCommand\('copy'\)/,
+  "A cópia do ID deve usar Clipboard API e fallback compatível.");
+assert.match(dayRenderer, /day-badge-row[\s\S]*?day-type-badge[\s\S]*?day-status/,
+  "Os badges de tipo e situação devem ter contêineres próprios para espaçamento.");
+assert.match(dayRenderer, /Checklist \$\{checklistDone\}\/\$\{checklistTotal\}/,
+  "O checklist deve exibir o progresso numérico inclusive quando está em 0/N.");
+assert.match(dayRenderer, /Checklist não configurado/,
+  "A grade deve identificar quando não existe checklist configurado.");
+assert.match(dayRenderer, /day-check-steps[\s\S]*?Diagnóstico[\s\S]*?Execução[\s\S]*?Assinatura/,
+  "A conferência deve manter as três etapas de diagnóstico, execução e assinatura.");
+assert.match(dayRenderer, /day-check-evidence/,
+  "A conferência deve continuar exibindo evidência fotográfica.");
+assert.match(dayRenderer, /day-actions-inline[\s\S]*?abrirVisualizacaoOS[\s\S]*?abrirHistoricoOS[\s\S]*?baixarPDFIndividual/,
+  "Ver, Histórico e PDF devem manter seus handlers originais.");
+assert.match(theme, /#tab-atividades\.tab-view \.day-execution-cell[\s\S]*?min-width: 150px/,
+  "A coluna de checklist deve ter largura mínima para evitar compressão desordenada.");
+assert.match(theme, /#tab-atividades\.tab-view \.day-actions-inline[\s\S]*?flex-wrap: nowrap[\s\S]*?flex: 0 0 auto[\s\S]*?white-space: nowrap/,
+  "As ações devem permanecer em uma linha, sem encolher ou quebrar seus rótulos.");
+assert.match(theme, /#tab-atividades\.tab-view \.day-person-value[\s\S]*?text-overflow: ellipsis[\s\S]*?white-space: nowrap/,
+  "Os valores de pessoa e data devem truncar sem invadir outras colunas.");
+assert.match(theme, /@media \(max-width: 1550px\)[\s\S]*?day-table tbody[\s\S]*?display: grid[\s\S]*?gap: 12px/,
+  "A grade deve virar cartões com espaçamento de 12px em larguras de notebook.");
+assert.match(theme, /day-table tbody td[\s\S]*?padding: 16px/,
+  "Os cartões responsivos devem ter padding interno consistente.");
+assert.match(theme, /day-table-wrap[\s\S]*?padding: 6px 2px 3px/,
+  "A primeira linha deve ter respiro superior e não ficar cortada no container.");
+assert.match(html, /dbs-control-theme\.css\?v=20261211-day-activities-grid-responsive-1/,
+  "A folha da grade deve invalidar o cache após a refatoração.");
+assert.match(route, /20261211-day-activities-grid-responsive-1/,
+  "O iframe do DBS Control deve carregar a versão atualizada da grade.");
+console.log("DBS CONTROL Atividades do Dia: layout responsivo, truncamento, badges, checklist, ID copiável e ações verificados.");
