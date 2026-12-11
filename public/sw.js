@@ -1,5 +1,5 @@
 /* DBS AIR PWA: cache public static assets and only the static technician iframe shell. Never cache authenticated app routes or API data. */
-const CACHE_NAME = "dbs-air-static-v7-encrypted-technician-offline";
+const CACHE_NAME = "dbs-air-static-v8-safe-media-hardening-20261211";
 const STATIC_ASSET = /\.(?:js|css|svg|png|jpe?g|webp|woff2?|ttf|ico)$/i;
 
 self.addEventListener("install", (event) => {
@@ -18,7 +18,7 @@ self.addEventListener("install", (event) => {
       "/dbs-control-pmoc-route.js?v=20261201-2",
       "/dbs-control-employee-nav.js?v=20261029-ops-workspace-1",
       "/dbs-control-os-viewer.js?v=20261111-phase3-car-gas-1&recovery=20261117",
-      "/dbs-control-ux.js?v=20261114-erp-clean-ui-2",
+      "/dbs-control-ux.js?v=20261114-erp-clean-ui-2&rev=20261209-os-filter-combo-ux-1-20261211-safe-media-url-1",
       "/dbs-control-observations.js?v=20261011-main-1",
       "/dbs-control-technician-route.js?v=20261125-11",
       "/dbs-control-offline-evidence.js?v=20261204-offline-evidence-2",

@@ -1212,6 +1212,40 @@ table.mobile-card-table td:last-child{border-bottom:0!important}table.mobile-car
     let CLOUD_STATE_RECEIVED = false;
     let PRESERVE_UNREADABLE_TREASURY_CACHE = false;
     function treasuryPost(type, extra = {}) { try { window.parent.postMessage({ type, ...extra }, window.location.origin); } catch (e) {} }
+    function safeImageSrc(value) {
+        const raw = String(value ?? '').trim();
+        if (/^data:image\/(?:png|jpe?g|webp|gif);base64,[a-z0-9+/]+(?:=|==)?$/i.test(raw)) return raw;
+        try {
+            if (/^https:\/\//i.test(raw)) {
+                const url = new URL(raw);
+                if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
+                return '';
+            }
+            if (!raw.startsWith('/') || raw.startsWith('//')) return '';
+            const url = new URL(raw, window.location.origin);
+            if (url.origin === window.location.origin && /^\/storage\/v1\/(?:object|render\/image)\//.test(url.pathname)) return url.pathname + url.search + url.hash;
+        } catch {}
+        return '';
+    }
+    function safePdfSrc(value) {
+        const raw = String(value ?? '').trim();
+        if (/^data:application\/pdf;base64,[a-z0-9+/]+(?:=|==)?$/i.test(raw)) return raw;
+        try {
+            if (/^https:\/\//i.test(raw)) {
+                const url = new URL(raw);
+                if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
+                return '';
+            }
+            if (!raw.startsWith('/') || raw.startsWith('//')) return '';
+            const url = new URL(raw, window.location.origin);
+            if (url.origin === window.location.origin && /^\/storage\/v1\/object\//.test(url.pathname)) return url.pathname + url.search + url.hash;
+        } catch {}
+        return '';
+    }
+    function safeDownloadHref(value) { return safeImageSrc(value) || safePdfSrc(value); }
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+    }
 
     let treasuryAdminAuthSequence = 0;
     const treasuryAdminAuthRequests = new Map();
@@ -1916,7 +1950,9 @@ function showToast(msg) {
     function baixarComprovanteLancamento(tipo, id) {
         const item = obterComprovanteLancamento(tipo, id);
         if (!item?.comprovanteData) { alert('O arquivo deste comprovante não está armazenado.'); return; }
-        const a=document.createElement('a'); a.href=item.comprovanteData; a.download=item.comprovante || 'comprovante'; document.body.appendChild(a); a.click(); a.remove();
+        const safeHref = safeDownloadHref(item.comprovanteData);
+        if (!safeHref) { alert('O formato ou endereço deste comprovante não é permitido.'); return; }
+        const a=document.createElement('a'); a.href=safeHref; a.download=item.comprovante || 'comprovante'; document.body.appendChild(a); a.click(); a.remove();
         logAuditoria('DOWNLOAD','Comprovantes',`Comprovante ${item.comprovante} baixado.`);
     }
     function excluirComprovanteLancamento(tipo, id) {
@@ -2513,8 +2549,10 @@ function showToast(msg) {
         }
         const arq = obterComprovante(obj);
         if (!arq) { alert('Este comprovante foi registrado apenas pelo nome. O arquivo original não está armazenado nesta versão do sistema.'); return; }
+        const safeHref = safeDownloadHref(arq.data);
+        if (!safeHref) { alert('O formato ou endereço deste comprovante não é permitido.'); return; }
         const a = document.createElement('a');
-        a.href = arq.data; a.download = arq.name; document.body.appendChild(a); a.click(); a.remove();
+        a.href = safeHref; a.download = arq.name; document.body.appendChild(a); a.click(); a.remove();
         logAuditoria('DOWNLOAD', tipo === 'parcela' ? 'Acordos' : 'Recorrências', `Comprovante ${arq.name} baixado`);
     }
 
@@ -2530,11 +2568,19 @@ function showToast(msg) {
         if (!arq) { alert('O arquivo deste comprovante não está armazenado. Apenas o nome foi preservado.'); return; }
         const win = window.open('', '_blank');
         if (!win) { alert('O navegador bloqueou a visualização. Permita pop-ups para este sistema.'); return; }
-        if ((arq.type || '').startsWith('image/') || arq.type === 'application/pdf') {
-            win.document.write(`<title>${arq.name}</title><style>html,body{margin:0;height:100%;background:#111}embed,img{width:100%;height:100%;object-fit:contain;border:0}</style>${arq.type === 'application/pdf' ? `<embed src="${arq.data}" type="application/pdf">` : `<img src="${arq.data}" alt="${arq.name}">`}`);
+        const isImage = String(arq.type || '').toLowerCase().startsWith('image/');
+        const isPdf = String(arq.type || '').toLowerCase() === 'application/pdf';
+        const safeSrc = isImage ? safeImageSrc(arq.data) : isPdf ? safePdfSrc(arq.data) : safeDownloadHref(arq.data);
+        if (!safeSrc) { win.close(); alert('O formato ou endereço deste comprovante não é permitido para visualização.'); return; }
+        if (isImage || isPdf) {
+            const safeName = escapeHtml(arq.name || 'comprovante');
+            const safeAttribute = escapeHtml(safeSrc);
+            win.document.open();
+            win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + safeName + '</title><style>html,body{margin:0;height:100%;background:#111}embed,img{width:100%;height:100%;object-fit:contain;border:0}</style></head><body>' +
+                (isPdf ? '<embed src="' + safeAttribute + '" type="application/pdf">' : '<img src="' + safeAttribute + '" alt="' + safeName + '">') + '</body></html>');
             win.document.close();
         } else {
-            win.location.href = arq.data;
+            win.location.href = safeSrc;
         }
     }
 
@@ -3188,7 +3234,7 @@ function showToast(msg) {
                 <td>
                     ${r.status === 'Recebido' ? `<button class="btn btn-secondary" onclick="desfazerRecebimento('${r.id}')"><i class="fa-solid fa-rotate-left"></i></button>` : `<button class="btn btn-success" onclick="confirmarRecebimento('${r.id}')"><i class="fa-solid fa-check"></i></button>`}
                     <button class="btn btn-secondary" onclick="editarRecebimentoModal('${r.id}')"><i class="fa-solid fa-pen"></i></button>
-                    ${r.comprovante ? `<span title="${r.comprovante}" style="font-size:11px;color:var(--brand-primary);"><i class="fa-solid fa-paperclip"></i></span><button class="btn btn-secondary" style="padding:4px 6px;font-size:10px" title="Baixar comprovante" onclick="baixarComprovanteLancamento('recebimento','${r.id}')"><i class="fa-solid fa-download"></i></button><button class="btn btn-secondary btn-danger-soft" style="padding:4px 6px;font-size:10px" title="Excluir comprovante" onclick="excluirComprovanteLancamento('recebimento','${r.id}')"><i class="fa-solid fa-trash"></i></button>` : `<input type="file" id="file-rec-lanc-${r.id}" accept=".pdf,image/*" style="max-width:150px;font-size:10px" onchange="anexarComprovanteLancamento('recebimento','${r.id}',this)">`}
+                    ${r.comprovante ? `<span title="${r.comprovante}" style="font-size:11px;color:var(--brand-primary);"><i class="fa-solid fa-paperclip"></i></span><button class="btn btn-secondary" style="padding:4px 6px;font-size:10px" title="Baixar comprovante" onclick="baixarComprovanteLancamento('recebimento','${r.id}')"><i class="fa-solid fa-download"></i></button><button class="btn btn-secondary btn-danger-soft" style="padding:4px 6px;font-size:10px" title="Excluir comprovante" onclick="excluirComprovanteLancamento('recebimento','${r.id}')"><i class="fa-solid fa-trash"></i></button>` : `<input type="file" id="file-rec-lanc-${r.id}" accept=".pdf,image/png,image/jpeg,image/webp,image/gif" style="max-width:150px;font-size:10px" onchange="anexarComprovanteLancamento('recebimento','${r.id}',this)">`}
                     <button class="btn btn-danger" onclick="excluirRecebimento('${r.id}')"><i class="fa-solid fa-trash"></i></button>
                 </td>
             </tr>
@@ -3209,7 +3255,7 @@ function showToast(msg) {
                     <td>
                         ${p.status === 'Pago' ? `<button class="btn btn-secondary" onclick="desfazerPagamentoConta('${p.id}')"><i class="fa-solid fa-rotate-left"></i></button>` : `<button class="btn btn-success" onclick="confirmarPagamentoConta('${p.id}')"><i class="fa-solid fa-check"></i></button>`}
                         <button class="btn btn-secondary" onclick="editarPagarModal('${p.id}')"><i class="fa-solid fa-pen"></i></button>
-                        ${p.comprovante ? `<span title="${p.comprovante}" style="font-size:11px;color:var(--brand-primary);"><i class="fa-solid fa-paperclip"></i></span><button class="btn btn-secondary" style="padding:4px 6px;font-size:10px" title="Baixar comprovante" onclick="baixarComprovanteLancamento('conta_pagar','${p.id}')"><i class="fa-solid fa-download"></i></button><button class="btn btn-secondary btn-danger-soft" style="padding:4px 6px;font-size:10px" title="Excluir comprovante" onclick="excluirComprovanteLancamento('conta_pagar','${p.id}')"><i class="fa-solid fa-trash"></i></button>` : `<input type="file" id="file-pag-lanc-${p.id}" accept=".pdf,image/*" style="max-width:150px;font-size:10px" onchange="anexarComprovanteLancamento('conta_pagar','${p.id}',this)">`}
+                        ${p.comprovante ? `<span title="${p.comprovante}" style="font-size:11px;color:var(--brand-primary);"><i class="fa-solid fa-paperclip"></i></span><button class="btn btn-secondary" style="padding:4px 6px;font-size:10px" title="Baixar comprovante" onclick="baixarComprovanteLancamento('conta_pagar','${p.id}')"><i class="fa-solid fa-download"></i></button><button class="btn btn-secondary btn-danger-soft" style="padding:4px 6px;font-size:10px" title="Excluir comprovante" onclick="excluirComprovanteLancamento('conta_pagar','${p.id}')"><i class="fa-solid fa-trash"></i></button>` : `<input type="file" id="file-pag-lanc-${p.id}" accept=".pdf,image/png,image/jpeg,image/webp,image/gif" style="max-width:150px;font-size:10px" onchange="anexarComprovanteLancamento('conta_pagar','${p.id}',this)">`}
                         <button class="btn btn-danger" onclick="excluirContaPagar('${p.id}')"><i class="fa-solid fa-trash"></i></button>
                     </td>
                 </tr>
@@ -3408,7 +3454,7 @@ function showToast(msg) {
                         <td>${formatarDataBR(p.vencimento)}</td>
                         <td>${agingTag}</td>
                         <td>R$ ${formatMoney(p.valor)}</td>
-                        <td>${p.comprovante ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="color:var(--brand-primary);font-weight:600;"><i class="fa-solid fa-paperclip"></i> ${p.comprovante}</span><button class="btn btn-secondary" style="padding:4px 7px;font-size:11px;" title="Visualizar comprovante" onclick="visualizarComprovante('${p.id}','parcela')"><i class="fa-solid fa-eye"></i></button><button class="btn btn-secondary" style="padding:4px 7px;font-size:11px;" title="Baixar comprovante" onclick="baixarComprovante('${p.id}','parcela')"><i class="fa-solid fa-download"></i></button><button class="btn btn-secondary btn-danger-soft" style="padding:4px 7px;font-size:11px;" title="Excluir comprovante" onclick="excluirComprovante('${p.id}','parcela')"><i class="fa-solid fa-trash"></i></button></div>` : `<input type="file" style="font-size:11px;" accept=".pdf,image/*" onchange="handleFilePassivo('${pass.id}', '${p.id}', this)">`}</td>
+                        <td>${p.comprovante ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="color:var(--brand-primary);font-weight:600;"><i class="fa-solid fa-paperclip"></i> ${p.comprovante}</span><button class="btn btn-secondary" style="padding:4px 7px;font-size:11px;" title="Visualizar comprovante" onclick="visualizarComprovante('${p.id}','parcela')"><i class="fa-solid fa-eye"></i></button><button class="btn btn-secondary" style="padding:4px 7px;font-size:11px;" title="Baixar comprovante" onclick="baixarComprovante('${p.id}','parcela')"><i class="fa-solid fa-download"></i></button><button class="btn btn-secondary btn-danger-soft" style="padding:4px 7px;font-size:11px;" title="Excluir comprovante" onclick="excluirComprovante('${p.id}','parcela')"><i class="fa-solid fa-trash"></i></button></div>` : `<input type="file" style="font-size:11px;" accept=".pdf,image/png,image/jpeg,image/webp,image/gif" onchange="handleFilePassivo('${pass.id}', '${p.id}', this)">`}</td>
                         <td style="display:flex; gap:6px;">
                             ${p.status === 'Pago' ? 
                                 `<button class="btn btn-secondary" style="padding:4px 8px; font-size:11px;" onclick="desfazerPagamentoParcela('${pass.id}', '${p.id}')"><i class="fa-solid fa-rotate-left"></i> Desfazer</button>` :
@@ -3464,7 +3510,7 @@ function showToast(msg) {
                             
                             <div style="margin-top:14px;">
                                 <label style="font-size:10px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">RECIBO DA CONTA</label>
-                                <input type="file" id="file-rec-${r.id}" accept=".pdf,image/*" style="font-size:11px; width:100%; margin-bottom:8px;"><div style="font-size:10px;color:var(--text-muted);margin-top:-4px;margin-bottom:8px;">PDF ou imagem até 5 MB. O arquivo fica armazenado para visualizar ou baixar depois.</div>
+                                <input type="file" id="file-rec-${r.id}" accept=".pdf,image/png,image/jpeg,image/webp,image/gif" style="font-size:11px; width:100%; margin-bottom:8px;"><div style="font-size:10px;color:var(--text-muted);margin-top:-4px;margin-bottom:8px;">PDF ou imagem até 5 MB. O arquivo fica armazenado para visualizar ou baixar depois.</div>
                                 <button class="btn btn-success" style="width:100%; justify-content:center;" onclick="baixarRecorrencia('${r.id}')">Confirmar Pagamento</button>
                             </div>
                         </div>

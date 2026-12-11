@@ -1,7 +1,7 @@
 const fs=require("node:fs");
 const assert=require("node:assert/strict");
 const migration=fs.readFileSync("supabase/migrations/20261127210000_dbs_control_tool_asset_custody.sql","utf8");
-const backup=fs.readFileSync("scripts/backup-supabase.mjs","utf8");
+const backup=fs.readFileSync("scripts/backup-table-coverage.mjs","utf8");
 const functions=fs.readFileSync("src/lib/dbs-control.functions.ts","utf8");
 const component=fs.readFileSync("src/components/DbsOperationalInventoryPage.tsx","utf8");
 assert.match(migration,/CREATE TABLE IF NOT EXISTS public\.dbs_control_tool_assets/i);
@@ -15,7 +15,7 @@ assert.match(migration,/FROM public,anon,authenticated/i);
 assert.match(migration,/TO service_role/i);
 assert.match(backup,/"dbs_control_tool_assets"/);
 assert.match(backup,/"dbs_control_tool_asset_movements"/);
-assert.match(backup,/tables\.length !== 99/);
+assert.match(backup,/REQUIRED_TABLES = \[/);
 assert.match(functions,/saveDbsToolAsset/);
 assert.match(functions,/select\("employee_id,assigned_at,returned_at"\)/);
 assert.match(functions,/assignmentChanged\?now:current\.data\.assigned_at/);

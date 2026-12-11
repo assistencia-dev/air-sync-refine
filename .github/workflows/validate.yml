@@ -15,12 +15,16 @@ jobs:
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
+      - name: Validate backup classification without querying production
+        run: bun run test:backup-coverage
       - name: Validate migration filenames and duplicate versions
         run: node scripts/check-migration-drift.mjs --local-only
       - run: node scripts/test-module-recovery.cjs
       - run: node scripts/test-auth-boundary.cjs
       - name: Verify DBS Control authorization and login hardening
         run: bun scripts/test-security-hardening.ts
+      - name: Verify safe media URLs and HTML attribute escaping
+        run: node scripts/test-safe-media-url.cjs
       - name: Verify public HTML and postMessage boundaries
         run: node scripts/test-public-message-security.cjs
       - name: Verify local XLSX and ZIP libraries

@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const migration = fs.readFileSync("supabase/migrations/20261127240000_dbs_control_customer_warranty_completion_policy.sql", "utf8");
 const functions = fs.readFileSync("src/lib/dbs-warranty.functions.ts", "utf8");
 const component = fs.readFileSync("src/components/DbsWarrantyManagementPage.tsx", "utf8");
-const backup = fs.readFileSync("scripts/backup-supabase.mjs", "utf8");
+const backup = fs.readFileSync("scripts/backup-table-coverage.mjs", "utf8");
 
 assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.dbs_control_customer_warranty_policies/i);
 assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.dbs_control_customer_warranty_policy_history/i);
@@ -79,6 +79,6 @@ assert.match(component, /As próximas OS concluídas receberão a cobertura conf
 assert.match(backup, /"dbs_control_customer_warranty_policies"/);
 assert.match(backup, /"dbs_control_customer_warranty_policy_history"/);
 assert.match(backup, /"dbs_control_customer_warranty_history"/);
-assert.match(backup, /tables\.length !== 99/);
+assert.match(backup,/REQUIRED_TABLES = \[/);
 
 console.log("DBS automatic customer warranty: explicit approval, completion trigger, consumed-part traceability, immutability and backup coverage verified.");

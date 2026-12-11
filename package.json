@@ -54,7 +54,8 @@
     "test:relationship": "node scripts/test-relationship-module.cjs && bun scripts/test-relationship-radar-enrichment.ts",
     "test:dbs-employee-equipment-registration": "node scripts/test-dbs-control-employee-equipment-registration.cjs",
     "test:rh-grid-filters": "bun test scripts/test-rh-grid-filters.test.ts",
-    "test:security": "node scripts/test-security-hardening.cjs"
+    "test:security": "node scripts/test-security-hardening.cjs",
+    "test:backup-coverage": "node scripts/test-backup-table-coverage.cjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

@@ -9,7 +9,7 @@ const warrantyUi = fs.readFileSync("src/components/DbsWarrantyManagementPage.tsx
 const treasury = fs.readFileSync("src/routes/_authenticated/treasury.tsx", "utf8");
 const operationalUi = fs.readFileSync("src/components/DbsOperationalInventoryPage.tsx", "utf8");
 const inventoryFunctions = fs.readFileSync("src/lib/dbs-control.functions.ts", "utf8");
-const backup = fs.readFileSync("scripts/backup-supabase.mjs", "utf8");
+const backup = fs.readFileSync("scripts/backup-table-coverage.mjs", "utf8");
 
 for (const table of [
   "dbs_control_supplier_warranties",
@@ -116,5 +116,5 @@ for (const table of [
 ]) {
   assert.match(backup, new RegExp(`"${table}"`), `Backup must cover ${table}.`);
 }
-assert.match(backup, /tables.length !== 99/);
+assert.match(backup,/REQUIRED_TABLES = \[/);
 console.log("DBS warranties: supplier receipt traceability, customer OS item coverage, claim history, Finance workspace, operational read-only consultation and backup coverage verified.");

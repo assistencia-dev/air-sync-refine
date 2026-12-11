@@ -59,8 +59,9 @@ begin
   if not found then
     raise exception 'Metadados da restauração não encontrados.';
   end if;
-  if metadata.table_count <> 78 then
-    raise exception 'Quantidade de tabelas restauradas inválida: esperado 78, encontrado %.', metadata.table_count;
+  if metadata.table_count <> (select count(*) from backup_restore.manifest_counts) then
+    raise exception 'Quantidade de tabelas restauradas diverge do manifesto: metadado %, manifesto %.',
+      metadata.table_count, (select count(*) from backup_restore.manifest_counts);
   end if;
   if metadata.snapshot_size_bytes <> metadata.downloaded_size_bytes then
     raise exception 'Tamanho do snapshot divergiu: manifesto %, download %.',
@@ -82,4 +83,4 @@ begin
 end
 $$;
 
-\echo 'Backup restore parity: OK — 78 tabelas e documentos conferidos sem divergências.'
+\echo 'Backup restore parity: OK — tabelas definidas pelo manifesto e documentos conferidos sem divergências.'

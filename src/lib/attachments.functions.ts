@@ -165,7 +165,7 @@ export const deleteTicketAttachment = createServerFn({ method: "POST" })
     if (meError || !me || me.status !== "ativo")
       throw new Error("Perfil administrativo não encontrado.");
     if (me.role_key !== "SUPER_ADMIN" && me.role_key !== "ADMIN_OPERACIONAL")
-      throw new Error("Somente o administrador pode remover uma OS.");
+      throw new Error("Somente o administrador pode remover um anexo.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: attachment, error } = await supabaseAdmin
       .from("ticket_attachments")
