@@ -1335,92 +1335,343 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
 }
 
 
-/* Atividades do Dia — grade legível, sem alterar dados, filtros ou ações. */
+/* Atividades do Dia — grade/lista responsiva 2026-12-11.
+   Escopo exclusivo da seção; preserva filtros, conteúdo e ações das OS. */
 @media (min-width: 761px) {
   body:not(.dbs-control-employee-mode):has(#tab-atividades.active) > aside {
-    width: 232px !important; flex: 0 0 232px !important;
+    width: 232px !important;
+    flex: 0 0 232px !important;
   }
-  body:not(.dbs-control-employee-mode):has(#tab-atividades.active) > main { min-width: 0 !important; }
 }
-#tab-atividades.tab-view { min-width: 0; padding: 12px 14px !important; }
-#tab-atividades .dbs-day-workspace { min-width: 0 !important; padding: 12px !important; overflow: visible !important; }
-#tab-atividades .day-table-wrap { width: 100%; min-width: 0; overflow: visible !important; }
-#tab-atividades .day-table {
-  width: 100%; min-width: 1080px !important; table-layout: fixed;
-  border-collapse: separate; border-spacing: 0;
+#tab-atividades.tab-view {
+  min-width: 0 !important;
+  padding: 16px 16px 24px !important;
 }
-#tab-atividades .day-table th, #tab-atividades .day-table td { padding: 8px 9px; vertical-align: middle; }
-#tab-atividades .day-table th:nth-child(1) { width: 17%; }
-#tab-atividades .day-table th:nth-child(2) { width: 8%; }
-#tab-atividades .day-table th:nth-child(3) { width: 16%; }
-#tab-atividades .day-table th:nth-child(4) { width: 9%; }
-#tab-atividades .day-table th:nth-child(5) { width: 11%; }
-#tab-atividades .day-table th:nth-child(6) { width: 11%; }
-#tab-atividades .day-table th:nth-child(7) { width: 11%; }
-#tab-atividades .day-table th:nth-child(8) { width: 17%; }
-#tab-atividades .day-os-id {
-  display: block; max-width: 100%; overflow: hidden; color: #23496b;
+#tab-atividades.tab-view .dbs-day-workspace {
+  width: 100%;
+  min-width: 0 !important;
+  padding: 16px !important;
+  overflow: visible !important;
+}
+#tab-atividades.tab-view .day-table-wrap {
+  width: 100%;
+  min-width: 0 !important;
+  padding: 6px 2px 3px;
+  overflow-x: auto;
+  overflow-y: visible;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+#tab-atividades.tab-view .day-table {
+  width: 100%;
+  min-width: 1280px !important;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+#tab-atividades.tab-view .day-table th,
+#tab-atividades.tab-view .day-table td {
+  min-width: 0;
+  padding: 12px 9px;
+  vertical-align: middle;
+}
+#tab-atividades.tab-view .day-table th:nth-child(1) { width: 9%; }
+#tab-atividades.tab-view .day-table th:nth-child(2) { width: 11%; }
+#tab-atividades.tab-view .day-table th:nth-child(3) { width: 13%; }
+#tab-atividades.tab-view .day-table th:nth-child(4) { width: 12%; }
+#tab-atividades.tab-view .day-table th:nth-child(5) { width: 10%; }
+#tab-atividades.tab-view .day-table th:nth-child(6) { width: 13%; }
+#tab-atividades.tab-view .day-table th:nth-child(7) { width: 16%; }
+#tab-atividades.tab-view .day-table th:nth-child(8) { width: 16%; }
+#tab-atividades.tab-view .day-table tbody tr:not(:last-child) td {
+  border-bottom: 1px solid #e8eef5;
+}
+#tab-atividades.tab-view .day-os-cell,
+#tab-atividades.tab-view .day-type-cell,
+#tab-atividades.tab-view .day-client-cell,
+#tab-atividades.tab-view .day-technician-cell,
+#tab-atividades.tab-view .day-date-cell,
+#tab-atividades.tab-view .day-status-cell,
+#tab-atividades.tab-view .day-execution-cell,
+#tab-atividades.tab-view .day-actions-cell {
+  min-width: 0;
+  overflow: hidden;
+}
+#tab-atividades.tab-view .day-os-copy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: #f5f8fc;
+  color: #23496b;
+  text-align: left;
+  cursor: copy;
+}
+#tab-atividades.tab-view .day-os-copy:hover,
+#tab-atividades.tab-view .day-os-copy:focus-visible {
+  background: #eaf2fb;
+}
+#tab-atividades.tab-view .day-os-id {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: #23496b;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 9px; font-weight: 750; letter-spacing: -.035em; line-height: 1.45;
-  text-overflow: ellipsis; white-space: nowrap; user-select: all; cursor: copy;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: -.035em;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-#tab-atividades .day-client-cell, #tab-atividades .day-technician-cell {
-  white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: manual; line-height: 1.4;
+#tab-atividades.tab-view .day-os-copy-icon {
+  flex: 0 0 auto;
+  width: 15px;
+  color: #647b94;
+  font-size: 13px;
+  line-height: 1;
+  text-align: center;
 }
-#tab-atividades .day-date-cell { white-space: normal; overflow-wrap: normal; word-break: normal; font-size: 10px; line-height: 1.4; }
-#tab-atividades .day-status-stack { display: grid; justify-items: start; gap: 5px; min-width: 0; }
-#tab-atividades .day-status-stack .day-status { max-width: 100%; white-space: normal; line-height: 1.25; }
-#tab-atividades .day-execution-cell .day-check { font-size: 9px; line-height: 1.45; overflow-wrap: normal; word-break: normal; }
-#tab-atividades .day-actions-cell {
-  position: sticky; right: 0; z-index: 2; display: table-cell; background: #fff;
-  box-shadow: -8px 0 12px rgba(16,36,63,.045); text-align: right; white-space: nowrap;
+#tab-atividades.tab-view .day-os-copy.is-copied .day-os-copy-icon {
+  color: #15803d;
 }
-#tab-atividades .day-table thead th:last-child {
-  position: sticky; right: 0; z-index: 3; background: #f1f5f9;
+#tab-atividades.tab-view .day-client-value,
+#tab-atividades.tab-view .day-person-value,
+#tab-atividades.tab-view .day-date-value {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.45;
+}
+#tab-atividades.tab-view .day-person-value {
+  color: #1e3a5f;
+  font-weight: 650;
+}
+#tab-atividades.tab-view .day-date-value {
+  color: #52677e;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#tab-atividades.tab-view .day-badge-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+}
+#tab-atividades.tab-view .day-type-badge,
+#tab-atividades.tab-view .day-status-stack .day-status {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 5px 8px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap !important;
+}
+#tab-atividades.tab-view .day-status-stack {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+#tab-atividades.tab-view .day-execution-cell {
+  min-width: 150px;
+}
+#tab-atividades.tab-view .day-execution-content,
+#tab-atividades.tab-view .day-check {
+  width: 100%;
+  min-width: 150px;
+  max-width: 100%;
+}
+#tab-atividades.tab-view .day-check {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #53677e;
+  font-size: 10px;
+  line-height: 1.4;
+}
+#tab-atividades.tab-view .day-check-steps {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+#tab-atividades.tab-view .day-check-step {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 4px;
+  white-space: nowrap;
+}
+#tab-atividades.tab-view .day-check-step b {
+  color: #334155;
+}
+#tab-atividades.tab-view .day-check-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+#tab-atividades.tab-view .day-check-evidence,
+#tab-atividades.tab-view .day-checklist-status {
+  display: block;
+  max-width: 100%;
+  line-height: 1.4;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+#tab-atividades.tab-view .day-checklist-status {
+  color: #334e68;
+  font-weight: 700;
+}
+#tab-atividades.tab-view .day-actions-cell {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: #fff;
+  box-shadow: -8px 0 12px rgba(16,36,63,.045);
+  text-align: left;
+  white-space: nowrap;
+}
+#tab-atividades.tab-view .day-table thead th:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 3;
+  background: #f1f5f9;
   box-shadow: -8px 0 12px rgba(16,36,63,.045);
 }
-#tab-atividades .day-actions-cell .btn {
-  min-height: 28px; margin: 1px; padding: 4px 6px; font-size: 10px; white-space: nowrap;
+#tab-atividades.tab-view .day-actions-inline {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: 6px;
+  width: max-content;
+  min-width: 0;
 }
-@media (max-width: 1359px) {
-  #tab-atividades .dbs-day-workspace, #tab-atividades .day-table-wrap { overflow: visible !important; }
-  #tab-atividades .day-table {
-    display: block; width: 100%; min-width: 0 !important;
-    table-layout: auto; border-collapse: separate;
+#tab-atividades.tab-view .day-actions-inline .btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  margin: 0;
+  padding: 5px 8px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+#tab-atividades.tab-view .day-table tbody td[colspan] {
+  padding: 24px 16px !important;
+  text-align: center;
+}
+@media (max-width: 1550px) {
+  #tab-atividades.tab-view .day-table-wrap {
+    overflow: visible !important;
+    padding-top: 8px;
   }
-  #tab-atividades .day-table thead { display: none; }
-  #tab-atividades .day-table tbody { display: grid; gap: 10px; }
-  #tab-atividades .day-table tbody tr {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0;
-    overflow: hidden; border: 1px solid #e2eaf2; border-radius: 10px;
-    background: #fff; box-shadow: 0 2px 8px rgba(16,36,63,.035);
+  #tab-atividades.tab-view .day-table {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+    table-layout: auto;
+    border-collapse: separate;
   }
-  #tab-atividades .day-table tbody td {
-    display: flex; min-width: 0; flex-direction: column; align-items: flex-start;
-    gap: 5px; padding: 10px 12px; border-bottom: 1px solid #edf2f7;
-    background: #fff; white-space: normal; overflow-wrap: normal; word-break: normal;
+  #tab-atividades.tab-view .day-table thead {
+    display: none;
   }
-  #tab-atividades .day-table tbody td::before {
-    content: attr(data-label); color: #71849a; font-size: 9px; font-weight: 850;
-    letter-spacing: .055em; line-height: 1.2; text-transform: uppercase;
+  #tab-atividades.tab-view .day-table tbody {
+    display: grid;
+    gap: 12px;
+    padding: 2px 0 4px;
   }
-  #tab-atividades .day-table tbody td[data-label="OS"] { grid-column: 1 / -1; }
-  #tab-atividades .day-table tbody td[data-label="OS"] .day-os-id { font-size: 10px; }
-  #tab-atividades .day-table tbody td[data-label="Conferência da Execução"],
-  #tab-atividades .day-table tbody td[data-label="Ações"] { grid-column: 1 / -1; }
-  #tab-atividades .day-table tbody td.day-actions-cell {
-    position: static; flex-direction: row; align-items: center; flex-wrap: wrap;
-    justify-content: flex-start; box-shadow: none; border-bottom: 0;
+  #tab-atividades.tab-view .day-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid #e2eaf2;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(16,36,63,.045);
   }
-  #tab-atividades .day-actions-cell .btn { min-height: 36px; margin: 0; padding: 6px 10px; font-size: 11px; }
-  #tab-atividades .day-table tbody td[colspan] { display: block; grid-column: 1 / -1; }
+  #tab-atividades.tab-view .day-table tbody td {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    border-bottom: 1px solid #edf2f7;
+    background: #fff;
+    overflow: hidden;
+  }
+  #tab-atividades.tab-view .day-table tbody td::before {
+    content: attr(data-label);
+    display: block;
+    flex: 0 0 auto;
+    color: #71849a;
+    font-size: 9px;
+    font-weight: 850;
+    letter-spacing: .055em;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+  #tab-atividades.tab-view .day-table tbody td[data-label="OS"],
+  #tab-atividades.tab-view .day-table tbody td[data-label="Conferência da Execução"],
+  #tab-atividades.tab-view .day-table tbody td[data-label="Ações"] {
+    grid-column: 1 / -1;
+  }
+  #tab-atividades.tab-view .day-table tbody td.day-actions-cell {
+    position: static;
+    align-items: flex-start;
+    box-shadow: none;
+    border-bottom: 0;
+  }
+  #tab-atividades.tab-view .day-table tbody td[colspan] {
+    display: block;
+    grid-column: 1 / -1;
+    padding: 24px 16px !important;
+  }
 }
 @media (max-width: 640px) {
-  #tab-atividades.tab-view { padding: 10px !important; }
-  #tab-atividades .dbs-day-workspace { padding: 10px !important; }
-  #tab-atividades .day-table tbody tr { grid-template-columns: minmax(0, 1fr); }
-  #tab-atividades .day-table tbody td[data-label="OS"],
-  #tab-atividades .day-table tbody td[data-label="Conferência da Execução"],
-  #tab-atividades .day-table tbody td[data-label="Ações"] { grid-column: 1; }
-  #tab-atividades .day-table tbody td[data-label="Ações"] { gap: 7px; }
+  #tab-atividades.tab-view {
+    padding: 12px 10px 24px !important;
+  }
+  #tab-atividades.tab-view .dbs-day-workspace {
+    padding: 12px !important;
+  }
+  #tab-atividades.tab-view .day-table tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #tab-atividades.tab-view .day-table tbody td {
+    padding: 14px;
+    gap: 10px;
+  }
+  #tab-atividades.tab-view .day-table tbody td[data-label="OS"],
+  #tab-atividades.tab-view .day-table tbody td[data-label="Conferência da Execução"],
+  #tab-atividades.tab-view .day-table tbody td[data-label="Ações"] {
+    grid-column: 1;
+  }
+  #tab-atividades.tab-view .day-actions-inline {
+    gap: 7px;
+  }
 }
