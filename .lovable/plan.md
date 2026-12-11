@@ -1,4 +1,95 @@
-# Auditoria DBS CONTROL e plano incremental
+# Arquitetura atual — DBS Air (2026-12-11)
+
+Esta seção descreve o desenho que está no código atual e substitui, para fins de operação, as descrições arquiteturais antigas abaixo. O restante do documento foi preservado como **histórico**; não use recomendações antigas como retrato do sistema atual sem revalidá-las.
+
+## Visão geral
+
+O DBS Air é uma aplicação React + TypeScript com TanStack Start/Router, rotas por arquivo em src/routes/, TanStack Query para estado de consultas e Vite para build. O Supabase oficial fornece PostgreSQL, autenticação, Storage, RPCs e Edge Functions.
+
+A interface operacional DBS Control ainda usa a tela estática public/dbs-control.html, carregada dentro de um iframe same-origin pela rota React src/routes/_authenticated/dbs-control.tsx. O React hospeda o contexto autenticado, coordena ações e conversa com o iframe por postMessage; o listener verifica tanto event.origin quanto event.source. A tela legada permanece em uso e não deve ser reescrita ou removida como parte de uma tarefa documental.
+
+## Fluxo de requisição e autenticação
+
+1. O usuário entra por /login; o cliente Supabase do navegador usa a URL e a chave publishable de src/integrations/supabase/project-config.ts.
+2. As rotas sob /_authenticated verificam a sessão Supabase e resolvem o destino segundo o perfil e as permissões. O portal de colaborador respeita os acessos independentes de Ponto e DBS Control.
+3. As operações de servidor ficam em módulos src/lib/*.functions.ts e usam TanStack Start createServerFn. A camada requireSupabaseAuth exige um Bearer token, valida-o com supabase.auth.getUser(token) no projeto canônico e confirma que existe perfil DBS ativo em public.users.
+4. As funções que precisam de operações privilegiadas carregam o cliente server-only de src/integrations/supabase/client.server.ts. Esse cliente usa uma chave secreta do ambiente de hospedagem e ignora RLS; portanto, cada função ainda precisa verificar usuário, papel e escopo antes de ler ou alterar dados.
+5. Consultas feitas com o cliente autenticado normal continuam sujeitas às políticas RLS do Supabase. Guard de rota não substitui autorização no servidor nem RLS no banco.
+
+O único projeto de produção autorizado é gdglototcrehvhkvcqsq, em https://gdglototcrehvhkvcqsq.supabase.co. O arquivo project-config.ts é a configuração consumida pelos clientes da aplicação. O .env versionado é mantido alinhado por compatibilidade e validação, mas não é a fonte de URL/chave dos clientes.
+
+## Dados operacionais do DBS Control
+
+O DBS Control não é mais um único documento JSON que representa todo o ERP.
+
+- Cadastros relacionais incluem clientes, locais/unidades, equipamentos, catálogo de serviços e peças.
+- Ordens de serviço usam public.dbs_control_work_orders; os vínculos com equipamentos e peças ficam em estruturas relacionais próprias, além de histórico, evidências/anexos e registros operacionais.
+- As atualizações críticas de OS usam comandos/deltas com chave de idempotência e expected_version. O backend compara a versão esperada com a versão canônica; conflito é resultado explícito, não uma autorização para sobrescrever silenciosamente a versão mais nova.
+- O histórico de OS e os registros de evidência permanecem separados da representação exibida na tela. Assinaturas e anexos são preservados pelos fluxos específicos de upload e persistência.
+- O snapshot legado continua no repositório como mecanismo de compatibilidade/recuperação. A RPC dbs_control_save_snapshot_safe_v2 é um wrapper de compatibilidade para a função safe anterior. Não remova snapshot, wrapper, tabelas antigas nem caminhos de leitura sem mapear todos os consumidores e comprovar a migração.
+
+## Delta e Outbox
+
+O caminho de comandos relacionais registra a intenção, sua chave de idempotência, tipo de agregado, expected_version, payload/hash e estado de processamento em dbs_control_sync_commands. A conclusão da operação gera evento durável em dbs_control_outbox dentro do fluxo transacional correspondente.
+
+A Edge Function dbs-control-outbox-worker:
+
+- exige verify_jwt = true no gateway;
+- compara o Bearer recebido com a chave de serviço configurada no ambiente;
+- reivindica lote limitado por RPC;
+- verifica a versão canônica de agregados de OS antes do ack;
+- confirma sucesso/falha por RPC, aplica política de retry e grava métricas em dbs_control_sync_metrics.
+
+A automação do worker é separada dos navegadores; o frontend não deve receber a chave de serviço. Nunca publique essa Edge Function com --no-verify-jwt nem retire a validação do gateway.
+
+## Offline e service worker
+
+A fila de comandos local fica em IndexedDB (dbs-control-local-sync, store sync_commands) e acompanha estados como pending, sending, conflict, error e quarantined. A recuperação respeita leases expirados; quando disponível, Web Locks evita que duas abas processem a mesma fila simultaneamente.
+
+O caminho de confirmação offline confiável usa putDbsControlLocalSyncCommandDurably, que só retorna após a gravação em IndexedDB. O fallback em memória preserva uma intenção durante a sessão, mas não equivale a armazenamento durável e não deve ser apresentado ao técnico como confirmação offline persistente.
+
+O service worker em public/sw.js mantém cache de recursos estáticos e do shell técnico offline autorizado. Ele não deve armazenar respostas de API, dados autenticados ou rotas internas como se fossem cache público. A tela de entrada offline é um fluxo separado e protegido; o cache estático não significa que um início frio de toda a aplicação funcione sem rede.
+
+## Áreas do portal
+
+As rotas atuais estão em src/routes/ e incluem administração/chamados/usuários, DBS Control, estoque e compras, Treasury, RH, Ponto, portal, Relacionamento e treinamento. Funções por domínio ficam em src/lib/; Edge Functions ficam em supabase/functions/; a interface legada e seus scripts estão em public/.
+
+A separação funcional deve continuar respeitada: DBS Control é o fluxo operacional; Treasury/Financeiro controla aprovações, obrigações e escrituração. Não passe custo/segredo financeiro para interfaces ou papéis operacionais apenas para simplificar uma consulta.
+
+## Permissões e mudanças de banco
+
+- Identidade autenticada é validada contra o Supabase oficial e perfil ativo.
+- Papéis e escopos também são verificados dentro das funções de servidor.
+- RLS e grants continuam sendo barreiras no banco; não os altere por inferência baseada apenas nas telas.
+- O histórico de migrations precisa ser comparado com supabase_migrations.schema_migrations antes de qualquer alteração de schema.
+- Migrations novas devem ser aditivas e idempotentes. Não use DROP, TRUNCATE ou DELETE em dados de produção; não aplique migrations sem validação humana do alvo e do drift.
+- A policy histórica project_authenticated_select sobre public.project é tratada apenas em uma proposta documental marcada **NÃO APLICAR SEM REVISÃO HUMANA**, fora de supabase/migrations/.
+
+## Build, lockfiles e publicação
+
+- O workflow principal de validação usa Bun 1.4.5 com bun install --frozen-lockfile e bun.lock.
+- O workflow de E2E offline em dbs-control-browser.yml usa pnpm 11.25.0 com pnpm install --frozen-lockfile e pnpm-lock.yaml. Os dois lockfiles têm consumidores ativos e devem ser preservados até a migração do workflow.
+- O GitHub main é a fonte da verdade do código. O projeto está conectado ao Lovable, mas publicação de produção é uma ação separada e exige validação e autorização.
+- O endereço publicado oficial é https://air-sync-refine.lovable.app/. Não altere o domínio e não use Vercel como alvo de deploy.
+
+## Mapa de leitura do código
+
+| Assunto | Arquivos de referência |
+|---|---|
+| Shell, rotas e sessão | src/routes/__root.tsx, src/routes/_authenticated/route.tsx, src/routes/login.tsx |
+| Cliente e middleware Supabase | src/integrations/supabase/project-config.ts, client.ts, client.server.ts, auth-middleware.ts |
+| Tela React/iframe DBS Control | src/routes/_authenticated/dbs-control.tsx, public/dbs-control.html |
+| Lógica de OS e dados relacionais | src/lib/dbs-control.functions.ts, migrations 20260930170000_* e 20261026130000_* |
+| Fila offline | src/lib/dbs-control.local-sync.ts, public/dbs-control-offline*.js |
+| Cache PWA | public/sw.js |
+| Worker Outbox | supabase/functions/dbs-control-outbox-worker/index.ts |
+| Regras obrigatórias | AGENTS.md |
+| Backup e recuperação | docs/DAILY-DATA-BACKUP.md, docs/BACKUP_RESTAURACAO.md |
+| Drift de schema | docs/MIGRACOES_DRIFT.md |
+
+---
+
+# Histórico — Auditoria DBS CONTROL e plano incremental
 
 Nada foi alterado. Este é o diagnóstico baseado no código atual e um plano em fases. Nenhuma fase apaga dados.
 
