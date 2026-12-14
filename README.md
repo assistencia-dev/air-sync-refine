@@ -41,7 +41,7 @@ O desenho atual do fluxo React, iframe, server functions, Supabase, dados relaci
 
 ## Ambiente de desenvolvimento
 
-Requisitos usados pelo CI principal: **Bun 1.4.5** e Node.js compatível com a versão do Vite. O projeto também mantém um fluxo E2E isolado que usa pnpm; consulte a seção de lockfiles antes de remover qualquer arquivo.
+Requisitos usados pelo CI: **Bun 1.4.5** e Node.js compatível com a versão do Vite. Os fluxos de validação e o E2E offline isolado usam Bun e o lockfile único `bun.lock`.
 
     git clone https://github.com/assistencia-dev/air-sync-refine.git
     cd air-sync-refine
@@ -135,8 +135,8 @@ O inventário canônico de comandos está no objeto scripts de package.json. O w
 ### E2E de navegador e lockfiles
 
 - O workflow principal usa bun install --frozen-lockfile com bun.lock.
-- O workflow .github/workflows/dbs-control-browser.yml usa pnpm install --frozen-lockfile no job E2E offline isolado, com pnpm 11.25.0 e pnpm-lock.yaml.
-- Portanto, os dois lockfiles estão em uso hoje. Não remova nem regenere um deles sem antes migrar e validar o workflow que depende dele.
+- O job E2E offline de `.github/workflows/dbs-control-browser.yml` também usa `bun install --frozen-lockfile`, `bunx playwright install` e `bunx playwright test`.
+- `bun.lock` é o único lockfile de dependências mantido pelo repositório. O job continua condicionado a credenciais e URL de uma base isolada; nunca aponta para produção.
 
 ## Banco, segurança e dados
 

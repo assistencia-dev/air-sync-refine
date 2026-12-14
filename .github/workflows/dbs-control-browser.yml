@@ -13,7 +13,6 @@ on:
       - "public/dbs-control*"
       - "package.json"
       - "package-lock.json"
-      - "pnpm-lock.yaml"
       - "bun.lock"
       - "vite.config.ts"
       - "playwright.config.ts"
@@ -100,18 +99,14 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: 22
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11.25.0
+          bun-version: 1.4.5
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: bunx playwright install --with-deps chromium
       - name: Run offline E2E and isolation tests
         env:
           DBS_E2E_BASE_URL: ${{ secrets.DBS_E2E_BASE_URL || vars.DBS_E2E_BASE_URL }}
@@ -119,7 +114,7 @@ jobs:
           DBS_E2E_PASSWORD: ${{ secrets.DBS_E2E_PASSWORD }}
           DBS_E2E_EMAIL_B: ${{ secrets.DBS_E2E_EMAIL_B }}
           DBS_E2E_PASSWORD_B: ${{ secrets.DBS_E2E_PASSWORD_B }}
-        run: pnpm exec playwright test tests/e2e/os-offline.spec.ts
+        run: bunx playwright test tests/e2e/os-offline.spec.ts
       - name: Publish Playwright result summary
         if: always()
         run: |

@@ -68,7 +68,7 @@ A separação funcional deve continuar respeitada: DBS Control é o fluxo operac
 ## Build, lockfiles e publicação
 
 - O workflow principal de validação usa Bun 1.4.5 com bun install --frozen-lockfile e bun.lock.
-- O workflow de E2E offline em dbs-control-browser.yml usa pnpm 11.25.0 com pnpm install --frozen-lockfile e pnpm-lock.yaml. Os dois lockfiles têm consumidores ativos e devem ser preservados até a migração do workflow.
+- O workflow de E2E offline em `dbs-control-browser.yml` foi migrado para Bun 1.4.5 (`bun install --frozen-lockfile` e `bunx playwright test`). O `bun.lock` passa a ser o único lockfile de dependências. A execução continua bloqueada para produção e depende de credenciais/base isolada.
 - O GitHub main é a fonte da verdade do código. O projeto está conectado ao Lovable, mas publicação de produção é uma ação separada e exige validação e autorização.
 - O endereço publicado oficial é https://air-sync-refine.lovable.app/. Não altere o domínio e não use Vercel como alvo de deploy.
 

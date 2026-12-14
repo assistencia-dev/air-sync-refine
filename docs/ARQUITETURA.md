@@ -139,7 +139,7 @@ A separação de responsabilidades é intencional: DBS Control é operacional; T
 
 ### E2E isolado
 
-.github/workflows/dbs-control-browser.yml tem um job específico de E2E offline que instala pnpm 11.25.0 e usa pnpm install --frozen-lockfile. Portanto, bun.lock e pnpm-lock.yaml têm consumidores ativos e ambos devem ser mantidos até migrar esse job e validar a alternativa.
+O job E2E offline em `.github/workflows/dbs-control-browser.yml` usa Bun 1.4.5, `bun install --frozen-lockfile` e `bunx playwright test`. `bun.lock` é o único lockfile mantido pelo repositório; o job continua restrito a URL e credenciais de uma base de teste isolada.
 
 ### Publicação
 

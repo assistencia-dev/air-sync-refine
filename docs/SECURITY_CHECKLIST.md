@@ -107,7 +107,7 @@ Documentação e teste:
 
 - [ ] Executar bun install --frozen-lockfile, lint, testes, build e TypeScript conforme os workflows.
 - [ ] Conferir que Validate, verificar, smoke do DBS Control, Release Readiness e outros gates aplicáveis passaram no SHA do PR.
-- [ ] Não remover bun.lock nem pnpm-lock.yaml até migrar todos os workflows que os usam; o E2E offline atual usa pnpm.
+- [ ] Manter `bun.lock` versionado e executar todos os workflows com instalação frozen; o E2E offline também deve usar Bun e permanecer restrito a uma base isolada, nunca produção.
 - [ ] Não acrescentar testes pesados ao prebuild; use workflow/job separado.
 - [ ] Conferir o SHA no GitHub main e a sincronização do Lovable.
 - [ ] Publicar somente após aprovação explícita; manter https://air-sync-refine.lovable.app/ e não trocar o domínio.
