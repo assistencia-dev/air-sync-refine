@@ -2755,6 +2755,24 @@ async function persistDbsControlPurchaseDelta(
   return { ...purchase, ...(received.data as Record<string, unknown>), purchase_id: purchaseId };
 }
 
+function normalizeDbsControlEquipmentInstallationDate(value: unknown): string | null {
+  const raw = String(value ?? "").trim();
+  if (!raw) return null;
+
+  const br = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const iso = br ? br[3] + "-" + br[2] + "-" + br[1] : raw;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    throw new Error("DBS_EQUIPMENT_INVALID_DATE: informe uma data de instalação válida.");
+  }
+
+  const [year, month, day] = iso.split("-").map(Number);
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+    throw new Error("DBS_EQUIPMENT_INVALID_DATE: informe uma data de instalação válida.");
+  }
+  return iso;
+}
+
 async function persistDbsControlCollaboratorEquipmentCreates(
   records: any[],
   employee: any,
@@ -2790,22 +2808,7 @@ async function persistDbsControlCollaboratorEquipmentCreates(
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("pt-BR");
 
-  const normalizeDate = (value: unknown) => {
-    const raw = String(value ?? "").trim();
-    if (!raw) return null;
-    let iso = raw;
-    const br = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-    if (br) iso = br[3] + "-" + br[2] + "-" + br[1];
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
-      throw new Error("DBS_EQUIPMENT_INVALID_DATE: informe uma data de instalação válida.");
-    }
-    const [year, month, day] = iso.split("-").map(Number);
-    const check = new Date(Date.UTC(year, month - 1, day));
-    if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
-      throw new Error("DBS_EQUIPMENT_INVALID_DATE: informe uma data de instalação válida.");
-    }
-    return iso;
-  };
+  const normalizeDate = normalizeDbsControlEquipmentInstallationDate;
 
   const equipmentPayload = (record: any, clientId: string, siteId: string | null) => {
     const tag = String(record?.tag ?? record?.patrimonio ?? record?.codigo ?? record?.tag_code ?? "").trim();
@@ -3100,9 +3103,11 @@ async function persistDbsControlMasterDeltas(
       if (siteResult.error) throw new Error("Falha ao validar loja do equipamento: "+siteResult.error.message);
       if (!siteResult.data || String(siteResult.data.client_id)!==clientId) throw new Error("DBS_EQUIPMENT_SITE_CLIENT_MISMATCH: a loja não pertence ao cliente proprietário.");
     }
+    let existingInstallationDate: string | null = null;
     if (isDbsControlUuid(rawId)) {
-      const existingEquipment = await supabaseAdmin.from("dbs_control_equipment").select("client_id").eq("id",rawId).maybeSingle();
+      const existingEquipment = await supabaseAdmin.from("dbs_control_equipment").select("client_id,installation_date").eq("id",rawId).maybeSingle();
       if (existingEquipment.error) throw new Error("Falha ao validar equipamento existente: "+existingEquipment.error.message);
+      if (existingEquipment.data) existingInstallationDate = existingEquipment.data.installation_date ?? null;
       if (existingEquipment.data && String(existingEquipment.data.client_id)!==clientId) {
         const linkedOrder = await supabaseAdmin.from("dbs_control_work_order_equipment").select("work_order_id").eq("equipment_id",rawId).limit(1).maybeSingle();
         if (linkedOrder.error) throw new Error("Falha ao consultar histórico de OS: "+linkedOrder.error.message);
@@ -3118,6 +3123,9 @@ async function persistDbsControlMasterDeltas(
     const statusMap:Record<string,string>={ativo:"ativo",active:"ativo",inativo:"inativo",inactive:"inativo",arquivado:"inativo",baixado:"baixado",retired:"baixado"};
     const equipmentStatus=statusMap[statusRaw];
     if(!equipmentStatus)throw new Error("DBS_EQUIPMENT_STATUS_INVALID: selecione Ativo, Inativo ou Baixado.");
+    const installationDateValue = [equipment?.dataInstalacao, equipment?.installation_date]
+      .find((value) => String(value ?? "").trim() !== "");
+    const normalizedInstallationDate = normalizeDbsControlEquipmentInstallationDate(installationDateValue);
     const payload:any={
       client_id:clientId,site_id:resolvedSiteId,
       tag_code:String(equipment?.tag??equipment?.patrimonio??equipment?.codigo??equipment?.tag_code??"").trim()||null,
@@ -3127,7 +3135,7 @@ async function persistDbsControlMasterDeltas(
       serial_number:String(equipment?.serie??equipment?.numeroSerie??equipment?.serial_number??"").trim()||null,
       capacity:String(equipment?.capacidade??equipment?.capacity??"").trim()||null,
       environment:String(equipment?.ambiente??equipment?.localizacao??equipment?.environment??"").trim()||null,
-      installation_date:equipment?.dataInstalacao??equipment?.installation_date??null,
+      installation_date: normalizedInstallationDate ?? existingInstallationDate,
       status:equipmentStatus,technical_notes:technicalNotes,updated_at:new Date().toISOString(),
     };
     if (isDbsControlUuid(rawId)) payload.id = rawId;
