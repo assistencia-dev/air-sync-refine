@@ -2871,7 +2871,7 @@ function DbsControlPage() {
           for (let attempt = 0; attempt < 3; attempt += 1) {
             // Releitura canônica por tentativa: o técnico pode ter outra ação
             // legítima em paralelo. Nunca reenvia uma cópia antiga da OS.
-            const cloud = await getDbsControlCloudState();
+            const cloud = await getCloudStateSingleFlight();
             const cloudState = cloud?.state && typeof cloud.state === "object" && !Array.isArray(cloud.state)
               ? cloud.state as Record<string, any>
               : null;
