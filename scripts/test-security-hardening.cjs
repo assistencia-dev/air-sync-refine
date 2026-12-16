@@ -223,5 +223,6 @@ assert.match(
 includes(actorIdentityMigration, "confirmed_by, result", "Quote installation audit must retain the confirmer.");
 includes(actorIdentityMigration, "v_user.id, v_result", "Quote installation must store the internal user ID.");
 includes(actorIdentityMigration, "AND employee_id = v_employee", "Weighted gas replay must validate cylinder ownership before returning stored details.");
+includes(actorIdentityMigration, "OR v_existing.employee_id <> v_employee", "Weighted gas replay must not disclose a prior technician's usage record after reassignment.");
 
 console.log("Security hardening static regression checks passed.");
