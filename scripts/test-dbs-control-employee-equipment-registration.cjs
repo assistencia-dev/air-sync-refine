@@ -63,7 +63,7 @@ assert.match(html, /employee-environment-badge/, "O ambiente deve aparecer em de
 assert.match(html, /employee-equipment-environment-field/, "O campo ambiente também precisa ficar destacado no cadastro feito pelo mecânico.");
 assert.match(html, /environmentList\.innerHTML = rows\.map/, "O ambiente deve ser atualizado no cartão logo após o cadastro confirmado.");
 assert.match(html, /escHtml\(environment\)/, "O texto do ambiente precisa ser escapado antes de entrar no cartão.");
-assert.match(route, /20261209-collaborator-equipment-registration-1/, "O iframe deve invalidar o cache da tela corrigida.");
+assert.match(route, /20261216-equipment-environment-visibility-1/, "O iframe deve invalidar o cache para exibir ambientes no cartão do mecânico.");
 assert.equal(pkg.scripts["test:dbs-employee-equipment-registration"], "node scripts/test-dbs-control-employee-equipment-registration.cjs");
 assert.match(pkg.scripts.prebuild, /test-dbs-control-employee-equipment-registration\.cjs/);
 
