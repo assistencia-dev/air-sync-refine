@@ -5387,6 +5387,43 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             });
         }
 
+        window.markDbsControlEquipmentRegistrationCommitted = function (equipment, order) {
+            const equipmentId = String(equipment?.id || '').trim();
+            const orderId = String(order?.id || '').trim();
+            if (!equipmentId || !orderId || !DBS_CONTROL_SYNC_BASE_STATE) return false;
+            const base = dbsControlClone(DBS_CONTROL_SYNC_BASE_STATE);
+            const equipmentRows = Array.isArray(base.equipamentos) ? base.equipamentos.slice() : [];
+            const cleanEquipment = { ...(equipment || {}) };
+            delete cleanEquipment.__dbs_control_sync_state;
+            delete cleanEquipment.__dbs_control_pending_at;
+            const equipmentIndex = equipmentRows.findIndex(item => String(item?.id || '') === equipmentId);
+            if (equipmentIndex >= 0) equipmentRows[equipmentIndex] = { ...equipmentRows[equipmentIndex], ...cleanEquipment };
+            else equipmentRows.push(cleanEquipment);
+            base.equipamentos = equipmentRows;
+
+            const orderRows = Array.isArray(base.ordens) ? base.ordens.slice() : [];
+            const orderIndex = orderRows.findIndex(item => String(item?.id || '') === orderId
+                || (order?.protocolo && String(item?.protocolo || item?.protocol || '') === String(order.protocolo)));
+            if (orderIndex < 0) return false;
+            const baseOrder = { ...orderRows[orderIndex] };
+            const linkedIds = [...new Set([
+                ...(Array.isArray(baseOrder.equipamentosIds) ? baseOrder.equipamentosIds : []),
+                ...(Array.isArray(baseOrder.equipamentoIds) ? baseOrder.equipamentoIds : []),
+                ...(Array.isArray(order?.equipamentosIds) ? order.equipamentosIds : []),
+                ...(Array.isArray(order?.equipamentoIds) ? order.equipamentoIds : []),
+                equipmentId,
+            ].map(String).filter(Boolean))];
+            baseOrder.equipamentosIds = linkedIds;
+            baseOrder.equipamentoIds = linkedIds.slice();
+            baseOrder.equipamentoId = baseOrder.equipamentoId || order?.equipamentoId || equipmentId;
+            baseOrder.equipamentoCadastradoNaOS = order?.equipamentoCadastradoNaOS ?? true;
+            baseOrder.equipamentoAtualizadoEm = order?.equipamentoAtualizadoEm || equipment?.cadastradoEm || baseOrder.equipamentoAtualizadoEm || null;
+            orderRows[orderIndex] = baseOrder;
+            base.ordens = orderRows;
+            DBS_CONTROL_SYNC_BASE_STATE = base;
+            return true;
+        };
+
         function dbsControlSubtractCommittedChanges(changes, committed) {
             if (!changes || typeof changes !== 'object' || !committed || typeof committed !== 'object') return changes;
             const remaining = {};
@@ -10804,6 +10841,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 }
 
                 delete equipamento.__dbs_control_sync_state;
+                window.markDbsControlEquipmentRegistrationCommitted?.(equipamento, os);
                 if (form) {
                     form.dataset.saved = 'true';
                     form.querySelectorAll('input').forEach(input => { input.disabled = true; });
@@ -10817,7 +10855,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 setFeedback('Equipamento salvo na base oficial, vinculado ao cliente ' + (cliente.nome || cliente.trade_name || 'desta OS') + ' e associado à OS ' + String(os.protocolo || os.id) + '.', 'success');
             } catch (error) {
                 const message = error instanceof Error ? error.message : 'Falha ao cadastrar o equipamento.';
-                const permanentValidation = /DBS_EQUIPMENT_(?:BASE_REQUIRED|ID_INVALID|OS_REQUIRED|OS_NOT_FOUND|OS_NOT_ASSIGNED|OS_CLOSED|CLIENT_MISMATCH|CLIENT_OUT_OF_SCOPE|CLIENT_NOT_FOUND|CLIENT_INACTIVE|SITE_INVALID|SITE_CLIENT_MISMATCH|TAG_INVALID|TAG_DUPLICATE|INVALID_DATE)/.test(message);
+                const permanentValidation = /DBS_EQUIPMENT_(?:BASE_REQUIRED|ID_INVALID|ID_ALREADY_USED|INVALID|OS_REQUIRED|OS_NOT_FOUND|OS_NOT_ASSIGNED|OS_CLOSED|CLIENT_MISMATCH|CLIENT_OUT_OF_SCOPE|CLIENT_NOT_FOUND|CLIENT_INACTIVE|SITE_INVALID|SITE_CLIENT_MISMATCH|TAG_INVALID|TAG_DUPLICATE|INVALID_DATE)/.test(message);
                 if (equipamento && permanentValidation) {
                     ERP_STATE.equipamentos = (ERP_STATE.equipamentos || []).filter(item => String(item.id) !== String(equipamento.id));
                     os.equipamentosIds = (Array.isArray(os.equipamentosIds) ? os.equipamentosIds : []).filter(id => String(id) !== String(equipamento.id));
