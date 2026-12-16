@@ -189,7 +189,7 @@ includes(actorIdentityMigration, "COMMIT;", "Actor identity migration must commi
 includes(actorIdentityMigration, "$preflight$", "Actor identity migration must validate all target RPCs before replacement.");
 includes(actorIdentityMigration, "$postflight$", "Actor identity migration must validate identity mapping after replacement.");
 assert.equal(
-  [...actorIdentityMigration.matchAll(/CREATE OR REPLACE FUNCTION public\\./g)].length,
+  [...actorIdentityMigration.matchAll(/CREATE OR REPLACE FUNCTION public\./g)].length,
   actorIdentityFunctions.length,
   "Actor identity migration must replace exactly the eleven audited RPCs.",
 );
@@ -198,12 +198,12 @@ for (const fn of actorIdentityFunctions) {
 }
 assert.doesNotMatch(
   actorIdentityMigration,
-  /dbs_control_is_admin_actor\\(v_actor\\)|u\\.id\\s*=\\s*v_actor/i,
+  /dbs_control_is_admin_actor\(v_actor\)|u\.id\s*=\s*v_actor/i,
   "RPC authorization must not confuse auth.uid() with public.users.id.",
 );
 assert.doesNotMatch(
   actorIdentityMigration,
-  /\\b(?:DROP\\s+FUNCTION|DROP\\s+TRIGGER|ALTER\\s+TABLE|TRUNCATE)\\b/i,
+  /\b(?:DROP\s+FUNCTION|DROP\s+TRIGGER|ALTER\s+TABLE|TRUNCATE)\b/i,
   "Actor identity hardening must not drop triggers, tables, or operational data.",
 );
 includes(actorIdentityMigration, "WHERE auth_id = v_actor AND status = 'ativo'", "Every updated RPC must map the JWT subject to an active internal user.");
