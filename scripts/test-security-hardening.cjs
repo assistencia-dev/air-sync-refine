@@ -28,6 +28,17 @@ for (const [source, purpose, label, verifiedMimeField] of [
 includes(ticketPicker, "accept=", "Ticket picker must advertise the supported types.");
 includes(benefitPicker, "accept=", "RH picker must advertise the supported types.");
 
+const rhEmployeeFunctions = read("src/lib/rh.functions.ts");
+includes(rhEmployeeFunctions, "RH_EMPLOYEE_REGISTRATION_ALLOWED_FIELDS", "Employee registration must use a server-side field allowlist.");
+includes(rhEmployeeFunctions, "sanitizeRhEmployeeRegistrationInput(input.registration_data)", "Employee registration input must be filtered before persistence.");
+includes(rhEmployeeFunctions, "Object.prototype.hasOwnProperty.call(input, key)", "Only explicitly allowlisted registration keys may be copied from the request.");
+const saveEmployeeStart = rhEmployeeFunctions.indexOf("export const saveRhEmployeeRecord");
+const saveEmployeeEnd = rhEmployeeFunctions.indexOf("/**", saveEmployeeStart);
+assert.ok(saveEmployeeStart >= 0 && saveEmployeeEnd > saveEmployeeStart, "The employee registry save handler must remain present.");
+const saveEmployeeSource = rhEmployeeFunctions.slice(saveEmployeeStart, saveEmployeeEnd);
+excludes(saveEmployeeSource, "return { ...input", "Employee registry validation must not spread untrusted top-level fields.");
+includes(saveEmployeeSource, "...currentRegistration,\n        ...data.registration_data", "Employee updates must preserve stored legacy metadata while applying only validated request fields.");
+
 const auth = read("src/lib/auth.functions.ts");
 const login = read("src/routes/login.tsx");
 const middleware = read("src/integrations/supabase/auth-middleware.ts");
