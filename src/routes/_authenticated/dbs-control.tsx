@@ -867,7 +867,7 @@ function DbsControlPage() {
             && Array.isArray(command.changes?.equipamentos)
             && command.changes.equipamentos.length > 0;
           const permanentFailure =
-            /invalid api key|missing supabase environment|unauthorized|forbidden|não autorizado|acesso não autorizado|DBS_OS_[A-Z_]+|invalid input syntax|violates .* constraint|not-null constraint/i.test(lastError);
+            /invalid api key|missing supabase environment|unauthorized|forbidden|não autorizado|acesso não autorizado|DBS_OS_[A-Z_]+|DBS_EQUIPMENT_[A-Z_]+|invalid input syntax|violates .* constraint|not-null constraint/i.test(lastError);
           return recoverableEmptyInstallationDateFailure || !permanentFailure;
         });
         for (const command of recoverableErrors) {
