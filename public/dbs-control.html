@@ -10405,6 +10405,30 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             else renderizarTudo();
         }
 
+        window.filtrarAtendimentosColaborador = function(query){
+            const value = String(query ?? '');
+            window.__DBS_EMPLOYEE_OS_SEARCH__ = value;
+            const searchInput = document.getElementById('employee-os-search');
+            if (searchInput && searchInput.value !== value) searchInput.value = value;
+            const normalized = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, ' ').trim();
+            const terms = normalized(value).split(' ').filter(Boolean);
+            const cards = Array.from(document.querySelectorAll('#pwa-content-area .employee-order[data-employee-search]'));
+            let visible = 0;
+            cards.forEach(card => {
+                const haystack = normalized(card.getAttribute('data-employee-search') || '');
+                const matches = terms.every(term => haystack.includes(term));
+                card.hidden = !matches;
+                if (matches) visible += 1;
+            });
+            const count = document.getElementById('employee-os-search-count');
+            if (count) count.textContent = terms.length ? (visible + ' de ' + cards.length + ' OS encontradas') : (cards.length + ' OS nesta data');
+            const empty = document.getElementById('employee-os-search-empty');
+            if (empty) empty.hidden = !terms.length || visible > 0;
+            const clear = document.getElementById('employee-os-search-clear');
+            if (clear) clear.hidden = !value;
+            return visible;
+        };
+
         function renderizarPWAScreen(force = false) {
             const area = document.getElementById('pwa-content-area');
             if (!area) return;
@@ -10538,6 +10562,15 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 <button type="button" class="btn ${employeeOsTab === 'concluidas' ? 'btn-primary' : 'btn-secondary'}" role="tab" aria-selected="${employeeOsTab === 'concluidas'}" onclick="window.__DBS_EMPLOYEE_OS_TAB__='concluidas';renderizarPWAScreen()">OS concluídas <span>(${employeeDayCompletedCount})</span></button>
               </div>
               ${employeeAgendaDateControls}
+              <div class="employee-os-search" role="search">
+                <label for="employee-os-search">Localizar minha OS
+                  <input id="employee-os-search" type="search" autocomplete="off" placeholder="Ex.: Sala 204, TAG, equipamento ou nº da OS" oninput="window.filtrarAtendimentosColaborador(this.value)">
+                </label>
+                <button id="employee-os-search-clear" type="button" class="btn btn-secondary btn-sm" hidden onclick="window.filtrarAtendimentosColaborador('')">Limpar</button>
+                <small id="employee-os-search-count">— OS nesta data</small>
+                <p>Pesquise por ambiente/sala, TAG, tipo, modelo ou número da OS. A busca considera somente suas ordens atribuídas.</p>
+              </div>
+              <div id="employee-os-search-empty" class="employee-os-search-empty" role="status" hidden>Nenhuma OS desta data corresponde à busca. Confira o ambiente, a TAG ou escolha outra data.</div>
               <div class="employee-orders">
                 ${employeeDayOrders.length ? `
                   <section class="employee-day-group employee-day-${employeeDayKind}" data-employee-day="${escHtml(employeeSelectedDay)}">
@@ -10575,7 +10608,11 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                       ? `<a class='employee-map-link' href='${escHtml(mapsUrl)}' data-dbs-maps-url='${escHtml(mapsUrl)}' aria-label='Abrir o endereço de ${escHtml(cli.nome || 'cliente')} no Google Maps'><span class='employee-map-pin' aria-hidden='true'>⌖</span><b>${escHtml(address)}</b><span class='employee-map-action'>Abrir rota no Maps&nbsp;→</span></a>`
                       : '<b>Não informado</b>';
                     return `
-                      <article class="employee-order" data-dbs-order-id="${escHtml(o.id)}">
+                      <article class="employee-order" data-dbs-order-id="${escHtml(o.id)}" data-employee-search="${escHtml([
+                        o.id, o.protocolo, o.numero, o.data, o.tipo, o.desc, o.localAtendimento,
+                        cli.nome, cli.nomeFantasia, cli.razaoSocial, cli.endereco,
+                        ...linkedEquipment.flatMap(e => [e.tag, e.tag_code, e.patrimonio, e.numeroPatrimonio, e.codigo, e.tipo, e.equipment_type, e.marca, e.brand, e.modelo, e.model, e.capacidade, e.capacity, e.ambiente, e.environment, e.localizacao, e.setor, e.local])
+                      ].filter(Boolean).join(' '))}">
                         <div class="employee-order-top">
                           <div>
                             <span class="employee-protocol">OS ${escHtml(o.id)}</span>
@@ -10691,6 +10728,8 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 `}
               </div>
             `;
+
+            window.filtrarAtendimentosColaborador?.(window.__DBS_EMPLOYEE_OS_SEARCH__ || '');
 
             employeeDayOrders.forEach(o => {
               if (!isOSConcluida(o)) setTimeout(() => {
@@ -13533,3 +13572,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
   if (saved && saved.version) populate(saved);
 })();
 </script>
+
+  <style id="dbs-employee-mobile-os-search">
+    body.dbs-control-employee-mode .employee-os-search { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px 10px; margin:0 0 14px; padding:12px; border:1px solid #d9e7f4; border-radius:14px; background:#fff; box-shadow:0 4px 14px rgba(20,61,110,.045); }
+    body.dbs-control-employee-mode .employee-os-search label { display:block; min-width:0; color:#294a69; font-size:12px; font-weight:850; }
+    body.dbs-control-employee-mode .employee-os-search input { display:block; width:100%; min-width:0; min-height:48px; margin-top:6px; padding:11px 13px; border:1px solid #cbdced; border-radius:10px; background:#fbfdff; color:#183a5b; font-size:16px; line-height:1.35; box-sizing:border-box; }
+    body.dbs-control-employee-mode .employee-os-search input:focus { outline:3px solid rgba(37,117,205,.14); border-color:#6aa7df; }
+    body.dbs-control-employee-mode .employee-os-search button { align-self:end; min-height:46px; }
+    body.dbs-control-employee-mode .employee-os-search small { grid-column:1/-1; color:#1763a6; font-size:11px; font-weight:850; }
+    body.dbs-control-employee-mode .employee-os-search p { grid-column:1/-1; margin:0; color:#71849a; font-size:10px; line-height:1.4; }
+    body.dbs-control-employee-mode .employee-os-search-empty { margin:0 0 14px; padding:14px; border:1px dashed #bfd3e6; border-radius:12px; background:#f7fbff; color:#4e6780; font-size:12px; line-height:1.5; }
+    body.dbs-control-employee-mode .employee-order[hidden] { display:none !important; }
+    @media(max-width:480px) { body.dbs-control-employee-mode .employee-os-search { grid-template-columns:minmax(0,1fr) auto; padding:10px; } body.dbs-control-employee-mode .employee-os-search button { padding-inline:10px; font-size:11px; } }
+  </style>
