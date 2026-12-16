@@ -53,21 +53,35 @@ for (let i = 0; i < collaboratorCount; i += 1) {
 
 const historicalBefore = JSON.stringify(historicalOrders);
 const deletedAuthIds = new Set();
+// Index the synthetic data once so the 25k-user stress test remains linear.
+const usersById = new Map(users.map((row) => [row.id, row]));
+const employeesByUserId = new Map(employees.map((row) => [row.ponto_portal_user_id, row]));
+const accessesByEmployeeId = new Map();
+const accessesByUserId = new Map();
+for (const access of accesses) {
+  if (!accessesByEmployeeId.has(access.employee_id)) accessesByEmployeeId.set(access.employee_id, []);
+  if (!accessesByUserId.has(access.user_id)) accessesByUserId.set(access.user_id, []);
+  accessesByEmployeeId.get(access.employee_id).push(access);
+  accessesByUserId.get(access.user_id).push(access);
+}
 
 function removeCollaborator(userId, actingUserId = "super-admin") {
-  const user = users.find((row) => row.id === userId);
+  const user = usersById.get(userId);
   assert.ok(user, "o usuário alvo precisa existir");
   if (userId === actingUserId) throw new Error("não é permitido remover a própria conta");
   assert.equal(user.role_key, "COLABORADOR", "o cenário de escala deve operar somente sobre colaboradores");
   user.status = "bloqueado";
-  const linked = employees.filter((row) => row.ponto_portal_user_id === userId);
+  const linkedEmployee = employeesByUserId.get(userId);
+  const linked = linkedEmployee ? [linkedEmployee] : [];
   for (const employee of linked) {
     employee.ponto_access_enabled = false;
     employee.dbs_control_access_enabled = false;
     employee.ponto_portal_user_id = null;
-    for (const access of accesses) {
-      if (access.employee_id === employee.id || access.user_id === userId) access.access_enabled = false;
-    }
+    const relatedAccesses = new Set([
+      ...(accessesByEmployeeId.get(employee.id) || []),
+      ...(accessesByUserId.get(userId) || []),
+    ]);
+    for (const access of relatedAccesses) access.access_enabled = false;
   }
   if (user.auth_id) deletedAuthIds.add(user.auth_id);
   user.auth_id = null;
