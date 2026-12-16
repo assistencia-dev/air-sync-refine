@@ -393,7 +393,8 @@
     const osType = first(order.tipoOs, order.tipo_os, order.classificacao, order.tipo, service.nome, order.servico, '—');
     const priority = unique([order.prioridade, order.sla]) || '—';
     const openedAt = formatDate(first(order.criadoEm, order.created_at, order.createdAt));
-    const scheduledAt = formatDate(first(order.dataHora, order.data, order.scheduled_at, order.scheduledAt));
+    const scheduledAt = formatDate(first(order.dataHora, order.scheduled_at, order.scheduledAt, order.data));
+    const startedAt = formatDate(first(order.started_at, order.startedAt));
     const completedAt = formatDate(first(order.concluidoEm, order.completed_at, order.completedAt, order.fim));
     const technicianName = first(technician.nome, order.tecnicoNome, order.employeeName, '—');
     const responsibility = st.responsabilidadeTecnica && typeof st.responsabilidadeTecnica === 'object'
@@ -401,7 +402,7 @@
       : {};
     // Para checar a vigência da ART, use a data prevista/real do atendimento.
     // A data de encerramento pode ser posterior ao dia em que o serviço ocorreu.
-    const orderDateRaw = first(order.dataHora, order.data, order.scheduled_at, order.scheduledAt, order.concluidoEm, order.completed_at, order.completedAt, order.criadoEm, order.created_at);
+    const orderDateRaw = first(order.dataHora, order.scheduled_at, order.scheduledAt, order.data, order.concluidoEm, order.completed_at, order.completedAt, order.criadoEm, order.created_at);
     const parsedOrderDate = new Date(orderDateRaw || Date.now());
     const orderDate = /^\d{4}-\d{2}-\d{2}/.test(text(orderDateRaw))
       ? text(orderDateRaw).slice(0, 10)
@@ -472,7 +473,8 @@
 
     drawSectionHeader(2, 'Resumo do atendimento');
     inlineRow([{ label: 'Tipo de OS', value: osType, width: 62 }, { label: 'Prioridade / SLA', value: priority, width: 48 }, { label: 'Técnico responsável', value: technicianName, width: 72 }]);
-    inlineRow([{ label: 'Abertura', value: openedAt, width: 62 }, { label: 'Agendamento', value: scheduledAt, width: 62 }, { label: 'Conclusão', value: completedAt, width: 58 }]);
+    inlineRow([{ label: 'Abertura', value: openedAt, width: 62 }, { label: 'Agendamento', value: scheduledAt, width: 62 }]);
+    inlineRow([{ label: 'Início', value: startedAt, width: 62 }, { label: 'Conclusão', value: completedAt, width: 62 }]);
 
     drawSectionHeader(3, 'Equipamentos vinculados');
     const tableX = M + 4, tableW = W - 8, columns = [46, 64, 32, 40];
