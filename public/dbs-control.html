@@ -4259,6 +4259,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                                 <option value="CONFERIR_CONCLUSAO">Conferir conclusão</option>
                                 <option value="CONCLUIDA">Concluídas</option>
                                 <option value="ALTA">Prioridade alta</option>
+                                <option value="RETROATIVA">Emissões retroativas confirmadas</option>
                             </select></label>
                             <div class="dbs-searchable-filter os-filter-field" role="group" aria-label="Filtrar por cliente">
                                 <label for="os-filter-search-cliente">Cliente</label>
@@ -4332,6 +4333,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 
                 <form id="form-nova-os" onsubmit="salvarNovaOS(event)" class="os-premium-form">
                     <div class="os-premium-body">
+                        <section class="os-premium-schedule-panel" aria-label="Agendamento da ordem de serviço">
+                            <div class="form-group">
+                                <label for="os-scheduled-at">Data e hora do atendimento</label>
+                                <input id="os-scheduled-at" type="datetime-local" required oninput="atualizarAvisoAgendamentoOS()" onchange="atualizarAvisoAgendamentoOS()" aria-describedby="os-scheduled-at-help">
+                                <small id="os-scheduled-at-help">A data e hora programadas ficam separadas do horário real de criação, início e conclusão da OS.</small>
+                                <p id="os-scheduled-at-feedback" role="status" aria-live="polite"></p>
+                            </div>
+                        </section>
                         <div class="os-premium-row os-premium-row-location">
                             <div class="form-group os-premium-field os-premium-client">
                                 <label for="os-client-search">Cliente</label>
@@ -7442,7 +7451,8 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             CONFERIR_CONCLUSAO: 'Conferir conclusão',
             CONCLUIDA: 'Concluída',
             CANCELADA: 'Cancelada',
-            ALTA: 'Prioridade alta'
+            ALTA: 'Prioridade alta',
+            RETROATIVA: 'Emissão retroativa confirmada'
         };
         function normalizarTextoOperacional(value) {
             return String(value ?? '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
@@ -7544,6 +7554,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const concluida = isOSConcluida(os);
             const cancelada = /cancelad/.test(status);
             const classificacoes = [];
+            if (os?.retroactiveConfirmed === true || os?.retroactiveConfirmation?.confirmed === true) classificacoes.push('RETROATIVA');
             if (prioridade === 'urgente' || prioridade === 'emergencia' || prioridade === 'emergencial') classificacoes.push('URGENTE');
             else if (prioridade === 'alta' || prioridade === 'alto') classificacoes.push('ALTA');
             const prazo = prazoExplicitoOS(os);
@@ -7651,7 +7662,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const from = document.getElementById('os-filter-from')?.value || '';
             const to = document.getElementById('os-filter-to')?.value || '';
             const rows = document.querySelectorAll('#os-table-body tr');
-            const classificationBroadensStatus = ['CONCLUIDA','CONFERIR_CONCLUSAO','CANCELADA'].includes(classificationFilter) && statusFilter === 'ATIVAS';
+            const classificationBroadensStatus = ['CONCLUIDA','CONFERIR_CONCLUSAO','CANCELADA','RETROATIVA'].includes(classificationFilter) && statusFilter === 'ATIVAS';
             let visible = 0;
             rows.forEach(row => {
                 const status = row.getAttribute('data-status') || '';
@@ -8485,11 +8496,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const priority = normalizarTextoOperacional(o.prioridade || o.priority || 'normal');
                 const searchText = [o.id,o.data,o.status,o.tipo,o.desc,o.diagnostico,o.trabalhoExecutado,o.observacao,o.observacaoTecnico,o.observacaoComplementarTecnico,o.localAtendimento,o.prioridade,o.sla,classificationLabels.join(' '),companyGroup.label,cli.nome,cli.cnpj,cli.endereco,eq.tag,eq.tipo,eq.modelo,eq.ambiente,tec.nome,o.tecnicoNome].join(' ').replace(/"/g,'&quot;');
                 const classificationHtml = classificationLabels.map((label, index) => `<span class="os-classification-chip ${classeVisualClassificacao(classificationCodes[index])}">${escDbsControl(label)}</span>`).join('');
+                const createdAtLabel = o.createdAt || o.dataCriacao ? formatarDataHoraHistorico(o.createdAt || o.dataCriacao) : 'Não registrada';
+                const startedAtLabel = o.startedAt ? formatarDataHoraHistorico(o.startedAt) : 'Aguardando início';
+                const completedAtLabel = o.completedAt || o.concluidoEm ? formatarDataHoraHistorico(o.completedAt || o.concluidoEm) : 'Em aberto';
                 return `
                     <tr data-status="${escDbsControl(o.status)}" data-archived="${archived ? 'true' : 'false'}" data-date="${normalizarDataFiltroOS(o.data)}" data-client="${escDbsControl(o.clienteId || '')}" data-technician="${escDbsControl(technicianId)}" data-priority="${escDbsControl(priority)}" data-type-filter="${escDbsControl(chaveFiltroTipoOS(o.tipo ?? o.type ?? o.tipoOS))}" data-company-group="${escDbsControl(companyGroup.key)}" data-classifications="${escDbsControl(classificationCodes.join('|'))}" data-search="${escDbsControl(searchText)}" data-sort-protocol="${escDbsControl(o.protocolo || o.id || '')}" data-sort-client="${escDbsControl(cli.nome || '')}" data-sort-equipment="${escDbsControl([eq.tag,eq.tipo,eq.modelo].filter(Boolean).join(' '))}" data-sort-technician="${escDbsControl(tec.nome || o.tecnicoNome || '')}" data-sort-type="${escDbsControl(o.tipo || '')}" data-sort-value="${Number(o.valor || 0)}" data-sort-status="${escDbsControl(statusLabel)}">
                         <td><input type="checkbox" class="chk-os-item" value="${escDbsControl(o.id)}" onchange="atualizarSelecaoOS()" ${archived ? 'disabled' : ''}></td>
                         <td><button type="button" class="os-id-link" style="all:unset;cursor:pointer;font-weight:800;color:#0369a1;text-decoration:underline" onclick="abrirVisualizacaoOS('${o.id}')">${escDbsControl(o.id)}</button>${archived ? '<small style="display:block;color:#64748b">Arquivada</small>' : ''}</td>
-                        <td>${escDbsControl(o.data || '—')}</td>
+                        <td><strong>${escDbsControl(o.data || '—')}</strong><div class="os-row-timeline"><small>Agendada: ${escDbsControl(o.scheduledAt ? formatarDataHoraHistorico(o.scheduledAt) : (o.data || '—'))}</small><small>Criada: ${escDbsControl(createdAtLabel)}</small><small>Início: ${escDbsControl(startedAtLabel)}</small><small>Conclusão: ${escDbsControl(completedAtLabel)}</small></div></td>
                         <td>${escDbsControl(cli.nome || '-')}</td>
                         <td><span class="badge badge-tag">${escDbsControl(eq.tag || 'S/N')}</span> ${escDbsControl([eq.tipo,eq.modelo].filter(Boolean).join(' '))}</td>
                         <td>${escDbsControl(tec.nome || o.tecnicoNome || '-')}</td>
@@ -10005,6 +10019,45 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             setTimeout(() => URL.revokeObjectURL(a.href), 500);
         }
 
+        function formatarDataHoraInputLocal(value = new Date()) {
+            const date = value instanceof Date ? value : new Date(value);
+            if (Number.isNaN(date.getTime())) return '';
+            const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+            return local.toISOString().slice(0, 16);
+        }
+
+        function agendamentoOSFicouNoPassado(value, now = new Date()) {
+            const scheduled = value instanceof Date ? value : new Date(value);
+            if (Number.isNaN(scheduled.getTime())) return false;
+            return Math.floor(scheduled.getTime() / 60000) < Math.floor(now.getTime() / 60000);
+        }
+
+        function atualizarAvisoAgendamentoOS() {
+            const input = document.getElementById('os-scheduled-at');
+            const feedback = document.getElementById('os-scheduled-at-feedback');
+            if (!input || !feedback || !input.value) {
+                if (feedback) feedback.textContent = '';
+                return;
+            }
+            const scheduled = new Date(input.value);
+            if (Number.isNaN(scheduled.getTime())) {
+                feedback.textContent = 'Informe uma data e hora válidas.';
+                feedback.dataset.kind = 'error';
+                return;
+            }
+            const label = scheduled.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+            if (agendamentoOSFicouNoPassado(scheduled)) {
+                feedback.textContent = 'Data/hora anterior ao momento atual. A emissão exigirá confirmação e ficará identificada na gestão administrativa.';
+                feedback.dataset.kind = 'warning';
+            } else if (scheduled.getTime() > Date.now()) {
+                feedback.textContent = 'Agendamento futuro: a OS ficará pendente até o início real do atendimento. ' + label + '.';
+                feedback.dataset.kind = 'success';
+            } else {
+                feedback.textContent = 'Agendamento para este momento. O início real será registrado quando o atendimento começar.';
+                feedback.dataset.kind = 'info';
+            }
+        }
+
         async function salvarNovaOS(e) {
             e.preventDefault();
             const form = e.currentTarget || document.getElementById('form-nova-os');
@@ -10016,6 +10069,19 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             // O serviço é legado e opcional na nova emissão. Mantemos a leitura
             // para preservar valor/compatibilidade quando alguém o preencher.
             const srvId = String(document.getElementById('os-select-servico')?.value || '').trim();
+            const scheduledValue = String(document.getElementById('os-scheduled-at')?.value || '').trim();
+            const scheduledDate = scheduledValue ? new Date(scheduledValue) : null;
+            if (!scheduledDate || Number.isNaN(scheduledDate.getTime())) {
+                alert('Informe uma data e hora válidas para o atendimento.');
+                document.getElementById('os-scheduled-at')?.focus();
+                return;
+            }
+            const retroactiveConfirmed = agendamentoOSFicouNoPassado(scheduledDate);
+            if (retroactiveConfirmed) {
+                const scheduledLabel = scheduledDate.toLocaleString('pt-BR', { dateStyle: 'full', timeStyle: 'short' });
+                const accepted = confirm('CONFIRMAR EMISSÃO RETROATIVA\n\nVocê está emitindo uma OS com agendamento anterior ao momento atual:\n' + scheduledLabel + '\n\nA criação real continuará registrada com a data e hora atuais. A administração verá que esta OS foi emitida retroativamente. O PDF do cliente não exibirá essa classificação.\n\nDeseja confirmar a emissão retroativa?');
+                if (!accepted) return;
+            }
 
             if (!cliId) { alert("Selecione um cliente válido para continuar."); document.getElementById('os-select-cliente')?.focus(); return; }
             if (!equipId) { alert("Selecione pelo menos um equipamento válido para esta OS."); document.getElementById('os-select-equipamento')?.focus(); return; }
@@ -10039,7 +10105,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     ? window.crypto.randomUUID()
                     : Date.now() + '-' + Math.random().toString(36).slice(2)),
                 protocolo: null,
-                data: new Date().toLocaleDateString('pt-BR'),
+                data: scheduledDate.toLocaleDateString('pt-BR'),
+                scheduledAt: scheduledDate.toISOString(),
+                retroactiveConfirmed,
                 clienteId: cliId,
                 equipamentoId: equipId,
                 tecnicoId: assignedTechnicianId,
@@ -10047,7 +10115,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 servicoId: srvId || null,
                 tipo: document.getElementById('os-select-tipo')?.value || 'Manutenção Corretiva',
                 valor: srv ? srv.valor : 0.00,
-                status: "Em Atendimento",
+                status: "Pendente",
                 desc: String(document.getElementById('os-desc')?.value || '').trim(),
                 orientacaoTecnico: String(document.getElementById('os-orientacao-tecnico')?.value || '').trim(),
                 pecasUsadas: [],
@@ -10639,6 +10707,12 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     const normalizedOrderStatus = String(o.status || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
                     const isPending = /concluida com pendencia|aguardando peca|aguardando aprovacao|retorno necessario|aguardando cliente/.test(normalizedOrderStatus);
                     const hasPartsUsed = Array.isArray(o.pecasUsadas) && o.pecasUsadas.some(part => Number(part?.qtd ?? part?.quantity ?? 0) > 0);
+                    const startMoment = o.startedAt || o.started_at || '';
+                    const startActionHtml = !isConcluido
+                      ? (startMoment
+                        ? '<div class="employee-start-recorded">Início registrado: <strong>' + escHtml(formatarDataHoraHistorico(startMoment)) + '</strong></div>'
+                        : '<button type="button" class="btn btn-primary employee-start-button" onclick="iniciarAtendimentoColaborador(&quot;' + escHtml(o.id) + '&quot;)">▶ Iniciar atendimento</button>')
+                      : (startMoment ? '<div class="employee-start-recorded">Início registrado: <strong>' + escHtml(formatarDataHoraHistorico(startMoment)) + '</strong></div>' : '');
                     const address = String(cli.endereco || o.localAtendimento || '').trim();
                     const mapsUrl = address
                       ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`
@@ -10666,6 +10740,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                           <div class="employee-location-card"><small>Local</small>${localHtml}</div>
                         </div>
                         <div class="employee-description"><small>Solicitação</small><p>${escHtml(o.desc || 'Sem descrição cadastrada.')}</p></div>
+                        ${startActionHtml}
                         ${o.prioridade || o.sla ? `<div class="employee-meta-row">${o.prioridade ? '<span>Prioridade: <b>'+escHtml(o.prioridade)+'</b></span>' : ''}${o.sla ? '<span>SLA: <b>'+escHtml(o.sla)+'</b></span>' : ''}</div>` : ''}
                         ${isConcluido ? '<div class="employee-complete">✓ Atendimento concluído. Evidências e assinatura permanecem registradas.</div>' : `
                           <details class="employee-execution">
@@ -11388,6 +11463,34 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             }
         }
 
+        async function iniciarAtendimentoColaborador(osId) {
+            const order = (ERP_STATE.ordens || []).find(item => String(item.id) === String(osId));
+            if (!order) { alert('OS não encontrada. Atualize a lista e tente novamente.'); return; }
+            if (isOSConcluida(order) || /cancelad/i.test(String(order.status || ''))) {
+                alert('Esta OS não está disponível para iniciar um novo atendimento.');
+                return;
+            }
+            if (order.startedAt || order.started_at) {
+                alert('O início desta OS já está registrado em ' + formatarDataHoraHistorico(order.startedAt || order.started_at) + '.');
+                return;
+            }
+            const previous = { status: order.status, startedAt: order.startedAt, started_at: order.started_at };
+            order.startedAt = new Date().toISOString();
+            order.status = 'Em Atendimento';
+            try {
+                const confirmation = await saveStateAndConfirmCloud({ critical: true, requiredOrderId: osId });
+                renderizarDbsControlCurrentMode(true);
+                alert(confirmation?.queuedLocally
+                    ? 'O início foi salvo neste dispositivo e aguarda confirmação da sincronização.'
+                    : 'Início do atendimento registrado e confirmado na nuvem.');
+            } catch (error) {
+                Object.assign(order, previous);
+                persistDbsControlLocalSnapshot(getPersistableState());
+                alert('O início do atendimento não foi confirmado. A OS foi restaurada ao estado anterior. ' +
+                    (error instanceof Error ? error.message : 'Verifique a conexão e tente novamente.'));
+            }
+        }
+
         async function concluirOSMobile(osId) {
             const os = ERP_STATE.ordens.find(o => String(o.id) === String(osId));
             const canvas = document.getElementById(`sig-canvas-${osId}`);
@@ -11401,6 +11504,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const geoFeedback = document.getElementById(`dbs-mob-geo-${osId}`);
 
             if (!os) return;
+            if (!os.startedAt && !os.started_at) {
+                alert('Antes de registrar a execução, toque em “Iniciar atendimento” para gravar a hora real de início desta OS.');
+                return;
+            }
 
             const relatoTecnico = String(relatoInput?.value || '').trim();
             const atendimentoStatus = normalizarStatusAtendimentoMobile(resultInput?.value);
@@ -11735,6 +11842,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         }
 
         function atualizarSelects() {
+            const scheduledInput = document.getElementById('os-scheduled-at');
+            if (scheduledInput && !scheduledInput.value) scheduledInput.value = formatarDataHoraInputLocal();
+            atualizarAvisoAgendamentoOS();
             const cli = document.getElementById('os-select-cliente');
             const eqCli = document.getElementById('eq-select-cliente');
             const tec = document.getElementById('os-select-tecnico');
