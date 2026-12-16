@@ -217,7 +217,7 @@ assert.doesNotMatch(
 includes(actorIdentityMigration, "WHERE auth_id = v_actor AND status = 'ativo'", "Every updated RPC must map the JWT subject to an active internal user.");
 assert.match(
   actorIdentityMigration,
-  /'work-order-car-stock:'\\s*\\|\\|\\s*v_key,\\s*v_user\\.id,\\s*'posted'/,
+  /'work-order-car-stock:'\s*\|\|\s*v_key,\s*v_user\.id,\s*'posted'/,
   "Treasury ledger actor references must use the internal user ID.",
 );
 includes(actorIdentityMigration, "confirmed_by, result", "Quote installation audit must retain the confirmer.");
