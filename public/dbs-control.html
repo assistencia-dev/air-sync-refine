@@ -5401,7 +5401,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const equipmentId = String(equipment?.id || '').trim();
             const orderId = String(order?.id || '').trim();
             const canonicalVersion = Number(orderVersion);
-            if (Number.isFinite(canonicalVersion) && canonicalVersion > 0 && order) order.version = canonicalVersion;
+            if (Number.isFinite(canonicalVersion) && canonicalVersion > 0 && order) {
+                order.version = Math.max(Number(order.version ?? 0), canonicalVersion);
+            }
             if (!equipmentId || !orderId || !DBS_CONTROL_SYNC_BASE_STATE) return false;
             const base = dbsControlClone(DBS_CONTROL_SYNC_BASE_STATE);
             const equipmentRows = Array.isArray(base.equipamentos) ? base.equipamentos.slice() : [];
