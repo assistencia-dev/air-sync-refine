@@ -3123,6 +3123,7 @@ async function persistDbsControlMasterDeltas(
     if(!equipmentStatus)throw new Error("DBS_EQUIPMENT_STATUS_INVALID: selecione Ativo, Inativo ou Baixado.");
     const installationDateValue = [equipment?.dataInstalacao, equipment?.installation_date]
       .find((value) => String(value ?? "").trim() !== "");
+    const normalizedInstallationDate = normalizeDbsControlEquipmentInstallationDate(installationDateValue);
     const payload:any={
       client_id:clientId,site_id:resolvedSiteId,
       tag_code:String(equipment?.tag??equipment?.patrimonio??equipment?.codigo??equipment?.tag_code??"").trim()||null,
@@ -3132,9 +3133,12 @@ async function persistDbsControlMasterDeltas(
       serial_number:String(equipment?.serie??equipment?.numeroSerie??equipment?.serial_number??"").trim()||null,
       capacity:String(equipment?.capacidade??equipment?.capacity??"").trim()||null,
       environment:String(equipment?.ambiente??equipment?.localizacao??equipment?.environment??"").trim()||null,
-      installation_date:normalizeDbsControlEquipmentInstallationDate(installationDateValue),
       status:equipmentStatus,technical_notes:technicalNotes,updated_at:new Date().toISOString(),
     };
+    // Omitir datas vazias evita enviar "" ao PostgREST e também impede que um
+    // upsert legado apague uma data de instalação já existente. Em novos
+    // equipamentos, a coluna nullable assume NULL por padrão.
+    if (normalizedInstallationDate) payload.installation_date = normalizedInstallationDate;
     if (isDbsControlUuid(rawId)) payload.id = rawId;
     const saved = await supabaseAdmin.from("dbs_control_equipment").upsert(payload).select("id").single();
     if (saved.error || !saved.data) throw new Error(saved.error?.message ?? "Equipamento não retornado.");
