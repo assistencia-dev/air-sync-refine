@@ -195,6 +195,7 @@ function createHarness({ saveCloud, registerEquipment, online = true, commitEqui
       persistDbsControlLocalStateOnly() {},
     },
     isOSConcluida: os => /^(concluida|concluido|finalizada|finalizado)$/i.test(String(os?.status || "")),
+    escHtml: value => String(value ?? "").replace(/[&<>"']/g, character => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[character])),
     console: { error() {} },
     Date,
     Set,
