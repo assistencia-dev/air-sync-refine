@@ -2715,7 +2715,7 @@
     .dbs-history-body { padding:12px 14px 16px; }
   }
 </style>
-    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261211-day-activities-list-only-1">
+    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261211-day-activities-list-only-1-20261216-company-os-filter-1">
     <style id="dbs-employee-experience-v2">
       body.dbs-control-employee-mode { background:#f3f7fc !important; color:#14243a; }
       /* Colaborador: área de trabalho própria, sem menu administrativo lateral. Ocultar navegação não remove nem altera funções/dados administrativos. */
@@ -4234,7 +4234,8 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     <section class="filter-bar os-filter-panel" role="group" aria-label="Filtros da lista de ordens de serviço">
                         <div class="os-filter-heading"><strong>Filtros da lista de OS</strong><span>Pesquise e combine os critérios para localizar exatamente as ordens desejadas.</span></div>
                         <div class="os-filter-grid">
-                            <label class="os-filter-field os-filter-field-search"><span>Busca rápida</span><input type="search" id="os-search-input" aria-label="Buscar ordens de serviço" oninput="agendarFiltrosOS()" placeholder="OS, cliente, tipo, TAG, modelo ou técnico"></label>
+                            <label class="os-filter-field os-filter-field-search"><span>Busca rápida</span><input type="search" id="os-search-input" aria-label="Buscar ordens de serviço" oninput="agendarFiltrosOS()" placeholder="OS, empresa, filial, cliente, TAG ou técnico"></label>
+                            <label class="os-filter-field os-filter-field-company"><span>Empresa / grupo</span><select id="os-filter-empresa" aria-label="Filtrar por empresa ou grupo" onchange="aplicarFiltrosOS()"><option value="">Todas as empresas</option></select></label>
                             <label class="os-filter-field os-filter-field-status"><span>Situação</span><select id="os-filter-status" aria-label="Filtrar por situação da OS" onchange="aplicarFiltrosOS()">
                                 <option value="ATIVAS">OS ativas (padrão)</option>
                                 <option value="TODOS">Todas as não arquivadas</option>
@@ -4918,6 +4919,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         </div>
     </main>
 
+    <script src="/dbs-control-company-groups.js?v=20261216-company-groups-1"></script>
     <script src="/dbs-control-employee-days.js?v=20261202-activity-dates-2"></script>
     <script src="/dbs-control-route-planner.js?v=20261125-4"></script>
     <script src="/dbs-control-pmoc-route.js?v=20261201-2"></script>
@@ -7573,15 +7575,46 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             if (codigo === 'CONCLUIDA') return 'success';
             return 'info';
         }
+        function obterGrupoEmpresaOS(cliente) {
+            return window.DbsControlCompanyGroups?.groupForClient(cliente) || {
+                key: cliente?.id ? 'cliente:' + String(cliente.id) : '__sem_empresa__',
+                label: String(cliente?.nome || cliente?.nomeFantasia || cliente?.razaoSocial || 'Empresa não identificada'),
+                grouped: false
+            };
+        }
+        function popularFiltroEmpresaOS(select, previousValue = '') {
+            if (!select) return;
+            const clients = new Map((Array.isArray(ERP_STATE?.clientes) ? ERP_STATE.clientes : []).map(client => [String(client.id), client]));
+            const groups = new Map();
+            (Array.isArray(ERP_STATE?.ordens) ? ERP_STATE.ordens : []).filter(order => !order?.excluidaEm).forEach(order => {
+                const client = clients.get(String(order?.clienteId || '')) || null;
+                const group = obterGrupoEmpresaOS(client);
+                const entry = groups.get(group.key) || { ...group, clientIds: new Set(), orderCount: 0 };
+                if (order?.clienteId) entry.clientIds.add(String(order.clienteId));
+                entry.orderCount += 1;
+                groups.set(group.key, entry);
+            });
+            const options = Array.from(groups.values()).sort((a,b) => a.label.localeCompare(b.label, 'pt-BR', { sensitivity:'base' }));
+            select.innerHTML = '<option value="">Todas as empresas</option>' + options.map(group => {
+                const unitCount = group.clientIds.size;
+                const unitsLabel = unitCount > 1 ? ' · ' + unitCount + ' unidades' : '';
+                return '<option value="' + escDbsControl(group.key) + '">' + escDbsControl(group.label) + unitsLabel + ' · ' + group.orderCount + ' OS</option>';
+            }).join('');
+            select.value = groups.has(String(previousValue)) ? String(previousValue) : '';
+        }
+
         function popularFiltrosOS() {
+            const companyEl = document.getElementById('os-filter-empresa');
+            const companyValue = companyEl?.value || '';
             const clientEl = document.getElementById('os-filter-cliente');
             const techEl = document.getElementById('os-filter-tecnico');
             const typeEl = document.getElementById('os-filter-tipo');
-            if (!clientEl && !techEl && !typeEl) return;
+            if (!companyEl && !clientEl && !techEl && !typeEl) return;
             const clientValue = clientEl?.value || '';
             const techValue = techEl?.value || '';
             const clients = (Array.isArray(ERP_STATE?.clientes) ? ERP_STATE.clientes : []).slice().sort((a,b) => String(a?.nome || '').localeCompare(String(b?.nome || ''), 'pt-BR'));
             const technicians = (Array.isArray(ERP_STATE?.tecnicos) ? ERP_STATE.tecnicos : []).slice().sort((a,b) => String(a?.nome || '').localeCompare(String(b?.nome || ''), 'pt-BR'));
+            popularFiltroEmpresaOS(companyEl, companyValue);
             if (clientEl) {
                 clientEl.innerHTML = '<option value="">Todos os clientes</option>' + clients.map(c => `<option value="${escDbsControl(c.id)}">${escDbsControl(c.nome || 'Cliente sem nome')}</option>`).join('');
                 clientEl.value = clients.some(c => String(c.id) === String(clientValue)) ? clientValue : '';
@@ -7608,6 +7641,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         function aplicarFiltrosOS() {
             popularFiltrosOS();
             const search = String(document.getElementById('os-search-input')?.value || '').trim().toLocaleLowerCase('pt-BR');
+            const companyFilter = document.getElementById('os-filter-empresa')?.value || '';
             const statusFilter = document.getElementById('os-filter-status')?.value || 'ATIVAS';
             const classificationFilter = document.getElementById('os-filter-classificacao')?.value || '';
             const clientFilter = document.getElementById('os-filter-cliente')?.value || '';
@@ -7628,6 +7662,8 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const priority = row.getAttribute('data-priority') || '';
                 const osType = row.getAttribute('data-type-filter') || '';
                 const classifications = (row.getAttribute('data-classifications') || '').split('|').filter(Boolean);
+                const companyGroup = row.getAttribute('data-company-group') || '__sem_empresa__';
+                const matchCompany = !companyFilter || companyGroup === String(companyFilter);
                 const searchable = (row.getAttribute('data-search') || row.innerText || '').toLocaleLowerCase('pt-BR');
                 const matchSearch = !search || searchable.includes(search);
                 const matchStatus = classificationBroadensStatus ? !archived : statusFilter === 'Arquivadas' ? archived :
@@ -7640,7 +7676,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const matchType = !typeFilter || osType === typeFilter;
                 const matchFrom = !from || (date && date >= from);
                 const matchTo = !to || (date && date <= to);
-                const matches = matchSearch && matchStatus && matchClassification && matchClient && matchTechnician && matchPriority && matchType && matchFrom && matchTo;
+                const matches = matchCompany && matchSearch && matchStatus && matchClassification && matchClient && matchTechnician && matchPriority && matchType && matchFrom && matchTo;
                 row.style.display = matches ? '' : 'none';
                 if (matches) visible += 1;
             });
@@ -7648,11 +7684,13 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             if (summary) {
                 const selectedType = document.getElementById('os-filter-tipo')?.selectedOptions?.[0]?.textContent || '';
                 const typeSummary = typeFilter ? ' · Tipo: ' + selectedType.replace(/\s+\([\d.]+\)$/, '') : '';
-                summary.textContent = `${visible.toLocaleString('pt-BR')} de ${rows.length.toLocaleString('pt-BR')} OS exibidas${classificationFilter ? ' · ' + (ROTULOS_CLASSIFICACAO_OS[classificationFilter] || classificationFilter) : ''}${typeSummary}.`;
+                const selectedCompany = document.getElementById('os-filter-empresa')?.selectedOptions?.[0]?.textContent || '';
+                const companySummary = companyFilter ? ' · Empresa: ' + selectedCompany : '';
+                summary.textContent = `${visible.toLocaleString('pt-BR')} de ${rows.length.toLocaleString('pt-BR')} OS exibidas${companySummary}${classificationFilter ? ' · ' + (ROTULOS_CLASSIFICACAO_OS[classificationFilter] || classificationFilter) : ''}${typeSummary}.`;
             }
         }
         function limparFiltrosOS() {
-            ['os-search-input','os-filter-search-tipo','os-filter-search-cliente','os-filter-search-tecnico','os-filter-from','os-filter-to','os-filter-classificacao','os-filter-cliente','os-filter-tecnico','os-filter-prioridade','os-filter-tipo'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+            ['os-search-input','os-filter-empresa','os-filter-search-tipo','os-filter-search-cliente','os-filter-search-tecnico','os-filter-from','os-filter-to','os-filter-classificacao','os-filter-cliente','os-filter-tecnico','os-filter-prioridade','os-filter-tipo'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
             const status=document.getElementById('os-filter-status'); if(status) status.value='ATIVAS';
             ['os-filter-search-tipo','os-filter-search-cliente','os-filter-search-tecnico'].forEach(id => { const input=document.getElementById(id); if(input) filtrarOpcoesFiltroPesquisavel(input); });
             aplicarFiltrosOS();
@@ -8433,6 +8471,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const sourceOrders = dashboardMode ? ERP_STATE.ordens.filter(o => !o.arquivadaEm && !o.excluidaEm).slice(0, 8) : ERP_STATE.ordens.filter(o => !o.excluidaEm);
             const rowsHtml = sourceOrders.map(o => {
                 const cli = clientById.get(String(o.clienteId)) || {};
+                const companyGroup = obterGrupoEmpresaOS(cli);
                 const eq = equipmentById.get(String(o.equipamentoId)) || {};
                 const technicianId = String(o.tecnicoId ?? o.employeeId ?? '');
                 const tec = technicianById.get(technicianId) || {};
@@ -8444,10 +8483,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const classificationCodes = classificacoesOS(o);
                 const classificationLabels = classificationCodes.map(code => ROTULOS_CLASSIFICACAO_OS[code] || code);
                 const priority = normalizarTextoOperacional(o.prioridade || o.priority || 'normal');
-                const searchText = [o.id,o.data,o.status,o.tipo,o.desc,o.diagnostico,o.trabalhoExecutado,o.observacao,o.observacaoTecnico,o.observacaoComplementarTecnico,o.localAtendimento,o.prioridade,o.sla,classificationLabels.join(' '),cli.nome,cli.cnpj,cli.endereco,eq.tag,eq.tipo,eq.modelo,eq.ambiente,tec.nome,o.tecnicoNome].join(' ').replace(/"/g,'&quot;');
+                const searchText = [o.id,o.data,o.status,o.tipo,o.desc,o.diagnostico,o.trabalhoExecutado,o.observacao,o.observacaoTecnico,o.observacaoComplementarTecnico,o.localAtendimento,o.prioridade,o.sla,classificationLabels.join(' '),companyGroup.label,cli.nome,cli.cnpj,cli.endereco,eq.tag,eq.tipo,eq.modelo,eq.ambiente,tec.nome,o.tecnicoNome].join(' ').replace(/"/g,'&quot;');
                 const classificationHtml = classificationLabels.map((label, index) => `<span class="os-classification-chip ${classeVisualClassificacao(classificationCodes[index])}">${escDbsControl(label)}</span>`).join('');
                 return `
-                    <tr data-status="${escDbsControl(o.status)}" data-archived="${archived ? 'true' : 'false'}" data-date="${normalizarDataFiltroOS(o.data)}" data-client="${escDbsControl(o.clienteId || '')}" data-technician="${escDbsControl(technicianId)}" data-priority="${escDbsControl(priority)}" data-type-filter="${escDbsControl(chaveFiltroTipoOS(o.tipo ?? o.type ?? o.tipoOS))}" data-classifications="${escDbsControl(classificationCodes.join('|'))}" data-search="${escDbsControl(searchText)}" data-sort-protocol="${escDbsControl(o.protocolo || o.id || '')}" data-sort-client="${escDbsControl(cli.nome || '')}" data-sort-equipment="${escDbsControl([eq.tag,eq.tipo,eq.modelo].filter(Boolean).join(' '))}" data-sort-technician="${escDbsControl(tec.nome || o.tecnicoNome || '')}" data-sort-type="${escDbsControl(o.tipo || '')}" data-sort-value="${Number(o.valor || 0)}" data-sort-status="${escDbsControl(statusLabel)}">
+                    <tr data-status="${escDbsControl(o.status)}" data-archived="${archived ? 'true' : 'false'}" data-date="${normalizarDataFiltroOS(o.data)}" data-client="${escDbsControl(o.clienteId || '')}" data-technician="${escDbsControl(technicianId)}" data-priority="${escDbsControl(priority)}" data-type-filter="${escDbsControl(chaveFiltroTipoOS(o.tipo ?? o.type ?? o.tipoOS))}" data-company-group="${escDbsControl(companyGroup.key)}" data-classifications="${escDbsControl(classificationCodes.join('|'))}" data-search="${escDbsControl(searchText)}" data-sort-protocol="${escDbsControl(o.protocolo || o.id || '')}" data-sort-client="${escDbsControl(cli.nome || '')}" data-sort-equipment="${escDbsControl([eq.tag,eq.tipo,eq.modelo].filter(Boolean).join(' '))}" data-sort-technician="${escDbsControl(tec.nome || o.tecnicoNome || '')}" data-sort-type="${escDbsControl(o.tipo || '')}" data-sort-value="${Number(o.valor || 0)}" data-sort-status="${escDbsControl(statusLabel)}">
                         <td><input type="checkbox" class="chk-os-item" value="${escDbsControl(o.id)}" onchange="atualizarSelecaoOS()" ${archived ? 'disabled' : ''}></td>
                         <td><button type="button" class="os-id-link" style="all:unset;cursor:pointer;font-weight:800;color:#0369a1;text-decoration:underline" onclick="abrirVisualizacaoOS('${o.id}')">${escDbsControl(o.id)}</button>${archived ? '<small style="display:block;color:#64748b">Arquivada</small>' : ''}</td>
                         <td>${escDbsControl(o.data || '—')}</td>

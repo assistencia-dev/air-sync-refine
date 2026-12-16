@@ -1148,8 +1148,8 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-template-areas:
-    "search search search search status status type type client client technician technician"
-    "classification classification classification priority priority dates dates dates actions actions actions actions";
+    "search search search search company company status status type type client client"
+    "technician technician classification classification priority priority dates dates dates actions actions actions";
   align-items: end;
   gap: 12px 10px;
 }
@@ -1170,6 +1170,7 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
   white-space: nowrap;
 }
 #tab-ordens .os-filter-field-search { grid-area: search; }
+#tab-ordens .os-filter-field-company { grid-area: company; }
 #tab-ordens .os-filter-field-status { grid-area: status; }
 #tab-ordens .os-filter-field-type { grid-area: type; }
 #tab-ordens .os-filter-field-classification { grid-area: classification; }
@@ -1300,9 +1301,9 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
     grid-template-columns: repeat(6, minmax(0, 1fr));
     grid-template-areas:
       "search search search search search search"
-      "status status type type client client"
-      "technician technician classification classification priority priority"
-      "dates dates dates actions actions actions";
+      "company company status status type type"
+      "client client technician technician classification classification"
+      "priority priority dates dates actions actions";
   }
 }
 @media (max-width: 640px) {
@@ -1313,6 +1314,7 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "search"
+      "company"
       "status"
       "type"
       "classification"
