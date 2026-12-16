@@ -13,6 +13,42 @@ const theme = fs.readFileSync(path.join(root, "public/dbs-control-theme.css"), "
 
 assert.match(html, /id="os-scheduled-at" type="datetime-local" required/,
   "A emissão precisa permitir escolher data e hora do atendimento.");
+assert.match(html, /os-premium-row os-premium-row-schedule/,
+  "O agendamento deve usar a grade padrão do formulário de OS.");
+assert.match(html, /class="form-group os-premium-field os-premium-schedule-field"/,
+  "O campo de agendamento deve compartilhar o estilo dos demais campos.");
+assert.match(html, /oninput="marcarEdicaoAgendamentoOS\(\)" onchange="marcarEdicaoAgendamentoOS\(\)"/,
+  "A alteração manual precisa ser identificada para preservar a escolha do operador.");
+assert.match(html, /function prepararAgendamentoOSPadrao\(\)/,
+  "A data e a hora atuais devem ser preenchidas automaticamente ao abrir Nova OS.");
+assert.match(html, /tabId === 'tab-nova-os'\) prepararAgendamentoOSPadrao\(\)/,
+  "A abertura da aba Nova OS deve atualizar o horário padrão.");
+assert.match(html, /scheduledInput && scheduledInput\.dataset\.userEdited !== 'true'[\s\S]*?scheduledInput\.value = formatarDataHoraInputLocal\(\)/,
+  "O horário automático deve ser atualizado novamente no envio quando não houve edição manual.");
+assert.match(html, /scheduleInputAfterSave\.dataset\.userEdited = 'false'/,
+  "Após salvar, a próxima OS deve voltar ao preenchimento automático.");
+
+const defaultStart = html.indexOf("function prepararAgendamentoOSPadrao()");
+const defaultEnd = html.indexOf("function marcarEdicaoAgendamentoOS()", defaultStart);
+assert.ok(defaultStart >= 0 && defaultEnd > defaultStart, "O preenchimento automático deve estar isolado para teste.");
+let defaultInput = { value: "", dataset: {} };
+let defaultNoticeUpdates = 0;
+const defaultContext = {
+  document: { getElementById: () => defaultInput },
+  formatarDataHoraInputLocal: () => "2026-12-16T14:25",
+  atualizarAvisoAgendamentoOS: () => { defaultNoticeUpdates += 1; },
+};
+vm.runInNewContext(
+  html.slice(defaultStart, defaultEnd) + "\nthis.prepareDefault = prepararAgendamentoOSPadrao;",
+  defaultContext,
+  { filename: "dbs-control-schedule-default.js" },
+);
+defaultContext.prepareDefault();
+assert.equal(defaultInput.value, "2026-12-16T14:25", "Um campo sem edição deve receber a data/hora atuais.");
+defaultInput = { value: "2027-01-02T08:00", dataset: { userEdited: "true" } };
+defaultContext.prepareDefault();
+assert.equal(defaultInput.value, "2027-01-02T08:00", "Uma data/hora escolhida manualmente deve ser preservada.");
+assert.equal(defaultNoticeUpdates, 2, "O aviso deve ser atualizado nos dois cenários.");
 assert.match(html, /function atualizarAvisoAgendamentoOS\(\)/,
   "A tela deve explicar quando o agendamento está no passado ou no futuro.");
 assert.match(html, /function agendamentoOSFicouNoPassado\(value, now = new Date\(\)\)/,
@@ -96,8 +132,10 @@ assert.doesNotMatch(pdf, /retroactiveConfirmed|retroactive_confirmation|Emissão
 
 assert.match(route, /20261216-os-scheduling-backdating-1/,
   "O shell deve invalidar o cache para carregar o agendamento.");
-assert.match(theme, /#form-nova-os \.os-premium-schedule-panel/,
-  "O campo de agendamento deve ter estilo isolado.");
+assert.match(theme, /#form-nova-os \.os-premium-row-schedule/,
+  "O agendamento deve compartilhar a grade padrão, sem painel visual separado.");
+assert.doesNotMatch(theme, /os-premium-schedule-panel/,
+  "O painel visual exclusivo de agendamento deve ser removido.");
 assert.match(pkg, /test-dbs-control-scheduling\.cjs/,
   "Os testes de agendamento devem entrar no prebuild.");
 
