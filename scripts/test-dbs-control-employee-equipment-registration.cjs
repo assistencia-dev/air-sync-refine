@@ -40,9 +40,11 @@ const registrationSource = html.slice(start, end);
 assert.match(registrationSource, /await window\.registerDbsControlEquipmentOnWorkOrder\(equipamento\)/, "O cadastro online deve usar a operação direta, isolada da fila geral da OS.");
 assert.match(registrationSource, /await window\.saveStateAndConfirmCloud\(\)/, "O cadastro offline deve continuar usando a fila local durável.");
 assert.match(registrationSource, /window\.persistDbsControlLocalStateOnly\?\.\(\)/, "A cópia local deve ser preservada antes da operação remota.");
-assert.match(html, /window\.markDbsControlEquipmentRegistrationCommitted = function/, "O formulário deve atualizar a base local sem recarregar a tela.");
+assert.match(html, /window\.markDbsControlEquipmentRegistrationCommitted = function/,"O formulário deve atualizar a base local sem recarregar a tela.");
+assert.match(html, /existingVersion > incomingVersion/, "Um ACK atrasado não pode regredir a versão nem o vínculo de uma OS já sincronizada.");
+assert.match(html, /message\.workOrder\?\.id/, "O ACK direto precisa transportar a OS canônica que foi confirmada.");
 assert.match(html, /order\.version = canonicalVersion[\s\S]*?baseOrder\.version = canonicalVersion/, "O ACK deve avançar a versão local da OS, evitando conflito no próximo salvamento.");
-assert.match(registrationSource, /window\.markDbsControlEquipmentRegistrationCommitted\?\.\(equipamento, os, result\.orderVersion\)/, "O ACK direto deve consolidar equipamento, vínculo e versão da OS na base local.");
+assert.match(registrationSource, /window\.markDbsControlEquipmentRegistrationCommitted\?\.\(equipamento, os, result\.orderVersion, result\.workOrder\)/, "O ACK direto deve consolidar equipamento, vínculo, versão e estado canônico da OS na base local.");
 assert.match(registrationSource, /container\.appendChild\(wrapper\)/, "O botão + deve inserir outro formulário independente.");
 assert.match(registrationSource, /async function cadastrarEquipamentoNaOS\(osId, formId = '1'\)/, "Cada formulário precisa salvar por seu próprio identificador.");
 assert.match(registrationSource, /os\.equipamentosIds = linkedIds/, "A lista deve usar o nome de campo consumido pelo servidor.");
@@ -207,9 +209,13 @@ function createHarness({ saveCloud, registerEquipment, online = true, commitEqui
     saveCloud: async () => { saveCalls += 1; return { ok: true }; },
     registerEquipment: async record => {
       directCalls += 1;
-      return { ok: true, linked: true, equipmentId: record.id, workOrderId: record.ordemServicoId, orderVersion: directCalls + 1 };
+      return { ok: true, linked: true, equipmentId: record.id, workOrderId: record.ordemServicoId, orderVersion: directCalls + 1, workOrder: { id: record.ordemServicoId, version: directCalls + 1 } };
     },
-    commitEquipment: (_equipment, order, version) => { baselineCommits += 1; order.version = version; },
+    commitEquipment: (_equipment, order, version, canonicalOrder) => {
+      baselineCommits += 1;
+      order.version = version;
+      assert.equal(canonicalOrder.id, success.ids.ORDER_ID);
+    },
   });
   await success.context.cadastrarEquipamentoNaOS(success.ids.ORDER_ID, "1");
   assert.equal(directCalls, 1, "O cadastro online deve chamar diretamente o endpoint de equipamento.");
