@@ -41,7 +41,7 @@ assert.match(registrationSource, /await window\.registerDbsControlEquipmentOnWor
 assert.match(registrationSource, /await window\.saveStateAndConfirmCloud\(\)/, "O cadastro offline deve continuar usando a fila local durável.");
 assert.match(registrationSource, /window\.persistDbsControlLocalStateOnly\?\.\(\)/, "A cópia local deve ser preservada antes da operação remota.");
 assert.match(html, /window\.markDbsControlEquipmentRegistrationCommitted = function/, "O formulário deve atualizar a base local sem recarregar a tela.");
-assert.match(html, /baseOrder\.version = canonicalVersion[\s\S]*?order\.version = canonicalVersion/, "O ACK deve avançar a versão local da OS, evitando conflito no próximo salvamento.");
+assert.match(html, /order\.version = canonicalVersion[\s\S]*?baseOrder\.version = canonicalVersion/, "O ACK deve avançar a versão local da OS, evitando conflito no próximo salvamento.");
 assert.match(registrationSource, /window\.markDbsControlEquipmentRegistrationCommitted\?\.\(equipamento, os, result\.orderVersion\)/, "O ACK direto deve consolidar equipamento, vínculo e versão da OS na base local.");
 assert.match(registrationSource, /container\.appendChild\(wrapper\)/, "O botão + deve inserir outro formulário independente.");
 assert.match(registrationSource, /async function cadastrarEquipamentoNaOS\(osId, formId = '1'\)/, "Cada formulário precisa salvar por seu próprio identificador.");
