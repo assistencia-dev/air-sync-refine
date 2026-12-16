@@ -2870,9 +2870,9 @@ function DbsControlPage() {
             throw new Error("A nuvem não confirmou o vínculo deste equipamento com a OS.");
           }
 
-          // O ACK significa que o equipamento e a relação já foram lidos da base
-          // oficial. A hidratação completa atualiza a base de comparação sem
-          // regravar a OS inteira nem competir com o autosave de execução.
+          // O ACK significa que a linha e o vínculo foram confirmados no banco.
+          // A tela atualiza apenas a base local dos campos comprometidos; não
+          // recarrega o iframe nem regrava a OS inteira.
           reply({
             ok: true,
             linked: true,
@@ -2880,22 +2880,7 @@ function DbsControlPage() {
             workOrderId: result.workOrderId,
             equipment: result.equipment,
           });
-          void getDbsControlCloudState()
-            .then((cloud) => {
-              if (!cloud?.state) return;
-              if (employeeModeRef.current) setEmployeeOfflineState(cloud.state);
-              iframeRef.current?.contentWindow?.postMessage({
-                type: "DBS_CONTROL_CLOUD_STATE",
-                state: cloud.state,
-                baseState: cloud.state,
-              }, window.location.origin);
-              sendDashboardSummary();
-            })
-            .catch((refreshError) => {
-              logSyncEvent("equipment_registration_refresh_error", {
-                message: refreshError instanceof Error ? refreshError.message : "Falha ao atualizar a leitura após cadastrar equipamento.",
-              });
-            });
+          sendDashboardSummary();
         } catch (error) {
           reply({
             ok: false,
