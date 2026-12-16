@@ -24,10 +24,8 @@ const comparatorSource = html.slice(comparatorStart, comparatorEnd) + "\nthis.co
 const comparatorContext = {};
 vm.runInNewContext(comparatorSource, comparatorContext, { filename: "dbs-control-schedule-helper.js" });
 const now = new Date("2026-12-16T12:30:45-03:00");
-assert.equal(comparatorContext.compareSchedule(new Date("2026-12-16T12:30:01-03:00"), now), false,
-  "O minuto atual não deve ser tratado como retroativo por causa dos segundos.");
-assert.equal(comparatorContext.compareSchedule(new Date("2026-12-16T12:29:00-03:00"), now), true,
-  "Um agendamento em minuto anterior deve exigir confirmação.");
+assert.equal(comparatorContext.compareSchedule(new Date("2026-12-16T12:30:00-03:00"), now), true,
+  "Uma data/hora anterior por segundos também deve exigir confirmação.");
 assert.equal(comparatorContext.compareSchedule(new Date("2026-12-16T12:31:00-03:00"), now), false,
   "Um agendamento futuro não deve exigir confirmação.");
 

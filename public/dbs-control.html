@@ -10022,14 +10022,17 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         function formatarDataHoraInputLocal(value = new Date()) {
             const date = value instanceof Date ? value : new Date(value);
             if (Number.isNaN(date.getTime())) return '';
-            const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+            const rounded = new Date(date.getTime());
+            rounded.setSeconds(0, 0);
+            if (date.getTime() > rounded.getTime()) rounded.setMinutes(rounded.getMinutes() + 1);
+            const local = new Date(rounded.getTime() - rounded.getTimezoneOffset() * 60000);
             return local.toISOString().slice(0, 16);
         }
 
         function agendamentoOSFicouNoPassado(value, now = new Date()) {
             const scheduled = value instanceof Date ? value : new Date(value);
             if (Number.isNaN(scheduled.getTime())) return false;
-            return Math.floor(scheduled.getTime() / 60000) < Math.floor(now.getTime() / 60000);
+            return scheduled.getTime() < now.getTime();
         }
 
         function atualizarAvisoAgendamentoOS() {

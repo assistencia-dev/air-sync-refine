@@ -3537,7 +3537,7 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
       const scheduledTimestamp = Date.parse(String((fullPatch as any).scheduled_at || ""));
       const isRetroactiveCreate = isNewWorkOrder
         && Number.isFinite(scheduledTimestamp)
-        && Math.floor(scheduledTimestamp / 60000) < Math.floor(Date.now() / 60000);
+        && scheduledTimestamp < Date.now();
       if (isRetroactiveCreate && order?.retroactiveConfirmed !== true) {
         throw new Error("DBS_OS_RETROACTIVE_CONFIRMATION_REQUIRED: esta OS possui agendamento anterior ao momento atual. Confirme explicitamente a emissão retroativa antes de salvar.");
       }
