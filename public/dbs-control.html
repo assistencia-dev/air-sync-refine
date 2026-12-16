@@ -10831,6 +10831,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             }
 
             let equipamento = null;
+            let usedDirectOnlineRegistration = false;
             const fields = ['tipo','modelo','gas','btu','ambiente','marca','serie','tag'];
             const read = key => String(document.getElementById('pwa-eq-' + key + '-' + osId + '-' + formId)?.value || '').trim();
             const values = {
@@ -10955,6 +10956,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     }
                     result = await window.saveStateAndConfirmCloud();
                 } else {
+                    usedDirectOnlineRegistration = true;
                     if (typeof window.registerDbsControlEquipmentOnWorkOrder !== 'function') {
                         throw new Error('O cadastro direto seguro ainda não está disponível. O equipamento foi preservado neste aparelho.');
                     }
@@ -10986,6 +10988,80 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             } catch (error) {
                 const message = error instanceof Error ? error.message : 'Falha ao cadastrar o equipamento.';
                 const permanentValidation = /DBS_EQUIPMENT_(?:BASE_REQUIRED|ID_INVALID|ID_ALREADY_USED|INVALID|OS_REQUIRED|OS_NOT_FOUND|OS_NOT_ASSIGNED|OS_CLOSED|CLIENT_MISMATCH|CLIENT_OUT_OF_SCOPE|CLIENT_NOT_FOUND|CLIENT_INACTIVE|SITE_INVALID|SITE_CLIENT_MISMATCH|TAG_INVALID|TAG_DUPLICATE|INVALID_DATE)/.test(message);
+
+                // Se o endpoint online expirar, a cópia no ERP_STATE não basta:
+                // ela não é retomada pela fila. Encaminhe o mesmo UUID e o mesmo
+                // vínculo da OS para a fila IndexedDB do shell autenticado.
+                if (equipamento && !permanentValidation && usedDirectOnlineRegistration
+                    && typeof window.saveStateAndConfirmCloud === 'function') {
+                    equipamento.__dbs_control_sync_state = 'pending';
+                    try {
+                        const queued = await window.saveStateAndConfirmCloud({
+                            critical: true,
+                            requiredOrderId: String(os?.id || osId)
+                        });
+                        if (queued?.queuedLocally === true) {
+                            window.persistDbsControlLocalStateOnly?.();
+                            refreshEquipmentLabel();
+                            setFeedback(
+                                'O envio direto falhou (' + message + '). O mesmo equipamento foi preservado na fila durável deste aparelho, com o mesmo ID e vínculo da OS. Mantenha o DBS CONTROL aberto e conectado até a confirmação da nuvem.',
+                                'pending'
+                            );
+                            return;
+                        }
+
+                        const appliedOrder = (Array.isArray(queued?.appliedOrders) ? queued.appliedOrders : [])
+                            .find(item => String(item?.id || '') === String(os?.id || osId));
+                        const appliedVersion = Number(appliedOrder?.version ?? 0);
+                        if (queued?.ok === true && appliedOrder
+                            && Number.isFinite(appliedVersion) && appliedVersion > 0) {
+                            const committedOrder = (Array.isArray(queued?.committedChanges?.ordens)
+                                ? queued.committedChanges.ordens : [])
+                                .find(item => String(item?.id || '') === String(os?.id || osId));
+                            const canonicalOrder = {
+                                ...(committedOrder || os),
+                                ...appliedOrder,
+                                equipamentosIds: [...new Set([
+                                    ...(Array.isArray(os?.equipamentosIds) ? os.equipamentosIds : []),
+                                    equipamento.id
+                                ].map(String).filter(Boolean))],
+                            };
+                            delete equipamento.__dbs_control_sync_state;
+                            window.markDbsControlEquipmentRegistrationCommitted?.(
+                                equipamento, os, appliedVersion, canonicalOrder
+                            );
+                            if (form) {
+                                form.dataset.saved = 'true';
+                                form.querySelectorAll('input').forEach(input => { input.disabled = true; });
+                            }
+                            if (button) {
+                                button.disabled = true;
+                                button.textContent = '✓ Equipamento cadastrado';
+                            }
+                            window.persistDbsControlLocalStateOnly?.();
+                            refreshEquipmentLabel();
+                            setFeedback(
+                                'Equipamento confirmado na base oficial pela fila de sincronização e vinculado à OS ' + String(os.protocolo || os.id) + '.',
+                                'success'
+                            );
+                            return;
+                        }
+
+                        throw new Error('A fila de sincronização não confirmou a gravação durável nem o vínculo da OS.');
+                    } catch (queueError) {
+                        console.error('Falha ao encaminhar equipamento para a fila durável:', queueError);
+                        const queueMessage = queueError instanceof Error ? queueError.message : 'Falha ao confirmar a fila durável.';
+                        equipamento.__dbs_control_sync_state = 'pending';
+                        window.persistDbsControlLocalStateOnly?.();
+                        refreshEquipmentLabel();
+                        setFeedback(
+                            message + ' A fila durável também não confirmou o recebimento (' + queueMessage + '). O cadastro continua apenas como cópia local: não feche esta tela nem limpe os dados deste aparelho.',
+                            'error'
+                        );
+                        return;
+                    }
+                }
+
                 if (equipamento && permanentValidation) {
                     ERP_STATE.equipamentos = (ERP_STATE.equipamentos || []).filter(item => String(item.id) !== String(equipamento.id));
                     os.equipamentosIds = (Array.isArray(os.equipamentosIds) ? os.equipamentosIds : []).filter(id => String(id) !== String(equipamento.id));
@@ -10998,7 +11074,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 }
                 window.persistDbsControlLocalStateOnly?.();
                 refreshEquipmentLabel();
-                setFeedback(message + (permanentValidation ? '' : ' O cadastro permaneceu preservado como pendente para nova tentativa.'), 'error');
+                setFeedback(message + (permanentValidation ? '' : ' O cadastro permaneceu preservado localmente; a fila durável não confirmou o recebimento.'), 'error');
                 console.error('Falha ao confirmar equipamento da OS:', error);
             } finally {
                 if (button && form?.dataset?.saved !== 'true') {

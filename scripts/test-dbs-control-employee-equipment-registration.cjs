@@ -37,8 +37,12 @@ const start = html.indexOf("function adicionarFormularioEquipamentoNaOS(osId)");
 const end = html.indexOf("\n        function initCanvas(id)", start);
 assert.ok(start >= 0 && end > start, "A função assíncrona de cadastro do colaborador deve existir.");
 const registrationSource = html.slice(start, end);
-assert.match(registrationSource, /await window\.registerDbsControlEquipmentOnWorkOrder\(equipamento\)/, "O cadastro online deve usar a operação direta, isolada da fila geral da OS.");
-assert.match(registrationSource, /await window\.saveStateAndConfirmCloud\(\)/, "O cadastro offline deve continuar usando a fila local durável.");
+assert.match(registrationSource, /await window\.registerDbsControlEquipmentOnWorkOrder\(equipamento\)/, "O cadastro online mantém o envio direto quando existe confirmação.");
+assert.match(registrationSource, /usedDirectOnlineRegistration/, "O fallback deve ser restrito à falha do caminho direto online.");
+assert.match(registrationSource, /await window\.saveStateAndConfirmCloud\(\{[\s\S]*?requiredOrderId: String\(os\?\.id \|\| osId\)/, "Falha do envio direto precisa entrar na fila durável com a OS correta.");
+assert.match(registrationSource, /queued\?\.queuedLocally === true/, "A UI só pode anunciar fila pendente após ACK durável do shell.");
+assert.match(registrationSource, /O cadastro continua apenas como cópia local/, "Sem ACK, a UI deve avisar que só existe cópia local.");
+assert.match(registrationSource, /await window\.saveStateAndConfirmCloud\(\)/, "O cadastro offline continua usando a fila local durável.");
 assert.match(registrationSource, /window\.persistDbsControlLocalStateOnly\?\.\(\)/, "A cópia local deve ser preservada antes da operação remota.");
 assert.match(html, /window\.markDbsControlEquipmentRegistrationCommitted = function/,"O formulário deve atualizar a base local sem recarregar a tela.");
 assert.match(html, /existingVersion > incomingVersion/, "Um ACK atrasado não pode regredir a versão nem o vínculo de uma OS já sincronizada.");
@@ -274,8 +278,9 @@ function createHarness({ saveCloud, registerEquipment, online = true, commitEqui
   // A failed network attempt is preserved and the next click must reuse its UUID.
   let attempt = 0;
   const retryIds = [];
+  let retryQueueCalls = 0;
   const retry = createHarness({
-    saveCloud: async () => { throw new Error("O fluxo online não deve usar o autosave geral."); },
+    saveCloud: async () => { retryQueueCalls += 1; return { ok: true, queuedLocally: true, pendingCount: 1 }; },
     registerEquipment: async record => {
       attempt += 1;
       retryIds.push(record.id);
@@ -284,6 +289,8 @@ function createHarness({ saveCloud, registerEquipment, online = true, commitEqui
     },
   });
   await retry.context.cadastrarEquipamentoNaOS(retry.ids.ORDER_ID, "1");
+  assert.equal(retryQueueCalls, 1, "Falha direta online deve persistir a mesma intenção na fila durável.");
+  assert.match(retry.feedback.textContent, /fila durável/, "A interface deve diferenciar fila durável de snapshot local.");
   assert.equal(retry.state.equipamentos.length, 2, "A falha de rede não deve descartar o rascunho local.");
   const pendingId = retry.state.equipamentos[1].id;
   assert.equal(retry.state.equipamentos[1].__dbs_control_sync_state, "pending");
