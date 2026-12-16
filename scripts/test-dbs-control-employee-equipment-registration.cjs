@@ -10,6 +10,10 @@ const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
 
 assert.match(core, /tag_code text,/, "A tabela permite TAG opcional; o cadastro do colaborador não pode bloqueá-la.");
 assert.match(functions, /DBS_EQUIPMENT_OS_REQUIRED/, "O servidor deve exigir uma OS de origem.");
+assert.match(functions, /export const registerDbsControlCollaboratorEquipment = createServerFn/, "O cadastro do técnico deve ter uma operação de servidor dedicada.");
+assert.match(functions, /DBS_EQUIPMENT_LINK_NOT_CONFIRMED/, "O servidor só pode confirmar depois de verificar o vínculo relacional.");
+assert.match(route, /DBS_CONTROL_REGISTER_EQUIPMENT/, "A rota deve aceitar o fluxo direto de cadastro do equipamento.");
+assert.match(route, /registerDbsControlCollaboratorEquipment\(\{ data: \{ record: msg\.equipment/, "A rota deve invocar a função dedicada sem depender do autosave geral.");
 assert.match(functions, /\.from\("dbs_control_work_orders"\)[\s\S]{0,220}\.select\("id,client_id,site_id,assigned_employee_id,status,completed_at"\)/, "O servidor deve consultar a OS canônica.");
 assert.match(functions, /const clientId = String\(workOrder\.client_id/, "O cliente deve ser derivado da OS, não de uma seleção feita pelo colaborador.");
 assert.match(functions, /DBS_EQUIPMENT_CLIENT_MISMATCH/, "O servidor deve rejeitar um cliente divergente da OS.");
@@ -31,7 +35,9 @@ const start = html.indexOf("function adicionarFormularioEquipamentoNaOS(osId)");
 const end = html.indexOf("\n        function initCanvas(id)", start);
 assert.ok(start >= 0 && end > start, "A função assíncrona de cadastro do colaborador deve existir.");
 const registrationSource = html.slice(start, end);
-assert.match(registrationSource, /await window\.saveStateAndConfirmCloud\(\)/, "O cadastro só pode ser confirmado após ACK da nuvem.");
+assert.match(registrationSource, /await window\.registerDbsControlEquipmentOnWorkOrder\(equipamento\)/, "O cadastro online deve usar a operação direta, isolada da fila geral da OS.");
+assert.match(registrationSource, /await window\.saveStateAndConfirmCloud\(\)/, "O cadastro offline deve continuar usando a fila local durável.");
+assert.match(registrationSource, /window\.persistDbsControlLocalStateOnly\?\.\(\)/, "A cópia local deve ser preservada antes da operação remota.");
 assert.match(registrationSource, /container\.appendChild\(wrapper\)/, "O botão + deve inserir outro formulário independente.");
 assert.match(registrationSource, /async function cadastrarEquipamentoNaOS\(osId, formId = '1'\)/, "Cada formulário precisa salvar por seu próprio identificador.");
 assert.match(registrationSource, /os\.equipamentosIds = linkedIds/, "A lista deve usar o nome de campo consumido pelo servidor.");
@@ -45,7 +51,7 @@ assert.equal(pkg.scripts["test:dbs-employee-equipment-registration"], "node scri
 assert.match(pkg.scripts.prebuild, /test-dbs-control-employee-equipment-registration\.cjs/);
 
 const functionCode = registrationSource + "\nthis.adicionarFormularioEquipamentoNaOS = adicionarFormularioEquipamentoNaOS;\nthis.cadastrarEquipamentoNaOS = cadastrarEquipamentoNaOS;";
-function createHarness({ saveCloud }) {
+function createHarness({ saveCloud, registerEquipment, online = true }) {
   const CLIENT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const ORDER_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const EXISTING_EQUIPMENT_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -154,6 +160,7 @@ function createHarness({ saveCloud }) {
   };
   let createIdCalls = 0;
   const context = {
+    navigator: { onLine: online },
     ERP_STATE: state,
     document: {
       getElementById: id => elements.get(id) || null,
@@ -163,6 +170,7 @@ function createHarness({ saveCloud }) {
     window: {
       crypto: { randomUUID: () => NEW_EQUIPMENT_IDS[createIdCalls++] || "99999999-9999-4999-8999-999999999999" },
       saveStateAndConfirmCloud: (...args) => saveCloud(...args),
+      registerDbsControlEquipmentOnWorkOrder: (...args) => registerEquipment(...args),
       persistDbsControlLocalStateOnly() {},
     },
     isOSConcluida: os => /^(concluida|concluido|finalizada|finalizado)$/i.test(String(os?.status || "")),
@@ -187,9 +195,17 @@ function createHarness({ saveCloud }) {
 (async () => {
   // A mesma OS aceita diversos equipamentos, cada um com formulário e UUID próprios.
   let saveCalls = 0;
-  const success = createHarness({ saveCloud: async () => { saveCalls += 1; return { ok: true }; } });
+  let directCalls = 0;
+  const success = createHarness({
+    saveCloud: async () => { saveCalls += 1; return { ok: true }; },
+    registerEquipment: async record => {
+      directCalls += 1;
+      return { ok: true, linked: true, equipmentId: record.id, workOrderId: record.ordemServicoId };
+    },
+  });
   await success.context.cadastrarEquipamentoNaOS(success.ids.ORDER_ID, "1");
-  assert.equal(saveCalls, 1, "A confirmação relacional deve ser solicitada uma vez por equipamento.");
+  assert.equal(directCalls, 1, "O cadastro online deve chamar diretamente o endpoint de equipamento.");
+  assert.equal(saveCalls, 0, "O cadastro online não deve disputar a fila de autosave das OS.");
   assert.equal(success.state.equipamentos.length, 2, "O primeiro equipamento deve ser criado uma única vez.");
   const firstCreated = success.state.equipamentos.find(item => item.id === success.ids.NEW_EQUIPMENT_IDS[0]);
   assert.ok(firstCreated, "O primeiro novo equipamento deve existir no estado operacional.");
@@ -220,7 +236,7 @@ function createHarness({ saveCloud }) {
     success.elements.get("pwa-eq-" + key + "-" + success.ids.ORDER_ID + "-2").value = value;
   }
   await success.context.cadastrarEquipamentoNaOS(success.ids.ORDER_ID, secondFormId);
-  assert.equal(saveCalls, 2, "O segundo equipamento também deve receber confirmação da nuvem.");
+  assert.equal(directCalls, 2, "O segundo equipamento também deve receber confirmação direta da nuvem.");
   assert.equal(success.state.equipamentos.length, 3, "Dois equipamentos novos devem existir sem duplicar o anterior.");
   const secondCreated = success.state.equipamentos.find(item => item.id === success.ids.NEW_EQUIPMENT_IDS[1]);
   assert.ok(secondCreated, "O segundo equipamento deve ter UUID independente.");
@@ -238,11 +254,14 @@ function createHarness({ saveCloud }) {
   assert.equal(success.elements.get("pwa-eq-form-" + success.ids.ORDER_ID + "-2").dataset.saved, "true");
   // A failed network attempt is preserved and the next click must reuse its UUID.
   let attempt = 0;
+  const retryIds = [];
   const retry = createHarness({
-    saveCloud: async () => {
+    saveCloud: async () => { throw new Error("O fluxo online não deve usar o autosave geral."); },
+    registerEquipment: async record => {
       attempt += 1;
+      retryIds.push(record.id);
       if (attempt === 1) throw new Error("Falha transitória de conexão.");
-      return { ok: true };
+      return { ok: true, linked: true, equipmentId: record.id, workOrderId: record.ordemServicoId };
     },
   });
   await retry.context.cadastrarEquipamentoNaOS(retry.ids.ORDER_ID, "1");
@@ -251,11 +270,26 @@ function createHarness({ saveCloud }) {
   assert.equal(retry.state.equipamentos[1].__dbs_control_sync_state, "pending");
   await retry.context.cadastrarEquipamentoNaOS(retry.ids.ORDER_ID, "1");
   assert.equal(attempt, 2);
+  assert.equal(retryIds[0], retryIds[1], "A retentativa precisa reutilizar o mesmo UUID no endpoint direto.");
   assert.equal(retry.state.equipamentos.length, 2, "A retentativa não deve duplicar o equipamento.");
   assert.equal(retry.state.equipamentos[1].id, pendingId, "A retentativa deve manter o mesmo UUID idempotente.");
   assert.equal(retry.state.equipamentos[1].__dbs_control_sync_state, undefined);
 
-  console.log("DBS CONTROL employee equipment registration: multiple devices per OS, automatic client binding, independent forms, optional TAG, relational ACK and retry-idempotency passed.");
+
+  // Sem conexão, preservar a intenção usando a fila durável existente; não
+  // chamar o endpoint online nem afirmar que a nuvem já confirmou o cadastro.
+  let offlineDirectCalls = 0;
+  const offline = createHarness({
+    online: false,
+    saveCloud: async () => ({ ok: true, queuedLocally: true }),
+    registerEquipment: async () => { offlineDirectCalls += 1; throw new Error("Não deveria chamar o endpoint offline."); },
+  });
+  await offline.context.cadastrarEquipamentoNaOS(offline.ids.ORDER_ID, "1");
+  assert.equal(offlineDirectCalls, 0, "A sessão offline deve usar somente a fila local durável.");
+  assert.equal(offline.state.equipamentos[1].__dbs_control_sync_state, "pending");
+  assert.match(offline.feedback.textContent, /fila de sincronização/);
+
+  console.log("DBS CONTROL employee equipment registration: direct online registration, isolated OS sync, multiple devices, automatic client binding, offline durable queue and same-UUID retry passed.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
