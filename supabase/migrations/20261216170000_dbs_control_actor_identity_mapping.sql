@@ -1236,6 +1236,7 @@ BEGIN
   IF FOUND THEN
     IF v_existing.work_order_id <> p_work_order_id
        OR v_existing.cylinder_id <> p_cylinder_id
+       OR v_existing.employee_id <> v_employee
        OR abs(coalesce(v_existing.gross_weight_before_kg, -1) - p_gross_weight_before_kg) > 0.001
        OR abs(coalesce(v_existing.gross_weight_after_kg, -1) - p_gross_weight_after_kg) > 0.001 THEN
       RAISE EXCEPTION 'DBS_GAS_WEIGHT_IDEMPOTENCY_CONFLICT' USING ERRCODE = '23505';
