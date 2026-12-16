@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
-const migration = fs.readFileSync(path.join(root, "supabase/migrations/20261124201200_dbs_fleet_location_tracking_and_sos.sql"), "utf8");
+const migration = fs.readFileSync(path.join(root, "supabase/migrations/20261125114835_dbs_fleet_location_tracking_and_sos.sql"), "utf8");
 const functions = fs.readFileSync(path.join(root, "src/lib/ponto.functions.ts"), "utf8");
 const fleet = fs.readFileSync(path.join(root, "src/components/DbsFleetWorkspace.tsx"), "utf8");
 const pontoWorkspace = fs.readFileSync(path.join(root, "src/components/RhPontoWorkspace.tsx"), "utf8");

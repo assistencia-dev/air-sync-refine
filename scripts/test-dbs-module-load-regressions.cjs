@@ -6,7 +6,7 @@ const warranty = fs.readFileSync("src/lib/dbs-warranty.functions.ts", "utf8");
 const treasuryRoute = fs.readFileSync("src/routes/_authenticated/treasury.tsx", "utf8");
 const treasuryHtml = fs.readFileSync("public/treasury.html", "utf8");
 const operationalUi = fs.readFileSync("src/components/DbsOperationalInventoryPage.tsx", "utf8");
-const migration = fs.readFileSync("supabase/migrations/20261130123000_dbs_global_parts_catalog_scope_fix.sql", "utf8");
+const migration = fs.readFileSync("supabase/migrations/20261130152605_dbs_global_parts_catalog_scope_fix.sql", "utf8");
 
 function section(source, start, end) {
   const from = source.indexOf(start);

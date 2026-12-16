@@ -100,7 +100,7 @@ const quoteFlex = read("public/dbs-control-orcamentos-flex.js");
 includes(quoteFlex, "var esc = function", "Flexible quote form must keep its existing HTML escaping helper.");
 
 const guideFunctions = read("src/lib/training-guide.functions.ts");
-const guideMigration = read("supabase/migrations/20261210120000_restricted_training_guides_private.sql");
+const guideMigration = read("supabase/migrations/20261210143806_restricted_training_guides_private.sql");
 includes(guideFunctions, "restricted_training_guides", "Training guide must load from private server storage.");
 includes(guideFunctions, 'profile.status !== "ativo"', "Training guide must reject inactive accounts.");
 includes(guideFunctions, 'profile.role_key === "SUPER_ADMIN"', "Training guide must check privileged roles.");
