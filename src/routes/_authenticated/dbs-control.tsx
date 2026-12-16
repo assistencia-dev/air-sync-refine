@@ -9,7 +9,7 @@ import { MobileAdminNavigation } from "@/components/MobileAdminNavigation";
 import { DbsOperationalInventoryPage } from "@/components/DbsOperationalInventoryPage";
 import { DbsControlOfflinePreparation } from "@/components/DbsControlOfflinePreparation";
 import { supabase } from "@/integrations/supabase/client";
-import { applyDbsControlDelta, registerDbsControlCollaboratorEquipment, deleteDbsControlWorkOrder, getDbsControlCloudState, getDbsControlSyncCursor, getDbsControlDashboardSummary, auditDbsControlDatabase, uploadDbsControlOsAttachment, getDbsControlWorkOrderAudit, getDbsControlOperationalHistory, getDbsControlCatalogMasterData, saveDbsControlSiteMapCoordinates, geocodeDbsControlSiteAddress, saveDbsControlTechnicalResponsibilityProfile } from "@/lib/dbs-control.functions";
+import { applyDbsControlDelta, deleteDbsControlWorkOrder, getDbsControlCloudState, getDbsControlSyncCursor, getDbsControlDashboardSummary, auditDbsControlDatabase, uploadDbsControlOsAttachment, getDbsControlWorkOrderAudit, getDbsControlOperationalHistory, getDbsControlCatalogMasterData, saveDbsControlSiteMapCoordinates, geocodeDbsControlSiteAddress, saveDbsControlTechnicalResponsibilityProfile } from "@/lib/dbs-control.functions";
 import {
   deleteDbsControlLocalSyncCommand,
   getDbsControlLocalSyncSummary,
@@ -2855,30 +2855,102 @@ function DbsControlPage() {
           if (!requestId || !msg.equipment || typeof msg.equipment !== "object" || Array.isArray(msg.equipment)) {
             throw new Error("Dados do equipamento inválidos. Nenhum registro foi enviado.");
           }
-          const result = await withDbsControlTransientRetry(() =>
-            registerDbsControlCollaboratorEquipment({ data: { record: msg.equipment as Record<string, unknown> } }),
-          );
-          const expectedWorkOrderId = String(
-            (msg.equipment as any)?.ordemServicoId
-              ?? (msg.equipment as any)?.workOrderId
-              ?? (msg.equipment as any)?.work_order_id
-              ?? "",
+
+          const equipment = msg.equipment as Record<string, any>;
+          const equipmentId = String(equipment.id ?? "").trim();
+          const workOrderId = String(
+            equipment.ordemServicoId ?? equipment.workOrderId ?? equipment.work_order_id ?? "",
           ).trim();
-          if (result?.ok !== true || result?.linked !== true
-            || String(result.equipmentId ?? "") !== String((msg.equipment as any)?.id ?? "")
-            || String(result.workOrderId ?? "") !== expectedWorkOrderId) {
-            throw new Error("A nuvem não confirmou o vínculo deste equipamento com a OS.");
+          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(equipmentId)
+            || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(workOrderId)) {
+            throw new Error("Não foi possível identificar o equipamento e a OS de origem.");
           }
 
-          // O ACK significa que a linha e o vínculo foram confirmados no banco.
-          // A tela atualiza apenas a base local dos campos comprometidos; não
-          // recarrega o iframe nem regrava a OS inteira.
+          let committed: { equipment: any; workOrder: any } | null = null;
+          let lastConflictMessage = "";
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            // Releitura canônica por tentativa: o técnico pode ter outra ação
+            // legítima em paralelo. Nunca reenvia uma cópia antiga da OS.
+            const cloud = await getDbsControlCloudState();
+            const cloudState = cloud?.state && typeof cloud.state === "object" && !Array.isArray(cloud.state)
+              ? cloud.state as Record<string, any>
+              : null;
+            const orders = Array.isArray(cloudState?.ordens) ? cloudState.ordens : [];
+            const currentOrder = orders.find((order: any) => String(order?.id ?? "") === workOrderId);
+            if (!currentOrder) {
+              throw new Error("A OS não foi localizada na base oficial. Atualize a lista de OS antes de tentar novamente.");
+            }
+
+            const currentIds = [
+              ...(Array.isArray(currentOrder.equipamentosIds) ? currentOrder.equipamentosIds : []),
+              ...(Array.isArray(currentOrder.equipamentoIds) ? currentOrder.equipamentoIds : []),
+              ...(currentOrder.equipamentoId ? [currentOrder.equipamentoId] : []),
+            ].map((id: unknown) => String(id ?? "").trim()).filter(Boolean);
+            const linkedIds = [...new Set([...currentIds, equipmentId])];
+            const nextOrder = {
+              ...currentOrder,
+              equipamentosIds: linkedIds,
+              equipamentoIds: linkedIds,
+              equipamentoId: currentOrder.equipamentoId || equipmentId,
+              equipamentoCadastradoNaOS: true,
+              equipamentoAtualizadoEm: new Date().toISOString(),
+            };
+
+            const deltaRequestId = (`equipment-register:${requestId}:${attempt}`).slice(0, 160);
+            const result = await withDbsControlTransientRetry(() => applyDbsControlDelta({
+              data: {
+                requestId: deltaRequestId,
+                changes: {
+                  equipamentos: [equipment],
+                  ordens: [nextOrder],
+                },
+              },
+            }));
+
+            const conflicts = Array.isArray(result?.conflicts) ? result.conflicts : [];
+            if (result?.ok === true && conflicts.length === 0) {
+              // A resposta da gravação só vira sucesso depois que a leitura
+              // relacional confirmar equipamento e vínculo na mesma OS.
+              const verified = await getDbsControlCloudState();
+              const verifiedState = verified?.state && typeof verified.state === "object" && !Array.isArray(verified.state)
+                ? verified.state as Record<string, any>
+                : null;
+              const verifiedOrders = Array.isArray(verifiedState?.ordens) ? verifiedState.ordens : [];
+              const verifiedEquipment = Array.isArray(verifiedState?.equipamentos) ? verifiedState.equipamentos : [];
+              const savedOrder = verifiedOrders.find((order: any) => String(order?.id ?? "") === workOrderId);
+              const savedEquipment = verifiedEquipment.find((item: any) => String(item?.id ?? "") === equipmentId);
+              const savedIds = [
+                ...(Array.isArray(savedOrder?.equipamentosIds) ? savedOrder.equipamentosIds : []),
+                ...(Array.isArray(savedOrder?.equipamentoIds) ? savedOrder.equipamentoIds : []),
+                ...(savedOrder?.equipamentoId ? [savedOrder.equipamentoId] : []),
+              ].map((id: unknown) => String(id ?? ""));
+              if (!savedOrder || !savedEquipment || !savedIds.includes(equipmentId)) {
+                throw new Error("A gravação foi enviada, mas a leitura oficial ainda não confirmou o equipamento associado à OS. Mantenha a tela aberta e tente novamente com o mesmo cadastro.");
+              }
+              committed = { equipment: savedEquipment, workOrder: savedOrder };
+              break;
+            }
+
+            const onlyVersionConflicts = conflicts.length > 0
+              && conflicts.every((conflict: any) => String(conflict?.code ?? "") === "DBS_OS_CONFLICT");
+            lastConflictMessage = conflicts.map((conflict: any) => String(conflict?.message ?? "")).filter(Boolean).join(" ");
+            if (!onlyVersionConflicts || attempt === 2) {
+              throw new Error(lastConflictMessage || "A OS não confirmou a atualização relacional do equipamento.");
+            }
+          }
+
+          if (!committed) {
+            throw new Error(lastConflictMessage || "Não foi possível confirmar a sincronização do equipamento com a OS.");
+          }
+
+          // Esta operação é independente da fila genérica do autosave, mas usa
+          // a mesma RPC relacional da OS: versão, evento, histórico e Outbox.
           reply({
             ok: true,
             linked: true,
-            equipmentId: result.equipmentId,
-            workOrderId: result.workOrderId,
-            equipment: result.equipment,
+            equipmentId,
+            workOrderId,
+            equipment: committed.equipment,
           });
           sendDashboardSummary();
         } catch (error) {
