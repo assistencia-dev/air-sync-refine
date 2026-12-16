@@ -5387,7 +5387,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             });
         }
 
-        window.markDbsControlEquipmentRegistrationCommitted = function (equipment, order) {
+        window.markDbsControlEquipmentRegistrationCommitted = function (equipment, order, orderVersion) {
             const equipmentId = String(equipment?.id || '').trim();
             const orderId = String(order?.id || '').trim();
             if (!equipmentId || !orderId || !DBS_CONTROL_SYNC_BASE_STATE) return false;
@@ -5418,6 +5418,11 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             baseOrder.equipamentoId = baseOrder.equipamentoId || order?.equipamentoId || equipmentId;
             baseOrder.equipamentoCadastradoNaOS = order?.equipamentoCadastradoNaOS ?? true;
             baseOrder.equipamentoAtualizadoEm = order?.equipamentoAtualizadoEm || equipment?.cadastradoEm || baseOrder.equipamentoAtualizadoEm || null;
+            const canonicalVersion = Number(orderVersion);
+            if (Number.isFinite(canonicalVersion) && canonicalVersion > 0) {
+                baseOrder.version = canonicalVersion;
+                order.version = canonicalVersion;
+            }
             orderRows[orderIndex] = baseOrder;
             base.ordens = orderRows;
             DBS_CONTROL_SYNC_BASE_STATE = base;
@@ -10665,7 +10670,8 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         || String(message.requestId || '') !== requestId) return;
                     if (message.ok === true && message.linked === true
                         && String(message.equipmentId || '') === String(equipment?.id || '')
-                        && String(message.workOrderId || '') === String(equipment?.ordemServicoId || '')) {
+                        && String(message.workOrderId || '') === String(equipment?.ordemServicoId || '')
+                        && Number.isFinite(Number(message.orderVersion)) && Number(message.orderVersion) > 0) {
                         finish(null, message);
                     } else {
                         finish(new Error(message.error || 'A nuvem não confirmou o cadastro e o vínculo do equipamento.'));
@@ -10841,7 +10847,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 }
 
                 delete equipamento.__dbs_control_sync_state;
-                window.markDbsControlEquipmentRegistrationCommitted?.(equipamento, os);
+                window.markDbsControlEquipmentRegistrationCommitted?.(equipamento, os, result.orderVersion);
                 if (form) {
                     form.dataset.saved = 'true';
                     form.querySelectorAll('input').forEach(input => { input.disabled = true; });
