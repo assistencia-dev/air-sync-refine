@@ -10,10 +10,12 @@ const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
 
 assert.match(core, /tag_code text,/, "A tabela permite TAG opcional; o cadastro do colaborador não pode bloqueá-la.");
 assert.match(functions, /DBS_EQUIPMENT_OS_REQUIRED/, "O servidor deve exigir uma OS de origem.");
-assert.match(functions, /export const registerDbsControlCollaboratorEquipment = createServerFn/, "O cadastro do técnico deve ter uma operação de servidor dedicada.");
-assert.match(functions, /DBS_EQUIPMENT_LINK_NOT_CONFIRMED/, "O servidor só pode confirmar depois de verificar o vínculo relacional.");
 assert.match(route, /DBS_CONTROL_REGISTER_EQUIPMENT/, "A rota deve aceitar o fluxo direto de cadastro do equipamento.");
-assert.match(route, /registerDbsControlCollaboratorEquipment\(\{ data: \{ record: msg\.equipment/, "A rota deve invocar a função dedicada sem depender do autosave geral.");
+assert.match(route, /applyDbsControlDelta\(\{[\s\S]*?changes:\s*\{[\s\S]*?equipamentos:\s*\[equipment\],[\s\S]*?ordens:\s*\[nextOrder\]/, "O cadastro direto deve continuar usando o delta relacional oficial de equipamento + OS.");
+assert.match(route, /onlyVersionConflicts[\s\S]*?attempt === 2/, "Conflitos de versão devem reler a OS e tentar novamente com limite definido.");
+assert.match(route, /getDbsControlCloudState\(\)[\s\S]*?savedIds\.includes\(equipmentId\)/, "O servidor deve conferir a leitura canônica do equipamento vinculado antes do ACK.");
+assert.match(route, /orderVersion: committed\.version/, "O ACK deve devolver a versão canônica da OS.");
+assert.doesNotMatch(functions, /export const registerDbsControlCollaboratorEquipment/, "Não deve existir um caminho de gravação paralelo sem o evento relacional da OS.");
 assert.match(functions, /\.from\("dbs_control_work_orders"\)[\s\S]{0,220}\.select\("id,client_id,site_id,assigned_employee_id,status,completed_at"\)/, "O servidor deve consultar a OS canônica.");
 assert.match(functions, /const clientId = String\(workOrder\.client_id/, "O cliente deve ser derivado da OS, não de uma seleção feita pelo colaborador.");
 assert.match(functions, /DBS_EQUIPMENT_CLIENT_MISMATCH/, "O servidor deve rejeitar um cliente divergente da OS.");
@@ -39,7 +41,8 @@ assert.match(registrationSource, /await window\.registerDbsControlEquipmentOnWor
 assert.match(registrationSource, /await window\.saveStateAndConfirmCloud\(\)/, "O cadastro offline deve continuar usando a fila local durável.");
 assert.match(registrationSource, /window\.persistDbsControlLocalStateOnly\?\.\(\)/, "A cópia local deve ser preservada antes da operação remota.");
 assert.match(html, /window\.markDbsControlEquipmentRegistrationCommitted = function/, "O formulário deve atualizar a base local sem recarregar a tela.");
-assert.match(registrationSource, /window\.markDbsControlEquipmentRegistrationCommitted\?\.\(equipamento, os\)/, "O ACK direto deve consolidar o equipamento e o vínculo na base local.");
+assert.match(html, /baseOrder\.version = canonicalVersion[\s\S]*?order\.version = canonicalVersion/, "O ACK deve avançar a versão local da OS, evitando conflito no próximo salvamento.");
+assert.match(registrationSource, /window\.markDbsControlEquipmentRegistrationCommitted\?\.\(equipamento, os, result\.orderVersion\)/, "O ACK direto deve consolidar equipamento, vínculo e versão da OS na base local.");
 assert.match(registrationSource, /container\.appendChild\(wrapper\)/, "O botão + deve inserir outro formulário independente.");
 assert.match(registrationSource, /async function cadastrarEquipamentoNaOS\(osId, formId = '1'\)/, "Cada formulário precisa salvar por seu próprio identificador.");
 assert.match(registrationSource, /os\.equipamentosIds = linkedIds/, "A lista deve usar o nome de campo consumido pelo servidor.");
@@ -204,14 +207,15 @@ function createHarness({ saveCloud, registerEquipment, online = true, commitEqui
     saveCloud: async () => { saveCalls += 1; return { ok: true }; },
     registerEquipment: async record => {
       directCalls += 1;
-      return { ok: true, linked: true, equipmentId: record.id, workOrderId: record.ordemServicoId };
+      return { ok: true, linked: true, equipmentId: record.id, workOrderId: record.ordemServicoId, orderVersion: directCalls + 1 };
     },
-    commitEquipment: () => { baselineCommits += 1; },
+    commitEquipment: (_equipment, order, version) => { baselineCommits += 1; order.version = version; },
   });
   await success.context.cadastrarEquipamentoNaOS(success.ids.ORDER_ID, "1");
   assert.equal(directCalls, 1, "O cadastro online deve chamar diretamente o endpoint de equipamento.");
   assert.equal(saveCalls, 0, "O cadastro online não deve disputar a fila de autosave das OS.");
   assert.equal(baselineCommits, 1, "O primeiro ACK atualiza a base local sem recarregar a tela.");
+  assert.equal(success.order.version, 2, "A OS deve receber a versão canônica para evitar conflito no próximo salvamento.");
   assert.equal(success.state.equipamentos.length, 2, "O primeiro equipamento deve ser criado uma única vez.");
   const firstCreated = success.state.equipamentos.find(item => item.id === success.ids.NEW_EQUIPMENT_IDS[0]);
   assert.ok(firstCreated, "O primeiro novo equipamento deve existir no estado operacional.");
@@ -244,6 +248,7 @@ function createHarness({ saveCloud, registerEquipment, online = true, commitEqui
   await success.context.cadastrarEquipamentoNaOS(success.ids.ORDER_ID, secondFormId);
   assert.equal(directCalls, 2, "O segundo equipamento também deve receber confirmação direta da nuvem.");
   assert.equal(baselineCommits, 2, "O segundo ACK também deve consolidar sua alteração local.");
+  assert.equal(success.order.version, 3, "O segundo cadastro deve avançar novamente a versão canônica da OS.");
   assert.equal(success.state.equipamentos.length, 3, "Dois equipamentos novos devem existir sem duplicar o anterior.");
   const secondCreated = success.state.equipamentos.find(item => item.id === success.ids.NEW_EQUIPMENT_IDS[1]);
   assert.ok(secondCreated, "O segundo equipamento deve ter UUID independente.");
