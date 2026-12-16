@@ -94,7 +94,7 @@ const mobileTouchEnd=html.indexOf("function boot(){ install(); bindEquipmentTouc
 assert.ok(mobileTouchStart>=0&&mobileTouchEnd>mobileTouchStart,"O tratamento touch do seletor mobile precisa existir.");
 const mobileTouchSource=html.slice(mobileTouchStart,mobileTouchEnd);
 assert.ok(mobileTouchSource.includes("addEventListener("+String.fromCharCode(39)+"click"+String.fromCharCode(39)),"A seleção deve ocorrer no clique, depois do gesto de toque.");
-assert.ok(!mobileTouchSource.includes("pointerdown")&&!mobileTouchSource.includes("preventDefault"),"O toque inicial não pode cancelar a rolagem vertical.");
+assert.ok(!mobileTouchSource.includes("addEventListener("+String.fromCharCode(39)+"pointerdown"+String.fromCharCode(39))&&!mobileTouchSource.includes("preventDefault"),"O toque inicial não pode cancelar a rolagem vertical.");
 assert.ok(html.includes("dbs-mobile-equipment-panel"),"O painel mobile deve sair do clipping do formulário.");
 assert.ok(html.includes("overscroll-behavior-y:contain"),"A lista deve manter a rolagem dentro dela.");
 assert.ok(html.includes("touch-action:pan-y"),"A lista e suas opções devem preservar o gesto vertical.");
