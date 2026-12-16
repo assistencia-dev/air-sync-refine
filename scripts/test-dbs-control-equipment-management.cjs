@@ -4,8 +4,29 @@ const vm=require("node:vm");
 const html=fs.readFileSync("public/dbs-control.html","utf8");
 const backend=fs.readFileSync("src/lib/dbs-control.functions.ts","utf8");
 const pkg=JSON.parse(fs.readFileSync("package.json","utf8"));
-for(const id of ["eq-filter-loja","eq-filter-marca","eq-filter-modelo","eq-filter-tag","eq-select-local","eq-data-instalacao","eq-status","eq-gas","eq-observacoes","eq-edit-id","eq-cancel-edit","eq-submit-button"])
+for(const id of ["eq-filter-loja","eq-filter-marca","eq-filter-modelo","eq-filter-tag","eq-data-instalacao","eq-ambiente","eq-status","eq-gas","eq-observacoes","eq-edit-id","eq-cancel-edit","eq-submit-button"])
   assert.match(html,new RegExp('id="'+id+'"'),"Campo ausente: "+id);
+assert.doesNotMatch(html,/id="eq-select-local"/,"O cadastro não deve mais pedir Loja / unidade para cada equipamento.");
+assert.doesNotMatch(html,/label for="eq-select-local">Loja \/ unidade/,"A relação operacional com a unidade não deve aparecer no formulário do equipamento.");
+assert.ok(html.includes("siteId=String(existing?.siteId??existing?.localId??existing?.site_id??'')"),
+  "Editar um equipamento legado deve preservar eventual vínculo de unidade; novos cadastros não recebem esse vínculo.");
+assert.ok(html.includes("siteId:siteId||null,localId:siteId||null"),
+  "O salvamento deve manter os vínculos antigos sem criar novas associações de unidade.");
+const osFormatStart=html.indexOf("        function normalizarBuscaEquipamentoOS(value) {");
+const osFormatEnd=html.indexOf("        function renderizarOpcoesEquipamentosOS(query)",osFormatStart);
+assert.ok(osFormatStart>=0&&osFormatEnd>osFormatStart,"A formatação de equipamentos para a OS deve existir.");
+const osFormatContext={};
+vm.runInNewContext(html.slice(osFormatStart,osFormatEnd)+"\\nthis.formatEquipment=formatarEquipamentoOS;",osFormatContext);
+const formattedEquipment=osFormatContext.formatEquipment({
+  tipo:"Split Hi-Wall",tag:"AC-CAIXA-01",marca:"Midea",modelo:"42ZQVE60M5",
+  capacidade:"60.000 BTU/h",ambiente:"Caixa 01",serie:"SERIE-001"
+});
+assert.equal(formattedEquipment.environment,"Caixa 01","O nome do ambiente deve ficar disponível como campo independente.");
+assert.ok(!formattedEquipment.meta.includes("Caixa 01"),"O ambiente não deve ficar perdido no texto técnico combinado.");
+assert.ok(formattedEquipment.searchText.includes("caixa 01"),"A pesquisa por ambiente deve continuar funcionando.");
+assert.ok((html.match(/item\\.environment \\? '<span class="dbs-equipment-environment"/g)||[]).length>=2,
+  "O ambiente deve aparecer destacado nas opções e também no equipamento selecionado para a OS.");
+assert.match(html,/\\.dbs-equipment-environment\\{/,"O ambiente precisa de estilo visual próprio e destacado.");
 assert.match(html,/function editarEquipamento\(equipmentId\)/);
 assert.match(html,/function cancelarEdicaoEquipamento\(\)/);
 assert.match(html,/await saveStateAndConfirmCloud\(\)/);
