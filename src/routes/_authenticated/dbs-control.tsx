@@ -2909,30 +2909,19 @@ function DbsControlPage() {
 
             const conflicts = Array.isArray(result?.conflicts) ? result.conflicts : [];
             if (result?.ok === true && conflicts.length === 0) {
-              // A resposta da gravação só vira sucesso depois que a leitura
-              // relacional confirmar equipamento e vínculo na mesma OS.
-              const verified = await getDbsControlCloudState();
-              const verifiedState = verified?.state && typeof verified.state === "object" && !Array.isArray(verified.state)
-                ? verified.state as Record<string, any>
-                : null;
-              const verifiedOrders = Array.isArray(verifiedState?.ordens) ? verifiedState.ordens : [];
-              const verifiedEquipment = Array.isArray(verifiedState?.equipamentos) ? verifiedState.equipamentos : [];
-              const savedOrder = verifiedOrders.find((order: any) => String(order?.id ?? "") === workOrderId);
-              const savedEquipment = verifiedEquipment.find((item: any) => String(item?.id ?? "") === equipmentId);
-              const savedIds = [
-                ...(Array.isArray(savedOrder?.equipamentosIds) ? savedOrder.equipamentosIds : []),
-                ...(Array.isArray(savedOrder?.equipamentoIds) ? savedOrder.equipamentoIds : []),
-                ...(savedOrder?.equipamentoId ? [savedOrder.equipamentoId] : []),
-              ].map((id: unknown) => String(id ?? ""));
-              if (!savedOrder || !savedEquipment || !savedIds.includes(equipmentId)) {
-                throw new Error("A gravação foi enviada, mas a leitura oficial ainda não confirmou o equipamento associado à OS. Mantenha a tela aberta e tente novamente com o mesmo cadastro.");
-              }
+              // applyDbsControlDelta só retorna ok após persistir o equipamento,
+              // confirmar o vínculo relacional e concluir o RPC da OS (histórico,
+              // versão e Outbox). Exigir também o ACK canônico desta OS.
               const appliedOrder = (Array.isArray(result?.appliedOrders) ? result.appliedOrders : [])
                 .find((item: any) => String(item?.id ?? "") === workOrderId);
+              const canonicalVersion = Number(appliedOrder?.version ?? 0);
+              if (!appliedOrder || !Number.isFinite(canonicalVersion) || canonicalVersion <= 0) {
+                throw new Error("O equipamento foi enviado, mas a OS não devolveu confirmação relacional completa. Mantenha a tela aberta e tente novamente com o mesmo cadastro.");
+              }
               committed = {
-                equipment: savedEquipment,
-                workOrder: savedOrder,
-                version: Number(appliedOrder?.version ?? savedOrder.version ?? 0),
+                equipment,
+                workOrder: nextOrder,
+                version: canonicalVersion,
               };
               break;
             }
