@@ -11902,6 +11902,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     .map(v => String(v ?? '').trim())
     .find(v => v && !looksTechnicalId(v)) || '';
 
+  function normalizarTextoBuscaEquipamentoMobile(value) {
+    return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  function equipamentoCorrespondeBuscaMobile(searchText, query) {
+    const haystack = normalizarTextoBuscaEquipamentoMobile(searchText);
+    const terms = normalizarTextoBuscaEquipamentoMobile(query).split(' ').filter(Boolean);
+    return terms.every(term => haystack.includes(term));
+  }
+
   function formatEquipment(equipment){
     const e = equipment || {};
     const tipo = human(e.tipo, e.equipment_type, e.nome, e.descricao, 'Equipamento');
@@ -11909,30 +11919,18 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     const patrimonio = human(e.patrimonio, e.numeroPatrimonio);
     const marca = human(e.marca, e.fabricante, e.brand);
     const modelo = human(e.modelo, e.model);
-    const capacidade = human(e.capacidade, e.capacidadeBtu, e.btus);
-    const ambiente = human(e.ambiente, e.localizacao, e.setor, e.local, e.environment);
+    const capacidade = human(e.capacidade, e.capacidadeBtu, e.btus, e.capacity);
+    const ambiente = human(e.ambiente, e.localizacao, e.setor, e.local, e.environment, e.room, e.room_name);
+    const unidade = human(e.siteNome, e.site_name, e.unidadeNome, e.unidade_nome);
     const serie = human(e.serie, e.numeroSerie, e.serial_number);
-    const primary = tipo || 'Equipamento sem identificação';
-    const meta = [
-      tag && tag.toLocaleLowerCase('pt-BR') !== primary.toLocaleLowerCase('pt-BR') ? tag : '',
+    const primary = tipo || tag || modelo || 'Equipamento sem identificação';
+    const meta = [marca && modelo ? marca + ' ' + modelo : (marca || modelo), capacidade,
       patrimonio && patrimonio.toLocaleLowerCase('pt-BR') !== String(tag).toLocaleLowerCase('pt-BR') ? 'Patrimônio ' + patrimonio : '',
-      [marca,modelo].filter(Boolean).join(' '),
-      capacidade,
-      ambiente,
-      !marca && !modelo && !capacidade && !ambiente && serie ? 'Série ' + serie : ''
-    ].filter(Boolean).join(' · ');
+      serie ? 'Série ' + serie : ''].filter(Boolean).join(' · ');
     const shortLabel = [primary, tag && tag.toLocaleLowerCase('pt-BR') !== primary.toLocaleLowerCase('pt-BR') ? tag : ''].filter(Boolean).join(' · ');
-    const searchText = [
-      tipo, e.nome, e.descricao, tag, patrimonio, marca, modelo, capacidade,
-      ambiente, serie, e.localizacao, e.setor, e.siteNome, e.site
-    ].filter(Boolean).join(' ');
-    return {
-      id: String(e.id ?? ''),
-      primary,
-      meta,
-      shortLabel,
-      searchText: normalizarBuscaEquipamentoOS(searchText)
-    };
+    const searchText = [tipo, e.nome, e.descricao, e.equipment_type, tag, patrimonio, e.numeroPatrimonio, e.codigo, e.identificacao,
+      marca, modelo, capacidade, ambiente, unidade, serie, e.localizacao, e.setor, e.room, e.room_name, e.siteNome, e.site_name, e.site].filter(Boolean).join(' ');
+    return { id:String(e.id ?? ''), primary, tag, meta, environment:ambiente, site:unidade, shortLabel, searchText:normalizarTextoBuscaEquipamentoMobile(searchText) };
   }
 
   function currentClientId(){
@@ -11957,72 +11955,52 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     });
   }
 
-  function renderSelected(){
+  function renderSelected(preserveSearch = false){
     const input = document.getElementById('os-equipment-search');
     const clear = document.getElementById('os-equipment-clear');
     const selected = document.getElementById('os-equipment-selected');
     const native = document.getElementById('os-select-equipamento');
     if (!input || !clear || !selected || !native) return;
-
+    const query = preserveSearch ? String(input.value || '') : '';
     const all = Array.isArray(ERP_STATE.equipamentos) ? ERP_STATE.equipamentos : [];
-    const selectedItems = [...state.equipmentIds]
-      .map(id => all.find(e => String(e.id) === String(id)))
-      .filter(Boolean);
-
-    if (!selectedItems.length) {
-      input.value = '';
-      input.placeholder = 'Busque por tipo, TAG, patrimônio, modelo ou ambiente...';
-      clear.hidden = true;
-      selected.innerHTML = '';
-      native.value = '';
-      return;
-    }
-
-    const labels = selectedItems.map(formatEquipment);
-    input.value = selectedItems.length === 1 ? labels[0].shortLabel : selectedItems.length + ' equipamentos selecionados';
-    input.placeholder = 'Digite para alterar a seleção...';
+    const selectedItems = [...state.equipmentIds].map(id => all.find(e => String(e.id) === String(id))).filter(Boolean);
+    input.value = query;
+    input.placeholder = selectedItems.length ? 'Busque mais por sala, ambiente, TAG ou equipamento...' : 'Busque por sala/ambiente, TAG, tipo ou modelo...';
+    if (!selectedItems.length) { clear.hidden = true; selected.innerHTML = ''; native.value = ''; return; }
     clear.hidden = false;
-    selected.innerHTML = labels.map(item => `
-      <span class="dbs-equipment-selected-chip">
-        <strong>${escapeHtml(item.primary)}</strong>
-        ${item.meta ? '<small>' + escapeHtml(item.meta) + '</small>' : ''}
-      </span>
-    `).join('');
+    selected.innerHTML = selectedItems.map(item => {
+      const row = formatEquipment(item);
+      return '<span class="dbs-equipment-selected-chip"><strong>' + escapeHtml(row.primary) + '</strong>'
+        + (row.tag ? '<small>TAG ' + escapeHtml(row.tag) + '</small>' : '')
+        + (row.meta ? '<small>' + escapeHtml(row.meta) + '</small>' : '')
+        + '<span class="dbs-equipment-environment"><span class="dbs-equipment-environment-label">Ambiente / sala</span><strong>'
+        + escapeHtml(row.environment || 'Não informado no cadastro') + '</strong></span></span>';
+    }).join('');
     native.value = String(selectedItems[0].id);
   }
 
   function renderOptions(query){
     const options = document.getElementById('os-equipment-options');
     if (!options) return;
-    const clientId = currentClientId();
-    if (!clientId) {
-      options.innerHTML = '<div class="dbs-equipment-empty">Selecione o cliente primeiro.</div>';
-      return;
-    }
-
-    const term = normalizarBuscaEquipamentoOS(query || '');
-    const filtered = equipmentForCurrentContext()
-      .map(formatEquipment)
-      .filter(item => !term || item.searchText.includes(term));
-
-    if (!filtered.length) {
-      options.innerHTML = '<div class="dbs-equipment-empty">Nenhum equipamento encontrado para esta busca.</div>';
-      return;
-    }
-
-    options.innerHTML = filtered.map(item => {
+    if (!currentClientId()) { options.innerHTML = '<div class="dbs-equipment-empty">Selecione o cliente primeiro.</div>'; return; }
+    const all = equipmentForCurrentContext().map(formatEquipment);
+    const filtered = all.filter(item => equipamentoCorrespondeBuscaMobile(item.searchText, query || '')).sort((a,b) => {
+      const aEmpty = a.environment ? 0 : 1, bEmpty = b.environment ? 0 : 1;
+      return aEmpty - bEmpty || String(a.environment || '').localeCompare(String(b.environment || ''), 'pt-BR', {numeric:true,sensitivity:'base'})
+        || a.primary.localeCompare(b.primary, 'pt-BR', {numeric:true,sensitivity:'base'});
+    });
+    const summary = '<div class="dbs-equipment-results-count" role="status">' + filtered.length.toLocaleString('pt-BR') + ' de ' + all.length.toLocaleString('pt-BR') + ' equipamentos · pesquise por sala, ambiente, TAG ou modelo</div>';
+    if (!filtered.length) { options.innerHTML = summary + '<div class="dbs-equipment-empty">Nenhum equipamento encontrado. Tente a sala, TAG ou parte do modelo.</div>'; return; }
+    options.innerHTML = summary + filtered.map(item => {
       const selected = state.equipmentIds.has(String(item.id));
-      return `
-        <button type="button" class="dbs-equipment-option ${selected ? 'is-selected' : ''}"
-          role="option" aria-selected="${selected ? 'true' : 'false'}"
-          data-equipment-id="${escapeHtml(item.id)}"
-          onclick="selecionarEquipamentoOS('${String(item.id).replace(/'/g, "\\'")}')">
-          <span class="dbs-equipment-option-check">${selected ? '✓' : '＋'}</span>
-          <span>
-            <span class="dbs-equipment-option-title">${escapeHtml(item.primary)}</span>
-            ${item.meta ? '<span class="dbs-equipment-option-meta">' + escapeHtml(item.meta) + '</span>' : ''}
-          </span>
-        </button>`;
+      const environment = '<span class="dbs-equipment-environment ' + (item.environment ? '' : 'is-empty') + '"><span class="dbs-equipment-environment-label">Ambiente / sala</span><strong>' + escapeHtml(item.environment || 'Não informado no cadastro') + '</strong></span>';
+      return '<button type="button" class="dbs-equipment-option ' + (selected ? 'is-selected' : '') + '" role="option" aria-selected="' + (selected ? 'true' : 'false') + '" data-equipment-id="' + escapeHtml(item.id) + '">'
+        + '<span class="dbs-equipment-option-check">' + (selected ? '✓' : '＋') + '</span><span class="dbs-equipment-option-content">'
+        + '<span class="dbs-equipment-option-title">' + escapeHtml(item.primary) + '</span>'
+        + (item.tag ? '<span class="dbs-equipment-option-tag">TAG ' + escapeHtml(item.tag) + '</span>' : '')
+        + (item.meta ? '<span class="dbs-equipment-option-meta">' + escapeHtml(item.meta) + '</span>' : '')
+        + environment + (item.site ? '<span class="dbs-equipment-option-site">Unidade: ' + escapeHtml(item.site) + '</span>' : '')
+        + '</span></button>';
     }).join('');
   }
 
@@ -12066,10 +12044,11 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
   window.selecionarEquipamentoOS = function(equipmentId){
     const id = String(equipmentId || '');
     if (!id) return;
-    if (state.equipmentIds.has(id)) state.equipmentIds.delete(id);
-    else state.equipmentIds.add(id);
-    renderSelected();
-    renderOptions(document.getElementById('os-equipment-search')?.value || '');
+    const input = document.getElementById('os-equipment-search');
+    const query = String(input?.value || '');
+    if (state.equipmentIds.has(id)) state.equipmentIds.delete(id); else state.equipmentIds.add(id);
+    renderSelected(true);
+    renderOptions(query);
     const options = document.getElementById('os-equipment-options');
     if (options) options.hidden = false;
   };
@@ -12082,10 +12061,11 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
   };
 
   window.selecionarTodosEquipamentosOS = function(){
+    const query = String(document.getElementById('os-equipment-search')?.value || '');
     const items = equipmentForCurrentContext();
     state.equipmentIds = new Set(items.map(e => String(e.id)));
-    renderSelected();
-    renderOptions('');
+    renderSelected(true);
+    renderOptions(query);
   };
 
   window.atualizarEquipamentosDoClienteOS = function(){
@@ -12310,10 +12290,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
   #tab-nova-os .os-premium-equipment { position:relative; z-index:20; min-width:0; }
   #dbs-equipment-picker { position:relative; }
   #os-equipment-options {
-    z-index:10040; max-height:min(48vh,340px); overflow-y:auto; overscroll-behavior:contain;
-    -webkit-overflow-scrolling:touch; touch-action:pan-y;
+    z-index:10040; max-height:min(48vh,340px); overflow-x:hidden; overflow-y:auto;
+    overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y;
   }
-  #os-equipment-options .dbs-equipment-option { min-height:48px; touch-action:manipulation; }
+  #os-equipment-options .dbs-equipment-option { min-height:60px; touch-action:pan-y; }
+  #os-equipment-options .dbs-equipment-results-count { position:sticky; top:0; z-index:2; padding:9px 11px; margin:-1px -1px 5px; border-bottom:1px solid #dbe6f1; border-radius:8px 8px 0 0; background:#f3f8fd; color:#536a82; font-size:11px; font-weight:800; }
+  #os-equipment-options .dbs-equipment-option-tag { display:block; margin-top:3px; color:#315b83; font-size:10px; font-weight:900; }
+  #os-equipment-options .dbs-equipment-option-content { display:flex; min-width:0; flex:1; flex-direction:column; gap:2px; }
+  #os-equipment-options .dbs-equipment-option-site { margin-top:2px; color:#6e8298; font-size:10px; }
+  #os-equipment-options.dbs-mobile-equipment-panel { position:fixed !important; z-index:100500 !important; overflow-x:hidden !important; overflow-y:auto !important; overscroll-behavior-y:contain !important; -webkit-overflow-scrolling:touch !important; touch-action:pan-y !important; box-sizing:border-box !important; }
+  #os-equipment-options.dbs-mobile-equipment-panel .dbs-equipment-option { touch-action:pan-y !important; }
   @media (max-width: 640px) {
     #dbs-client-options-mobile { max-height:46vh; }
     #os-client-search, #os-equipment-search { min-height:48px !important; font-size:16px !important; }
@@ -12486,18 +12472,65 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     // Existing inline handler now drives the full, touch-friendly list instead of native datalist.
     window.sincronizarClienteOSPorBusca = function(){ draw(); };
   }
+  function positionEquipmentPanel(){
+    const input = document.getElementById('os-equipment-search');
+    const panel = document.getElementById('os-equipment-options');
+    if (!input || !panel || panel.hidden) return;
+    if (!window.matchMedia || !window.matchMedia('(max-width: 760px)').matches) {
+      panel.classList.remove('dbs-mobile-equipment-panel');
+      ['position','left','right','top','bottom','width','maxHeight'].forEach(key => panel.style.removeProperty(key.replace(/[A-Z]/g, match => '-' + match.toLowerCase())));
+      return;
+    }
+    const rect = input.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const viewportTop = Math.max(0, Number(viewport?.offsetTop || 0));
+    const viewportHeight = Math.max(240, Number(viewport?.height || window.innerHeight || 600));
+    const viewportBottom = viewportTop + viewportHeight;
+    const gap = 7, side = 12;
+    const below = Math.max(0, viewportBottom - rect.bottom - gap - side);
+    const above = Math.max(0, rect.top - viewportTop - gap - side);
+    const openBelow = below >= above;
+    const available = openBelow ? below : above;
+    const maxHeight = Math.max(110, Math.min(420, Math.floor(viewportHeight * 0.46), Math.floor(available || 110)));
+    const width = Math.max(0, Math.min(rect.width, window.innerWidth - side * 2));
+    const left = Math.max(side, Math.min(rect.left, window.innerWidth - width - side));
+    const top = openBelow ? Math.min(viewportBottom - maxHeight - side, rect.bottom + gap) : Math.max(viewportTop + side, rect.top - maxHeight - gap);
+    panel.classList.add('dbs-mobile-equipment-panel');
+    panel.style.left = Math.round(left) + 'px'; panel.style.right = 'auto';
+    panel.style.width = Math.round(width) + 'px'; panel.style.top = Math.round(top) + 'px';
+    panel.style.bottom = 'auto'; panel.style.maxHeight = Math.round(maxHeight) + 'px';
+  }
+
+  let equipmentPanelPositionListenersReady = false;
+  function watchEquipmentPanelPosition(){
+    if (equipmentPanelPositionListenersReady) return;
+    equipmentPanelPositionListenersReady = true;
+    window.addEventListener('scroll', positionEquipmentPanel, { passive:true, capture:true });
+    window.addEventListener('resize', positionEquipmentPanel, { passive:true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', positionEquipmentPanel, { passive:true });
+      window.visualViewport.addEventListener('scroll', positionEquipmentPanel, { passive:true });
+    }
+    const input = document.getElementById('os-equipment-search');
+    if (input) {
+      input.addEventListener('focus', () => window.setTimeout(positionEquipmentPanel, 0));
+      input.addEventListener('input', () => window.setTimeout(positionEquipmentPanel, 0));
+    }
+  }
+
   function bindEquipmentTouch(){
     const panel = document.getElementById('os-equipment-options');
     if (!panel || panel.dataset.touchPickerReady === 'true') return;
     panel.dataset.touchPickerReady = 'true';
-    panel.addEventListener('pointerdown', function(event){
-      const option = event.target.closest('[data-equipment-id]');
+    // Selecionar no click, nunca no pointerdown: rolar a lista não pode escolher uma sala.
+    panel.addEventListener('click', function(event){
+      const option = event.target?.closest?.('[data-equipment-id]');
       if (!option) return;
-      event.preventDefault();
       if (typeof window.selecionarEquipamentoOS === 'function') window.selecionarEquipamentoOS(option.getAttribute('data-equipment-id'));
     });
+    watchEquipmentPanelPosition();
   }
-  function boot(){ install(); bindEquipmentTouch(); }
+  function boot(){ install(); bindEquipmentTouch(); positionEquipmentPanel(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
   let tries = 0;
