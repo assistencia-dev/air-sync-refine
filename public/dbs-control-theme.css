@@ -1337,40 +1337,15 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
 }
 
 
-/* Agendamento da OS: campo local de data/hora, isolado dos demais formulários. */
-#form-nova-os .os-premium-schedule-panel {
-  display: grid;
+/* Agendamento da OS: usa a mesma grade e os mesmos campos do formulário. */
+#form-nova-os .os-premium-row-schedule {
   grid-template-columns: minmax(0, 520px);
-  gap: 8px;
   margin: 0 0 18px;
-  padding: 13px 15px;
-  border: 1px solid #cfe1f1;
-  border-left: 3px solid #1677d2;
-  border-radius: 12px;
-  background: #f7fbff;
 }
-#form-nova-os .os-premium-schedule-panel label {
-  display: block;
-  margin-bottom: 6px;
-  color: #173b5d;
-  font-size: 11px;
-  font-weight: 900;
-}
-#form-nova-os #os-scheduled-at {
-  width: 100%;
-  min-height: 44px;
-  padding: 9px 11px;
-  border: 1px solid #bfd3e5;
-  border-radius: 9px;
-  background: #fff;
-  color: #173b5d;
-  font-size: 13px;
-}
-#form-nova-os #os-scheduled-at-help,
 #form-nova-os #os-scheduled-at-feedback {
   display: block;
-  margin-top: 6px;
-  color: #647b91;
+  margin: 6px 0 0;
+  color: #687b91;
   font-size: 10px;
   line-height: 1.45;
 }

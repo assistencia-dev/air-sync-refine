@@ -4333,14 +4333,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 
                 <form id="form-nova-os" onsubmit="salvarNovaOS(event)" class="os-premium-form">
                     <div class="os-premium-body">
-                        <section class="os-premium-schedule-panel" aria-label="Agendamento da ordem de serviço">
-                            <div class="form-group">
+                        <div class="os-premium-row os-premium-row-schedule">
+                            <div class="form-group os-premium-field os-premium-schedule-field">
                                 <label for="os-scheduled-at">Data e hora do atendimento</label>
-                                <input id="os-scheduled-at" type="datetime-local" required oninput="atualizarAvisoAgendamentoOS()" onchange="atualizarAvisoAgendamentoOS()" aria-describedby="os-scheduled-at-help">
-                                <small id="os-scheduled-at-help">A data e hora programadas ficam separadas do horário real de criação, início e conclusão da OS.</small>
-                                <p id="os-scheduled-at-feedback" role="status" aria-live="polite"></p>
+                                <input id="os-scheduled-at" type="datetime-local" required oninput="marcarEdicaoAgendamentoOS()" onchange="marcarEdicaoAgendamentoOS()" aria-describedby="os-scheduled-at-help os-scheduled-at-feedback">
+                                <small class="dbs-field-hint" id="os-scheduled-at-help">Preenchida automaticamente com a data e a hora atuais. Altere somente quando precisar programar outro horário.</small>
+                                <p class="dbs-field-hint" id="os-scheduled-at-feedback" role="status" aria-live="polite"></p>
                             </div>
-                        </section>
+                        </div>
                         <div class="os-premium-row os-premium-row-location">
                             <div class="form-group os-premium-field os-premium-client">
                                 <label for="os-client-search">Cliente</label>
@@ -7189,6 +7189,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     i.removeAttribute('aria-current');
                 });
                 target.classList.add('active');
+                if (tabId === 'tab-nova-os') prepararAgendamentoOSPadrao();
                 if (element) {
                     element.classList.add('active');
                     element.setAttribute('aria-current', 'page');
@@ -10029,6 +10030,29 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             return local.toISOString().slice(0, 16);
         }
 
+        function prepararAgendamentoOSPadrao() {
+            const input = document.getElementById('os-scheduled-at');
+            if (!input) return;
+            if (input.dataset.userEdited !== 'true') {
+                input.value = formatarDataHoraInputLocal();
+                input.dataset.automaticDefault = 'true';
+            }
+            atualizarAvisoAgendamentoOS();
+        }
+
+        function marcarEdicaoAgendamentoOS() {
+            const input = document.getElementById('os-scheduled-at');
+            if (input) {
+                input.dataset.userEdited = 'true';
+                input.dataset.automaticDefault = 'false';
+            }
+            atualizarAvisoAgendamentoOS();
+        }
+
+        if (document.getElementById('tab-nova-os')?.classList.contains('active')) {
+            prepararAgendamentoOSPadrao();
+        }
+
         function agendamentoOSFicouNoPassado(value, now = new Date()) {
             const scheduled = value instanceof Date ? value : new Date(value);
             if (Number.isNaN(scheduled.getTime())) return false;
@@ -10072,7 +10096,15 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             // O serviço é legado e opcional na nova emissão. Mantemos a leitura
             // para preservar valor/compatibilidade quando alguém o preencher.
             const srvId = String(document.getElementById('os-select-servico')?.value || '').trim();
-            const scheduledValue = String(document.getElementById('os-scheduled-at')?.value || '').trim();
+            const scheduledInput = document.getElementById('os-scheduled-at');
+            if (scheduledInput && scheduledInput.dataset.userEdited !== 'true') {
+                // Se o operador não escolheu outro horário, usa o momento atual
+                // também no envio, evitando uma hora antiga se o formulário ficou aberto.
+                scheduledInput.value = formatarDataHoraInputLocal();
+                scheduledInput.dataset.automaticDefault = 'true';
+                atualizarAvisoAgendamentoOS();
+            }
+            const scheduledValue = String(scheduledInput?.value || '').trim();
             const scheduledDate = scheduledValue ? new Date(scheduledValue) : null;
             if (!scheduledDate || Number.isNaN(scheduledDate.getTime())) {
                 alert('Informe uma data e hora válidas para o atendimento.');
@@ -10170,6 +10202,11 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     if (confirmation?.queuedLocally !== true) {
                         removePendingIssueDraft(localDraftId, applied?.protocol || novaOS.protocolo);
                     }
+                }
+                const scheduleInputAfterSave = document.getElementById('os-scheduled-at');
+                if (scheduleInputAfterSave) {
+                    scheduleInputAfterSave.dataset.userEdited = 'false';
+                    scheduleInputAfterSave.dataset.automaticDefault = 'false';
                 }
                 renderizarDbsControlCurrentMode();
                 switchTab(employeeMode ? 'tab-pwa' : 'tab-ordens');
