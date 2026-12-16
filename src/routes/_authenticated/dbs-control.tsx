@@ -2927,7 +2927,13 @@ function DbsControlPage() {
               if (!savedOrder || !savedEquipment || !savedIds.includes(equipmentId)) {
                 throw new Error("A gravação foi enviada, mas a leitura oficial ainda não confirmou o equipamento associado à OS. Mantenha a tela aberta e tente novamente com o mesmo cadastro.");
               }
-              committed = { equipment: savedEquipment, workOrder: savedOrder };
+              const appliedOrder = (Array.isArray(result?.appliedOrders) ? result.appliedOrders : [])
+                .find((item: any) => String(item?.id ?? "") === workOrderId);
+              committed = {
+                equipment: savedEquipment,
+                workOrder: savedOrder,
+                version: Number(appliedOrder?.version ?? savedOrder.version ?? 0),
+              };
               break;
             }
 
@@ -2951,6 +2957,7 @@ function DbsControlPage() {
             equipmentId,
             workOrderId,
             equipment: committed.equipment,
+            orderVersion: committed.version,
           });
           sendDashboardSummary();
         } catch (error) {
