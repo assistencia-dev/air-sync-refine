@@ -111,4 +111,62 @@ includes(guideMigration.toLowerCase(), "to service_role", "Training guide must o
 const attachmentFunctions = read("src/lib/attachments.functions.ts");
 includes(attachmentFunctions, "Somente o administrador pode remover um anexo.", "Attachment deletion must describe the attachment, not an OS.");
 excludes(attachmentFunctions, "Somente o administrador pode remover uma OS.", "Attachment deletion must not report the wrong resource.");
+
+const triggerAclMigration = read("supabase/migrations/20261216150000_dbs_control_trigger_function_execute_restrictions.sql");
+const triggerOnlyDefiners = [
+  ["dbs_control_enforce_os_attachment_actor", "trg_dbs_control_os_attachment_actor"],
+  ["dbs_control_enforce_os_event_actor", "trg_dbs_control_os_event_actor"],
+  ["dbs_control_log_os_attachment", "trg_dbs_control_log_os_attachment"],
+  ["dbs_control_protect_work_order_document", "dbs_control_work_order_document_guard"],
+  ["dbs_control_validate_quote_cost_center", "trg_dbs_quote_cost_center"],
+];
+includes(triggerAclMigration, "BEGIN;", "Trigger privilege hardening must run transactionally.");
+includes(triggerAclMigration, "COMMIT;", "Trigger privilege hardening must commit atomically.");
+includes(triggerAclMigration, "$preflight$", "Trigger hardening must verify the existing trigger/function wiring before changing privileges.");
+includes(triggerAclMigration, "$postflight$", "Trigger hardening must verify the effective grants after the change.");
+for (const [fn, trigger] of triggerOnlyDefiners) {
+  includes(
+    triggerAclMigration,
+    `REVOKE ALL ON FUNCTION public.${fn}()\n  FROM PUBLIC, anon, authenticated;`,
+    `${fn} must not be directly executable by public client roles.`,
+  );
+  includes(
+    triggerAclMigration,
+    `GRANT EXECUTE ON FUNCTION public.${fn}()\n  TO service_role;`,
+    `${fn} must remain available to the trusted server role.`,
+  );
+  includes(triggerAclMigration, `tgname = '${trigger}'`, `${fn} must remain attached to its existing trigger.`);
+  includes(triggerAclMigration, `COMMENT ON FUNCTION public.${fn}()`, `${fn} must be documented as trigger-only.`);
+}
+assert.equal(
+  [...triggerAclMigration.matchAll(/REVOKE ALL ON FUNCTION public\./g)].length,
+  triggerOnlyDefiners.length,
+  "The migration must restrict exactly the five identified trigger handlers.",
+);
+assert.doesNotMatch(triggerAclMigration, /\b(?:CREATE|DROP|ALTER)\s+TRIGGER\b/i,
+  "The hardening migration must not recreate, drop or alter any operational trigger.");
+assert.doesNotMatch(triggerAclMigration, /\b(?:CREATE\s+OR\s+REPLACE\s+FUNCTION|DROP\s+FUNCTION|ALTER\s+FUNCTION)\b/i,
+  "The hardening migration must not change trigger function bodies or ownership.");
+assert.doesNotMatch(triggerAclMigration, /\b(?:INSERT\s+INTO|UPDATE\s+[a-z_]+|DELETE\s+FROM|TRUNCATE|DROP\s+(?:TABLE|SCHEMA))\b/i,
+  "The hardening migration must not mutate operational records or schemas.");
+for (const businessRpc of [
+  "dbs_control_approve_quote_and_create_work_order",
+  "dbs_control_approve_quote_by_number",
+  "dbs_control_assign_gas_cylinder",
+  "dbs_control_assign_gas_cylinder_weighted",
+  "dbs_control_confirm_quote_installation",
+  "dbs_control_consume_car_stock_item",
+  "dbs_control_initialize_existing_gas_cylinder_weights",
+  "dbs_control_list_my_car_stock",
+  "dbs_control_list_my_gas_cylinders",
+  "dbs_control_list_work_order_quote_items",
+  "dbs_control_refill_gas_cylinder",
+  "dbs_control_register_gas_usage",
+  "dbs_control_register_gas_usage_weighted",
+  "dbs_control_save_quote",
+  "dbs_control_transfer_to_car_stock",
+]) {
+  excludes(triggerAclMigration, businessRpc, `Business RPC ${businessRpc} must keep its existing authenticated access contract.`);
+}
+
 console.log("Security hardening static regression checks passed.");
