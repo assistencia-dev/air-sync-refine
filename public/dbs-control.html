@@ -10630,7 +10630,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                                       <label>Modelo<input id="pwa-eq-modelo-${o.id}-1" type="text" maxlength="160" placeholder="Modelo do fabricante"></label>
                                       <label>Tipo de gás refrigerante<input id="pwa-eq-gas-${o.id}-1" type="text" maxlength="80" placeholder="Ex.: R-410A, R-32, R-22"></label>
                                       <label>Capacidade (BTU/h)<input id="pwa-eq-btu-${o.id}-1" type="text" maxlength="80" placeholder="Ex.: 12.000 BTU/h"></label>
-                                      <label>Ambiente / setor<input id="pwa-eq-ambiente-${o.id}-1" type="text" maxlength="160" placeholder="Ex.: sala, loja, CPD"></label>
+                                      <label class="employee-equipment-environment-field">Ambiente / setor<input id="pwa-eq-ambiente-${o.id}-1" type="text" maxlength="160" placeholder="Ex.: sala, loja, CPD"></label>
                                       <label>Marca / fabricante<input id="pwa-eq-marca-${o.id}-1" type="text" maxlength="120" placeholder="Fabricante (opcional)"></label>
                                       <label>Número de série<input id="pwa-eq-serie-${o.id}-1" type="text" maxlength="120" placeholder="Série (opcional)"></label>
                                       <label>TAG / patrimônio<input id="pwa-eq-tag-${o.id}-1" type="text" maxlength="100" placeholder="Identificador (opcional)"></label>
@@ -10737,6 +10737,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             ];
             for (const [key,labelText,placeholder,maxLength] of definitions) {
                 const label = document.createElement('label');
+                if (key === 'ambiente') label.className = 'employee-equipment-environment-field';
                 label.appendChild(document.createTextNode(labelText));
                 const input = document.createElement('input');
                 input.id = 'pwa-eq-' + key + '-' + osId + '-' + formId;
