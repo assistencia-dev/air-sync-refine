@@ -675,6 +675,35 @@ async function hydrateDbsControlStateFromCanonicalDb(
   const firstError = results.find((result) => result.error)?.error;
   if (firstError) throw new Error(firstError.message);
 
+  // A classificação retroativa é um metadado administrativo vindo da trilha append-only.
+  // A hidratação do colaborador não recebe esse marcador.
+  const retroactiveConfirmationsByOrderId = new Map<string, Record<string, unknown>>();
+  if (!isScopedCollaborator && orderRows.length) {
+    const orderIds = orderRows.map((row: any) => String(row.id)).filter(Boolean);
+    for (let offset = 0; offset < orderIds.length; offset += 100) {
+      const batch = orderIds.slice(offset, offset + 100);
+      const { data: retroactiveEvents, error: retroactiveError } = await (supabaseAdmin as any)
+        .from("dbs_control_work_order_events")
+        .select("work_order_id,details,created_at")
+        .eq("event_type", "work_order_backdated_created")
+        .in("work_order_id", batch);
+      if (retroactiveError) throw new Error("Falha ao carregar os indicadores administrativos de emissão retroativa: " + retroactiveError.message);
+      for (const event of retroactiveEvents ?? []) {
+        const details = event?.details && typeof event.details === "object" ? event.details as Record<string, unknown> : {};
+        const patch = details.patch && typeof details.patch === "object" ? details.patch as Record<string, unknown> : {};
+        const confirmation = patch.retroactive_confirmation && typeof patch.retroactive_confirmation === "object"
+          ? patch.retroactive_confirmation as Record<string, unknown> : {};
+        if (confirmation.confirmed === true) {
+          retroactiveConfirmationsByOrderId.set(String(event.work_order_id), {
+            confirmed: true,
+            confirmedAt: String(confirmation.confirmed_at || event.created_at || ""),
+            scheduledAt: String(confirmation.scheduled_at || ""),
+          });
+        }
+      }
+    }
+  }
+
   const legacyIdMap = new Map<string, string>(
     (legacyMapResult.data ?? []).map((row: any) => [
       `${String(row.entity_type)}:${String(row.legacy_key)}`,
@@ -923,6 +952,7 @@ async function hydrateDbsControlStateFromCanonicalDb(
   const canonicalTechnicians = [...technicianByEmployeeId.values()];
 
   const statusMap: Record<string, string> = {
+    pendente: "Pendente",
     aberta: "Aberta",
     em_atendimento: "Em atendimento",
     andamento: "Em atendimento",
@@ -985,9 +1015,11 @@ async function hydrateDbsControlStateFromCanonicalDb(
     return {
       id: String(row.id),
       protocolo: row.protocolo || row.protocol || "",
-      data: row.created_at ? new Date(row.created_at).toLocaleDateString("pt-BR") : "",
+      data: (row.scheduled_at || row.created_at) ? new Date(row.scheduled_at || row.created_at).toLocaleDateString("pt-BR") : "",
       dataCriacao: row.created_at || "",
       createdAt: row.created_at || null,
+      retroactiveConfirmed: retroactiveConfirmationsByOrderId.has(String(row.id)),
+      retroactiveConfirmation: retroactiveConfirmationsByOrderId.get(String(row.id)) || null,
       updatedAt: row.updated_at || null,
       createdByUserId: row.created_by_user_id || null,
       created_by_user_id: row.created_by_user_id || null,
@@ -1059,6 +1091,8 @@ async function hydrateDbsControlStateFromCanonicalDb(
       startedAt: canonical.startedAt ?? merged.startedAt ?? null,
       completedAt: canonical.completedAt ?? merged.completedAt ?? null,
       concluidoEm: canonical.completedAt ?? merged.concluidoEm ?? merged.completedAt ?? null,
+      retroactiveConfirmed: canonical.retroactiveConfirmed === true,
+      retroactiveConfirmation: canonical.retroactiveConfirmation ?? null,
       diagnostico: canonical.diagnostico || merged.diagnostico || "",
       observacao: canonical.observacao || merged.observacao || "",
       assinatura: canonical.assinatura || merged.assinatura || null,
@@ -1568,6 +1602,17 @@ function describeDbsControlOsAuditEvent(event: any): { title: string; detail: st
   const type = String(event?.event_type ?? "");
   const details = event?.details && typeof event.details === "object" ? event.details as Record<string, unknown> : {};
   if (type === "work_order_created") return { title: "OS criada", detail: "Ordem de serviço registrada na base oficial." };
+  if (type === "work_order_backdated_created") {
+    const patch = details.patch && typeof details.patch === "object" ? details.patch as Record<string, unknown> : {};
+    const confirmation = patch.retroactive_confirmation && typeof patch.retroactive_confirmation === "object"
+      ? patch.retroactive_confirmation as Record<string, unknown> : {};
+    return {
+      title: "OS criada retroativamente",
+      detail: confirmation.scheduled_at
+        ? "Agendamento anterior confirmado: " + new Date(String(confirmation.scheduled_at)).toLocaleString("pt-BR") + "."
+        : "Emissão com agendamento anterior confirmada pelo usuário responsável.",
+    };
+  }
   if (type === "work_order_parts_delta") {
     const parts = Array.isArray(details.parts) ? details.parts.length : 0;
     return { title: "Peças da OS atualizadas", detail: parts ? `${parts} item(ns) enviados na atualização.` : "Movimentação de peças registrada." };
@@ -1705,7 +1750,9 @@ export const getDbsControlWorkOrderAudit = createServerFn({ method: "GET" })
           && Array.isArray(eventDetails.parts) && eventDetails.parts.length === 0) continue;
       if (["work_order_created", "work_order_updated", "work_order_delta"].includes(eventType)
           && revisionTimes.has(String(event.created_at ?? ""))) continue;
-      const description = describeDbsControlOsAuditEvent(event);
+      const description = user.role_key === "COLABORADOR" && eventType === "work_order_backdated_created"
+        ? { title: "OS criada", detail: "Ordem de serviço registrada na base oficial." }
+        : describeDbsControlOsAuditEvent(event);
       const statusDetail = event.old_status || event.new_status
         ? `Status: ${String(event.old_status ?? "—")} → ${String(event.new_status ?? "—")}.`
         : "";
@@ -1865,7 +1912,9 @@ export const getDbsControlOperationalHistory = createServerFn({ method: "GET" })
           && Array.isArray(eventDetails.parts) && eventDetails.parts.length === 0) continue;
       if (["work_order_created", "work_order_updated", "work_order_delta"].includes(eventType)
           && revisionTimes.has(workOrderId + ":" + String(event.created_at ?? ""))) continue;
-      const description = describeDbsControlOsAuditEvent(event);
+      const description = employee && eventType === "work_order_backdated_created"
+        ? { title: "OS criada", detail: "Ordem de serviço registrada na base oficial." }
+        : describeDbsControlOsAuditEvent(event);
       const statusDetail = event.old_status || event.new_status
         ? "Status: " + String(event.old_status ?? "—") + " → " + String(event.new_status ?? "—") + "."
         : "";
@@ -3484,6 +3533,22 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
         currentCanonicalOrder = existingOrder.data;
       }
       const fullPatch = buildDbsControlWorkOrderPatch(orderForPatch, maps, validEmployeeIds);
+      const isNewWorkOrder = !mappedCanonical && !currentCanonicalOrder;
+      const scheduledTimestamp = Date.parse(String((fullPatch as any).scheduled_at || ""));
+      const isRetroactiveCreate = isNewWorkOrder
+        && Number.isFinite(scheduledTimestamp)
+        && Math.floor(scheduledTimestamp / 60000) < Math.floor(Date.now() / 60000);
+      if (isRetroactiveCreate && order?.retroactiveConfirmed !== true) {
+        throw new Error("DBS_OS_RETROACTIVE_CONFIRMATION_REQUIRED: esta OS possui agendamento anterior ao momento atual. Confirme explicitamente a emissão retroativa antes de salvar.");
+      }
+      if (isRetroactiveCreate) {
+        (fullPatch as any).retroactive_confirmation = {
+          confirmed: true,
+          confirmed_at: new Date().toISOString(),
+          confirmed_by_user_id: user.id,
+          scheduled_at: new Date(scheduledTimestamp).toISOString(),
+        };
+      }
       // Persist authenticated authorship only for actual creates. Existing canonical OS keep their original creator.
       // The collaborator issuance RPC independently enforces and writes the same authenticated actor.
       if (!mappedCanonical && !currentCanonicalOrder) {
@@ -3541,7 +3606,7 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
           && Number(mappedCanonical?.version ?? expectedVersion) > 0
           ? Number(mappedCanonical?.version ?? expectedVersion)
           : undefined,
-        event_type: "work_order_delta",
+        event_type: isRetroactiveCreate ? "work_order_backdated_created" : "work_order_delta",
         patch,
         parts,
       };
