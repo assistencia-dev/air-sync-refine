@@ -58,7 +58,12 @@ assert.match(registrationSource, /window\.crypto\?\.randomUUID/, "O cadastro dev
 assert.match(registrationSource, /__dbs_control_sync_state === 'pending'/, "Retentativas devem reutilizar o mesmo equipamento pendente.");
 assert.doesNotMatch(registrationSource, /saveState\(\);/, "O cadastro não pode declarar sucesso com salvamento fire-and-forget.");
 assert.match(html, /equipmentLabel\)\}/, "O cartão da OS deve exibir todos os equipamentos vinculados.");
-assert.match(route, /20261209-collaborator-equipment-registration-1/, "O iframe deve invalidar o cache da tela corrigida.");
+assert.match(html, /employee-equipment-environments/, "O cartão do mecânico precisa mostrar uma área própria para os ambientes dos equipamentos.");
+assert.match(html, /employee-environment-badge/, "O ambiente deve aparecer em destaque visual no cartão do mecânico.");
+assert.match(html, /employee-equipment-environment-field/, "O campo ambiente também precisa ficar destacado no cadastro feito pelo mecânico.");
+assert.match(html, /environmentList\.innerHTML = rows\.map/, "O ambiente deve ser atualizado no cartão logo após o cadastro confirmado.");
+assert.match(html, /escHtml\(environment\)/, "O texto do ambiente precisa ser escapado antes de entrar no cartão.");
+assert.match(route, /20261216-equipment-environment-visibility-1/, "O iframe deve invalidar o cache para exibir ambientes no cartão do mecânico.");
 assert.equal(pkg.scripts["test:dbs-employee-equipment-registration"], "node scripts/test-dbs-control-employee-equipment-registration.cjs");
 assert.match(pkg.scripts.prebuild, /test-dbs-control-employee-equipment-registration\.cjs/);
 
@@ -73,7 +78,9 @@ function createHarness({ saveCloud, registerEquipment, online = true, commitEqui
     "ffffffff-ffff-4fff-8fff-ffffffffffff",
   ];
   const summary = { textContent: "Equipamento anterior" };
-  const article = { querySelector: () => summary };
+  const environments = { innerHTML: "" };
+  const equipmentCard = { querySelector: selector => selector === "b" ? summary : selector === ".employee-equipment-environments" ? environments : null };
+  const article = { querySelector: selector => selector === ".employee-grid > div:nth-child(3)" ? equipmentCard : summary };
   const elements = new Map();
   const makeElement = tagName => ({
     tagName,
@@ -168,6 +175,7 @@ function createHarness({ saveCloud, registerEquipment, online = true, commitEqui
       clienteId: CLIENT_ID,
       tag: "TAG-ANTIGA",
       tipo: "Chiller",
+      ambiente: "Recepção",
     }],
   };
   let createIdCalls = 0;
@@ -187,6 +195,7 @@ function createHarness({ saveCloud, registerEquipment, online = true, commitEqui
       persistDbsControlLocalStateOnly() {},
     },
     isOSConcluida: os => /^(concluida|concluido|finalizada|finalizado)$/i.test(String(os?.status || "")),
+    escHtml: value => String(value ?? "").replace(/[&<>"']/g, character => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[character])),
     console: { error() {} },
     Date,
     Set,
@@ -198,7 +207,7 @@ function createHarness({ saveCloud, registerEquipment, online = true, commitEqui
   };
   vm.runInNewContext(functionCode, context, { timeout: 2000 });
   return {
-    context,state,order,feedback:feedback1,button:button1,summary,fields,
+    context,state,order,feedback:feedback1,button:button1,summary,environments,fields,
     elements,formContainer,
     ids:{CLIENT_ID,ORDER_ID,EXISTING_EQUIPMENT_ID,NEW_EQUIPMENT_IDS},
     getCreateIdCalls:()=>createIdCalls,
@@ -236,6 +245,8 @@ function createHarness({ saveCloud, registerEquipment, online = true, commitEqui
   assert.equal(firstCreated.gas, "R-410A", "O gás deve acompanhar o cadastro.");
   assert.deepEqual(Array.from(success.order.equipamentosIds), [success.ids.EXISTING_EQUIPMENT_ID, success.ids.NEW_EQUIPMENT_IDS[0]]);
   assert.equal(success.summary.textContent.includes("Modelo X"), true, "A OS deve mostrar o primeiro equipamento imediatamente.");
+  assert.ok(success.environments.innerHTML.includes("Recepção"), "O ambiente do equipamento já vinculado deve continuar visível no cartão do mecânico.");
+  assert.ok(success.environments.innerHTML.includes("Sala técnica"), "O ambiente do novo equipamento deve aparecer imediatamente após o cadastro confirmado.");
   assert.equal(firstCreated.__dbs_control_sync_state, undefined, "ACK confirmado deve limpar o marcador pendente.");
   assert.equal(success.elements.get("pwa-eq-form-" + success.ids.ORDER_ID + "-1").dataset.saved, "true");
   assert.equal(success.elements.get("pwa-eq-save-" + success.ids.ORDER_ID + "-1").disabled, true, "O formulário salvo deve ser bloqueado contra reenvio.");
@@ -274,6 +285,7 @@ function createHarness({ saveCloud, registerEquipment, online = true, commitEqui
   ]);
   assert.equal(success.summary.textContent.includes("Modelo X"), true);
   assert.equal(success.summary.textContent.includes("Modelo Y"), true);
+  assert.ok(success.environments.innerHTML.includes("Salão de vendas"), "O cartão deve exibir também o ambiente do segundo equipamento.");
   assert.equal(success.elements.get("pwa-eq-form-" + success.ids.ORDER_ID + "-2").dataset.saved, "true");
   // A failed network attempt is preserved and the next click must reuse its UUID.
   let attempt = 0;

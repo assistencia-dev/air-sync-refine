@@ -139,6 +139,12 @@
         .employee-grid>div { padding:10px 12px; border-radius:12px; background:#f8fafc; }
         .employee-grid small,.employee-description small { display:block; color:#94a3b8; font-size:9px; font-weight:900; text-transform:uppercase; letter-spacing:.08em; }
         .employee-grid b { display:block; margin-top:4px; color:#334155; font-size:11px; }
+        .employee-equipment-environments { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+        .employee-environment-badge { display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:6px 9px; border-left:3px solid #0756a6; border-radius:7px; background:#e8f2fd; color:#123e69; }
+        .employee-environment-badge span { font-size:8px; font-weight:900; letter-spacing:.08em; color:#0756a6; text-transform:uppercase; white-space:nowrap; }
+        .employee-environment-badge strong { margin:0; color:#123e69; font-size:11px; font-weight:900; overflow-wrap:anywhere; }
+        .employee-equipment-environment-field { grid-column:1/-1; padding:9px 10px; border:1px solid #b8d4f1; border-left:3px solid #0756a6; border-radius:9px; background:#f0f7ff; }
+        .employee-equipment-environment-field input { min-height:42px; font-weight:700; }
         .employee-description { margin-top:12px; padding-top:12px; border-top:1px solid #f1f5f9; }
         .employee-description p { margin:5px 0 0; color:#475569; font-size:12px; line-height:1.6; white-space:pre-wrap; }
         .employee-meta-row { display:flex; flex-wrap:wrap; gap:14px; margin-top:12px; font-size:11px; color:#64748b; }
@@ -1719,7 +1725,7 @@
 .dbs-equipment-option{display:flex;width:100%;flex-direction:column;gap:3px;padding:10px 11px;border:0;border-radius:9px;background:#fff;text-align:left;cursor:pointer}
 .dbs-equipment-option:hover,.dbs-equipment-option:focus{background:#f1f7fd;outline:none}
 .dbs-equipment-option-title{font-size:12px;font-weight:900;line-height:1.25;color:#153b61}
-.dbs-equipment-option-meta{font-size:10px;line-height:1.35;color:#708399;white-space:normal;overflow-wrap:anywhere}
+.dbs-equipment-option-meta{font-size:10px;line-height:1.35;color:#708399;white-space:normal;overflow-wrap:anywhere} .dbs-equipment-environment{display:flex;align-items:center;gap:7px;align-self:flex-start;max-width:100%;margin-top:5px;padding:5px 9px;border-left:3px solid #0756a6;border-radius:5px;background:#eaf3fc;color:#123e69} .dbs-equipment-environment-label{font-size:8px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#0756a6;white-space:nowrap} .dbs-equipment-environment strong{font-size:11px;font-weight:900;line-height:1.3;color:#123e69;overflow-wrap:anywhere} .dbs-equipment-selected .dbs-equipment-environment{margin-top:8px}
 .dbs-equipment-empty{padding:16px 12px;text-align:center;font-size:11px;color:#728397;line-height:1.45}
 .dbs-equipment-native{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .dbs-field-hint{display:block;margin-top:6px;font-size:10px;line-height:1.35;color:#7a8da2}
@@ -4457,8 +4463,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 <form id="form-equipamento" onsubmit="salvarEquipamento(event)">
                     <input type="hidden" id="eq-edit-id" value="">
                     <div class="form-grid">
-                        <div class="form-group"><label for="eq-select-cliente">Cliente proprietário</label><select id="eq-select-cliente" required onchange="atualizarLocaisEquipamentoForm()"></select></div>
-                        <div class="form-group"><label for="eq-select-local">Loja / unidade</label><select id="eq-select-local"><option value="">Sem loja/local vinculado</option></select></div>
+                        <div class="form-group"><label for="eq-select-cliente">Cliente proprietário</label><select id="eq-select-cliente" required></select></div>
                         <div class="form-group"><label for="eq-tag">TAG / patrimônio (opcional)</label><input type="text" id="eq-tag" maxlength="120" placeholder="Ex.: TAG-CPD-01"></div>
                         <div class="form-group"><label for="eq-tipo">Tipo de equipamento</label><input type="text" id="eq-tipo" maxlength="160" required placeholder="Ex.: Split, Chiller, VRF"></div>
                         <div class="form-group"><label for="eq-marca">Fabricante / marca</label><input type="text" id="eq-marca" maxlength="120" placeholder="Ex.: Daikin, Carrier"></div>
@@ -8487,16 +8492,6 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             if (Array.isArray(ERP_STATE.unidades)) return ERP_STATE.unidades;
             return [];
         }
-        function atualizarLocaisEquipamentoForm(selectedSiteId='') {
-            const select=document.getElementById('eq-select-local');
-            const clientId=String(document.getElementById('eq-select-cliente')?.value||'');
-            if(!select)return;
-            const available=obterLocaisEquipamento().filter(site=>String(site.clienteId??site.client_id??'')===clientId)
-                .sort((x,y)=>String(x.nome||x.name||'').localeCompare(String(y.nome||y.name||''),'pt-BR'));
-            const selected=String(selectedSiteId||select.value||'');
-            select.innerHTML='<option value="">Sem loja/local vinculado</option>'+available.map(site=>'<option value="'+escDbsControl(site.id)+'">'+escDbsControl(site.nome||site.name||'Loja / unidade')+'</option>').join('');
-            select.value=selected&&available.some(site=>String(site.id)===selected)?selected:'';
-        }
         function obterEquipamentosFiltrados(filters={}) {
             const store=String(filters.loja||''), brand=normalizarBuscaFiltroEquipamentos(filters.marca),
                 model=normalizarBuscaFiltroEquipamentos(filters.modelo), tag=normalizarBuscaFiltroEquipamentos(filters.tag);
@@ -8541,14 +8536,13 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const submit=document.getElementById('eq-submit-button');if(submit)submit.textContent='Salvar equipamento';
             const cancel=document.getElementById('eq-cancel-edit');if(cancel)cancel.hidden=true;
             const status=document.getElementById('eq-status');if(status)status.value='ativo';
-            atualizarLocaisEquipamentoForm('');definirFeedbackEquipamento('');
+            definirFeedbackEquipamento('');
         }
         function editarEquipamento(equipmentId) {
             const eq=(Array.isArray(ERP_STATE.equipamentos)?ERP_STATE.equipamentos:[]).find(item=>String(item.id)===String(equipmentId));
             if(!eq){alert('Equipamento não encontrado. Atualize a tela e tente novamente.');return;}
             const put=(id,value)=>{const el=document.getElementById(id);if(el)el.value=String(value??'');};
             put('eq-edit-id',eq.id);put('eq-select-cliente',eq.clienteId??eq.client_id??'');
-            atualizarLocaisEquipamentoForm(eq.siteId??eq.localId??eq.site_id??'');
             put('eq-tag',eq.tag??eq.patrimonio??eq.codigo??'');put('eq-tipo',eq.tipo??eq.type??eq.equipment_type??'');
             put('eq-marca',eq.marca??eq.fabricante??eq.brand??'');put('eq-modelo',eq.modelo??eq.model??'');
             put('eq-serie',eq.serie??eq.numeroSerie??eq.serial_number??'');put('eq-capacidade',eq.capacidade??eq.capacity??'');
@@ -8571,10 +8565,8 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const editId=String(document.getElementById('eq-edit-id')?.value||'');
             const existing=editId?(Array.isArray(ERP_STATE.equipamentos)?ERP_STATE.equipamentos:[]).find(item=>String(item.id)===editId):null;
             if(editId&&!existing){definirFeedbackEquipamento('Equipamento não localizado na base carregada. Atualize a tela.','error');return;}
-            const clientId=String(document.getElementById('eq-select-cliente')?.value||''),siteId=String(document.getElementById('eq-select-local')?.value||'');
+            const clientId=String(document.getElementById('eq-select-cliente')?.value||''),siteId=String(existing?.siteId??existing?.localId??existing?.site_id??'');
             if(!clientId){definirFeedbackEquipamento('Selecione o cliente proprietário.','error');return;}
-            const site=siteId?obterLocaisEquipamento().find(item=>String(item.id)===siteId&&String(item.clienteId??item.client_id??'')===clientId):null;
-            if(siteId&&!site){definirFeedbackEquipamento('A loja escolhida não pertence ao cliente selecionado.','error');return;}
             const norm=normalizarBuscaFiltroEquipamentos,tag=String(document.getElementById('eq-tag')?.value||'').trim();
             const duplicate=tag&&(Array.isArray(ERP_STATE.equipamentos)?ERP_STATE.equipamentos:[]).some(item=>String(item.clienteId??item.client_id??'')===clientId&&String(item.id)!==editId&&norm(item.tag??item.patrimonio??item.codigo??item.tag_code)===norm(tag));
             if(duplicate){definirFeedbackEquipamento('Já existe outro equipamento deste cliente com a mesma TAG.','error');return;}
@@ -8670,7 +8662,6 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             else if (modelo) technicalParts.push(modelo);
             else if (marca) technicalParts.push(marca);
             if (capacidade) technicalParts.push(capacidade);
-            if (ambiente) technicalParts.push(ambiente);
             if (!technicalParts.length && serie) technicalParts.push('Série ' + serie);
 
             const meta = [...codeParts, ...technicalParts].filter(Boolean).join(' · ');
@@ -8681,6 +8672,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 id: String(e.id ?? ''),
                 primary,
                 meta,
+                environment: ambiente,
                 shortLabel,
                 searchText: normalizarBuscaEquipamentoOS(searchText)
             };
@@ -8720,6 +8712,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         onclick="selecionarEquipamentoOS('${String(item.id).replace(/'/g, "\\'")}')">
                     <span class="dbs-equipment-option-title">${escaparTextoSeguroEquipamentoOS(item.primary)}</span>
                     ${item.meta ? '<span class="dbs-equipment-option-meta">' + escaparTextoSeguroEquipamentoOS(item.meta) + '</span>' : ''}
+                    ${item.environment ? '<span class="dbs-equipment-environment"><span class="dbs-equipment-environment-label">Ambiente</span><strong>' + escaparTextoSeguroEquipamentoOS(item.environment) + '</strong></span>' : ''}
                 </button>
             `).join('');
         }
@@ -8746,6 +8739,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 <span class="dbs-equipment-selected-label">Selecionado</span>
                 <strong>${escaparTextoSeguroEquipamentoOS(item.primary)}</strong>
                 ${item.meta ? '<span>' + escaparTextoSeguroEquipamentoOS(item.meta) + '</span>' : ''}
+                ${item.environment ? '<span class="dbs-equipment-environment"><span class="dbs-equipment-environment-label">Ambiente</span><strong>' + escaparTextoSeguroEquipamentoOS(item.environment) + '</strong></span>' : ''}
             `;
         }
 
@@ -10564,6 +10558,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     const equipmentLabel = linkedEquipment
                       .map(e => [e.tag || e.tipo || 'Equipamento', e.marca, e.modelo].filter(Boolean).join(' · '))
                       .join(' | ') || 'Não informado';
+                    const equipmentEnvironmentHtml = linkedEquipment.map(e => {
+                      const environment = String(e.ambiente || e.localizacao || e.setor || e.environment || '').trim();
+                      return environment ? `<span class="employee-environment-badge"><span>Ambiente</span><strong>${escHtml(environment)}</strong></span>` : '';
+                    }).filter(Boolean).join('');
                     const meta = statusMeta(o.status);
                     const isConcluido = isOSConcluida(o);
                     const normalizedOrderStatus = String(o.status || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
@@ -10588,7 +10586,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         <div class="employee-grid">
                           <div><small>Atendimento</small><b>${escHtml(o.tipo || 'Serviço')}</b></div>
                           <div><small>Data</small><b>${escHtml(o.data || '—')}</b></div>
-                          <div><small>Equipamento</small><b>${escHtml(equipmentLabel)}</b></div>
+                          <div><small>Equipamento</small><b>${escHtml(equipmentLabel)}</b><div class="employee-equipment-environments" aria-label="Ambiente dos equipamentos">${equipmentEnvironmentHtml}</div></div>
                           <div class="employee-location-card"><small>Local</small>${localHtml}</div>
                         </div>
                         <div class="employee-description"><small>Solicitação</small><p>${escHtml(o.desc || 'Sem descrição cadastrada.')}</p></div>
@@ -10632,7 +10630,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                                       <label>Modelo<input id="pwa-eq-modelo-${o.id}-1" type="text" maxlength="160" placeholder="Modelo do fabricante"></label>
                                       <label>Tipo de gás refrigerante<input id="pwa-eq-gas-${o.id}-1" type="text" maxlength="80" placeholder="Ex.: R-410A, R-32, R-22"></label>
                                       <label>Capacidade (BTU/h)<input id="pwa-eq-btu-${o.id}-1" type="text" maxlength="80" placeholder="Ex.: 12.000 BTU/h"></label>
-                                      <label>Ambiente / setor<input id="pwa-eq-ambiente-${o.id}-1" type="text" maxlength="160" placeholder="Ex.: sala, loja, CPD"></label>
+                                      <label class="employee-equipment-environment-field">Ambiente / setor<input id="pwa-eq-ambiente-${o.id}-1" type="text" maxlength="160" placeholder="Ex.: sala, loja, CPD"></label>
                                       <label>Marca / fabricante<input id="pwa-eq-marca-${o.id}-1" type="text" maxlength="120" placeholder="Fabricante (opcional)"></label>
                                       <label>Número de série<input id="pwa-eq-serie-${o.id}-1" type="text" maxlength="120" placeholder="Série (opcional)"></label>
                                       <label>TAG / patrimônio<input id="pwa-eq-tag-${o.id}-1" type="text" maxlength="100" placeholder="Identificador (opcional)"></label>
@@ -10739,6 +10737,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             ];
             for (const [key,labelText,placeholder,maxLength] of definitions) {
                 const label = document.createElement('label');
+                if (key === 'ambiente') label.className = 'employee-equipment-environment-field';
                 label.appendChild(document.createTextNode(labelText));
                 const input = document.createElement('input');
                 input.id = 'pwa-eq-' + key + '-' + osId + '-' + formId;
@@ -10850,7 +10849,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 .every(key => normalize(item?.[key]) === normalize(values[key]));
             const refreshEquipmentLabel = () => {
                 const article = feedback?.closest?.('.employee-order');
-                const label = article?.querySelector?.('.employee-grid > div:nth-child(3) b');
+                const equipmentCard = article?.querySelector?.('.employee-grid > div:nth-child(3)');
+                const label = equipmentCard?.querySelector?.('b');
+                const environmentList = equipmentCard?.querySelector?.('.employee-equipment-environments');
                 if (!label) return;
                 const ids = [...new Set([
                     ...(Array.isArray(os?.equipamentosIds) ? os.equipamentosIds : []),
@@ -10862,6 +10863,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 label.textContent = rows.map(item =>
                     [item.tag || item.tipo || 'Equipamento', item.marca, item.modelo].filter(Boolean).join(' · ')
                 ).join(' | ') || 'Não informado';
+                if (environmentList) environmentList.innerHTML = rows.map(item => {
+                    const environment = String(item.ambiente || item.localizacao || item.setor || item.environment || '').trim();
+                    return environment ? `<span class="employee-environment-badge"><span>Ambiente</span><strong>${escHtml(environment)}</strong></span>` : '';
+                }).filter(Boolean).join('');
             };
 
             try {
@@ -12173,7 +12178,6 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     const previousTechId = String(tec?.value || '');
     const previousServiceId = String(srv?.value || '');
     const previousEqClientId = String(eqCli?.value || '');
-    const previousEqSiteId = String(document.getElementById('eq-select-local')?.value || '');
     const clientes = Array.isArray(ERP_STATE.clientes) ? ERP_STATE.clientes : [];
     const tecnicos = Array.isArray(ERP_STATE.tecnicos) ? ERP_STATE.tecnicos : [];
     const servicos = Array.isArray(ERP_STATE.servicos) ? ERP_STATE.servicos : [];
@@ -12205,7 +12209,6 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     ).join('');
     if (cli && clientes.some(c => String(c.id) === previousClientId)) cli.value = previousClientId;
     if (eqCli && clientes.some(c => String(c.id) === previousEqClientId)) eqCli.value = previousEqClientId;
-    if (typeof window.atualizarLocaisEquipamentoForm === 'function') window.atualizarLocaisEquipamentoForm(previousEqSiteId);
     if (tec && tecnicos.some(t => String(t.id) === previousTechId)) tec.value = previousTechId;
     if (srv && servicos.some(s => String(s.id) === previousServiceId)) srv.value = previousServiceId;
     if (previousEquipmentIds.length) state.equipmentIds = new Set(previousEquipmentIds);
