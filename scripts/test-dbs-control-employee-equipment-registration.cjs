@@ -43,7 +43,8 @@ assert.match(registrationSource, /window\.persistDbsControlLocalStateOnly\?\.\(\
 assert.match(html, /window\.markDbsControlEquipmentRegistrationCommitted = function/,"O formulário deve atualizar a base local sem recarregar a tela.");
 assert.match(html, /existingVersion > incomingVersion/, "Um ACK atrasado não pode regredir a versão nem o vínculo de uma OS já sincronizada.");
 assert.match(html, /message\.workOrder\?\.id/, "O ACK direto precisa transportar a OS canônica que foi confirmada.");
-assert.match(html, /order\.version = canonicalVersion[\s\S]*?baseOrder\.version = canonicalVersion/, "O ACK deve avançar a versão local da OS, evitando conflito no próximo salvamento.");
+assert.match(html, /const effectiveVersion = Math\.max[\s\S]*?baseOrder\.version = effectiveVersion[\s\S]*?order\.version = effectiveVersion/, "O ACK deve avançar a versão local da OS sem regredir uma versão mais nova.");
+assert.match(html, /canonicalVersion >= currentBaseVersion/, "Um ACK antigo não deve sobrescrever a base local mais recente.");
 assert.match(registrationSource, /window\.markDbsControlEquipmentRegistrationCommitted\?\.\(equipamento, os, result\.orderVersion, result\.workOrder\)/, "O ACK direto deve consolidar equipamento, vínculo, versão e estado canônico da OS na base local.");
 assert.match(registrationSource, /container\.appendChild\(wrapper\)/, "O botão + deve inserir outro formulário independente.");
 assert.match(registrationSource, /async function cadastrarEquipamentoNaOS\(osId, formId = '1'\)/, "Cada formulário precisa salvar por seu próprio identificador.");
