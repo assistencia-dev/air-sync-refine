@@ -38,6 +38,8 @@ const registrationSource = html.slice(start, end);
 assert.match(registrationSource, /await window\.registerDbsControlEquipmentOnWorkOrder\(equipamento\)/, "O cadastro online deve usar a operação direta, isolada da fila geral da OS.");
 assert.match(registrationSource, /await window\.saveStateAndConfirmCloud\(\)/, "O cadastro offline deve continuar usando a fila local durável.");
 assert.match(registrationSource, /window\.persistDbsControlLocalStateOnly\?\.\(\)/, "A cópia local deve ser preservada antes da operação remota.");
+assert.match(html, /window\.markDbsControlEquipmentRegistrationCommitted = function/, "O formulário deve atualizar a base local sem recarregar a tela.");
+assert.match(registrationSource, /window\.markDbsControlEquipmentRegistrationCommitted\?\.\(equipamento, os\)/, "O ACK direto deve consolidar o equipamento e o vínculo na base local.");
 assert.match(registrationSource, /container\.appendChild\(wrapper\)/, "O botão + deve inserir outro formulário independente.");
 assert.match(registrationSource, /async function cadastrarEquipamentoNaOS\(osId, formId = '1'\)/, "Cada formulário precisa salvar por seu próprio identificador.");
 assert.match(registrationSource, /os\.equipamentosIds = linkedIds/, "A lista deve usar o nome de campo consumido pelo servidor.");
@@ -51,7 +53,7 @@ assert.equal(pkg.scripts["test:dbs-employee-equipment-registration"], "node scri
 assert.match(pkg.scripts.prebuild, /test-dbs-control-employee-equipment-registration\.cjs/);
 
 const functionCode = registrationSource + "\nthis.adicionarFormularioEquipamentoNaOS = adicionarFormularioEquipamentoNaOS;\nthis.cadastrarEquipamentoNaOS = cadastrarEquipamentoNaOS;";
-function createHarness({ saveCloud, registerEquipment, online = true }) {
+function createHarness({ saveCloud, registerEquipment, online = true, commitEquipment }) {
   const CLIENT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const ORDER_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const EXISTING_EQUIPMENT_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -171,6 +173,7 @@ function createHarness({ saveCloud, registerEquipment, online = true }) {
       crypto: { randomUUID: () => NEW_EQUIPMENT_IDS[createIdCalls++] || "99999999-9999-4999-8999-999999999999" },
       saveStateAndConfirmCloud: (...args) => saveCloud(...args),
       registerDbsControlEquipmentOnWorkOrder: (...args) => registerEquipment(...args),
+      markDbsControlEquipmentRegistrationCommitted: (...args) => commitEquipment?.(...args),
       persistDbsControlLocalStateOnly() {},
     },
     isOSConcluida: os => /^(concluida|concluido|finalizada|finalizado)$/i.test(String(os?.status || "")),
@@ -196,16 +199,19 @@ function createHarness({ saveCloud, registerEquipment, online = true }) {
   // A mesma OS aceita diversos equipamentos, cada um com formulário e UUID próprios.
   let saveCalls = 0;
   let directCalls = 0;
+  let baselineCommits = 0;
   const success = createHarness({
     saveCloud: async () => { saveCalls += 1; return { ok: true }; },
     registerEquipment: async record => {
       directCalls += 1;
       return { ok: true, linked: true, equipmentId: record.id, workOrderId: record.ordemServicoId };
     },
+    commitEquipment: () => { baselineCommits += 1; },
   });
   await success.context.cadastrarEquipamentoNaOS(success.ids.ORDER_ID, "1");
   assert.equal(directCalls, 1, "O cadastro online deve chamar diretamente o endpoint de equipamento.");
   assert.equal(saveCalls, 0, "O cadastro online não deve disputar a fila de autosave das OS.");
+  assert.equal(baselineCommits, 1, "O primeiro ACK atualiza a base local sem recarregar a tela.");
   assert.equal(success.state.equipamentos.length, 2, "O primeiro equipamento deve ser criado uma única vez.");
   const firstCreated = success.state.equipamentos.find(item => item.id === success.ids.NEW_EQUIPMENT_IDS[0]);
   assert.ok(firstCreated, "O primeiro novo equipamento deve existir no estado operacional.");
@@ -237,6 +243,7 @@ function createHarness({ saveCloud, registerEquipment, online = true }) {
   }
   await success.context.cadastrarEquipamentoNaOS(success.ids.ORDER_ID, secondFormId);
   assert.equal(directCalls, 2, "O segundo equipamento também deve receber confirmação direta da nuvem.");
+  assert.equal(baselineCommits, 2, "O segundo ACK também deve consolidar sua alteração local.");
   assert.equal(success.state.equipamentos.length, 3, "Dois equipamentos novos devem existir sem duplicar o anterior.");
   const secondCreated = success.state.equipamentos.find(item => item.id === success.ids.NEW_EQUIPMENT_IDS[1]);
   assert.ok(secondCreated, "O segundo equipamento deve ter UUID independente.");
