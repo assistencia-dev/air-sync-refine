@@ -509,7 +509,8 @@ assert.match(ux, /ArrowDown[\s\S]*?ArrowUp[\s\S]*?Enter/, "Os comboboxes devem p
 assert.match(ux, /os-filter-native-select/, "Os seletores originais devem continuar como fonte de estado e comportamento.");
 assert.match(theme, /os-filter-combo-menu[\s\S]*?os-filter-combo-option/, "A lista pesquisável deve ter estados visuais próprios.");
 assert.match(theme, /os-filter-combo-clear\[hidden\][\s\S]*?display:\s*none/, "A ação de limpar o combobox deve aparecer somente quando houver seleção.");
-assert.match(theme, /grid-template-areas:[\s\S]*?"search search search search status status type type client client technician technician"/, "Os filtros devem ter hierarquia clara em desktop.");
+assert.match(theme, /grid-template-areas:[\s\S]*?"search search search search company company status status type type client client"/, "Os filtros devem manter a seleção de empresa junto aos filtros atuais em desktop.");
+assert.match(theme, /"company company status status type type"/, "O filtro de empresa deve permanecer acessível em telas médias.");
 assert.match(html, /onclick=["']limparFiltrosOS\(\)["'][\s\S]*?onclick=["']resetarOrdemColunasOSTabela\(\)["']/, "Limpar filtros e restaurar colunas devem continuar disponíveis.");
 assert.match(html, /onclick=["']alternarArquivoSelecionadas\(\)["'][\s\S]*?onclick=["']excluirSelecionadasOS\(\)["'][\s\S]*?onclick=["']concluirSelecionadasLote\(\)["'][\s\S]*?onclick=["']exportarSelecionadasPDF\(\)["']/, "As ações em lote e a exportação devem continuar disponíveis.");
 assert.match(html, /class=["']os-table-scroll["']/, "A tabela completa deve manter rolagem própria sem recortar os menus dos filtros.");
