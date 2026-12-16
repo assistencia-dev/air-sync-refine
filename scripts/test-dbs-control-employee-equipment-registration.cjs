@@ -13,7 +13,7 @@ assert.match(functions, /DBS_EQUIPMENT_OS_REQUIRED/, "O servidor deve exigir uma
 assert.match(route, /DBS_CONTROL_REGISTER_EQUIPMENT/, "A rota deve aceitar o fluxo direto de cadastro do equipamento.");
 assert.match(route, /applyDbsControlDelta\(\{[\s\S]*?changes:\s*\{[\s\S]*?equipamentos:\s*\[equipment\],[\s\S]*?ordens:\s*\[nextOrder\]/, "O cadastro direto deve continuar usando o delta relacional oficial de equipamento + OS.");
 assert.match(route, /onlyVersionConflicts[\s\S]*?attempt === 2/, "Conflitos de versão devem reler a OS e tentar novamente com limite definido.");
-assert.match(route, /result\?\.ok === true && conflicts\.length === 0[\s\S]*?result\?\.appliedOrders[\s\S]*?canonicalVersion > 0/, "O ACK exige confirmação relacional do equipamento, vínculo e versão canônica da OS.");
+assert.match(route, /result\?\.ok === true && conflicts\.length === 0[\s\S]*?result\?\.appliedOrders[\s\S]*?canonicalVersion <= 0/, "O ACK exige confirmação relacional do equipamento, vínculo e versão canônica da OS.");
 assert.match(route, /orderVersion: committed\.version/, "O ACK deve devolver a versão canônica da OS.");
 assert.doesNotMatch(functions, /export const registerDbsControlCollaboratorEquipment/, "Não deve existir um caminho de gravação paralelo sem o evento relacional da OS.");
 assert.match(functions, /\.from\("dbs_control_work_orders"\)[\s\S]{0,220}\.select\("id,client_id,site_id,assigned_employee_id,status,completed_at"\)/, "O servidor deve consultar a OS canônica.");
