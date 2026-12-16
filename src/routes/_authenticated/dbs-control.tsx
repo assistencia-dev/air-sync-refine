@@ -2920,7 +2920,7 @@ function DbsControlPage() {
               }
               committed = {
                 equipment,
-                workOrder: nextOrder,
+                workOrder: { ...nextOrder, version: canonicalVersion },
                 version: canonicalVersion,
               };
               break;
@@ -2946,6 +2946,7 @@ function DbsControlPage() {
             equipmentId,
             workOrderId,
             equipment: committed.equipment,
+            workOrder: committed.workOrder,
             orderVersion: committed.version,
           });
           sendDashboardSummary();
