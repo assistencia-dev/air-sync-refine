@@ -3103,9 +3103,11 @@ async function persistDbsControlMasterDeltas(
       if (siteResult.error) throw new Error("Falha ao validar loja do equipamento: "+siteResult.error.message);
       if (!siteResult.data || String(siteResult.data.client_id)!==clientId) throw new Error("DBS_EQUIPMENT_SITE_CLIENT_MISMATCH: a loja não pertence ao cliente proprietário.");
     }
+    let existingInstallationDate: string | null = null;
     if (isDbsControlUuid(rawId)) {
-      const existingEquipment = await supabaseAdmin.from("dbs_control_equipment").select("client_id").eq("id",rawId).maybeSingle();
+      const existingEquipment = await supabaseAdmin.from("dbs_control_equipment").select("client_id,installation_date").eq("id",rawId).maybeSingle();
       if (existingEquipment.error) throw new Error("Falha ao validar equipamento existente: "+existingEquipment.error.message);
+      if (existingEquipment.data) existingInstallationDate = existingEquipment.data.installation_date ?? null;
       if (existingEquipment.data && String(existingEquipment.data.client_id)!==clientId) {
         const linkedOrder = await supabaseAdmin.from("dbs_control_work_order_equipment").select("work_order_id").eq("equipment_id",rawId).limit(1).maybeSingle();
         if (linkedOrder.error) throw new Error("Falha ao consultar histórico de OS: "+linkedOrder.error.message);
@@ -3133,12 +3135,9 @@ async function persistDbsControlMasterDeltas(
       serial_number:String(equipment?.serie??equipment?.numeroSerie??equipment?.serial_number??"").trim()||null,
       capacity:String(equipment?.capacidade??equipment?.capacity??"").trim()||null,
       environment:String(equipment?.ambiente??equipment?.localizacao??equipment?.environment??"").trim()||null,
+      installation_date: normalizedInstallationDate ?? existingInstallationDate,
       status:equipmentStatus,technical_notes:technicalNotes,updated_at:new Date().toISOString(),
     };
-    // Omitir datas vazias evita enviar "" ao PostgREST e também impede que um
-    // upsert legado apague uma data de instalação já existente. Em novos
-    // equipamentos, a coluna nullable assume NULL por padrão.
-    if (normalizedInstallationDate) payload.installation_date = normalizedInstallationDate;
     if (isDbsControlUuid(rawId)) payload.id = rawId;
     const saved = await supabaseAdmin.from("dbs_control_equipment").upsert(payload).select("id").single();
     if (saved.error || !saved.data) throw new Error(saved.error?.message ?? "Equipamento não retornado.");
