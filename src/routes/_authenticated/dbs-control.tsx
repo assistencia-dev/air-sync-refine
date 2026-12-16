@@ -9,7 +9,7 @@ import { MobileAdminNavigation } from "@/components/MobileAdminNavigation";
 import { DbsOperationalInventoryPage } from "@/components/DbsOperationalInventoryPage";
 import { DbsControlOfflinePreparation } from "@/components/DbsControlOfflinePreparation";
 import { supabase } from "@/integrations/supabase/client";
-import { applyDbsControlDelta, deleteDbsControlWorkOrder, getDbsControlCloudState, getDbsControlSyncCursor, getDbsControlDashboardSummary, auditDbsControlDatabase, uploadDbsControlOsAttachment, getDbsControlWorkOrderAudit, getDbsControlOperationalHistory, getDbsControlCatalogMasterData, saveDbsControlSiteMapCoordinates, geocodeDbsControlSiteAddress, saveDbsControlTechnicalResponsibilityProfile } from "@/lib/dbs-control.functions";
+import { applyDbsControlDelta, registerDbsControlCollaboratorEquipment, deleteDbsControlWorkOrder, getDbsControlCloudState, getDbsControlSyncCursor, getDbsControlDashboardSummary, auditDbsControlDatabase, uploadDbsControlOsAttachment, getDbsControlWorkOrderAudit, getDbsControlOperationalHistory, getDbsControlCatalogMasterData, saveDbsControlSiteMapCoordinates, geocodeDbsControlSiteAddress, saveDbsControlTechnicalResponsibilityProfile } from "@/lib/dbs-control.functions";
 import {
   deleteDbsControlLocalSyncCommand,
   getDbsControlLocalSyncSummary,
@@ -2835,6 +2835,72 @@ function DbsControlPage() {
           reply({ ok: true, profile });
         } catch (error) {
           reply({ ok: false, error: error instanceof Error ? error.message : "Não foi possível salvar a responsabilidade técnica." });
+        }
+        return;
+      }
+
+      if (msg.type === "DBS_CONTROL_REGISTER_EQUIPMENT") {
+        const requestId = String(msg.requestId ?? "").trim().slice(0, 160);
+        const reply = (payload: Record<string, unknown>) => {
+          iframeRef.current?.contentWindow?.postMessage({
+            type: "DBS_CONTROL_REGISTER_EQUIPMENT_RESULT",
+            requestId,
+            ...payload,
+          }, window.location.origin);
+        };
+        try {
+          if (!employeeModeRef.current) {
+            throw new Error("O cadastro direto de equipamento está disponível somente no acesso do colaborador.");
+          }
+          if (!requestId || !msg.equipment || typeof msg.equipment !== "object" || Array.isArray(msg.equipment)) {
+            throw new Error("Dados do equipamento inválidos. Nenhum registro foi enviado.");
+          }
+          const result = await withDbsControlTransientRetry(() =>
+            registerDbsControlCollaboratorEquipment({ data: { record: msg.equipment as Record<string, unknown> } }),
+          );
+          const expectedWorkOrderId = String(
+            (msg.equipment as any)?.ordemServicoId
+              ?? (msg.equipment as any)?.workOrderId
+              ?? (msg.equipment as any)?.work_order_id
+              ?? "",
+          ).trim();
+          if (result?.ok !== true || result?.linked !== true
+            || String(result.equipmentId ?? "") !== String((msg.equipment as any)?.id ?? "")
+            || String(result.workOrderId ?? "") !== expectedWorkOrderId) {
+            throw new Error("A nuvem não confirmou o vínculo deste equipamento com a OS.");
+          }
+
+          // O ACK significa que o equipamento e a relação já foram lidos da base
+          // oficial. A hidratação completa atualiza a base de comparação sem
+          // regravar a OS inteira nem competir com o autosave de execução.
+          reply({
+            ok: true,
+            linked: true,
+            equipmentId: result.equipmentId,
+            workOrderId: result.workOrderId,
+            equipment: result.equipment,
+          });
+          void getDbsControlCloudState()
+            .then((cloud) => {
+              if (!cloud?.state) return;
+              if (employeeModeRef.current) setEmployeeOfflineState(cloud.state);
+              iframeRef.current?.contentWindow?.postMessage({
+                type: "DBS_CONTROL_CLOUD_STATE",
+                state: cloud.state,
+                baseState: cloud.state,
+              }, window.location.origin);
+              sendDashboardSummary();
+            })
+            .catch((refreshError) => {
+              logSyncEvent("equipment_registration_refresh_error", {
+                message: refreshError instanceof Error ? refreshError.message : "Falha ao atualizar a leitura após cadastrar equipamento.",
+              });
+            });
+        } catch (error) {
+          reply({
+            ok: false,
+            error: error instanceof Error ? error.message : "Não foi possível cadastrar e vincular o equipamento.",
+          });
         }
         return;
       }
