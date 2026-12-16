@@ -391,7 +391,7 @@ assert.match(cloudFunctions, /validEmployeeIds[\s\S]*?assigned_employee_id/, "A 
 assert.doesNotMatch(cloudFunctions, /assigned_employee_id: isDbsControlUuid\(rawEmployeeId\) \? rawEmployeeId : null/, "Um UUID legado de técnico não pode ser enviado cegamente para a FK relacional.");
 assert.match(cloudFunctions, /sessão de colaborador é a autoridade/, "A emissão pelo colaborador deve usar o vínculo RH canônico da sessão.");
 assert.match(cloudFunctions, /dbs_control_apply_work_order_delta/, "A alteração da OS deve passar pelo RPC transacional com versão esperada.");
-assert.match(cloudFunctions, /event_type: "work_order_delta"/, "Cada lote de OS deve carregar um tipo de evento auditável.");
+assert.match(cloudFunctions, /event_type: isRetroactiveCreate \? "work_order_backdated_created" : "work_order_delta"/, "Cada lote de OS deve carregar o evento padrão; a criação retroativa ganha evento auditável próprio.");
 
 const employeeCompletionStart = html.indexOf("async function concluirOSMobile");
 const employeeCompletionEnd = html.indexOf("function efetuarLoginPWA", employeeCompletionStart);
