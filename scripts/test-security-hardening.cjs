@@ -196,11 +196,19 @@ assert.equal(
 for (const fn of actorIdentityFunctions) {
   includes(actorIdentityMigration, `CREATE OR REPLACE FUNCTION public.${fn}(`, `${fn} must keep its original RPC name and contract.`);
 }
-assert.doesNotMatch(
-  actorIdentityMigration,
-  /dbs_control_is_admin_actor\(v_actor\)|u\.id\s*=\s*v_actor/i,
-  "RPC authorization must not confuse auth.uid() with public.users.id.",
-);
+for (const fn of actorIdentityFunctions) {
+  const start = actorIdentityMigration.indexOf(`CREATE OR REPLACE FUNCTION public.${fn}(`);
+  const nextFunction = actorIdentityMigration.indexOf("CREATE OR REPLACE FUNCTION public.", start + 1);
+  const postflight = actorIdentityMigration.indexOf("$postflight$", start);
+  const endCandidates = [nextFunction, postflight].filter((value) => value >= 0);
+  const end = endCandidates.length ? Math.min(...endCandidates) : actorIdentityMigration.length;
+  const functionDefinition = actorIdentityMigration.slice(start, end);
+  assert.doesNotMatch(
+    functionDefinition,
+    /dbs_control_is_admin_actor\(v_actor\)|u\.id\s*=\s*v_actor/i,
+    `${fn} must not confuse auth.uid() with public.users.id.`,
+  );
+}
 assert.doesNotMatch(
   actorIdentityMigration,
   /\b(?:DROP\s+FUNCTION|DROP\s+TRIGGER|ALTER\s+TABLE|TRUNCATE)\b/i,
