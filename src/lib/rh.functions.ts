@@ -37,6 +37,35 @@ function validTime(value: unknown) {
   const raw = String(value ?? "").trim();
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(raw) ? raw : null;
 }
+// Only fields intentionally supported by the employee form and the DBS Control
+// technician-registration flow may be supplied by the caller. Existing legacy
+// metadata is merged from the database on update, never accepted from the request.
+const RH_EMPLOYEE_REGISTRATION_ALLOWED_FIELDS = new Set([
+  "cpf", "rg", "birth_date", "phone", "address", "mother_name", "father_name",
+  "job_title", "admission_date", "salary", "salary_cents", "payment_type",
+  "work_hours", "weekly_hours", "work_regime", "work_shift", "work_schedule",
+  "entry_time", "exit_time", "lunch_start", "lunch_end", "break_minutes",
+  "tolerance_minutes", "pis", "ctps", "bank", "bank_account", "notes",
+  "contract_type", "email", "telefone", "position", "cargo", "source",
+]);
+
+function sanitizeRhEmployeeRegistrationInput(input: Record<string, unknown> | null | undefined) {
+  if (input == null) return {};
+  if (typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("Os dados cadastrais enviados são inválidos.");
+  }
+  const safe: Record<string, unknown> = {};
+  for (const key of RH_EMPLOYEE_REGISTRATION_ALLOWED_FIELDS) {
+    if (!Object.prototype.hasOwnProperty.call(input, key)) continue;
+    if (key === "source") {
+      if (input[key] === "DBS_CONTROL") safe.source = "DBS_CONTROL";
+      continue;
+    }
+    safe[key] = input[key];
+  }
+  return safe;
+}
+
 function normalizeEmployeeRegistration(input: Record<string, unknown> | null | undefined) {
   const data = { ...(input ?? {}) } as Record<string, unknown>;
   const salaryCents = moneyToCents(data.salary_cents ?? data.salary);
@@ -47,6 +76,20 @@ function normalizeEmployeeRegistration(input: Record<string, unknown> | null | u
   const breakMinutes = numberValue(data.break_minutes); if (breakMinutes != null) data.break_minutes = Math.round(breakMinutes);
   const toleranceMinutes = numberValue(data.tolerance_minutes); if (toleranceMinutes != null) data.tolerance_minutes = Math.round(toleranceMinutes);
   return data;
+}
+
+function getEmployeeRegistrationDerivedFields(registration: Record<string, unknown>) {
+  return {
+    salaryCents: moneyToCents(registration.salary_cents ?? registration.salary),
+    weeklyHours: numberValue(registration.weekly_hours),
+    admissionDate: /^\d{4}-\d{2}-\d{2}$/.test(String(registration.admission_date ?? ""))
+      ? String(registration.admission_date)
+      : null,
+    entryTime: validTime(registration.entry_time),
+    exitTime: validTime(registration.exit_time),
+    lunchStart: validTime(registration.lunch_start),
+    lunchEnd: validTime(registration.lunch_end),
+  };
 }
 
 async function requireNativeOperator(context: { userId: string }) {
@@ -859,48 +902,149 @@ export const saveRhEmployeeRecord = createServerFn({ method: "POST" })
     if (input.dbs_control_can_issue_work_orders && !input.dbs_control_base_id) {
       throw new Error("Para permitir emissão de OS, vincule primeiro uma base operacional DBS.");
     }
-    return { ...input, id: input.id || undefined, full_name: input.full_name.trim(), unit: input.unit.trim(), registration_data: normalizeEmployeeRegistration(input.registration_data) };
+    return {
+      id: input.id?.trim() || undefined,
+      full_name: input.full_name.trim(),
+      unit: input.unit.trim(),
+      registration_data: sanitizeRhEmployeeRegistrationInput(input.registration_data),
+      dbs_control_base_id: input.dbs_control_base_id?.trim() || null,
+      dbs_control_can_issue_work_orders: input.dbs_control_can_issue_work_orders === true,
+    };
   })
   .handler(async ({ context, data }) => {
     const actor = await requireNativeOperator(context);
     const base = await validateDbsControlBaseForOperator(actor, data.dbs_control_base_id);
-    const registration = normalizeEmployeeRegistration(data.registration_data);
-    const salaryCents = moneyToCents(registration.salary_cents ?? registration.salary);
-    const weeklyHours = numberValue(registration.weekly_hours);
-    const admissionDate = /^\d{4}-\d{2}-\d{2}$/.test(String(registration.admission_date ?? "")) ? String(registration.admission_date) : null;
-    const entryTime = validTime(registration.entry_time);
-    const exitTime = validTime(registration.exit_time);
-    const lunchStart = validTime(registration.lunch_start);
-    const lunchEnd = validTime(registration.lunch_end);
+
     if (data.id) {
-      const { data: current, error: currentError } = await supabaseAdmin.from("rh_employees").select("*").eq("id", data.id).maybeSingle();
+      const { data: current, error: currentError } = await supabaseAdmin
+        .from("rh_employees")
+        .select("*")
+        .eq("id", data.id)
+        .maybeSingle();
       if (currentError) throw new Error(currentError.message);
       if (!current) throw new Error("Funcionário não encontrado no Cadastro de Funcionários.");
+
+      const currentRegistration = current.registration_data &&
+        typeof current.registration_data === "object" &&
+        !Array.isArray(current.registration_data)
+        ? current.registration_data as Record<string, unknown>
+        : {};
+      // Preserve existing legacy/system metadata, but apply only the explicit
+      // request allowlist from the validator above.
+      const registration = normalizeEmployeeRegistration({
+        ...currentRegistration,
+        ...data.registration_data,
+      });
+      const { salaryCents, weeklyHours, admissionDate, entryTime, exitTime, lunchStart, lunchEnd } =
+        getEmployeeRegistrationDerivedFields(registration);
+
       const { data: employee, error } = await supabaseAdmin.from("rh_employees").update({
-        full_name: data.full_name, unit: data.unit, registration_data: registration as any, is_active: current.is_active,
-        ponto_entrada_prevista: entryTime, ponto_saida_prevista: exitTime, ponto_almoco_inicio_previsto: lunchStart, ponto_almoco_fim_previsto: lunchEnd,
+        full_name: data.full_name,
+        unit: data.unit,
+        registration_data: registration as any,
+        is_active: current.is_active,
+        ponto_entrada_prevista: entryTime,
+        ponto_saida_prevista: exitTime,
+        ponto_almoco_inicio_previsto: lunchStart,
+        ponto_almoco_fim_previsto: lunchEnd,
         dbs_control_base_id: base?.id ?? null,
         dbs_control_can_issue_work_orders: Boolean(data.dbs_control_can_issue_work_orders),
-      } as any).eq("id", data.id).select("id, full_name, unit, registration_data, ficha_file_name, ficha_storage_path, created_at, updated_at, is_active, registry_employee_id, dbs_control_base_id, dbs_control_can_issue_work_orders").single();
+      } as any).eq("id", data.id)
+        .select("id, full_name, unit, registration_data, ficha_file_name, ficha_storage_path, created_at, updated_at, is_active, registry_employee_id, dbs_control_base_id, dbs_control_can_issue_work_orders")
+        .single();
       if (error) throw new Error(error.message);
-      const { data: currentContract } = await supabaseAdmin.from("rh_employee_contracts").select("id").eq("employee_id", data.id).eq("is_current", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
-      const contractPayload = { employee_id: data.id, contract_type: String(registration.contract_type ?? "CLT"), admission_date: admissionDate, salary_cents: salaryCents, salary_effective_from: admissionDate, work_regime: String(registration.work_regime ?? "presencial"), weekly_hours: weeklyHours, work_shift: String(registration.work_shift ?? ""), notes: String(registration.notes ?? ""), is_current: true, updated_at: new Date().toISOString() };
-      if (currentContract?.id) { const { error: contractError } = await supabaseAdmin.from("rh_employee_contracts").update(contractPayload).eq("id", currentContract.id); if (contractError) throw new Error(contractError.message); }
-      else { const { error: contractError } = await supabaseAdmin.from("rh_employee_contracts").insert(contractPayload); if (contractError) throw new Error(contractError.message); }
-      await supabaseAdmin.from("rh_audit_log").insert({ employee_id: data.id, actor_user_id: actor.id, action: "CADASTRO_FUNCIONARIO_ATUALIZADO", entity_type: "rh_employees", entity_id: data.id, before_data: current, after_data: employee });
+
+      const { data: currentContract } = await supabaseAdmin.from("rh_employee_contracts")
+        .select("id")
+        .eq("employee_id", data.id)
+        .eq("is_current", true)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const contractPayload = {
+        employee_id: data.id,
+        contract_type: String(registration.contract_type ?? "CLT"),
+        admission_date: admissionDate,
+        salary_cents: salaryCents,
+        salary_effective_from: admissionDate,
+        work_regime: String(registration.work_regime ?? "presencial"),
+        weekly_hours: weeklyHours,
+        work_shift: String(registration.work_shift ?? ""),
+        notes: String(registration.notes ?? ""),
+        is_current: true,
+        updated_at: new Date().toISOString(),
+      };
+      if (currentContract?.id) {
+        const { error: contractError } = await supabaseAdmin.from("rh_employee_contracts")
+          .update(contractPayload).eq("id", currentContract.id);
+        if (contractError) throw new Error(contractError.message);
+      } else {
+        const { error: contractError } = await supabaseAdmin.from("rh_employee_contracts").insert(contractPayload);
+        if (contractError) throw new Error(contractError.message);
+      }
+      await supabaseAdmin.from("rh_audit_log").insert({
+        employee_id: data.id,
+        actor_user_id: actor.id,
+        action: "CADASTRO_FUNCIONARIO_ATUALIZADO",
+        entity_type: "rh_employees",
+        entity_id: data.id,
+        before_data: current,
+        after_data: employee,
+      });
       return employee;
     }
-    const payload = { full_name: data.full_name, unit: data.unit, registration_data: registration ?? {}, is_active: true, registry_employee_id: null, ponto_entrada_prevista: entryTime, ponto_saida_prevista: exitTime, ponto_almoco_inicio_previsto: lunchStart, ponto_almoco_fim_previsto: lunchEnd, dbs_control_base_id: base?.id ?? null, dbs_control_can_issue_work_orders: Boolean(data.dbs_control_can_issue_work_orders) };
-    const { data: created, error: createError } = await supabaseAdmin.from("rh_employees").insert({ ...payload, benefit_type: "alimentacao", fare_cents: 1, trips_per_day: 1, benefit_configured: false } as any).select("id, full_name, unit, registration_data, ficha_file_name, ficha_storage_path, created_at, updated_at, is_active, dbs_control_base_id, dbs_control_can_issue_work_orders").single();
+
+    const registration = normalizeEmployeeRegistration(data.registration_data);
+    const { salaryCents, weeklyHours, admissionDate, entryTime, exitTime, lunchStart, lunchEnd } =
+      getEmployeeRegistrationDerivedFields(registration);
+    const payload = {
+      full_name: data.full_name,
+      unit: data.unit,
+      registration_data: registration ?? {},
+      is_active: true,
+      registry_employee_id: null,
+      ponto_entrada_prevista: entryTime,
+      ponto_saida_prevista: exitTime,
+      ponto_almoco_inicio_previsto: lunchStart,
+      ponto_almoco_fim_previsto: lunchEnd,
+      dbs_control_base_id: base?.id ?? null,
+      dbs_control_can_issue_work_orders: Boolean(data.dbs_control_can_issue_work_orders),
+    };
+    const { data: created, error: createError } = await supabaseAdmin.from("rh_employees")
+      .insert({ ...payload, benefit_type: "alimentacao", fare_cents: 1, trips_per_day: 1, benefit_configured: false } as any)
+      .select("id, full_name, unit, registration_data, ficha_file_name, ficha_storage_path, created_at, updated_at, is_active, dbs_control_base_id, dbs_control_can_issue_work_orders")
+      .single();
     if (createError) throw new Error(createError.message);
-    const { data: employee, error: linkError } = await supabaseAdmin.from("rh_employees").update({ registry_employee_id: created.id } as any).eq("id", created.id).select("id, full_name, unit, registration_data, ficha_file_name, ficha_storage_path, created_at, updated_at, is_active, registry_employee_id, dbs_control_base_id, dbs_control_can_issue_work_orders").single();
+    const { data: employee, error: linkError } = await supabaseAdmin.from("rh_employees")
+      .update({ registry_employee_id: created.id } as any)
+      .eq("id", created.id)
+      .select("id, full_name, unit, registration_data, ficha_file_name, ficha_storage_path, created_at, updated_at, is_active, registry_employee_id, dbs_control_base_id, dbs_control_can_issue_work_orders")
+      .single();
     if (linkError) throw new Error(linkError.message);
-    const { error: contractError } = await supabaseAdmin.from("rh_employee_contracts").insert({ employee_id: employee.id, contract_type: String(registration.contract_type ?? "CLT"), admission_date: admissionDate, salary_cents: salaryCents, salary_effective_from: admissionDate, work_regime: String(registration.work_regime ?? "presencial"), weekly_hours: weeklyHours, work_shift: String(registration.work_shift ?? ""), notes: String(registration.notes ?? ""), is_current: true });
+    const { error: contractError } = await supabaseAdmin.from("rh_employee_contracts").insert({
+      employee_id: employee.id,
+      contract_type: String(registration.contract_type ?? "CLT"),
+      admission_date: admissionDate,
+      salary_cents: salaryCents,
+      salary_effective_from: admissionDate,
+      work_regime: String(registration.work_regime ?? "presencial"),
+      weekly_hours: weeklyHours,
+      work_shift: String(registration.work_shift ?? ""),
+      notes: String(registration.notes ?? ""),
+      is_current: true,
+    });
     if (contractError) throw new Error(contractError.message);
-    await supabaseAdmin.from("rh_audit_log").insert({ employee_id: employee.id, actor_user_id: actor.id, action: "CADASTRO_FUNCIONARIO_CRIADO", entity_type: "rh_employees", entity_id: employee.id, before_data: null, after_data: employee });
+    await supabaseAdmin.from("rh_audit_log").insert({
+      employee_id: employee.id,
+      actor_user_id: actor.id,
+      action: "CADASTRO_FUNCIONARIO_CRIADO",
+      entity_type: "rh_employees",
+      entity_id: employee.id,
+      before_data: null,
+      after_data: employee,
+    });
     return employee;
   });
-
 /**
  * Atualiza somente os campos operacionais exibidos no cadastro de técnicos do
  * DBS CONTROL. O cadastro central do RH continua sendo a fonte de verdade; a
