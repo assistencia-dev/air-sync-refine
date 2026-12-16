@@ -12845,7 +12845,22 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     overscroll-behavior: contain;
   }
   body.dbs-control-employee-mode .employee-execution-body {
-    contain: layout paint;
+    contain: none !important;
+    overflow: visible !important;
+    min-width: 0;
+  }
+  body.dbs-control-employee-mode .employee-execution {
+    overflow: visible !important;
+  }
+  @media (max-width: 760px) {
+    body.dbs-control-employee-mode #tab-pwa,
+    body.dbs-control-employee-mode #tab-nova-os {
+      overflow-x: hidden !important;
+      overflow-y: auto !important;
+      -webkit-overflow-scrolling: touch !important;
+      overscroll-behavior-y: contain !important;
+      touch-action: pan-y !important;
+    }
   }
   body.dbs-control-employee-mode canvas.sig-canvas {
     display: block !important;
