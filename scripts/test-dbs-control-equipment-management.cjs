@@ -16,7 +16,7 @@ const osFormatStart=html.indexOf("        function normalizarBuscaEquipamentoOS(
 const osFormatEnd=html.indexOf("        function renderizarOpcoesEquipamentosOS(query)",osFormatStart);
 assert.ok(osFormatStart>=0&&osFormatEnd>osFormatStart,"A formatação de equipamentos para a OS deve existir.");
 const osFormatContext={};
-vm.runInNewContext(html.slice(osFormatStart,osFormatEnd)+"\\nthis.formatEquipment=formatarEquipamentoOS;",osFormatContext);
+vm.runInNewContext(html.slice(osFormatStart,osFormatEnd)+"\nthis.formatEquipment=formatarEquipamentoOS;",osFormatContext);
 const formattedEquipment=osFormatContext.formatEquipment({
   tipo:"Split Hi-Wall",tag:"AC-CAIXA-01",marca:"Midea",modelo:"42ZQVE60M5",
   capacidade:"60.000 BTU/h",ambiente:"Caixa 01",serie:"SERIE-001"
@@ -24,9 +24,9 @@ const formattedEquipment=osFormatContext.formatEquipment({
 assert.equal(formattedEquipment.environment,"Caixa 01","O nome do ambiente deve ficar disponível como campo independente.");
 assert.ok(!formattedEquipment.meta.includes("Caixa 01"),"O ambiente não deve ficar perdido no texto técnico combinado.");
 assert.ok(formattedEquipment.searchText.includes("caixa 01"),"A pesquisa por ambiente deve continuar funcionando.");
-assert.ok((html.match(/item\\.environment \\? '<span class="dbs-equipment-environment"/g)||[]).length>=2,
+assert.ok((html.match(/item\.environment \? '<span class="dbs-equipment-environment"/g)||[]).length>=2,
   "O ambiente deve aparecer destacado nas opções e também no equipamento selecionado para a OS.");
-assert.match(html,/\\.dbs-equipment-environment\\{/,"O ambiente precisa de estilo visual próprio e destacado.");
+assert.match(html,/\.dbs-equipment-environment\{/,"O ambiente precisa de estilo visual próprio e destacado.");
 assert.match(html,/function editarEquipamento\(equipmentId\)/);
 assert.match(html,/function cancelarEdicaoEquipamento\(\)/);
 assert.match(html,/await saveStateAndConfirmCloud\(\)/);
