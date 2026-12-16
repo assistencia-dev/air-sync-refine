@@ -10605,6 +10605,47 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         }
 
         // Cadastro de cada equipamento: a OS é a fonte do cliente e pode ter vários ativos.
+        window.registerDbsControlEquipmentOnWorkOrder = window.registerDbsControlEquipmentOnWorkOrder || function (equipment) {
+            if (window.parent === window) {
+                return Promise.reject(new Error('O cadastro precisa ser feito pelo ambiente autenticado do DBS CONTROL.'));
+            }
+            const requestId = window.crypto?.randomUUID?.();
+            if (!requestId) return Promise.reject(new Error('Não foi possível gerar o identificador seguro desta operação.'));
+            return new Promise((resolve, reject) => {
+                let settled = false;
+                const finish = (error, value) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timeout);
+                    window.removeEventListener('message', onMessage);
+                    if (error) reject(error);
+                    else resolve(value);
+                };
+                const onMessage = event => {
+                    if (event.origin !== window.location.origin || event.source !== window.parent) return;
+                    const message = event.data || {};
+                    if (message.type !== 'DBS_CONTROL_REGISTER_EQUIPMENT_RESULT'
+                        || String(message.requestId || '') !== requestId) return;
+                    if (message.ok === true && message.linked === true
+                        && String(message.equipmentId || '') === String(equipment?.id || '')
+                        && String(message.workOrderId || '') === String(equipment?.ordemServicoId || '')) {
+                        finish(null, message);
+                    } else {
+                        finish(new Error(message.error || 'A nuvem não confirmou o cadastro e o vínculo do equipamento.'));
+                    }
+                };
+                const timeout = setTimeout(() => finish(
+                    new Error('A nuvem não respondeu a tempo. O mesmo equipamento foi preservado neste aparelho; mantenha a OS aberta e tente novamente com conexão.'),
+                ), 30000);
+                window.addEventListener('message', onMessage);
+                window.parent.postMessage({
+                    type: 'DBS_CONTROL_REGISTER_EQUIPMENT',
+                    requestId,
+                    equipment,
+                }, window.location.origin);
+            });
+        };
+
         async function cadastrarEquipamentoNaOS(osId, formId = '1') {
             const os = (Array.isArray(ERP_STATE.ordens) ? ERP_STATE.ordens : []).find(item => String(item.id) === String(osId));
             const form = document.getElementById('pwa-eq-form-' + osId + '-' + formId);
@@ -10736,10 +10777,22 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 os.equipamentoAtualizadoEm = equipamento.cadastradoEm || new Date().toISOString();
                 refreshEquipmentLabel();
 
-                if (typeof window.saveStateAndConfirmCloud !== 'function') {
-                    throw new Error('A confirmação segura da nuvem ainda não está disponível. O equipamento foi preservado no aparelho.');
+                // Preserve a cópia local antes da chamada remota. Online, o cadastro
+                // direto grava equipamento + vínculo sem entrar na fila de deltas da OS.
+                window.persistDbsControlLocalStateOnly?.();
+                let result;
+                const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+                if (offline) {
+                    if (typeof window.saveStateAndConfirmCloud !== 'function') {
+                        throw new Error('A fila offline segura ainda não está disponível. O equipamento foi preservado neste aparelho.');
+                    }
+                    result = await window.saveStateAndConfirmCloud();
+                } else {
+                    if (typeof window.registerDbsControlEquipmentOnWorkOrder !== 'function') {
+                        throw new Error('O cadastro direto seguro ainda não está disponível. O equipamento foi preservado neste aparelho.');
+                    }
+                    result = await window.registerDbsControlEquipmentOnWorkOrder(equipamento);
                 }
-                const result = await window.saveStateAndConfirmCloud();
                 if (result?.ok === false) {
                     throw new Error(result.error || 'A nuvem não confirmou o cadastro do equipamento.');
                 }
