@@ -64,7 +64,7 @@ assert.match(backend, /retroactiveConfirmationsByOrderId/,
   "A marca de retroatividade deve vir da trilha relacional.");
 assert.match(backend, /if \(!isScopedCollaborator && orderRows\.length\)/,
   "O marcador administrativo não deve ser enviado à hidratação do colaborador.");
-assert.match(backend, /retroactive_confirmation: \{[\s\S]*?confirmed: true[\s\S]*?confirmed_at:[\s\S]*?confirmed_by_user_id:[\s\S]*?scheduled_at:/,
+assert.match(backend, /retroactive_confirmation = \\{[\\s\\S]*?confirmed: true[\\s\\S]*?confirmed_at:[\\s\\S]*?confirmed_by_user_id:[\\s\\S]*?scheduled_at:/,
   "A confirmação precisa ser registrada com autor, hora e agendamento.");
 assert.match(backend, /DBS_OS_RETROACTIVE_CONFIRMATION_REQUIRED/,
   "O servidor deve rejeitar a criação retroativa sem confirmação.");
