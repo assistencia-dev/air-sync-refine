@@ -139,6 +139,12 @@
         .employee-grid>div { padding:10px 12px; border-radius:12px; background:#f8fafc; }
         .employee-grid small,.employee-description small { display:block; color:#94a3b8; font-size:9px; font-weight:900; text-transform:uppercase; letter-spacing:.08em; }
         .employee-grid b { display:block; margin-top:4px; color:#334155; font-size:11px; }
+        .employee-equipment-environments { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+        .employee-environment-badge { display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:6px 9px; border-left:3px solid #0756a6; border-radius:7px; background:#e8f2fd; color:#123e69; }
+        .employee-environment-badge span { font-size:8px; font-weight:900; letter-spacing:.08em; color:#0756a6; text-transform:uppercase; white-space:nowrap; }
+        .employee-environment-badge strong { margin:0; color:#123e69; font-size:11px; font-weight:900; overflow-wrap:anywhere; }
+        .employee-equipment-environment-field { grid-column:1/-1; padding:9px 10px; border:1px solid #b8d4f1; border-left:3px solid #0756a6; border-radius:9px; background:#f0f7ff; }
+        .employee-equipment-environment-field input { min-height:42px; font-weight:700; }
         .employee-description { margin-top:12px; padding-top:12px; border-top:1px solid #f1f5f9; }
         .employee-description p { margin:5px 0 0; color:#475569; font-size:12px; line-height:1.6; white-space:pre-wrap; }
         .employee-meta-row { display:flex; flex-wrap:wrap; gap:14px; margin-top:12px; font-size:11px; color:#64748b; }
@@ -10552,6 +10558,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     const equipmentLabel = linkedEquipment
                       .map(e => [e.tag || e.tipo || 'Equipamento', e.marca, e.modelo].filter(Boolean).join(' · '))
                       .join(' | ') || 'Não informado';
+                    const equipmentEnvironmentHtml = linkedEquipment.map(e => {
+                      const environment = String(e.ambiente || e.localizacao || e.setor || e.environment || '').trim();
+                      return environment ? `<span class="employee-environment-badge"><span>Ambiente</span><strong>${escHtml(environment)}</strong></span>` : '';
+                    }).filter(Boolean).join('');
                     const meta = statusMeta(o.status);
                     const isConcluido = isOSConcluida(o);
                     const normalizedOrderStatus = String(o.status || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
@@ -10576,7 +10586,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         <div class="employee-grid">
                           <div><small>Atendimento</small><b>${escHtml(o.tipo || 'Serviço')}</b></div>
                           <div><small>Data</small><b>${escHtml(o.data || '—')}</b></div>
-                          <div><small>Equipamento</small><b>${escHtml(equipmentLabel)}</b></div>
+                          <div><small>Equipamento</small><b>${escHtml(equipmentLabel)}</b><div class="employee-equipment-environments" aria-label="Ambiente dos equipamentos">${equipmentEnvironmentHtml}</div></div>
                           <div class="employee-location-card"><small>Local</small>${localHtml}</div>
                         </div>
                         <div class="employee-description"><small>Solicitação</small><p>${escHtml(o.desc || 'Sem descrição cadastrada.')}</p></div>
@@ -10838,7 +10848,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 .every(key => normalize(item?.[key]) === normalize(values[key]));
             const refreshEquipmentLabel = () => {
                 const article = feedback?.closest?.('.employee-order');
-                const label = article?.querySelector?.('.employee-grid > div:nth-child(3) b');
+                const equipmentCard = article?.querySelector?.('.employee-grid > div:nth-child(3)');
+                const label = equipmentCard?.querySelector?.('b');
+                const environmentList = equipmentCard?.querySelector?.('.employee-equipment-environments');
                 if (!label) return;
                 const ids = [...new Set([
                     ...(Array.isArray(os?.equipamentosIds) ? os.equipamentosIds : []),
@@ -10850,6 +10862,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 label.textContent = rows.map(item =>
                     [item.tag || item.tipo || 'Equipamento', item.marca, item.modelo].filter(Boolean).join(' · ')
                 ).join(' | ') || 'Não informado';
+                if (environmentList) environmentList.innerHTML = rows.map(item => {
+                    const environment = String(item.ambiente || item.localizacao || item.setor || item.environment || '').trim();
+                    return environment ? `<span class="employee-environment-badge"><span>Ambiente</span><strong>${escHtml(environment)}</strong></span>` : '';
+                }).filter(Boolean).join('');
             };
 
             try {
