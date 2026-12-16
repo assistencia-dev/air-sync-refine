@@ -5360,6 +5360,13 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         canonicalProtocol ? dbsControlDeltaIdentity({ protocolo: canonicalProtocol }, key, 0) : '',
                     ].filter(Boolean);
                     const existingKey = lookupKeys.find(identity => byIdentity.has(identity));
+                    if (key === 'ordens' && existingKey) {
+                        const existingVersion = Number(byIdentity.get(existingKey)?.version ?? 0);
+                        const incomingVersion = Number(orderMatch?.version ?? row?.version ?? 0);
+                        // Uma resposta atrasada de um salvamento anterior nunca pode
+                        // regredir a base local consolidada por uma operação mais nova.
+                        if (existingVersion > incomingVersion) return;
+                    }
                     const next = { ...(existingKey ? byIdentity.get(existingKey) : {}), ...(row || {}) };
                     if (orderMatch) {
                         next.id = canonicalId || next.id;
@@ -5383,11 +5390,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 if (!local) return;
                 if (item?.id) local.id = String(item.id);
                 if (item?.protocol) local.protocolo = String(item.protocol);
-                if (Number.isFinite(Number(item?.version))) local.version = Number(item.version);
+                const committedVersion = Number(item?.version);
+                if (Number.isFinite(committedVersion) && committedVersion >= Number(local.version ?? 0)) {
+                    local.version = committedVersion;
+                }
             });
         }
 
-        window.markDbsControlEquipmentRegistrationCommitted = function (equipment, order, orderVersion) {
+        window.markDbsControlEquipmentRegistrationCommitted = function (equipment, order, orderVersion, canonicalOrder) {
             const equipmentId = String(equipment?.id || '').trim();
             const orderId = String(order?.id || '').trim();
             const canonicalVersion = Number(orderVersion);
@@ -5407,7 +5417,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const orderIndex = orderRows.findIndex(item => String(item?.id || '') === orderId
                 || (order?.protocolo && String(item?.protocolo || item?.protocol || '') === String(order.protocolo)));
             if (orderIndex < 0) return false;
-            const baseOrder = { ...orderRows[orderIndex] };
+            const canonicalOrderMatches = canonicalOrder && typeof canonicalOrder === 'object'
+                && String(canonicalOrder.id || '') === orderId;
+            const baseOrder = { ...orderRows[orderIndex], ...(canonicalOrderMatches ? canonicalOrder : {}) };
             const linkedIds = [...new Set([
                 ...(Array.isArray(baseOrder.equipamentosIds) ? baseOrder.equipamentosIds : []),
                 ...(Array.isArray(baseOrder.equipamentoIds) ? baseOrder.equipamentoIds : []),
@@ -10671,6 +10683,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     if (message.ok === true && message.linked === true
                         && String(message.equipmentId || '') === String(equipment?.id || '')
                         && String(message.workOrderId || '') === String(equipment?.ordemServicoId || '')
+                        && String(message.workOrder?.id || '') === String(equipment?.ordemServicoId || '')
                         && Number.isFinite(Number(message.orderVersion)) && Number(message.orderVersion) > 0) {
                         finish(null, message);
                     } else {
@@ -10847,7 +10860,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 }
 
                 delete equipamento.__dbs_control_sync_state;
-                window.markDbsControlEquipmentRegistrationCommitted?.(equipamento, os, result.orderVersion);
+                window.markDbsControlEquipmentRegistrationCommitted?.(equipamento, os, result.orderVersion, result.workOrder);
                 if (form) {
                     form.dataset.saved = 'true';
                     form.querySelectorAll('input').forEach(input => { input.disabled = true; });
