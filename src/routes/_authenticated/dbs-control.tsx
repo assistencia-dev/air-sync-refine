@@ -2839,6 +2839,126 @@ function DbsControlPage() {
         return;
       }
 
+      if (msg.type === "DBS_CONTROL_REGISTER_EQUIPMENT") {
+        const requestId = String(msg.requestId ?? "").trim().slice(0, 160);
+        const reply = (payload: Record<string, unknown>) => {
+          iframeRef.current?.contentWindow?.postMessage({
+            type: "DBS_CONTROL_REGISTER_EQUIPMENT_RESULT",
+            requestId,
+            ...payload,
+          }, window.location.origin);
+        };
+        try {
+          if (!employeeModeRef.current) {
+            throw new Error("O cadastro direto de equipamento está disponível somente no acesso do colaborador.");
+          }
+          if (!requestId || !msg.equipment || typeof msg.equipment !== "object" || Array.isArray(msg.equipment)) {
+            throw new Error("Dados do equipamento inválidos. Nenhum registro foi enviado.");
+          }
+
+          const equipment = msg.equipment as Record<string, any>;
+          const equipmentId = String(equipment.id ?? "").trim();
+          const workOrderId = String(
+            equipment.ordemServicoId ?? equipment.workOrderId ?? equipment.work_order_id ?? "",
+          ).trim();
+          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(equipmentId)
+            || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(workOrderId)) {
+            throw new Error("Não foi possível identificar o equipamento e a OS de origem.");
+          }
+
+          let committed: { equipment: any; workOrder: any; version: number } | null = null;
+          let lastConflictMessage = "";
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            // Releitura canônica por tentativa: o técnico pode ter outra ação
+            // legítima em paralelo. Nunca reenvia uma cópia antiga da OS.
+            const cloud = await getCloudStateSingleFlight();
+            const cloudState = cloud?.state && typeof cloud.state === "object" && !Array.isArray(cloud.state)
+              ? cloud.state as Record<string, any>
+              : null;
+            const orders = Array.isArray(cloudState?.ordens) ? cloudState.ordens : [];
+            const currentOrder = orders.find((order: any) => String(order?.id ?? "") === workOrderId);
+            if (!currentOrder) {
+              throw new Error("A OS não foi localizada na base oficial. Atualize a lista de OS antes de tentar novamente.");
+            }
+
+            const currentIds = [
+              ...(Array.isArray(currentOrder.equipamentosIds) ? currentOrder.equipamentosIds : []),
+              ...(Array.isArray(currentOrder.equipamentoIds) ? currentOrder.equipamentoIds : []),
+              ...(currentOrder.equipamentoId ? [currentOrder.equipamentoId] : []),
+            ].map((id: unknown) => String(id ?? "").trim()).filter(Boolean);
+            const linkedIds = [...new Set([...currentIds, equipmentId])];
+            const nextOrder = {
+              ...currentOrder,
+              equipamentosIds: linkedIds,
+              equipamentoIds: linkedIds,
+              equipamentoId: currentOrder.equipamentoId || equipmentId,
+              equipamentoCadastradoNaOS: true,
+              equipamentoAtualizadoEm: new Date().toISOString(),
+            };
+
+            const deltaRequestId = (`equipment-register:${requestId}:${attempt}`).slice(0, 160);
+            const result = await withDbsControlTransientRetry(() => applyDbsControlDelta({
+              data: {
+                requestId: deltaRequestId,
+                changes: {
+                  equipamentos: [equipment],
+                  ordens: [nextOrder],
+                },
+              },
+            }));
+
+            const conflicts = Array.isArray(result?.conflicts) ? result.conflicts : [];
+            if (result?.ok === true && conflicts.length === 0) {
+              // applyDbsControlDelta só retorna ok após persistir o equipamento,
+              // confirmar o vínculo relacional e concluir o RPC da OS (histórico,
+              // versão e Outbox). Exigir também o ACK canônico desta OS.
+              const appliedOrder = (Array.isArray(result?.appliedOrders) ? result.appliedOrders : [])
+                .find((item: any) => String(item?.id ?? "") === workOrderId);
+              const canonicalVersion = Number(appliedOrder?.version ?? 0);
+              if (!appliedOrder || !Number.isFinite(canonicalVersion) || canonicalVersion <= 0) {
+                throw new Error("O equipamento foi enviado, mas a OS não devolveu confirmação relacional completa. Mantenha a tela aberta e tente novamente com o mesmo cadastro.");
+              }
+              committed = {
+                equipment,
+                workOrder: { ...nextOrder, version: canonicalVersion },
+                version: canonicalVersion,
+              };
+              break;
+            }
+
+            const onlyVersionConflicts = conflicts.length > 0
+              && conflicts.every((conflict: any) => String(conflict?.code ?? "") === "DBS_OS_CONFLICT");
+            lastConflictMessage = conflicts.map((conflict: any) => String(conflict?.message ?? "")).filter(Boolean).join(" ");
+            if (!onlyVersionConflicts || attempt === 2) {
+              throw new Error(lastConflictMessage || "A OS não confirmou a atualização relacional do equipamento.");
+            }
+          }
+
+          if (!committed) {
+            throw new Error(lastConflictMessage || "Não foi possível confirmar a sincronização do equipamento com a OS.");
+          }
+
+          // Esta operação é independente da fila genérica do autosave, mas usa
+          // a mesma RPC relacional da OS: versão, evento, histórico e Outbox.
+          reply({
+            ok: true,
+            linked: true,
+            equipmentId,
+            workOrderId,
+            equipment: committed.equipment,
+            workOrder: committed.workOrder,
+            orderVersion: committed.version,
+          });
+          sendDashboardSummary();
+        } catch (error) {
+          reply({
+            ok: false,
+            error: error instanceof Error ? error.message : "Não foi possível cadastrar e vincular o equipamento.",
+          });
+        }
+        return;
+      }
+
       if (msg.type === "DBS_CONTROL_SAVE") {
         const requestId = typeof msg.requestId === "string" && msg.requestId.trim()
           ? msg.requestId.trim().slice(0, 160)
