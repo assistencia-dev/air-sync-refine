@@ -86,8 +86,8 @@ assert.match(route, /Only network\n\s*\/\/ and gateway failures enter the backof
 assert.match(route, /recoverableEmptyInstallationDateFailure/, "Uma falha antiga por data vazia deve ser reconhecida depois da correção do gravador.");
 assert.ok(route.includes('/invalid input syntax for type date: *""/i'), "Somente o erro específico de DATE vazia pode ser retomado automaticamente.");
 assert.ok(route.includes("Array.isArray(command.changes?.equipamentos)") && route.includes("command.changes.equipamentos.length > 0"), "A recuperação precisa estar limitada a comandos que contenham deltas de equipamento.");
-assert.match(route, /const permanentFailure =[\\s\\S]*?DBS_EQUIPMENT_\\[A-Z_\\]\\+/ , "Erros permanentes DBS_EQUIPMENT_* também devem continuar bloqueados após recarregar a fila.");
-assert.match(route, /const explicitPermanent =[\\s\\S]*?DBS_EQUIPMENT_\\[A-Z_\\]\\+/, "A classificação no envio e a classificação na hidratação devem reconhecer os mesmos erros permanentes de equipamento.");
+assert.ok(route.includes("const permanentFailure =") && route.includes("DBS_OS_[A-Z_]+|DBS_EQUIPMENT_[A-Z_]+|invalid input syntax"), "Erros permanentes DBS_EQUIPMENT_* também devem continuar bloqueados após recarregar a fila.");
+assert.ok(route.includes("const explicitPermanent =") && route.includes("DBS_OS_[A-Z_]+|DBS_EQUIPMENT_[A-Z_]+|invalid input syntax"), "A classificação no envio e a classificação na hidratação devem reconhecer os mesmos erros permanentes de equipamento.");
 assert.match(iframe, /DBS_CONTROL_PENDING_SAVE_REQUESTS/, "O iframe precisa rastrear ACKs de cada delta.");
 assert.match(iframe, /dbsControlApplyCommittedChanges/, "A base otimista só pode avançar depois da confirmação relacional.");
 assert.match(iframe, /DBS_CONTROL_BLOCKED_SYNC_KEYS/, "Conflitos permanentes precisam ser bloqueados até a reconciliação explícita.");
