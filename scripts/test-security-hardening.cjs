@@ -169,4 +169,60 @@ for (const businessRpc of [
   excludes(triggerAclMigration, businessRpc, `Business RPC ${businessRpc} must keep its existing authenticated access contract.`);
 }
 
+
+const actorIdentityMigration = read("supabase/migrations/20261216170000_dbs_control_actor_identity_mapping.sql");
+const actorIdentityFunctions = [
+  "dbs_control_assign_gas_cylinder",
+  "dbs_control_initialize_existing_gas_cylinder_weights",
+  "dbs_control_list_my_car_stock",
+  "dbs_control_list_my_gas_cylinders",
+  "dbs_control_list_work_order_quote_items",
+  "dbs_control_refill_gas_cylinder",
+  "dbs_control_consume_car_stock_item",
+  "dbs_control_register_gas_usage",
+  "dbs_control_transfer_to_car_stock",
+  "dbs_control_confirm_quote_installation",
+  "dbs_control_register_gas_usage_weighted",
+];
+includes(actorIdentityMigration, "BEGIN;", "Actor identity migration must run transactionally.");
+includes(actorIdentityMigration, "COMMIT;", "Actor identity migration must commit atomically.");
+includes(actorIdentityMigration, "$preflight$", "Actor identity migration must validate all target RPCs before replacement.");
+includes(actorIdentityMigration, "$postflight$", "Actor identity migration must validate identity mapping after replacement.");
+assert.equal(
+  [...actorIdentityMigration.matchAll(/CREATE OR REPLACE FUNCTION public\./g)].length,
+  actorIdentityFunctions.length,
+  "Actor identity migration must replace exactly the eleven audited RPCs.",
+);
+for (const fn of actorIdentityFunctions) {
+  includes(actorIdentityMigration, `CREATE OR REPLACE FUNCTION public.${fn}(`, `${fn} must keep its original RPC name and contract.`);
+}
+for (const fn of actorIdentityFunctions) {
+  const start = actorIdentityMigration.indexOf(`CREATE OR REPLACE FUNCTION public.${fn}(`);
+  const nextFunction = actorIdentityMigration.indexOf("CREATE OR REPLACE FUNCTION public.", start + 1);
+  const postflight = actorIdentityMigration.indexOf("$postflight$", start);
+  const endCandidates = [nextFunction, postflight].filter((value) => value >= 0);
+  const end = endCandidates.length ? Math.min(...endCandidates) : actorIdentityMigration.length;
+  const functionDefinition = actorIdentityMigration.slice(start, end);
+  assert.doesNotMatch(
+    functionDefinition,
+    /dbs_control_is_admin_actor\(v_actor\)|u\.id\s*=\s*v_actor/i,
+    `${fn} must not confuse auth.uid() with public.users.id.`,
+  );
+}
+assert.doesNotMatch(
+  actorIdentityMigration,
+  /\b(?:DROP\s+FUNCTION|DROP\s+TRIGGER|ALTER\s+TABLE|TRUNCATE)\b/i,
+  "Actor identity hardening must not drop triggers, tables, or operational data.",
+);
+includes(actorIdentityMigration, "WHERE auth_id = v_actor AND status = 'ativo'", "Every updated RPC must map the JWT subject to an active internal user.");
+assert.match(
+  actorIdentityMigration,
+  /'work-order-car-stock:'\s*\|\|\s*v_key,\s*v_user\.id,\s*'posted'/,
+  "Treasury ledger actor references must use the internal user ID.",
+);
+includes(actorIdentityMigration, "confirmed_by, result", "Quote installation audit must retain the confirmer.");
+includes(actorIdentityMigration, "v_user.id, v_result", "Quote installation must store the internal user ID.");
+includes(actorIdentityMigration, "AND employee_id = v_employee", "Weighted gas replay must validate cylinder ownership before returning stored details.");
+includes(actorIdentityMigration, "OR v_existing.employee_id <> v_employee", "Weighted gas replay must not disclose a prior technician's usage record after reassignment.");
+
 console.log("Security hardening static regression checks passed.");
