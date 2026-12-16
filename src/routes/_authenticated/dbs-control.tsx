@@ -2866,7 +2866,7 @@ function DbsControlPage() {
             throw new Error("Não foi possível identificar o equipamento e a OS de origem.");
           }
 
-          let committed: { equipment: any; workOrder: any } | null = null;
+          let committed: { equipment: any; workOrder: any; version: number } | null = null;
           let lastConflictMessage = "";
           for (let attempt = 0; attempt < 3; attempt += 1) {
             // Releitura canônica por tentativa: o técnico pode ter outra ação
