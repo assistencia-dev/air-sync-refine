@@ -983,13 +983,15 @@ console.log("DBS CONTROL: assinatura do cliente obrigatória e confirmada no Sto
 // o formulário enquanto o detalhe "Executar atendimento" estiver aberto.
 const executionGuardStart = html.indexOf("function shouldDeferDbsControlEmployeeExecutionRender");
 const executionRendererStart = html.indexOf("function renderizarPWAScreen(force = false)");
-const employeeOrderCardStart = html.indexOf('<article class="employee-order" data-dbs-order-id="${escHtml(o.id)}">');
+const employeeOrderCardStart = html.indexOf('<article class="employee-order" data-dbs-order-id="${escHtml(o.id)}"');
 assert.ok(executionGuardStart >= 0 && executionRendererStart > executionGuardStart,
   "A proteção da execução precisa ser declarada antes do renderizador PWA.");
 assert.ok(html.includes("if (collaboratorSession && shouldDeferDbsControlEmployeeExecutionRender(force)) return;"),
   "O renderizador direto do colaborador também deve respeitar a execução aberta.");
 assert.ok(employeeOrderCardStart >= 0,
   "Cada cartão do colaborador deve ter o ID canônico da OS para persistir o rascunho certo.");
+assert.ok(html.includes('data-employee-search="${escHtml(['),
+  "O cartão da OS precisa manter o ID canônico e também indexar ambiente/equipamento para busca rápida.");
 assert.ok(html.includes("document.addEventListener('toggle'") && html.includes("flushDeferredDbsControlEmployeeRender"),
   "Ao fechar a execução, a atualização adiada deve ser liberada de forma controlada.");
 assert.ok(html.includes("function hasPendingEmployeeExecutionFiles()") && html.includes("if (hasPendingEmployeeExecutionFiles()) return;"),
