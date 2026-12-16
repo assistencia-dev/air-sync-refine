@@ -30,6 +30,24 @@ assert.deepEqual(ids({loja:"store-a",marca:"DAIKIN",modelo:"vrv",tag:"01"}),["1"
 assert.equal(context.ERP_STATE.equipamentos.length,3);
 for(const field of ["client_id:clientId","site_id:resolvedSiteId","tag_code:","equipment_type:","brand:","model:","serial_number:","capacity:","environment:","installation_date:","status:equipmentStatus","technical_notes:technicalNotes"])
  assert.ok(backend.replace(/\s/g,"").includes(field.replace(/\s/g,"")),"Backend não mapeia "+field);
+assert.match(backend,/installation_date:normalizeDbsControlEquipmentInstallationDate\\(installationDateValue\\)/,
+  "O fluxo administrativo deve converter datas vazias para NULL antes de chamar o PostgREST.");
+assert.match(backend,/const installationDateValue = \\[equipment\\?\\.dataInstalacao, equipment\\?\\.installation_date\\]/,
+  "O fluxo administrativo deve aceitar os dois nomes de campo e ignorar strings vazias.");
+const dateHelperStart=backend.indexOf("function normalizeDbsControlEquipmentInstallationDate(");
+const dateHelperEnd=backend.indexOf("\\n}",dateHelperStart)+2;
+assert.ok(dateHelperStart>=0&&dateHelperEnd>dateHelperStart,"A normalização compartilhada de data deve existir no backend.");
+const dateHelperSource=backend.slice(dateHelperStart,dateHelperEnd);
+const ts=require("typescript");
+const dateHelperJs=ts.transpile(dateHelperSource,{target:ts.ScriptTarget.ES2020});
+const dateHelperContext={};
+vm.runInNewContext(dateHelperJs+"\\nthis.normalizeDate=normalizeDbsControlEquipmentInstallationDate;",dateHelperContext);
+assert.equal(dateHelperContext.normalizeDate(""),null,"Data vazia precisa virar NULL, nunca string vazia.");
+assert.equal(dateHelperContext.normalizeDate("   "),null,"Data composta só por espaços precisa virar NULL.");
+assert.equal(dateHelperContext.normalizeDate("2026-12-16"),"2026-12-16");
+assert.equal(dateHelperContext.normalizeDate("16/12/2026"),"2026-12-16");
+assert.throws(()=>dateHelperContext.normalizeDate("31/02/2026"),/DBS_EQUIPMENT_INVALID_DATE/);
+assert.throws(()=>dateHelperContext.normalizeDate("data inválida"),/DBS_EQUIPMENT_INVALID_DATE/);
 assert.match(backend,/DBS_EQUIPMENT_SITE_CLIENT_MISMATCH/);
 assert.match(backend,/DBS_EQUIPMENT_CLIENT_CHANGE_HAS_ORDERS/);
 assert.match(backend,/Gás refrigerante:/);
