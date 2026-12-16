@@ -30,8 +30,10 @@ assert.deepEqual(ids({loja:"store-a",marca:"DAIKIN",modelo:"vrv",tag:"01"}),["1"
 assert.equal(context.ERP_STATE.equipamentos.length,3);
 for(const field of ["client_id:clientId","site_id:resolvedSiteId","tag_code:","equipment_type:","brand:","model:","serial_number:","capacity:","environment:","installation_date:","status:equipmentStatus","technical_notes:technicalNotes"])
  assert.ok(backend.replace(/\s/g,"").includes(field.replace(/\s/g,"")),"Backend não mapeia "+field);
-assert.ok(backend.includes("installation_date:normalizeDbsControlEquipmentInstallationDate(installationDateValue)"),
-  "O fluxo administrativo deve converter datas vazias para NULL antes de chamar o PostgREST.");
+assert.ok(backend.includes("const normalizedInstallationDate = normalizeDbsControlEquipmentInstallationDate(installationDateValue);"),
+  "O fluxo administrativo deve normalizar a data antes de chamar o PostgREST.");
+assert.ok(backend.includes("if (normalizedInstallationDate) payload.installation_date = normalizedInstallationDate;"),
+  "Data vazia deve ser omitida do upsert para preservar uma data já existente e deixar NULL em novos registros.");
 assert.ok(backend.includes("const installationDateValue = [equipment?.dataInstalacao, equipment?.installation_date]"),
   "O fluxo administrativo deve aceitar os dois nomes de campo e ignorar strings vazias.");
 const dateHelperStart=backend.indexOf("function normalizeDbsControlEquipmentInstallationDate(");
