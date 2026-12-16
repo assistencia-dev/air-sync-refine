@@ -24,13 +24,13 @@ const purchaseReceiptFix = fs.readFileSync('supabase/migrations/20261105125833_f
 const purchaseOutboxFix = fs.readFileSync('supabase/migrations/20261105130217_fix_dbs_purchase_outbox_aggregate_fk.sql', 'utf8');
 const purchaseApproval = fs.readFileSync('supabase/migrations/20261111134918_dbs_control_purchase_mandatory_approval.sql', 'utf8');
 const frontendIntegrations = fs.readFileSync('supabase/migrations/20261112125903_dbs_control_frontend_inventory_cost_center_integrations.sql', 'utf8');
-const quoteDraftFix = fs.readFileSync('supabase/migrations/20261204170000_dbs_control_quote_draft_cost_center_optional.sql', 'utf8');
-const quoteAuthIdentityFix = fs.readFileSync('supabase/migrations/20261204201000_dbs_control_quote_auth_identity_fix.sql', 'utf8');
+const quoteDraftFix = fs.readFileSync('supabase/migrations/20261204200652_20261204170000_dbs_control_quote_draft_cost_center_optional.sql', 'utf8');
+const quoteAuthIdentityFix = fs.readFileSync('supabase/migrations/20261204201909_20261204201000_dbs_control_quote_auth_identity_fix.sql', 'utf8');
 const operationalStocksMigration = fs.readFileSync('supabase/migrations/20261116190000_dbs_control_operational_stocks.sql', 'utf8');
 const operationalConsumptionMigration = fs.readFileSync('supabase/migrations/20261116193000_dbs_control_operational_stock_os_consumption.sql', 'utf8');
 const multipleOperationalStocksMigration = fs.readFileSync('supabase/migrations/20261116200000_dbs_control_multiple_operational_stocks_per_center.sql', 'utf8');
 const atomicOperationalConsumptionMigration = fs.readFileSync('supabase/migrations/20261116203000_dbs_control_atomic_operational_reservation_consumption.sql', 'utf8');
-const ambiguousReservationWrapperFixMigration = fs.readFileSync('supabase/migrations/20261117001500_fix_dbs_control_reservation_wrapper_ambiguous_columns.sql', 'utf8');
+const ambiguousReservationWrapperFixMigration = fs.readFileSync('supabase/migrations/20261117051116_20261117001500_fix_dbs_control_reservation_wrapper_ambiguous_columns.sql', 'utf8');
 const purchaseWorkflowIntegrityMigration = fs.readFileSync('supabase/migrations/20261118143128_dbs_purchase_workflow_integrity.sql', 'utf8');
 
 const treasuryFunctions = fs.readFileSync('src/lib/treasury.functions.ts', 'utf8');

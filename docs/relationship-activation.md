@@ -57,7 +57,7 @@ A fila existente do Resend só enfileira campanhas para inscrições de e-mail a
 
 ## Vários contatos por empresa (Radar comercial)
 
-A migration adicional `20261208150000_relationship_contact_methods.sql` cria a tabela privada `relationship_contact_methods`. Ela armazena vários e-mails e telefones ligados à mesma empresa, com tipo de fonte, URL de evidência, indicador de confiança e data de descoberta. O campo primário antigo `relationship_contacts.email/phone` permanece para compatibilidade com o CRM; a nova tabela complementa, não substitui, esses campos.
+A migration adicional `20261208185738_relationship_contact_methods.sql` cria a tabela privada `relationship_contact_methods`. Ela armazena vários e-mails e telefones ligados à mesma empresa, com tipo de fonte, URL de evidência, indicador de confiança e data de descoberta. O campo primário antigo `relationship_contacts.email/phone` permanece para compatibilidade com o CRM; a nova tabela complementa, não substitui, esses campos.
 
 Fontes identificadas:
 - `serper_search`: dado visível no resultado de pesquisa;
@@ -69,7 +69,7 @@ O indicador de confiança descreve a natureza da fonte, não verifica se o ender
 
 ## Migração aditiva
 
-Arquivos: `supabase/migrations/20261208040000_relationship_foundation.sql` e `supabase/migrations/20261208093000_relationship_chat_identity_support.sql`
+Arquivos: `supabase/migrations/20261208052246_relationship_foundation.sql` e `supabase/migrations/20261208112551_relationship_chat_identity_support.sql`
 
 A migração inicial cria somente tabelas, índices, funções e triggers `relationship_*`. A segunda adiciona `portal_user_id`, índices de unicidade para continuidade segura e amplia a notificação de mensagens para incluir clientes autenticados. Nenhuma delas remove tabelas/linhas do cadastro de clientes, chamados, OS, assinaturas, estoque, Financeiro, RH, Treasury ou Outbox operacional.
 

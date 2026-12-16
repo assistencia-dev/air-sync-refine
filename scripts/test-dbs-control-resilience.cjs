@@ -21,7 +21,7 @@ assert.doesNotMatch(offlinePreparation, /absolute bottom-3 right-3 z-20/, "O bot
 const pwaWorker = fs.readFileSync("public/sw.js", "utf8");
 const referenceMigration = fs.readFileSync("supabase/migrations/20261028191111_dbs_control_reference_validation.sql", "utf8");
 const syncConflictMigration = fs.readFileSync("supabase/migrations/20261105150000_dbs_control_sync_conflict_classification.sql", "utf8");
-const syncHistoryIntegrityMigration = fs.readFileSync("supabase/migrations/20261203085500_dbs_sync_history_integrity.sql", "utf8");
+const syncHistoryIntegrityMigration = fs.readFileSync("supabase/migrations/20261203125937_dbs_sync_history_integrity.sql", "utf8");
 const workOrderDefaultsMigration = fs.readFileSync("supabase/migrations/20261030041711_dbs_control_work_order_defaults.sql", "utf8");
 const fieldControl = fs.readFileSync("src/lib/fieldcontrol.functions.ts", "utf8");
 

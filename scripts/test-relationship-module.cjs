@@ -6,7 +6,7 @@ function read(path) {
   return fs.readFileSync(path, "utf8");
 }
 
-const migration = read("supabase/migrations/20261208040000_relationship_foundation.sql");
+const migration = read("supabase/migrations/20261208052246_relationship_foundation.sql");
 const publicIndex = read("src/routes/index.tsx");
 const siteRoute = read("src/routes/site.tsx");
 const portalRoute = read("src/routes/_authenticated/portal.tsx");
@@ -29,9 +29,9 @@ const clientPortalChat = read("src/components/ClientRelationshipChat.tsx");
 const clientPortalPublications = read("src/components/ClientRelationshipPublications.tsx");
 const trainingRoute = read("src/routes/_authenticated/treinamento.tsx");
 const trainingGuideFunctions = read("src/lib/training-guide.functions.ts");
-const trainingGuideMigration = read("supabase/migrations/20261210120000_restricted_training_guides_private.sql");
-const chatIdentityMigration = read("supabase/migrations/20261208093000_relationship_chat_identity_support.sql");
-const contactMethodsMigration = read("supabase/migrations/20261208150000_relationship_contact_methods.sql");
+const trainingGuideMigration = read("supabase/migrations/20261210143806_restricted_training_guides_private.sql");
+const chatIdentityMigration = read("supabase/migrations/20261208112551_relationship_chat_identity_support.sql");
+const contactMethodsMigration = read("supabase/migrations/20261208185738_relationship_contact_methods.sql");
 
 const createdTables = [...migration.matchAll(/create table if not exists public\.(relationship_[a-z_]+)/g)].map((match) => match[1]);
 const arrayStart = migration.indexOf("tables text[]");

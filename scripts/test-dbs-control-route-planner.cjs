@@ -170,7 +170,7 @@ const parentRoute = fs.readFileSync('src/routes/_authenticated/dbs-control.tsx',
 const technicianRoute = fs.readFileSync('public/dbs-control-technician-route.js', 'utf8');
 const dbsControlFunctions = fs.readFileSync('src/lib/dbs-control.functions.ts', 'utf8');
 const pontoFunctionsSource = fs.readFileSync('src/lib/ponto.functions.ts', 'utf8');
-const mapMigration = fs.readFileSync('supabase/migrations/20261125143000_dbs_control_site_map_coordinates.sql', 'utf8');
+const mapMigration = fs.readFileSync('supabase/migrations/20261125131936_dbs_control_site_map_coordinates.sql', 'utf8');
 assert.match(mapMigration, /add column if not exists map_latitude/);
 assert.match(mapMigration, /add column if not exists map_longitude/);
 assert.match(mapMigration, /between -90 and 90/);
