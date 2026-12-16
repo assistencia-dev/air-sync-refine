@@ -215,7 +215,11 @@ assert.doesNotMatch(
   "Actor identity hardening must not drop triggers, tables, or operational data.",
 );
 includes(actorIdentityMigration, "WHERE auth_id = v_actor AND status = 'ativo'", "Every updated RPC must map the JWT subject to an active internal user.");
-includes(actorIdentityMigration, "v_user.id,\n    'posted'", "Treasury ledger actor references must use the internal user ID.");
+assert.match(
+  actorIdentityMigration,
+  /'work-order-car-stock:'\\s*\\|\\|\\s*v_key,\\s*v_user\\.id,\\s*'posted'/,
+  "Treasury ledger actor references must use the internal user ID.",
+);
 includes(actorIdentityMigration, "confirmed_by, result", "Quote installation audit must retain the confirmer.");
 includes(actorIdentityMigration, "v_user.id, v_result", "Quote installation must store the internal user ID.");
 includes(actorIdentityMigration, "AND employee_id = v_employee", "Weighted gas replay must validate cylinder ownership before returning stored details.");
