@@ -854,10 +854,22 @@ function DbsControlPage() {
         let commands = await recoverExpiredDbsControlLocalSyncCommands();
         // Reclaim recoverable error records left by older builds. Preserve the
         // payload and request IDs exactly; retrying uses the same idempotency key.
-        const recoverableErrors = commands.filter((command) =>
-          command.status === "error"
-          && !/invalid api key|missing supabase environment|unauthorized|forbidden|não autorizado|acesso não autorizado|DBS_OS_[A-Z_]+|invalid input syntax|violates .* constraint|not-null constraint/i.test(String(command.lastError ?? "")),
-        );
+        const recoverableErrors = commands.filter((command) => {
+          if (command.status !== "error") return false;
+          const lastError = String(command.lastError ?? "");
+          // A previous build persisted an empty installation_date as a terminal
+          // PostgREST date-cast error. The current equipment writer normalizes
+          // that exact empty value to NULL, so replay this same durable command
+          // and idempotency key once the corrected build loads. Other SQL/date
+          // validation failures remain blocked for explicit review.
+          const recoverableEmptyInstallationDateFailure =
+            /invalid input syntax for type date:\\s*""/i.test(lastError)
+            && Array.isArray(command.changes?.equipamentos)
+            && command.changes.equipamentos.length > 0;
+          const permanentFailure =
+            /invalid api key|missing supabase environment|unauthorized|forbidden|não autorizado|acesso não autorizado|DBS_OS_[A-Z_]+|invalid input syntax|violates .* constraint|not-null constraint/i.test(lastError);
+          return recoverableEmptyInstallationDateFailure || !permanentFailure;
+        });
         for (const command of recoverableErrors) {
           await putDbsControlLocalSyncCommand({
             ...command,
