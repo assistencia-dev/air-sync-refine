@@ -10956,10 +10956,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     }
                     result = await window.saveStateAndConfirmCloud();
                 } else {
+                    usedDirectOnlineRegistration = true;
                     if (typeof window.registerDbsControlEquipmentOnWorkOrder !== 'function') {
                         throw new Error('O cadastro direto seguro ainda não está disponível. O equipamento foi preservado neste aparelho.');
                     }
-                    usedDirectOnlineRegistration = true;
                     result = await window.registerDbsControlEquipmentOnWorkOrder(equipamento);
                 }
                 if (result?.ok === false) {
