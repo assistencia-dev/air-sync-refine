@@ -863,7 +863,7 @@ function DbsControlPage() {
           // and idempotency key once the corrected build loads. Other SQL/date
           // validation failures remain blocked for explicit review.
           const recoverableEmptyInstallationDateFailure =
-            /invalid input syntax for type date:\\s*""/i.test(lastError)
+            /invalid input syntax for type date: *""/i.test(lastError)
             && Array.isArray(command.changes?.equipamentos)
             && command.changes.equipamentos.length > 0;
           const permanentFailure =
