@@ -83,6 +83,9 @@ assert.match(route, /dbsControlUserFacingSyncMessage/, "Falhas de infraestrutura
 assert.match(route, /withDbsControlTransientRetry\(\(\) => uploadDbsControlOsAttachment/, "Uploads de evidência precisam de retry transitório antes de falhar a conclusão.");
 assert.match(route, /activeCommand\?\.status === "conflict"/, "Eventos de foco/online não podem reabrir um conflito permanente automaticamente.");
 assert.match(route, /Only network\n\s*\/\/ and gateway failures enter the backoff queue|Only network and gateway failures enter the backoff queue/, "Erros permanentes não podem entrar em retry infinito.");
+assert.match(route, /recoverableEmptyInstallationDateFailure/, "Uma falha antiga por data vazia deve ser reconhecida depois da correção do gravador.");
+assert.match(route, /invalid input syntax for type date:\\\\s\\*""/i, "Somente o erro específico de DATE vazia pode ser retomado automaticamente.");
+assert.match(route, /Array\\.isArray\\(command\\.changes\\?\\.equipamentos\\)[\\s\\S]*?command\\.changes\\.equipamentos\\.length > 0/, "A recuperação precisa estar limitada a comandos que contenham deltas de equipamento.");
 assert.match(iframe, /DBS_CONTROL_PENDING_SAVE_REQUESTS/, "O iframe precisa rastrear ACKs de cada delta.");
 assert.match(iframe, /dbsControlApplyCommittedChanges/, "A base otimista só pode avançar depois da confirmação relacional.");
 assert.match(iframe, /DBS_CONTROL_BLOCKED_SYNC_KEYS/, "Conflitos permanentes precisam ser bloqueados até a reconciliação explícita.");
