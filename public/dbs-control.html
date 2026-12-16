@@ -10405,6 +10405,30 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             else renderizarTudo();
         }
 
+        window.filtrarAtendimentosColaborador = function(query){
+            const value = String(query ?? '');
+            window.__DBS_EMPLOYEE_OS_SEARCH__ = value;
+            const searchInput = document.getElementById('employee-os-search');
+            if (searchInput && searchInput.value !== value) searchInput.value = value;
+            const normalized = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, ' ').trim();
+            const terms = normalized(value).split(' ').filter(Boolean);
+            const cards = Array.from(document.querySelectorAll('#pwa-content-area .employee-order[data-employee-search]'));
+            let visible = 0;
+            cards.forEach(card => {
+                const haystack = normalized(card.getAttribute('data-employee-search') || '');
+                const matches = terms.every(term => haystack.includes(term));
+                card.hidden = !matches;
+                if (matches) visible += 1;
+            });
+            const count = document.getElementById('employee-os-search-count');
+            if (count) count.textContent = terms.length ? (visible + ' de ' + cards.length + ' OS encontradas') : (cards.length + ' OS nesta data');
+            const empty = document.getElementById('employee-os-search-empty');
+            if (empty) empty.hidden = !terms.length || visible > 0;
+            const clear = document.getElementById('employee-os-search-clear');
+            if (clear) clear.hidden = !value;
+            return visible;
+        };
+
         function renderizarPWAScreen(force = false) {
             const area = document.getElementById('pwa-content-area');
             if (!area) return;
@@ -10538,6 +10562,15 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 <button type="button" class="btn ${employeeOsTab === 'concluidas' ? 'btn-primary' : 'btn-secondary'}" role="tab" aria-selected="${employeeOsTab === 'concluidas'}" onclick="window.__DBS_EMPLOYEE_OS_TAB__='concluidas';renderizarPWAScreen()">OS concluídas <span>(${employeeDayCompletedCount})</span></button>
               </div>
               ${employeeAgendaDateControls}
+              <div class="employee-os-search" role="search">
+                <label for="employee-os-search">Localizar minha OS
+                  <input id="employee-os-search" type="search" autocomplete="off" placeholder="Ex.: Sala 204, TAG, equipamento ou nº da OS" oninput="window.filtrarAtendimentosColaborador(this.value)">
+                </label>
+                <button id="employee-os-search-clear" type="button" class="btn btn-secondary btn-sm" hidden onclick="window.filtrarAtendimentosColaborador('')">Limpar</button>
+                <small id="employee-os-search-count">— OS nesta data</small>
+                <p>Pesquise por ambiente/sala, TAG, tipo, modelo ou número da OS. A busca considera somente suas ordens atribuídas.</p>
+              </div>
+              <div id="employee-os-search-empty" class="employee-os-search-empty" role="status" hidden>Nenhuma OS desta data corresponde à busca. Confira o ambiente, a TAG ou escolha outra data.</div>
               <div class="employee-orders">
                 ${employeeDayOrders.length ? `
                   <section class="employee-day-group employee-day-${employeeDayKind}" data-employee-day="${escHtml(employeeSelectedDay)}">
@@ -10575,7 +10608,11 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                       ? `<a class='employee-map-link' href='${escHtml(mapsUrl)}' data-dbs-maps-url='${escHtml(mapsUrl)}' aria-label='Abrir o endereço de ${escHtml(cli.nome || 'cliente')} no Google Maps'><span class='employee-map-pin' aria-hidden='true'>⌖</span><b>${escHtml(address)}</b><span class='employee-map-action'>Abrir rota no Maps&nbsp;→</span></a>`
                       : '<b>Não informado</b>';
                     return `
-                      <article class="employee-order" data-dbs-order-id="${escHtml(o.id)}">
+                      <article class="employee-order" data-dbs-order-id="${escHtml(o.id)}" data-employee-search="${escHtml([
+                        o.id, o.protocolo, o.numero, o.data, o.tipo, o.desc, o.localAtendimento,
+                        cli.nome, cli.nomeFantasia, cli.razaoSocial, cli.endereco,
+                        ...linkedEquipment.flatMap(e => [e.tag, e.tag_code, e.patrimonio, e.numeroPatrimonio, e.codigo, e.tipo, e.equipment_type, e.marca, e.brand, e.modelo, e.model, e.capacidade, e.capacity, e.ambiente, e.environment, e.localizacao, e.setor, e.local])
+                      ].filter(Boolean).join(' '))}">
                         <div class="employee-order-top">
                           <div>
                             <span class="employee-protocol">OS ${escHtml(o.id)}</span>
@@ -10691,6 +10728,8 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 `}
               </div>
             `;
+
+            window.filtrarAtendimentosColaborador?.(window.__DBS_EMPLOYEE_OS_SEARCH__ || '');
 
             employeeDayOrders.forEach(o => {
               if (!isOSConcluida(o)) setTimeout(() => {
@@ -11902,6 +11941,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     .map(v => String(v ?? '').trim())
     .find(v => v && !looksTechnicalId(v)) || '';
 
+  function normalizarTextoBuscaEquipamentoMobile(value) {
+    return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  function equipamentoCorrespondeBuscaMobile(searchText, query) {
+    const haystack = normalizarTextoBuscaEquipamentoMobile(searchText);
+    const terms = normalizarTextoBuscaEquipamentoMobile(query).split(' ').filter(Boolean);
+    return terms.every(term => haystack.includes(term));
+  }
+
   function formatEquipment(equipment){
     const e = equipment || {};
     const tipo = human(e.tipo, e.equipment_type, e.nome, e.descricao, 'Equipamento');
@@ -11909,30 +11958,18 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     const patrimonio = human(e.patrimonio, e.numeroPatrimonio);
     const marca = human(e.marca, e.fabricante, e.brand);
     const modelo = human(e.modelo, e.model);
-    const capacidade = human(e.capacidade, e.capacidadeBtu, e.btus);
-    const ambiente = human(e.ambiente, e.localizacao, e.setor, e.local, e.environment);
+    const capacidade = human(e.capacidade, e.capacidadeBtu, e.btus, e.capacity);
+    const ambiente = human(e.ambiente, e.localizacao, e.setor, e.local, e.environment, e.room, e.room_name);
+    const unidade = human(e.siteNome, e.site_name, e.unidadeNome, e.unidade_nome);
     const serie = human(e.serie, e.numeroSerie, e.serial_number);
-    const primary = tipo || 'Equipamento sem identificação';
-    const meta = [
-      tag && tag.toLocaleLowerCase('pt-BR') !== primary.toLocaleLowerCase('pt-BR') ? tag : '',
+    const primary = tipo || tag || modelo || 'Equipamento sem identificação';
+    const meta = [marca && modelo ? marca + ' ' + modelo : (marca || modelo), capacidade,
       patrimonio && patrimonio.toLocaleLowerCase('pt-BR') !== String(tag).toLocaleLowerCase('pt-BR') ? 'Patrimônio ' + patrimonio : '',
-      [marca,modelo].filter(Boolean).join(' '),
-      capacidade,
-      ambiente,
-      !marca && !modelo && !capacidade && !ambiente && serie ? 'Série ' + serie : ''
-    ].filter(Boolean).join(' · ');
+      serie ? 'Série ' + serie : ''].filter(Boolean).join(' · ');
     const shortLabel = [primary, tag && tag.toLocaleLowerCase('pt-BR') !== primary.toLocaleLowerCase('pt-BR') ? tag : ''].filter(Boolean).join(' · ');
-    const searchText = [
-      tipo, e.nome, e.descricao, tag, patrimonio, marca, modelo, capacidade,
-      ambiente, serie, e.localizacao, e.setor, e.siteNome, e.site
-    ].filter(Boolean).join(' ');
-    return {
-      id: String(e.id ?? ''),
-      primary,
-      meta,
-      shortLabel,
-      searchText: normalizarBuscaEquipamentoOS(searchText)
-    };
+    const searchText = [tipo, e.nome, e.descricao, e.equipment_type, tag, patrimonio, e.numeroPatrimonio, e.codigo, e.identificacao,
+      marca, modelo, capacidade, ambiente, unidade, serie, e.localizacao, e.setor, e.room, e.room_name, e.siteNome, e.site_name, e.site].filter(Boolean).join(' ');
+    return { id:String(e.id ?? ''), primary, tag, meta, environment:ambiente, site:unidade, shortLabel, searchText:normalizarTextoBuscaEquipamentoMobile(searchText) };
   }
 
   function currentClientId(){
@@ -11957,72 +11994,52 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     });
   }
 
-  function renderSelected(){
+  function renderSelected(preserveSearch = false){
     const input = document.getElementById('os-equipment-search');
     const clear = document.getElementById('os-equipment-clear');
     const selected = document.getElementById('os-equipment-selected');
     const native = document.getElementById('os-select-equipamento');
     if (!input || !clear || !selected || !native) return;
-
+    const query = preserveSearch ? String(input.value || '') : '';
     const all = Array.isArray(ERP_STATE.equipamentos) ? ERP_STATE.equipamentos : [];
-    const selectedItems = [...state.equipmentIds]
-      .map(id => all.find(e => String(e.id) === String(id)))
-      .filter(Boolean);
-
-    if (!selectedItems.length) {
-      input.value = '';
-      input.placeholder = 'Busque por tipo, TAG, patrimônio, modelo ou ambiente...';
-      clear.hidden = true;
-      selected.innerHTML = '';
-      native.value = '';
-      return;
-    }
-
-    const labels = selectedItems.map(formatEquipment);
-    input.value = selectedItems.length === 1 ? labels[0].shortLabel : selectedItems.length + ' equipamentos selecionados';
-    input.placeholder = 'Digite para alterar a seleção...';
+    const selectedItems = [...state.equipmentIds].map(id => all.find(e => String(e.id) === String(id))).filter(Boolean);
+    input.value = query;
+    input.placeholder = selectedItems.length ? 'Busque mais por sala, ambiente, TAG ou equipamento...' : 'Busque por sala/ambiente, TAG, tipo ou modelo...';
+    if (!selectedItems.length) { clear.hidden = true; selected.innerHTML = ''; native.value = ''; return; }
     clear.hidden = false;
-    selected.innerHTML = labels.map(item => `
-      <span class="dbs-equipment-selected-chip">
-        <strong>${escapeHtml(item.primary)}</strong>
-        ${item.meta ? '<small>' + escapeHtml(item.meta) + '</small>' : ''}
-      </span>
-    `).join('');
+    selected.innerHTML = selectedItems.map(item => {
+      const row = formatEquipment(item);
+      return '<span class="dbs-equipment-selected-chip"><strong>' + escapeHtml(row.primary) + '</strong>'
+        + (row.tag ? '<small>TAG ' + escapeHtml(row.tag) + '</small>' : '')
+        + (row.meta ? '<small>' + escapeHtml(row.meta) + '</small>' : '')
+        + '<span class="dbs-equipment-environment"><span class="dbs-equipment-environment-label">Ambiente / sala</span><strong>'
+        + escapeHtml(row.environment || 'Não informado no cadastro') + '</strong></span></span>';
+    }).join('');
     native.value = String(selectedItems[0].id);
   }
 
   function renderOptions(query){
     const options = document.getElementById('os-equipment-options');
     if (!options) return;
-    const clientId = currentClientId();
-    if (!clientId) {
-      options.innerHTML = '<div class="dbs-equipment-empty">Selecione o cliente primeiro.</div>';
-      return;
-    }
-
-    const term = normalizarBuscaEquipamentoOS(query || '');
-    const filtered = equipmentForCurrentContext()
-      .map(formatEquipment)
-      .filter(item => !term || item.searchText.includes(term));
-
-    if (!filtered.length) {
-      options.innerHTML = '<div class="dbs-equipment-empty">Nenhum equipamento encontrado para esta busca.</div>';
-      return;
-    }
-
-    options.innerHTML = filtered.map(item => {
+    if (!currentClientId()) { options.innerHTML = '<div class="dbs-equipment-empty">Selecione o cliente primeiro.</div>'; return; }
+    const all = equipmentForCurrentContext().map(formatEquipment);
+    const filtered = all.filter(item => equipamentoCorrespondeBuscaMobile(item.searchText, query || '')).sort((a,b) => {
+      const aEmpty = a.environment ? 0 : 1, bEmpty = b.environment ? 0 : 1;
+      return aEmpty - bEmpty || String(a.environment || '').localeCompare(String(b.environment || ''), 'pt-BR', {numeric:true,sensitivity:'base'})
+        || a.primary.localeCompare(b.primary, 'pt-BR', {numeric:true,sensitivity:'base'});
+    });
+    const summary = '<div class="dbs-equipment-results-count" role="status">' + filtered.length.toLocaleString('pt-BR') + ' de ' + all.length.toLocaleString('pt-BR') + ' equipamentos · pesquise por sala, ambiente, TAG ou modelo</div>';
+    if (!filtered.length) { options.innerHTML = summary + '<div class="dbs-equipment-empty">Nenhum equipamento encontrado. Tente a sala, TAG ou parte do modelo.</div>'; return; }
+    options.innerHTML = summary + filtered.map(item => {
       const selected = state.equipmentIds.has(String(item.id));
-      return `
-        <button type="button" class="dbs-equipment-option ${selected ? 'is-selected' : ''}"
-          role="option" aria-selected="${selected ? 'true' : 'false'}"
-          data-equipment-id="${escapeHtml(item.id)}"
-          onclick="selecionarEquipamentoOS('${String(item.id).replace(/'/g, "\\'")}')">
-          <span class="dbs-equipment-option-check">${selected ? '✓' : '＋'}</span>
-          <span>
-            <span class="dbs-equipment-option-title">${escapeHtml(item.primary)}</span>
-            ${item.meta ? '<span class="dbs-equipment-option-meta">' + escapeHtml(item.meta) + '</span>' : ''}
-          </span>
-        </button>`;
+      const environment = '<span class="dbs-equipment-environment ' + (item.environment ? '' : 'is-empty') + '"><span class="dbs-equipment-environment-label">Ambiente / sala</span><strong>' + escapeHtml(item.environment || 'Não informado no cadastro') + '</strong></span>';
+      return '<button type="button" class="dbs-equipment-option ' + (selected ? 'is-selected' : '') + '" role="option" aria-selected="' + (selected ? 'true' : 'false') + '" data-equipment-id="' + escapeHtml(item.id) + '">'
+        + '<span class="dbs-equipment-option-check">' + (selected ? '✓' : '＋') + '</span><span class="dbs-equipment-option-content">'
+        + '<span class="dbs-equipment-option-title">' + escapeHtml(item.primary) + '</span>'
+        + (item.tag ? '<span class="dbs-equipment-option-tag">TAG ' + escapeHtml(item.tag) + '</span>' : '')
+        + (item.meta ? '<span class="dbs-equipment-option-meta">' + escapeHtml(item.meta) + '</span>' : '')
+        + environment + (item.site ? '<span class="dbs-equipment-option-site">Unidade: ' + escapeHtml(item.site) + '</span>' : '')
+        + '</span></button>';
     }).join('');
   }
 
@@ -12066,10 +12083,11 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
   window.selecionarEquipamentoOS = function(equipmentId){
     const id = String(equipmentId || '');
     if (!id) return;
-    if (state.equipmentIds.has(id)) state.equipmentIds.delete(id);
-    else state.equipmentIds.add(id);
-    renderSelected();
-    renderOptions(document.getElementById('os-equipment-search')?.value || '');
+    const input = document.getElementById('os-equipment-search');
+    const query = String(input?.value || '');
+    if (state.equipmentIds.has(id)) state.equipmentIds.delete(id); else state.equipmentIds.add(id);
+    renderSelected(true);
+    renderOptions(query);
     const options = document.getElementById('os-equipment-options');
     if (options) options.hidden = false;
   };
@@ -12082,10 +12100,11 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
   };
 
   window.selecionarTodosEquipamentosOS = function(){
+    const query = String(document.getElementById('os-equipment-search')?.value || '');
     const items = equipmentForCurrentContext();
     state.equipmentIds = new Set(items.map(e => String(e.id)));
-    renderSelected();
-    renderOptions('');
+    renderSelected(true);
+    renderOptions(query);
   };
 
   window.atualizarEquipamentosDoClienteOS = function(){
@@ -12310,10 +12329,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
   #tab-nova-os .os-premium-equipment { position:relative; z-index:20; min-width:0; }
   #dbs-equipment-picker { position:relative; }
   #os-equipment-options {
-    z-index:10040; max-height:min(48vh,340px); overflow-y:auto; overscroll-behavior:contain;
-    -webkit-overflow-scrolling:touch; touch-action:pan-y;
+    z-index:10040; max-height:min(48vh,340px); overflow-x:hidden; overflow-y:auto;
+    overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y;
   }
-  #os-equipment-options .dbs-equipment-option { min-height:48px; touch-action:manipulation; }
+  #os-equipment-options .dbs-equipment-option { min-height:60px; touch-action:pan-y; }
+  #os-equipment-options .dbs-equipment-results-count { position:sticky; top:0; z-index:2; padding:9px 11px; margin:-1px -1px 5px; border-bottom:1px solid #dbe6f1; border-radius:8px 8px 0 0; background:#f3f8fd; color:#536a82; font-size:11px; font-weight:800; }
+  #os-equipment-options .dbs-equipment-option-tag { display:block; margin-top:3px; color:#315b83; font-size:10px; font-weight:900; }
+  #os-equipment-options .dbs-equipment-option-content { display:flex; min-width:0; flex:1; flex-direction:column; gap:2px; }
+  #os-equipment-options .dbs-equipment-option-site { margin-top:2px; color:#6e8298; font-size:10px; }
+  #os-equipment-options.dbs-mobile-equipment-panel { position:fixed !important; z-index:100500 !important; overflow-x:hidden !important; overflow-y:auto !important; overscroll-behavior-y:contain !important; -webkit-overflow-scrolling:touch !important; touch-action:pan-y !important; box-sizing:border-box !important; }
+  #os-equipment-options.dbs-mobile-equipment-panel .dbs-equipment-option { touch-action:pan-y !important; }
   @media (max-width: 640px) {
     #dbs-client-options-mobile { max-height:46vh; }
     #os-client-search, #os-equipment-search { min-height:48px !important; font-size:16px !important; }
@@ -12486,18 +12511,65 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     // Existing inline handler now drives the full, touch-friendly list instead of native datalist.
     window.sincronizarClienteOSPorBusca = function(){ draw(); };
   }
+  function positionEquipmentPanel(){
+    const input = document.getElementById('os-equipment-search');
+    const panel = document.getElementById('os-equipment-options');
+    if (!input || !panel || panel.hidden) return;
+    if (!window.matchMedia || !window.matchMedia('(max-width: 760px)').matches) {
+      panel.classList.remove('dbs-mobile-equipment-panel');
+      ['position','left','right','top','bottom','width','maxHeight'].forEach(key => panel.style.removeProperty(key.replace(/[A-Z]/g, match => '-' + match.toLowerCase())));
+      return;
+    }
+    const rect = input.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const viewportTop = Math.max(0, Number(viewport?.offsetTop || 0));
+    const viewportHeight = Math.max(240, Number(viewport?.height || window.innerHeight || 600));
+    const viewportBottom = viewportTop + viewportHeight;
+    const gap = 7, side = 12;
+    const below = Math.max(0, viewportBottom - rect.bottom - gap - side);
+    const above = Math.max(0, rect.top - viewportTop - gap - side);
+    const openBelow = below >= above;
+    const available = openBelow ? below : above;
+    const maxHeight = Math.max(110, Math.min(420, Math.floor(viewportHeight * 0.46), Math.floor(available || 110)));
+    const width = Math.max(0, Math.min(rect.width, window.innerWidth - side * 2));
+    const left = Math.max(side, Math.min(rect.left, window.innerWidth - width - side));
+    const top = openBelow ? Math.min(viewportBottom - maxHeight - side, rect.bottom + gap) : Math.max(viewportTop + side, rect.top - maxHeight - gap);
+    panel.classList.add('dbs-mobile-equipment-panel');
+    panel.style.left = Math.round(left) + 'px'; panel.style.right = 'auto';
+    panel.style.width = Math.round(width) + 'px'; panel.style.top = Math.round(top) + 'px';
+    panel.style.bottom = 'auto'; panel.style.maxHeight = Math.round(maxHeight) + 'px';
+  }
+
+  let equipmentPanelPositionListenersReady = false;
+  function watchEquipmentPanelPosition(){
+    if (equipmentPanelPositionListenersReady) return;
+    equipmentPanelPositionListenersReady = true;
+    window.addEventListener('scroll', positionEquipmentPanel, { passive:true, capture:true });
+    window.addEventListener('resize', positionEquipmentPanel, { passive:true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', positionEquipmentPanel, { passive:true });
+      window.visualViewport.addEventListener('scroll', positionEquipmentPanel, { passive:true });
+    }
+    const input = document.getElementById('os-equipment-search');
+    if (input) {
+      input.addEventListener('focus', () => window.setTimeout(positionEquipmentPanel, 0));
+      input.addEventListener('input', () => window.setTimeout(positionEquipmentPanel, 0));
+    }
+  }
+
   function bindEquipmentTouch(){
     const panel = document.getElementById('os-equipment-options');
     if (!panel || panel.dataset.touchPickerReady === 'true') return;
     panel.dataset.touchPickerReady = 'true';
-    panel.addEventListener('pointerdown', function(event){
-      const option = event.target.closest('[data-equipment-id]');
+    // Selecionar no click, nunca no pointerdown: rolar a lista não pode escolher uma sala.
+    panel.addEventListener('click', function(event){
+      const option = event.target?.closest?.('[data-equipment-id]');
       if (!option) return;
-      event.preventDefault();
       if (typeof window.selecionarEquipamentoOS === 'function') window.selecionarEquipamentoOS(option.getAttribute('data-equipment-id'));
     });
+    watchEquipmentPanelPosition();
   }
-  function boot(){ install(); bindEquipmentTouch(); }
+  function boot(){ install(); bindEquipmentTouch(); positionEquipmentPanel(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
   let tries = 0;
@@ -12773,7 +12845,22 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     overscroll-behavior: contain;
   }
   body.dbs-control-employee-mode .employee-execution-body {
-    contain: layout paint;
+    contain: none !important;
+    overflow: visible !important;
+    min-width: 0;
+  }
+  body.dbs-control-employee-mode .employee-execution {
+    overflow: visible !important;
+  }
+  @media (max-width: 760px) {
+    body.dbs-control-employee-mode #tab-pwa,
+    body.dbs-control-employee-mode #tab-nova-os {
+      overflow-x: hidden !important;
+      overflow-y: auto !important;
+      -webkit-overflow-scrolling: touch !important;
+      overscroll-behavior-y: contain !important;
+      touch-action: pan-y !important;
+    }
   }
   body.dbs-control-employee-mode canvas.sig-canvas {
     display: block !important;
@@ -13500,3 +13587,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
   if (saved && saved.version) populate(saved);
 })();
 </script>
+
+  <style id="dbs-employee-mobile-os-search">
+    body.dbs-control-employee-mode .employee-os-search { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px 10px; margin:0 0 14px; padding:12px; border:1px solid #d9e7f4; border-radius:14px; background:#fff; box-shadow:0 4px 14px rgba(20,61,110,.045); }
+    body.dbs-control-employee-mode .employee-os-search label { display:block; min-width:0; color:#294a69; font-size:12px; font-weight:850; }
+    body.dbs-control-employee-mode .employee-os-search input { display:block; width:100%; min-width:0; min-height:48px; margin-top:6px; padding:11px 13px; border:1px solid #cbdced; border-radius:10px; background:#fbfdff; color:#183a5b; font-size:16px; line-height:1.35; box-sizing:border-box; }
+    body.dbs-control-employee-mode .employee-os-search input:focus { outline:3px solid rgba(37,117,205,.14); border-color:#6aa7df; }
+    body.dbs-control-employee-mode .employee-os-search button { align-self:end; min-height:46px; }
+    body.dbs-control-employee-mode .employee-os-search small { grid-column:1/-1; color:#1763a6; font-size:11px; font-weight:850; }
+    body.dbs-control-employee-mode .employee-os-search p { grid-column:1/-1; margin:0; color:#71849a; font-size:10px; line-height:1.4; }
+    body.dbs-control-employee-mode .employee-os-search-empty { margin:0 0 14px; padding:14px; border:1px dashed #bfd3e6; border-radius:12px; background:#f7fbff; color:#4e6780; font-size:12px; line-height:1.5; }
+    body.dbs-control-employee-mode .employee-order[hidden] { display:none !important; }
+    @media(max-width:480px) { body.dbs-control-employee-mode .employee-os-search { grid-template-columns:minmax(0,1fr) auto; padding:10px; } body.dbs-control-employee-mode .employee-os-search button { padding-inline:10px; font-size:11px; } }
+  </style>

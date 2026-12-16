@@ -58,6 +58,11 @@ assert.match(registrationSource, /window\.crypto\?\.randomUUID/, "O cadastro dev
 assert.match(registrationSource, /__dbs_control_sync_state === 'pending'/, "Retentativas devem reutilizar o mesmo equipamento pendente.");
 assert.doesNotMatch(registrationSource, /saveState\(\);/, "O cadastro não pode declarar sucesso com salvamento fire-and-forget.");
 assert.match(html, /equipmentLabel\)\}/, "O cartão da OS deve exibir todos os equipamentos vinculados.");
+assert.ok(html.includes("employee-os-search"), "O colaborador precisa localizar sua OS sem percorrer todos os cartões.");
+assert.ok(html.includes("data-employee-search"), "Cada OS deve indexar cliente, protocolo, TAG, modelo e ambiente.");
+assert.ok(html.includes("window.filtrarAtendimentosColaborador"), "A busca do colaborador deve filtrar a lista sem reconstruir a tela durante a digitação.");
+assert.ok(html.includes("e.ambiente, e.environment, e.localizacao, e.setor, e.local"), "A busca da OS deve considerar ambiente/sala dos equipamentos vinculados.");
+assert.ok(route.includes("20261216-mobile-equipment-search-1"), "O iframe do colaborador deve invalidar o cache para a pesquisa e rolagem mobile corrigidas.");
 assert.match(html, /employee-equipment-environments/, "O cartão do mecânico precisa mostrar uma área própria para os ambientes dos equipamentos.");
 assert.match(html, /employee-environment-badge/, "O ambiente deve aparecer em destaque visual no cartão do mecânico.");
 assert.match(html, /employee-equipment-environment-field/, "O campo ambiente também precisa ficar destacado no cadastro feito pelo mecânico.");
