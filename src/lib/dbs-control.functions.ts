@@ -3093,20 +3093,42 @@ async function persistDbsControlMasterDeltas(
     const clientId = clientMap.get(rawClientId) ?? (isDbsControlUuid(rawClientId) ? rawClientId : "");
     if (!clientId) throw new Error(`Equipamento ${rawId || "sem id"} sem cliente relacional válido.`);
     const rawSiteId = String(equipment?.siteId ?? equipment?.localId ?? equipment?.site_id ?? "").trim();
-    const payload: any = {
-      client_id: clientId,
-      site_id: siteMap.get(rawSiteId) ?? (isDbsControlUuid(rawSiteId) ? rawSiteId : null),
-      tag_code: String(equipment?.tag ?? equipment?.patrimonio ?? equipment?.codigo ?? equipment?.tag_code ?? "").trim() || null,
-      equipment_type: String(equipment?.tipo ?? equipment?.type ?? equipment?.equipment_type ?? "").trim() || null,
-      brand: String(equipment?.marca ?? equipment?.fabricante ?? equipment?.brand ?? "").trim() || null,
-      model: String(equipment?.modelo ?? equipment?.model ?? "").trim() || null,
-      serial_number: String(equipment?.serie ?? equipment?.numeroSerie ?? equipment?.serial_number ?? "").trim() || null,
-      capacity: String(equipment?.capacidade ?? equipment?.capacity ?? "").trim() || null,
-      environment: String(equipment?.ambiente ?? equipment?.localizacao ?? equipment?.environment ?? "").trim() || null,
-      installation_date: equipment?.dataInstalacao ?? equipment?.installation_date ?? null,
-      status: String(equipment?.status ?? "ativo"),
-      technical_notes: String(equipment?.observacoes ?? equipment?.descricao ?? equipment?.technical_notes ?? "").trim() || null,
-      updated_at: new Date().toISOString(),
+    const resolvedSiteId = rawSiteId ? (siteMap.get(rawSiteId) ?? (isDbsControlUuid(rawSiteId) ? rawSiteId : "")) : null;
+    if (rawSiteId && !resolvedSiteId) throw new Error("DBS_EQUIPMENT_SITE_NOT_FOUND: loja não encontrada na base oficial.");
+    if (resolvedSiteId) {
+      const siteResult = await supabaseAdmin.from("dbs_control_sites").select("id,client_id").eq("id",resolvedSiteId).maybeSingle();
+      if (siteResult.error) throw new Error("Falha ao validar loja do equipamento: "+siteResult.error.message);
+      if (!siteResult.data || String(siteResult.data.client_id)!==clientId) throw new Error("DBS_EQUIPMENT_SITE_CLIENT_MISMATCH: a loja não pertence ao cliente proprietário.");
+    }
+    if (isDbsControlUuid(rawId)) {
+      const existingEquipment = await supabaseAdmin.from("dbs_control_equipment").select("client_id").eq("id",rawId).maybeSingle();
+      if (existingEquipment.error) throw new Error("Falha ao validar equipamento existente: "+existingEquipment.error.message);
+      if (existingEquipment.data && String(existingEquipment.data.client_id)!==clientId) {
+        const linkedOrder = await supabaseAdmin.from("dbs_control_work_order_equipment").select("work_order_id").eq("equipment_id",rawId).limit(1).maybeSingle();
+        if (linkedOrder.error) throw new Error("Falha ao consultar histórico de OS: "+linkedOrder.error.message);
+        if (linkedOrder.data) throw new Error("DBS_EQUIPMENT_CLIENT_CHANGE_HAS_ORDERS: não é permitido transferir equipamento com histórico de OS para outro cliente.");
+      }
+    }
+    const rawNotes=String(equipment?.observacoes??equipment?.descricao??equipment?.technical_notes??"").trim();
+    const gasFromNotes=rawNotes.match(/(?:^|\r?\n)\s*Gás refrigerante:\s*([^\r\n]+)/i)?.[1]||"";
+    const gas=String(equipment?.gas??equipment?.tipoGas??equipment?.refrigerant_type??gasFromNotes).trim();
+    const cleanNotes=rawNotes.replace(/(^|\r?\n)\s*Gás refrigerante:\s*[^\r\n]*/gi,"$1").trim();
+    const technicalNotes=[cleanNotes,gas?"Gás refrigerante: "+gas:""].filter(Boolean).join("\n")||null;
+    const statusRaw=String(equipment?.status??"ativo").trim().toLocaleLowerCase("pt-BR");
+    const statusMap:Record<string,string>={ativo:"ativo",active:"ativo",inativo:"inativo",inactive:"inativo",arquivado:"inativo",baixado:"baixado",retired:"baixado"};
+    const equipmentStatus=statusMap[statusRaw];
+    if(!equipmentStatus)throw new Error("DBS_EQUIPMENT_STATUS_INVALID: selecione Ativo, Inativo ou Baixado.");
+    const payload:any={
+      client_id:clientId,site_id:resolvedSiteId,
+      tag_code:String(equipment?.tag??equipment?.patrimonio??equipment?.codigo??equipment?.tag_code??"").trim()||null,
+      equipment_type:String(equipment?.tipo??equipment?.type??equipment?.equipment_type??"").trim()||null,
+      brand:String(equipment?.marca??equipment?.fabricante??equipment?.brand??"").trim()||null,
+      model:String(equipment?.modelo??equipment?.model??"").trim()||null,
+      serial_number:String(equipment?.serie??equipment?.numeroSerie??equipment?.serial_number??"").trim()||null,
+      capacity:String(equipment?.capacidade??equipment?.capacity??"").trim()||null,
+      environment:String(equipment?.ambiente??equipment?.localizacao??equipment?.environment??"").trim()||null,
+      installation_date:equipment?.dataInstalacao??equipment?.installation_date??null,
+      status:equipmentStatus,technical_notes:technicalNotes,updated_at:new Date().toISOString(),
     };
     if (isDbsControlUuid(rawId)) payload.id = rawId;
     const saved = await supabaseAdmin.from("dbs_control_equipment").upsert(payload).select("id").single();

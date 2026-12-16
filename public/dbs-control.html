@@ -4455,71 +4455,50 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('tab-importacao');document.getElementById('import-tipo').value='equipamentos';atualizarImportacaoUI();">Importar equipamentos por planilha</button>
                 </div>
                 <form id="form-equipamento" onsubmit="salvarEquipamento(event)">
+                    <input type="hidden" id="eq-edit-id" value="">
                     <div class="form-grid">
-                        <div class="form-group">
-                            <label>Cliente Proprietário</label>
-                            <select id="eq-select-cliente" required></select>
-                        </div>
-                        <div class="form-group">
-                            <label>Código TAG / Identificador Interno</label>
-                            <input type="text" id="eq-tag" placeholder="Ex: TAG-CPD-01" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Tipo de Equipamento</label>
-                            <select id="eq-tipo" required>
-                                <option value="Split Hi-Wall">Split Hi-Wall</option>
-                                <option value="Split Cassete">Split Cassete</option>
-                                <option value="Chiller">Chiller</option>
-                                <option value="VRF / VRV">Sistema VRF / VRV</option>
-                                <option value="Self Contained">Self Contained</option>
-                                <option value="FanCoil">FanCoil</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label>Fabricante / Marca</label>
-                            <input type="text" id="eq-marca" placeholder="Ex: Daikin, Carrier" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Modelo</label>
-                            <input type="text" id="eq-modelo" placeholder="Ex: 42AVQI12C5" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Número de Série</label>
-                            <input type="text" id="eq-serie" placeholder="Ex: SN38472910" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Capacidade (BTUs / TR)</label>
-                            <input type="text" id="eq-capacidade" placeholder="Ex: 12.000 BTU" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Ambiente / Setor de Instalação</label>
-                            <input type="text" id="eq-ambiente" placeholder="Ex: Sala Servidores CPD" required>
-                        </div>
+                        <div class="form-group"><label for="eq-select-cliente">Cliente proprietário</label><select id="eq-select-cliente" required onchange="atualizarLocaisEquipamentoForm()"></select></div>
+                        <div class="form-group"><label for="eq-select-local">Loja / unidade</label><select id="eq-select-local"><option value="">Sem loja/local vinculado</option></select></div>
+                        <div class="form-group"><label for="eq-tag">TAG / patrimônio (opcional)</label><input type="text" id="eq-tag" maxlength="120" placeholder="Ex.: TAG-CPD-01"></div>
+                        <div class="form-group"><label for="eq-tipo">Tipo de equipamento</label><input type="text" id="eq-tipo" maxlength="160" required placeholder="Ex.: Split, Chiller, VRF"></div>
+                        <div class="form-group"><label for="eq-marca">Fabricante / marca</label><input type="text" id="eq-marca" maxlength="120" placeholder="Ex.: Daikin, Carrier"></div>
+                        <div class="form-group"><label for="eq-modelo">Modelo</label><input type="text" id="eq-modelo" maxlength="160"></div>
+                        <div class="form-group"><label for="eq-serie">Número de série</label><input type="text" id="eq-serie" maxlength="160"></div>
+                        <div class="form-group"><label for="eq-capacidade">Capacidade (BTU / TR)</label><input type="text" id="eq-capacidade" maxlength="100" placeholder="Ex.: 12.000 BTU / 5 TR"></div>
+                        <div class="form-group"><label for="eq-ambiente">Ambiente / setor</label><input type="text" id="eq-ambiente" maxlength="160"></div>
+                        <div class="form-group"><label for="eq-gas">Gás refrigerante</label><input type="text" id="eq-gas" maxlength="80" placeholder="Ex.: R-410A, R-32"></div>
+                        <div class="form-group"><label for="eq-data-instalacao">Data de instalação</label><input type="date" id="eq-data-instalacao"></div>
+                        <div class="form-group"><label for="eq-status">Situação</label><select id="eq-status"><option value="ativo">Ativo</option><option value="inativo">Inativo</option><option value="baixado">Baixado</option></select></div>
+                        <div class="form-group" style="grid-column:1/-1;"><label for="eq-observacoes">Observações técnicas</label><textarea id="eq-observacoes" rows="3" maxlength="3000"></textarea></div>
                     </div>
-                    <div style="margin-top: 14px; text-align: right;">
-                        <button type="submit" class="btn btn-success">Vincular Equipamento ao Cliente</button>
+                    <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <span id="eq-form-feedback" role="status" aria-live="polite" style="font-size:11px;color:#64748b;"></span>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <button type="button" id="eq-cancel-edit" class="btn btn-secondary" hidden onclick="cancelarEdicaoEquipamento()">Cancelar edição</button>
+                            <button id="eq-submit-button" type="submit" class="btn btn-success">Salvar equipamento</button>
+                        </div>
                     </div>
                 </form>
             </div>
 
             <div class="data-card">
-                <div class="data-header">
-                    <h3>Ativos Mapeados na Base</h3>
+                <div class="data-header" style="display:block;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <div><h3>Ativos mapeados na base</h3><p style="font-size:10px;color:#64748b;margin-top:4px;">Filtre por loja, marca, modelo e TAG. Use Editar para alterar todos os dados do ativo.</p></div>
+                        <span id="eq-filter-total" style="font-size:11px;font-weight:800;color:#475569;">0 equipamentos</span>
+                    </div>
+                    <div class="filter-bar" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin-top:12px;align-items:end;">
+                        <label style="display:flex;flex-direction:column;gap:4px;font-size:10px;font-weight:800;color:#475569;">Loja / unidade<select id="eq-filter-loja" onchange="renderizarEquipamentos()" aria-label="Filtrar por loja"><option value="">Todas as lojas</option></select></label>
+                        <label style="display:flex;flex-direction:column;gap:4px;font-size:10px;font-weight:800;color:#475569;">Marca<input type="search" id="eq-filter-marca" oninput="renderizarEquipamentos()" placeholder="Todas as marcas" autocomplete="off"></label>
+                        <label style="display:flex;flex-direction:column;gap:4px;font-size:10px;font-weight:800;color:#475569;">Modelo<input type="search" id="eq-filter-modelo" oninput="renderizarEquipamentos()" placeholder="Todos os modelos" autocomplete="off"></label>
+                        <label style="display:flex;flex-direction:column;gap:4px;font-size:10px;font-weight:800;color:#475569;">TAG<input type="search" id="eq-filter-tag" oninput="renderizarEquipamentos()" placeholder="Buscar TAG / patrimônio" autocomplete="off"></label>
+                        <button type="button" class="btn btn-secondary" onclick="limparFiltrosEquipamentos()">Limpar filtros</button>
+                    </div>
                 </div>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>TAG</th>
-                            <th>Cliente</th>
-                            <th>Tipo / Equipamento</th>
-                            <th>Marca / Modelo</th>
-                            <th>Nº Série</th>
-                            <th>Ambiente / Local</th>
-                            <th>Histórico OS</th>
-                        </tr>
-                    </thead>
+                <div class="table-scroll"><table>
+                    <thead><tr><th>TAG</th><th>Cliente</th><th>Loja / unidade</th><th>Tipo / capacidade</th><th>Marca / modelo</th><th>Nº série</th><th>Ambiente</th><th>Situação</th><th>Histórico OS</th><th>Ações</th></tr></thead>
                     <tbody id="equip-table-body"></tbody>
-                </table>
+                </table></div>
             </div>
         </div>
 
@@ -8497,51 +8476,167 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             }
         }
 
-        // CADASTROS
-        function salvarEquipamento(e) {
-            e.preventDefault();
-            const novo = {
-                id: crypto.randomUUID(),
-                clienteId: String(document.getElementById('eq-select-cliente').value || ''),
-                tag: document.getElementById('eq-tag').value,
-                tipo: document.getElementById('eq-tipo').value,
-                marca: document.getElementById('eq-marca').value,
-                modelo: document.getElementById('eq-modelo').value,
-                serie: document.getElementById('eq-serie').value,
-                capacidade: document.getElementById('eq-capacidade').value,
-                ambiente: document.getElementById('eq-ambiente').value
-            };
-            if (!novo.clienteId) { alert('Vincule o equipamento a um cliente antes de salvar.'); return; }
-            const norm = value => String(value || '').trim().toLocaleLowerCase('pt-BR');
-            if (novo.tag && ERP_STATE.equipamentos.some(eq => String(eq.clienteId) === novo.clienteId && norm(eq.tag) === norm(novo.tag))) {
-                alert('Já existe um equipamento com esta TAG para este cliente.');
-                return;
-            }
-            ERP_STATE.equipamentos.push(novo);
-            saveState();
-            document.getElementById('form-equipamento').reset();
-            renderizarTudo();
+        // Parque de equipamentos: filtros combináveis, edição completa e ACK de sincronização.
+        let DBS_CONTROL_EQUIPMENT_SAVE_IN_FLIGHT = false;
+        function normalizarBuscaFiltroEquipamentos(value) {
+            return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim();
+        }
+        function obterLocaisEquipamento() {
+            if (Array.isArray(ERP_STATE.sites)) return ERP_STATE.sites;
+            if (Array.isArray(ERP_STATE.locais)) return ERP_STATE.locais;
+            if (Array.isArray(ERP_STATE.unidades)) return ERP_STATE.unidades;
+            return [];
+        }
+        function atualizarLocaisEquipamentoForm(selectedSiteId='') {
+            const select=document.getElementById('eq-select-local');
+            const clientId=String(document.getElementById('eq-select-cliente')?.value||'');
+            if(!select)return;
+            const available=obterLocaisEquipamento().filter(site=>String(site.clienteId??site.client_id??'')===clientId)
+                .sort((x,y)=>String(x.nome||x.name||'').localeCompare(String(y.nome||y.name||''),'pt-BR'));
+            const selected=String(selectedSiteId||select.value||'');
+            select.innerHTML='<option value="">Sem loja/local vinculado</option>'+available.map(site=>'<option value="'+escDbsControl(site.id)+'">'+escDbsControl(site.nome||site.name||'Loja / unidade')+'</option>').join('');
+            select.value=selected&&available.some(site=>String(site.id)===selected)?selected:'';
+        }
+        function obterEquipamentosFiltrados(filters={}) {
+            const store=String(filters.loja||''), brand=normalizarBuscaFiltroEquipamentos(filters.marca),
+                model=normalizarBuscaFiltroEquipamentos(filters.modelo), tag=normalizarBuscaFiltroEquipamentos(filters.tag);
+            return (Array.isArray(ERP_STATE.equipamentos)?ERP_STATE.equipamentos:[]).filter(eq=>{
+                const site=String(eq.siteId??eq.localId??eq.site_id??'');
+                const b=normalizarBuscaFiltroEquipamentos(eq.marca??eq.fabricante??eq.brand);
+                const m=normalizarBuscaFiltroEquipamentos(eq.modelo??eq.model);
+                const t=normalizarBuscaFiltroEquipamentos(eq.tag??eq.patrimonio??eq.codigo??eq.tag_code);
+                if(store==='__sem_loja__'&&site)return false;
+                if(store&&store!=='__sem_loja__'&&site!==store)return false;
+                if(brand&&!b.includes(brand))return false;
+                if(model&&!m.includes(model))return false;
+                if(tag&&!t.includes(tag))return false;
+                return true;
+            });
+        }
+        function atualizarFiltroLojaEquipamentos() {
+            const select=document.getElementById('eq-filter-loja'); if(!select)return;
+            const previous=String(select.value||'');
+            const sites=obterLocaisEquipamento().map(site=>({id:String(site.id),name:String(site.nome||site.name||'Loja / unidade')}))
+                .sort((x,y)=>x.name.localeCompare(y.name,'pt-BR'));
+            const unique=new Map(sites.map(site=>[site.id,site.name]));
+            const missing=(Array.isArray(ERP_STATE.equipamentos)?ERP_STATE.equipamentos:[]).some(eq=>!String(eq.siteId??eq.localId??eq.site_id??''));
+            select.innerHTML='<option value="">Todas as lojas</option>'+[...unique].map(([id,name])=>'<option value="'+escDbsControl(id)+'">'+escDbsControl(name)+'</option>').join('')+(missing?'<option value="__sem_loja__">Sem loja vinculada</option>':'');
+            if([...select.options].some(option=>String(option.value)===previous))select.value=previous;
+        }
+        function obterFiltrosAtuaisEquipamentos() {
+            return {loja:String(document.getElementById('eq-filter-loja')?.value||''),marca:String(document.getElementById('eq-filter-marca')?.value||''),modelo:String(document.getElementById('eq-filter-modelo')?.value||''),tag:String(document.getElementById('eq-filter-tag')?.value||'')};
+        }
+        function limparFiltrosEquipamentos() {
+            ['eq-filter-loja','eq-filter-marca','eq-filter-modelo','eq-filter-tag'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+            renderizarEquipamentos();
+        }
+        function definirFeedbackEquipamento(message,kind='info') {
+            const el=document.getElementById('eq-form-feedback');if(!el)return;
+            el.textContent=String(message||'');
+            el.style.color=kind==='success'?'#166534':kind==='error'?'#b91c1c':kind==='warning'?'#92400e':'#64748b';
+        }
+        function cancelarEdicaoEquipamento() {
+            document.getElementById('form-equipamento')?.reset();
+            const id=document.getElementById('eq-edit-id');if(id)id.value='';
+            const submit=document.getElementById('eq-submit-button');if(submit)submit.textContent='Salvar equipamento';
+            const cancel=document.getElementById('eq-cancel-edit');if(cancel)cancel.hidden=true;
+            const status=document.getElementById('eq-status');if(status)status.value='ativo';
+            atualizarLocaisEquipamentoForm('');definirFeedbackEquipamento('');
+        }
+        function editarEquipamento(equipmentId) {
+            const eq=(Array.isArray(ERP_STATE.equipamentos)?ERP_STATE.equipamentos:[]).find(item=>String(item.id)===String(equipmentId));
+            if(!eq){alert('Equipamento não encontrado. Atualize a tela e tente novamente.');return;}
+            const put=(id,value)=>{const el=document.getElementById(id);if(el)el.value=String(value??'');};
+            put('eq-edit-id',eq.id);put('eq-select-cliente',eq.clienteId??eq.client_id??'');
+            atualizarLocaisEquipamentoForm(eq.siteId??eq.localId??eq.site_id??'');
+            put('eq-tag',eq.tag??eq.patrimonio??eq.codigo??'');put('eq-tipo',eq.tipo??eq.type??eq.equipment_type??'');
+            put('eq-marca',eq.marca??eq.fabricante??eq.brand??'');put('eq-modelo',eq.modelo??eq.model??'');
+            put('eq-serie',eq.serie??eq.numeroSerie??eq.serial_number??'');put('eq-capacidade',eq.capacidade??eq.capacity??'');
+            put('eq-ambiente',eq.ambiente??eq.localizacao??eq.environment??'');
+            const notes=String(eq.observacoes??eq.descricao??eq.technical_notes??'');
+            const gasInNotes=notes.match(/(?:^|\r?\n)\s*Gás refrigerante:\s*([^\r\n]+)/i)?.[1]||'';
+            put('eq-gas',eq.gas??eq.tipoGas??gasInNotes);
+            put('eq-observacoes',notes.replace(/(^|\r?\n)\s*Gás refrigerante:\s*[^\r\n]*/gi,'$1').trim());
+            const date=String(eq.dataInstalacao??eq.installation_date??'').trim(),br=date.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+            put('eq-data-instalacao',/^\d{4}-\d{2}-\d{2}$/.test(date)?date:br?br[3]+'-'+br[2]+'-'+br[1]:'');
+            const status=normalizarBuscaFiltroEquipamentos(eq.status||'ativo');put('eq-status',['ativo','inativo','baixado'].includes(status)?status:'ativo');
+            const submit=document.getElementById('eq-submit-button');if(submit)submit.textContent='Salvar alterações do equipamento';
+            const cancel=document.getElementById('eq-cancel-edit');if(cancel)cancel.hidden=false;
+            definirFeedbackEquipamento('Editando equipamento existente. O ID original será preservado.');
+            document.getElementById('form-equipamento')?.scrollIntoView({behavior:'smooth',block:'start'});
+        }
+        async function salvarEquipamento(event) {
+            event.preventDefault();if(DBS_CONTROL_EQUIPMENT_SAVE_IN_FLIGHT)return;
+            if(DBS_CONTROL_LOCAL_RECOVERY_MODE&&window.parent!==window){definirFeedbackEquipamento('Modo de recuperação somente leitura: gravação bloqueada.','error');return;}
+            const editId=String(document.getElementById('eq-edit-id')?.value||'');
+            const existing=editId?(Array.isArray(ERP_STATE.equipamentos)?ERP_STATE.equipamentos:[]).find(item=>String(item.id)===editId):null;
+            if(editId&&!existing){definirFeedbackEquipamento('Equipamento não localizado na base carregada. Atualize a tela.','error');return;}
+            const clientId=String(document.getElementById('eq-select-cliente')?.value||''),siteId=String(document.getElementById('eq-select-local')?.value||'');
+            if(!clientId){definirFeedbackEquipamento('Selecione o cliente proprietário.','error');return;}
+            const site=siteId?obterLocaisEquipamento().find(item=>String(item.id)===siteId&&String(item.clienteId??item.client_id??'')===clientId):null;
+            if(siteId&&!site){definirFeedbackEquipamento('A loja escolhida não pertence ao cliente selecionado.','error');return;}
+            const norm=normalizarBuscaFiltroEquipamentos,tag=String(document.getElementById('eq-tag')?.value||'').trim();
+            const duplicate=tag&&(Array.isArray(ERP_STATE.equipamentos)?ERP_STATE.equipamentos:[]).some(item=>String(item.clienteId??item.client_id??'')===clientId&&String(item.id)!==editId&&norm(item.tag??item.patrimonio??item.codigo??item.tag_code)===norm(tag));
+            if(duplicate){definirFeedbackEquipamento('Já existe outro equipamento deste cliente com a mesma TAG.','error');return;}
+            const date=String(document.getElementById('eq-data-instalacao')?.value||'').trim();
+            if(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date)){definirFeedbackEquipamento('Informe uma data de instalação válida.','error');return;}
+            const status=String(document.getElementById('eq-status')?.value||'ativo').trim().toLowerCase();
+            if(!['ativo','inativo','baixado'].includes(status)){definirFeedbackEquipamento('Situação inválida.','error');return;}
+            const id=editId||(window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID():'equipment-'+Date.now()+'-'+Math.random().toString(36).slice(2));
+            const gas=String(document.getElementById('eq-gas')?.value||'').trim(),notes=String(document.getElementById('eq-observacoes')?.value||'').trim();
+            const equipment={...(existing||{}),id,clienteId:clientId,siteId:siteId||null,localId:siteId||null,tag,patrimonio:tag,codigo:tag,
+                tipo:String(document.getElementById('eq-tipo')?.value||'').trim(),nome:String(document.getElementById('eq-tipo')?.value||'').trim(),
+                marca:String(document.getElementById('eq-marca')?.value||'').trim(),fabricante:String(document.getElementById('eq-marca')?.value||'').trim(),
+                modelo:String(document.getElementById('eq-modelo')?.value||'').trim(),serie:String(document.getElementById('eq-serie')?.value||'').trim(),
+                numeroSerie:String(document.getElementById('eq-serie')?.value||'').trim(),capacidade:String(document.getElementById('eq-capacidade')?.value||'').trim(),
+                gas,tipoGas:gas,ambiente:String(document.getElementById('eq-ambiente')?.value||'').trim(),localizacao:String(document.getElementById('eq-ambiente')?.value||'').trim(),
+                dataInstalacao:date||null,status,descricao:notes,observacoes:notes};
+            if(existing){const index=ERP_STATE.equipamentos.findIndex(item=>String(item.id)===editId);ERP_STATE.equipamentos[index]=equipment;}
+            else{if(!Array.isArray(ERP_STATE.equipamentos))ERP_STATE.equipamentos=[];ERP_STATE.equipamentos.push(equipment);}
+            // Mantém o mesmo UUID até confirmação; retry não cria equipamento duplicado.
+            const hidden=document.getElementById('eq-edit-id');if(hidden)hidden.value=id;
+            DBS_CONTROL_EQUIPMENT_SAVE_IN_FLIGHT=true;
+            const submit=document.getElementById('eq-submit-button');if(submit){submit.disabled=true;submit.textContent='Confirmando sincronização...';}
+            definirFeedbackEquipamento('Enviando para a base oficial e aguardando confirmação...');
+            try{
+                const ack=await saveStateAndConfirmCloud();renderizarTudo();
+                if(ack?.queuedLocally){equipment.__dbs_control_sync_state='pending';definirFeedbackEquipamento('Salvo neste dispositivo, mas pendente na nuvem. Não cadastre novamente; reenvie este mesmo registro quando a conexão voltar.','warning');renderizarEquipamentos();if(submit)submit.textContent='Reenviar o mesmo equipamento';}
+                else if(ack?.ok===true){cancelarEdicaoEquipamento();renderizarEquipamentos();definirFeedbackEquipamento(existing?'Alterações confirmadas na base oficial.':'Equipamento cadastrado e confirmado na base oficial.','success');}
+                else throw new Error('A gravação não recebeu confirmação da base oficial.');
+            }catch(error){equipment.__dbs_control_sync_state='pending';definirFeedbackEquipamento((error instanceof Error?error.message:'Falha ao confirmar a gravação.')+' Os dados foram mantidos; tente novamente com o mesmo ID.','error');renderizarEquipamentos();}
+            finally{DBS_CONTROL_EQUIPMENT_SAVE_IN_FLIGHT=false;if(submit)submit.disabled=false;}
+        }
+        function renderizarEquipamentos() {
+            const body=document.getElementById('equip-table-body');if(!body)return;
+            atualizarFiltroLojaEquipamentos();
+            const all=Array.isArray(ERP_STATE.equipamentos)?ERP_STATE.equipamentos:[],filtered=obterEquipamentosFiltrados(obterFiltrosAtuaisEquipamentos());
+            const clients=new Map((Array.isArray(ERP_STATE.clientes)?ERP_STATE.clientes:[]).map(client=>[String(client.id),client]));
+            const sites=new Map(obterLocaisEquipamento().map(site=>[String(site.id),site]));
+            const orders=Array.isArray(ERP_STATE.ordens)?ERP_STATE.ordens:[];
+            body.innerHTML=filtered.map(eq=>{
+                const client=clients.get(String(eq.clienteId??eq.client_id??''))||{},siteId=String(eq.siteId??eq.localId??eq.site_id??''),site=sites.get(siteId)||{},id=String(eq.id);
+                const linked=order=>[...(Array.isArray(order.equipamentosIds)?order.equipamentosIds:[]),...(Array.isArray(order.equipamentoIds)?order.equipamentoIds:[]),...(order.equipamentoId?[order.equipamentoId]:[])].some(value=>String(value)===id);
+                const total=orders.filter(linked).length,status=normalizarBuscaFiltroEquipamentos(eq.status||'ativo');
+                const badge=status==='baixado'?'badge-corretiva':status==='inativo'?'badge-andamento':'badge-concluido';
+                const statusLabel=status==='baixado'?'Baixado':status==='inativo'?'Inativo':'Ativo';
+                const pending=eq.__dbs_control_sync_state==='pending'?'<small style="display:block;color:#92400e;font-weight:800;margin-top:3px;">Pendente neste dispositivo</small>':'';
+                const tagValue=eq.tag??eq.patrimonio??eq.codigo??'';
+                return `<tr>
+                    <td><span class="badge badge-tag">${escDbsControl(tagValue||'Sem TAG')}</span>${pending}</td>
+                    <td><strong>${escDbsControl(client.nome||client.nomeFantasia||client.legal_name||'-')}</strong></td>
+                    <td>${escDbsControl(site.nome||site.name||(siteId?'Local não encontrado':'Sem loja vinculada'))}</td>
+                    <td>${escDbsControl(eq.tipo||eq.equipment_type||'')}<small style="display:block;color:#64748b;margin-top:2px;">${escDbsControl(eq.capacidade||eq.capacity||'')}</small></td>
+                    <td>${escDbsControl(eq.marca||eq.fabricante||eq.brand||'')} / ${escDbsControl(eq.modelo||eq.model||'')}</td>
+                    <td>${escDbsControl(eq.serie||eq.numeroSerie||eq.serial_number||'')}</td>
+                    <td>${escDbsControl(eq.ambiente||eq.localizacao||eq.environment||'')}</td>
+                    <td><span class="badge ${badge}">${statusLabel}</span></td>
+                    <td><strong>${total} OS</strong></td>
+                    <td><button type="button" class="btn btn-secondary btn-sm" onclick="editarEquipamento('${escDbsControl(eq.id)}')">Editar</button></td>
+                </tr>`;
+            }).join('')||'<tr><td colspan="10" style="padding:24px;text-align:center;color:#64748b;">Nenhum equipamento corresponde aos filtros.</td></tr>';
+            const counter=document.getElementById('eq-filter-total');if(counter)counter.textContent=filtered.length.toLocaleString('pt-BR')+' de '+all.length.toLocaleString('pt-BR')+' equipamentos';
         }
 
-        function renderizarEquipamentos() {
-            const body = document.getElementById('equip-table-body');
-            if (!body) return;
-            body.innerHTML = (Array.isArray(ERP_STATE.equipamentos) ? ERP_STATE.equipamentos : []).map(eq => {
-                const cli = ERP_STATE.clientes.find(c => String(c.id) === String(eq.clienteId)) || {};
-                const totalOS = ERP_STATE.ordens.filter(o => String(o.equipamentoId) === String(eq.id)).length;
-                return `
-                    <tr>
-                        <td><span class="badge badge-tag">${escDbsControl(eq.tag || '')}</span></td>
-                        <td><strong>${escDbsControl(cli.nome || cli.legal_name || '-')}</strong></td>
-                        <td>${escDbsControl(eq.tipo || '')} (${escDbsControl(eq.capacidade || '')})</td>
-                        <td>${escDbsControl(eq.marca || '')} / ${escDbsControl(eq.modelo || '')}</td>
-                        <td>${escDbsControl(eq.serie || '')}</td>
-                        <td>${escDbsControl(eq.ambiente || '')}</td>
-                        <td><strong>${totalOS} Atendimentos</strong></td>
-                    </tr>
-                `;
-            }).join('');
-        }
 
         function normalizarBuscaEquipamentoOS(value) {
             return String(value ?? '')
@@ -12002,6 +12097,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     const previousTechId = String(tec?.value || '');
     const previousServiceId = String(srv?.value || '');
     const previousEqClientId = String(eqCli?.value || '');
+    const previousEqSiteId = String(document.getElementById('eq-select-local')?.value || '');
     const clientes = Array.isArray(ERP_STATE.clientes) ? ERP_STATE.clientes : [];
     const tecnicos = Array.isArray(ERP_STATE.tecnicos) ? ERP_STATE.tecnicos : [];
     const servicos = Array.isArray(ERP_STATE.servicos) ? ERP_STATE.servicos : [];
@@ -12033,6 +12129,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     ).join('');
     if (cli && clientes.some(c => String(c.id) === previousClientId)) cli.value = previousClientId;
     if (eqCli && clientes.some(c => String(c.id) === previousEqClientId)) eqCli.value = previousEqClientId;
+    if (typeof window.atualizarLocaisEquipamentoForm === 'function') window.atualizarLocaisEquipamentoForm(previousEqSiteId);
     if (tec && tecnicos.some(t => String(t.id) === previousTechId)) tec.value = previousTechId;
     if (srv && servicos.some(s => String(s.id) === previousServiceId)) srv.value = previousServiceId;
     if (previousEquipmentIds.length) state.equipmentIds = new Set(previousEquipmentIds);
