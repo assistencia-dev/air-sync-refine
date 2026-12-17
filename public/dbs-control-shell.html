@@ -4780,11 +4780,13 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         const localQueue = msg.localQueue && typeof msg.localQueue === 'object' ? msg.localQueue : {};
                         const errorCount = Math.max(0, Number(localQueue.error || 0));
                         const waitingCount = Math.max(0, Number(localQueue.pending || 0) + Number(localQueue.sending || 0));
+                        const visibleError = String(msg.error || '').replace(/^Nova tentativa pendente:\s*/, '').replace(/\s*A intenção local foi preservada\.$/, '').trim().slice(0, 120);
                         DBS_CONTROL_HAS_PENDING_SAVE = true;
                         if (errorCount > 0) {
-                            indicator.textContent = waitingCount > 0
+                            indicator.textContent = (waitingCount > 0
                                 ? 'Sincronização com erro · ' + waitingCount + ' aguardando · ' + errorCount + ' com erro'
-                                : 'Erro de sincronização · ' + errorCount + ' alteração(ões) exige(m) revisão';
+                                : 'Erro de sincronização · ' + errorCount + ' alteração(ões) exige(m) revisão')
+                                + (visibleError ? ' — ' + visibleError : '');
                             indicator.style.color = '#b91c1c';
                             indicator.style.background = '#fef2f2';
                             indicator.style.borderColor = '#fecaca';
