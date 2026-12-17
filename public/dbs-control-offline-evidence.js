@@ -15,6 +15,7 @@
   const OFFLINE_SHELL = new URLSearchParams(window.location.search).get("offline") === "1";
   let offlinePackageKey = null;
   let syncing = false;
+  const syncWaiters = [];
 
   window.addEventListener("message", event => {
     if (event.source !== window.parent || event.origin !== window.location.origin) return;
@@ -195,7 +196,9 @@
       return;
     }
     if (syncing) {
-      await renderQueueStatus();
+      // A caller waiting for an explicit ACK must observe the active upload run.
+      // The active run reports the final queue state before releasing these waiters.
+      await new Promise(resolve => syncWaiters.push(resolve));
       return;
     }
     if (navigator.onLine === false) {
@@ -250,6 +253,8 @@
       }
       await renderQueueStatus();
       await reportEvidenceSyncResult();
+      const waiters = syncWaiters.splice(0);
+      waiters.forEach(resolve => resolve());
     }
   }
 
