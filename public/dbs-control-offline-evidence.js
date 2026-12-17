@@ -247,12 +247,15 @@
       console.warn("DBS Control: fila de evidências offline indisponível.", error);
       await renderQueueStatus("A fila local de evidências não pôde ser lida. Não apague os dados do navegador.");
     } finally {
-      syncing = false;
       if (uploadedAny && window.parent && window.parent !== window) {
         window.parent.postMessage({ type: "DBS_CONTROL_REFRESH_OPERATIONAL_STATE" }, window.location.origin);
       }
+      // Keep the mutex until the final queue snapshot has been reported. This
+      // prevents a second online/message event from racing the explicit ACK.
       await renderQueueStatus();
       await reportEvidenceSyncResult();
+      syncing = false;
+      await renderQueueStatus();
       const waiters = syncWaiters.splice(0);
       waiters.forEach(resolve => resolve());
     }
