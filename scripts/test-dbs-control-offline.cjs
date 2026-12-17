@@ -11,6 +11,7 @@ function createHarness({ online = false, failWrites = false, uploadBehavior = as
   const listeners = new Map();
   const elements = new Map();
   let currentUploadBehavior = uploadBehavior;
+  const postedMessages = [];
 
   const fakeButton = {
     hidden: false,
@@ -142,6 +143,7 @@ function createHarness({ online = false, failWrites = false, uploadBehavior = as
     removeEventListener(type, callback) {
       listeners.set(type, (listeners.get(type) || []).filter((item) => item !== callback));
     },
+    postMessage(message) { postedMessages.push(message); },
     setTimeout,
   };
   window.parent = window;
@@ -170,9 +172,10 @@ function createHarness({ online = false, failWrites = false, uploadBehavior = as
     window,
     navigator,
     values,
+    postedMessages,
     setUploadBehavior(fn) { currentUploadBehavior = fn; },
-    fire(type) {
-      for (const callback of listeners.get(type) || []) callback();
+    fire(type, event = {}) {
+      for (const callback of listeners.get(type) || []) callback(event);
     },
     async waitUntil(predicate, message) {
       for (let i = 0; i < 100; i += 1) {
@@ -211,6 +214,66 @@ async function run() {
   assert.equal(uploadedArgs[0], "OS-TEST-001");
   assert.equal(uploadedArgs[1], "assinatura");
   assert.equal(uploadedArgs[5], queuedItem.requestId);
+
+  // Offline recovery must upload signatures before optional photos and expose
+  // whether the mandatory dependency has been confirmed in Storage.
+  const dependencyHarness = createHarness({ online: false });
+  await dependencyHarness.window.uploadOsAttachmentToCloud(
+    "OS-TEST-005", "foto_antes", sampleDataUrl, "antes.png", 40000, "photo-request-005",
+  );
+  await dependencyHarness.window.uploadOsAttachmentToCloud(
+    "OS-TEST-005", "assinatura", sampleDataUrl, "assinatura.png", 40000, "signature-request-005",
+  );
+  const uploadOrder = [];
+  dependencyHarness.setUploadBehavior(async (...args) => {
+    uploadOrder.push(args[1]);
+    if (args[1] === "foto_antes") throw new Error("Failed to fetch");
+    return { storagePath: "OS-TEST-005/assinatura/file.png", signedUrl: "signed" };
+  });
+  dependencyHarness.navigator.onLine = true;
+  dependencyHarness.fire("message", {
+    source: dependencyHarness.window,
+    origin: "https://air-sync-refine.lovable.app",
+    data: { type: "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC" },
+  });
+  await dependencyHarness.waitUntil(
+    () => dependencyHarness.postedMessages.some((item) => item.type === "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC_RESULT"),
+    "A fila deve devolver ao shell o resultado do envio das assinaturas.",
+  );
+  const dependencyResult = dependencyHarness.postedMessages.find((item) => item.type === "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC_RESULT");
+  assert.equal(uploadOrder[0], "assinatura", "A assinatura obrigatória deve ser enviada antes da foto opcional.");
+  assert.equal(dependencyResult.pendingSignatureCount, 0, "A foto pendente não pode bloquear assinatura já confirmada.");
+  assert.equal(dependencyResult.pendingCount, 1, "A foto opcional deve permanecer na fila sem bloquear conclusão.");
+  dependencyHarness.setUploadBehavior(async (...args) => ({
+    storagePath: "stored/" + args[1],
+    signedUrl: "signed",
+  }));
+  dependencyHarness.fire("online");
+  await dependencyHarness.waitUntil(
+    () => dependencyHarness.values.size === 0,
+    "A foto opcional deve continuar tentando depois da assinatura confirmada.",
+  );
+
+  const blockedSignature = createHarness({
+    online: false,
+    uploadBehavior: async () => { throw new Error("Failed to fetch"); },
+  });
+  await blockedSignature.window.uploadOsAttachmentToCloud(
+    "OS-TEST-006", "assinatura", sampleDataUrl, "assinatura.png", 40000, "signature-request-006",
+  );
+  blockedSignature.navigator.onLine = true;
+  blockedSignature.fire("message", {
+    source: blockedSignature.window,
+    origin: "https://air-sync-refine.lovable.app",
+    data: { type: "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC" },
+  });
+  await blockedSignature.waitUntil(
+    () => blockedSignature.postedMessages.some((item) => item.type === "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC_RESULT"),
+    "A falha do upload obrigatório deve ser informada ao shell.",
+  );
+  const blockedResult = blockedSignature.postedMessages.find((item) => item.type === "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC_RESULT");
+  assert.equal(blockedResult.pendingSignatureCount, 1, "Sem Storage confirmado, a assinatura deve continuar bloqueando a conclusão.");
+  assert.equal(blockedSignature.values.size, 1, "A assinatura não pode ser descartada após falha.");
 
   // A transient failure while online must be queued, not discarded.
   const transient = createHarness({
