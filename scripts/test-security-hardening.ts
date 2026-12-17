@@ -113,7 +113,7 @@ assert.match(worker, /verify_jwt=true/);
 assert.match(worker, /token !== serviceRoleKey/);
 assert.doesNotMatch(worker, /function jwtRole/);
 
-const loginMigration = await readFile("supabase/migrations/20261207110000_dbs_login_rate_limit_and_exact_identity.sql", "utf8");
+const loginMigration = await readFile("supabase/pending-migrations/20261207110000_dbs_login_rate_limit_and_exact_identity.sql", "utf8");
 assert.ok(loginMigration.includes("CREATE OR REPLACE FUNCTION public.dbs_resolve_login_identity"));
 assert.ok(loginMigration.includes("lower(btrim(coalesce(u.email"));
 assert.ok(loginMigration.includes("lower(btrim(coalesce(u.username"));
