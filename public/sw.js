@@ -92,7 +92,7 @@ self.addEventListener("fetch", (event) => {
       }
       return response;
     } catch (error) {
-      const cached = cache && await cache.match(request, { ignoreSearch: technicianShell || STATIC_ASSET.test(url.pathname) });
+      const cached = cache && await cache.match(request, { ignoreSearch: technicianShell });
       if (cached) return cached;
       throw error;
     }
