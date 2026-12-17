@@ -1,9 +1,8 @@
 /* DBS AIR PWA: cache public static assets and only the static technician iframe shell. Never cache authenticated app routes or API data. */
-const CACHE_NAME = "dbs-air-static-v8-safe-media-hardening-20261211";
+const CACHE_NAME = "dbs-air-static-v9-offline-queue-integrity-20261217";
 const STATIC_ASSET = /\.(?:js|css|svg|png|jpe?g|webp|woff2?|ttf|ico)$/i;
 
 self.addEventListener("install", (event) => {
-  self.skipWaiting();
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     const assets = [
@@ -25,7 +24,15 @@ self.addEventListener("install", (event) => {
       "/dbs-control-pdf.js?v=20261201-client-filename-1",
       "/vendor/jspdf.umd.min.js"
     ];
-    await Promise.all(assets.map((url) => cache.add(url).catch(() => null)));
+    try {
+      // These assets are the complete offline entry path. Do not activate a
+      // partial cache: the previous worker/cache must remain usable on mobile.
+      await Promise.all(assets.map((url) => cache.add(url)));
+      self.skipWaiting();
+    } catch (error) {
+      await caches.delete(CACHE_NAME);
+      throw error;
+    }
   })());
 });
 
