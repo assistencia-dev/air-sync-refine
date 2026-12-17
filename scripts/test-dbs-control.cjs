@@ -659,8 +659,8 @@ assert.match(attachmentHydrator, /copy\.fotos = existingPhotos\.concat/, "Fotos 
 assert.match(attachmentHydrator, /copy\.anexos = existingDocs\.concat/, "Anexos relacionais adicionais devem permanecer visíveis no viewer.");
 assert.match(attachmentHydrator, /internal_signature_reference_superseded/, "Referências internas substituídas devem ser identificadas pelo histórico auditável.");
 assert.match(attachmentHydrator, /superseded_attachment_id/, "A hidratação deve ocultar somente o anexo explicitamente substituído.");
-assert.match(attachmentHydrator, /visibleAttachmentRows = attachmentRows\\.filter/, "Anexos substituídos não podem ser hidratados nem aparecer no viewer/PDF.");
-assert.match(attachmentHydrator, /if \\(!supersessionReadOk\\) supersededAttachmentIds\\.clear\\(\\)/, "Falha na consulta do histórico não pode ocultar anexos sem validar a substituição.");
+assert.match(attachmentHydrator, /visibleAttachmentRows = attachmentRows\.filter/, "Anexos substituídos não podem ser hidratados nem aparecer no viewer/PDF.");
+assert.match(attachmentHydrator, /if \(!supersessionReadOk\) supersededAttachmentIds\.clear\(\)/, "Falha na consulta do histórico não pode ocultar anexos sem validar a substituição.");
 assert.match(attachmentHydrator, /displayedEvidencePaths/, "A galeria não pode duplicar a foto mais recente que já aparece nos campos antes/depois.");
 assert.match(attachmentHydrator, /console\.error\("\[DBS Control\] Falha ao carregar anexos relacionais:/, "Uma falha na consulta de anexos não pode derrubar a hidratação operacional inteira.");
 
