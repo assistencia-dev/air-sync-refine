@@ -264,7 +264,8 @@ assert.match(offlineLauncher, /keys\.length !== 1 \|\| keys\[0\] !== "ordens"/, 
 assert.match(offlineLauncher, /DBS_CONTROL_OFFLINE_READY/, "A tela offline só deve aparecer depois que o pacote autorizado for hidratado.");
 assert.match(offlineLauncher, /stateHydrated/, "O estado offline não pode ser reaplicado sobre edições feitas depois do primeiro carregamento.");
 assert.match(offlineEntry, /offline-pin/, "O lançamento offline precisa exigir PIN local.");
-assert.match(offlinePackage, /importDbsControlOfflineQueue/, "A fila criptografada precisa ser importada para a fila normal somente após desbloqueio autenticado.");
+assert.match(offlinePackage, /importDbsControlOfflineEvidence[\s\S]*importDbsControlOfflineCommands/, "Evidências e comandos precisam ser separados para impedir conclusão antes da assinatura confirmada.");
+assert.match(offlinePreparation, /importDbsControlOfflineEvidence[\s\S]*requestOfflineEvidenceSync[\s\S]*importDbsControlOfflineCommands/, "O desbloqueio autenticado deve enviar assinaturas antes de importar comandos de OS.");
 assert.match(offlinePreparation, /72 \* 60 \* 60 \* 1000/, "O pacote offline precisa ter validade limitada de 72 horas.");
 assert.match(iframe, /getElementById\('offline'\)|get\('offline'\) === '1'/, "O shell offline deve ignorar snapshots legados em localStorage.");
 assert.match(iframe, /offlineSession\) return JSON\.parse/, "O lançamento offline não pode reaproveitar localStorage de outro usuário.");
