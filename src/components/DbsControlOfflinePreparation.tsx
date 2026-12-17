@@ -109,7 +109,7 @@ async function requestOfflineEvidenceSync(frame: HTMLIFrameElement | null) {
     };
     const timeout = window.setTimeout(() => {
       finish(new Error("Não foi possível confirmar o envio das assinaturas. A conclusão continua protegida e a fila permanece guardada neste aparelho."));
-    }, 65000);
+    }, 150000);
     window.addEventListener("message", handleMessage);
     frame.contentWindow.postMessage({ type: "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC" }, window.location.origin);
   });
