@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  importDbsControlOfflineQueue,
+  importDbsControlOfflineCommands,
+  importDbsControlOfflineEvidence,
   type DbsControlOfflineIdentity,
 } from "@/lib/dbs-control-offline-package";
 
@@ -77,6 +78,34 @@ function loadSecureApi() {
   });
 }
 
+async function requestOfflineEvidenceSync(frame: HTMLIFrameElement | null) {
+  if (!frame?.contentWindow) {
+    throw new Error("Abra o painel do colaborador para confirmar o envio das assinaturas offline.");
+  }
+  return new Promise<{ pendingCount: number; pendingSignatureCount: number }>((resolve, reject) => {
+    const finish = (error?: Error, result?: { pendingCount: number; pendingSignatureCount: number }) => {
+      window.removeEventListener("message", handleMessage);
+      window.clearTimeout(timeout);
+      if (error) reject(error);
+      else resolve(result ?? { pendingCount: 0, pendingSignatureCount: 0 });
+    };
+    const handleMessage = (event: MessageEvent) => {
+      if (event.source !== frame.contentWindow || event.origin !== window.location.origin) return;
+      const message = event.data ?? {};
+      if (message.type !== "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC_RESULT") return;
+      finish(undefined, {
+        pendingCount: Math.max(0, Number(message.pendingCount) || 0),
+        pendingSignatureCount: Math.max(0, Number(message.pendingSignatureCount) || 0),
+      });
+    };
+    const timeout = window.setTimeout(() => {
+      finish(new Error("Não foi possível confirmar o envio das assinaturas. A conclusão continua protegida e a fila permanece guardada neste aparelho."));
+    }, 65000);
+    window.addEventListener("message", handleMessage);
+    frame.contentWindow.postMessage({ type: "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC" }, window.location.origin);
+  });
+}
+
 export function DbsControlOfflinePreparation({ state, identity, onQueueImported }: Props) {
   const [open, setOpen] = useState(false);
   const [pin, setPin] = useState("");
@@ -136,12 +165,28 @@ export function DbsControlOfflinePreparation({ state, identity, onQueueImported 
       const metadata = await api.metadata();
       if (metadata.exists) {
         // An expired package may still be opened with the correct PIN to
-        // recover its encrypted queue before a fresh 72-hour package is made.
+        // recover its encrypted queue. Keep its key active until commands are
+        // safely imported; replacing the package earlier would strand them.
         const previous = await api.openPackage(pin, { allowExpired: true });
-        imported = await importDbsControlOfflineQueue(previous.key);
+        const evidence = await importDbsControlOfflineEvidence(previous.key);
+        imported.evidenceImported = evidence.evidenceImported;
+
+        // Upload required signatures first. Optional photos may remain pending,
+        // but no completion command is imported until every signature is in
+        // authenticated Storage and its relational attachment row is recorded.
+        const frame = document.querySelector<HTMLIFrameElement>('iframe[title="DBS CONTROL"]');
+        const evidenceStatus = await requestOfflineEvidenceSync(frame);
+        if (evidenceStatus.pendingSignatureCount > 0) {
+          throw new Error(
+            evidenceStatus.pendingSignatureCount +
+            " assinatura(s) ainda aguardam confirmação no armazenamento seguro. As conclusões permanecem criptografadas e não foram enviadas; tente novamente quando a conexão estabilizar.",
+          );
+        }
+
+        const commands = await importDbsControlOfflineCommands(previous.key);
+        imported.commandsImported = commands.commandsImported;
         if (imported.commandsImported || imported.evidenceImported) {
           onQueueImported?.();
-          const frame = document.querySelector<HTMLIFrameElement>('iframe[title="DBS CONTROL"]');
           frame?.contentWindow?.postMessage({ type: "DBS_CONTROL_OFFLINE_QUEUE_IMPORTED" }, window.location.origin);
         }
       }
