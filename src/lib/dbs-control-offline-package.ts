@@ -188,15 +188,6 @@ export async function importDbsControlOfflineCommands(key: CryptoKey) {
   return { commandsImported };
 }
 
-/** Backwards-compatible combined import. New online recovery must import evidence,
- * confirm required signatures in Storage, and only then import commands.
- */
-export async function importDbsControlOfflineQueue(key: CryptoKey) {
-  const evidence = await importDbsControlOfflineEvidence(key);
-  const commands = await importDbsControlOfflineCommands(key);
-  return { ...commands, ...evidence };
-}
-
 export async function getDbsControlOfflinePackageMetadata() {
   const record = await readSecureRecord<{ createdAt: number; expiresAt: number }>("packages", "active");
   return record ? { exists: true, createdAt: record.createdAt, expiresAt: record.expiresAt } : { exists: false };
