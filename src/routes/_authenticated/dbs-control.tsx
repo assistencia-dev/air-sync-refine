@@ -3056,6 +3056,8 @@ function DbsControlPage() {
     let refreshGeneration = 0;
     let disposed = false;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let initialHydrationRetryTimer: ReturnType<typeof setTimeout> | null = null;
+    let initialHydrationRetryAttempt = 0;
     let realtimeChannel: ReturnType<typeof supabase.channel> | null = null;
     let realtimeSubscriptionGeneration = 0;
     let realtimeOwnerId: string = crypto.randomUUID();
@@ -3073,7 +3075,11 @@ function DbsControlPage() {
       const generation = ++refreshGeneration;
       try {
         const latest = await getCloudStateSingleFlight();
-        if (disposed || generation !== refreshGeneration || !latest?.state || !latest.updated_at) return false;
+        if (disposed || generation !== refreshGeneration) return false;
+        if (!latest?.state || !latest.updated_at) {
+          scheduleInitialHydrationRetry();
+          return false;
+        }
         // O payload do colaborador é filtrado no servidor; o cache local pode conter arrays maiores por design.
         // A leitura remota é canônica em todos os modos: uma resposta menor é
         // diagnosticada, mas nunca completada com cache local nem regravada.
@@ -3086,6 +3092,9 @@ function DbsControlPage() {
         // A falha na leitura inicial não pode bloquear todas as tentativas seguintes.
         // A primeira leitura válida também libera a fila de gravação do iframe.
         cloudReadyRef.current = true;
+        initialHydrationRetryAttempt = 0;
+        if (initialHydrationRetryTimer) clearTimeout(initialHydrationRetryTimer);
+        initialHydrationRetryTimer = null;
         if (pendingChangesRef.current || saveTimerRef.current || saveInFlightRef.current) {
           iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_SYNC_STATUS", status: "pending", pendingCount: 1 }, window.location.origin);
           return;
@@ -3102,10 +3111,23 @@ function DbsControlPage() {
         const message = err instanceof Error ? err.message : "Falha ao atualizar as OS atribuídas.";
         logSyncEvent("realtime_recovery_error", { message });
         setCloudError(dbsControlUserFacingSyncMessage(err));
+        scheduleInitialHydrationRetry();
         return false;
       } finally {
         refreshInFlight = false;
       }
+    };
+    const scheduleInitialHydrationRetry = () => {
+      if (disposed || cloudReadyRef.current || initialHydrationRetryTimer) return;
+      const delayMs = Math.min(30000, 3000 * (2 ** initialHydrationRetryAttempt));
+      initialHydrationRetryAttempt = Math.min(initialHydrationRetryAttempt + 1, 4);
+      initialHydrationRetryTimer = setTimeout(() => {
+        initialHydrationRetryTimer = null;
+        if (disposed || cloudReadyRef.current || navigator.onLine === false) return;
+        void refreshLatestCloudState(true).then((ready) => {
+          if (!ready) scheduleInitialHydrationRetry();
+        });
+      }, delayMs);
     };
     const subscribeToCanonicalTables = () => {
       if (disposed) return;
@@ -3172,6 +3194,11 @@ function DbsControlPage() {
       if (disposed || syncPollInFlight || document.visibilityState !== "visible" || navigator.onLine === false) return;
       syncPollInFlight = true;
       try {
+        if (!cloudReadyRef.current) {
+          const hydrated = await refreshLatestCloudState(true);
+          if (!hydrated) scheduleInitialHydrationRetry();
+          return;
+        }
         const cursorResult = await withDbsControlTransientRetry(() => getDbsControlSyncCursor());
         const nextCursor = cursorResult?.cursor ?? null;
         if (syncCursorRef.current === null) {
@@ -3232,6 +3259,8 @@ function DbsControlPage() {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       clearInterval(refreshTimer);
       clearTimeout(realtimeInitialFallbackTimer);
+      if (initialHydrationRetryTimer) clearTimeout(initialHydrationRetryTimer);
+      initialHydrationRetryTimer = null;
       if (reconnectTimer) clearTimeout(reconnectTimer);
       realtimeSubscriptionGeneration += 1;
       if (realtimeChannel) void supabase.removeChannel(realtimeChannel);

@@ -4,6 +4,9 @@ const assert = require("node:assert/strict");
 const { webcrypto } = require("node:crypto");
 
 const source = fs.readFileSync("public/dbs-control-offline-secure.js", "utf8");
+const offlinePackageSource = fs.readFileSync("src/lib/dbs-control-offline-package.ts", "utf8");
+const offlinePreparationSource = fs.readFileSync("src/components/DbsControlOfflinePreparation.tsx", "utf8");
+const offlineEvidenceSource = fs.readFileSync("public/dbs-control-offline-evidence.js", "utf8");
 const databases = new Map();
 
 function createFakeIndexedDB() {
@@ -175,7 +178,19 @@ async function main() {
   const expiredRecovery = await api.openPackage("24681024", { allowExpired: true });
   assert.equal(expiredRecovery.payload.identity.employeeId, "employee-private-01", "Pacote expirado ainda precisa permitir recuperar a fila após login online.");
 
-  console.log("DBS CONTROL offline package: PIN, AES-GCM, validade, agrupamento de autosaves e criptografia de evidências aprovados.");
+  assert.match(offlinePackageSource, /export async function importDbsControlOfflineEvidence/,
+    "Evidências precisam ser importadas separadamente para garantir upload antes da conclusão.");
+  assert.match(offlinePackageSource, /export async function importDbsControlOfflineCommands/,
+    "Comandos precisam ser importados separadamente após as assinaturas.");
+  assert.match(offlinePreparationSource, /importDbsControlOfflineEvidence[\s\S]*requestOfflineEvidenceSync[\s\S]*importDbsControlOfflineCommands/,
+    "A preparação precisa confirmar assinaturas no Storage antes de importar comandos de conclusão.");
+  assert.match(offlinePreparationSource, /pendingSignatureCount/,
+    "Uma assinatura ainda pendente deve bloquear a importação dos comandos.");
+  assert.match(offlineEvidenceSource, /pendingSignatureCount/,
+    "A fila deve reportar assinaturas pendentes separadamente das fotos.");
+  assert.match(offlineEvidenceSource, /DBS_CONTROL_OFFLINE_EVIDENCE_SYNC_RESULT/,
+    "O shell deve receber um ACK explícito das dependências de evidência.");
+  console.log("DBS CONTROL offline package: PIN, AES-GCM, validade, autosaves e dependência de assinatura aprovados.");
 }
 
 main().catch((error) => {

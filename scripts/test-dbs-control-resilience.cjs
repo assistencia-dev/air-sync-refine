@@ -52,6 +52,12 @@ assert.match(route, /status === 500 \|\| \(status >= 502 && status <= 599\)/, "E
 assert.match(route, /promoteNextLocalSyncCommand\(true\)/, "O retry manual precisa promover comandos error persistidos após reload.");
 assert.match(route, /document\.visibilityState !== "visible" \|\| navigator\.onLine === false/, "O polling de cursor não deve executar em aba oculta ou offline.");
 assert.match(route, /setInterval\(\(\) => \{ void pollSyncCursor\(\); \}, 30000\)/, "O fallback de cursor deve respeitar intervalo de 30 segundos para não saturar o pool.");
+assert.match(route, /scheduleInitialHydrationRetry/,
+  "Uma falha na primeira hidratação deve gerar novas tentativas limitadas sem depender de mudança no cursor.");
+assert.match(route, /if \(!latest\?\.state \|\| !latest\.updated_at\)[\s\S]*scheduleInitialHydrationRetry\(\)/,
+  "Resposta incompleta do estado canônico também deve agendar nova tentativa de hidratação.");
+assert.match(route, /if \(!cloudReadyRef\.current\)[\s\S]*refreshLatestCloudState\(true\)/,
+  "O polling deve repetir uma leitura canônica completa enquanto o primeiro estado da nuvem não estiver pronto.");
 assert.match(route, /const staleConflictCommands = persistedConflictCommands/, "A hidratação precisa localizar todos os conflitos antigos já refletidos na versão canônica.");
 assert.match(route, /for \(const staleCommand of staleConflictCommands\)/, "Conflitos antigos múltiplos precisam ser isolados em uma única hidratação.");
 assert.match(route, /autoQuarantineMessage/, "A migração da regra antiga deve identificar somente a quarentena automática antiga.");
@@ -233,6 +239,12 @@ assert.ok(functions.includes("upsert: true"), "A gravação do objeto precisa to
 assert.ok(functions.includes('.eq("storage_path", path)'), "A tabela relacional de anexos deve evitar inserir duplicatas quando uma resposta de upload se perde.");
 assert.ok(functions.includes("storage_path") && functions.includes("maybeSingle()"), "A tabela relacional de anexos precisa conferir o caminho antes de inserir um registro repetido.");
 assert.ok(pwaWorker.includes('url.pathname === "/dbs-control.html"'), "O shell estático do técnico deve ter fallback offline sem armazenar rotas autenticadas.");
+assert.match(pwaWorker, /Promise\.all\(assets\.map\(\(url\) => cache\.add\(url\)\)\)/,
+  "A instalação do novo PWA deve exigir o cache completo dos recursos offline.");
+assert.match(pwaWorker, /caches\.delete\(CACHE_NAME\)[\s\S]*throw error/,
+  "Falha de instalação deve descartar apenas o cache incompleto e manter o worker anterior ativo.");
+assert.ok(pwaWorker.indexOf("await Promise.all(assets.map((url) => cache.add(url)))") < pwaWorker.indexOf("self.skipWaiting()"),
+  "O service worker novo só pode assumir o controle depois de armazenar os recursos obrigatórios.");
 assert.doesNotThrow(() => new vm.Script(offlineEvidence), "O módulo de fila offline de evidências precisa ter sintaxe JavaScript válida.");
 assert.doesNotThrow(() => new vm.Script(pwaWorker), "O service worker precisa ter sintaxe JavaScript válida.");
 assert.match(iframe, /stableRequestId = null/, "O upload de evidência precisa aceitar uma chave estável para retentativas idempotentes.");
@@ -254,7 +266,8 @@ assert.match(offlineLauncher, /keys\.length !== 1 \|\| keys\[0\] !== "ordens"/, 
 assert.match(offlineLauncher, /DBS_CONTROL_OFFLINE_READY/, "A tela offline só deve aparecer depois que o pacote autorizado for hidratado.");
 assert.match(offlineLauncher, /stateHydrated/, "O estado offline não pode ser reaplicado sobre edições feitas depois do primeiro carregamento.");
 assert.match(offlineEntry, /offline-pin/, "O lançamento offline precisa exigir PIN local.");
-assert.match(offlinePackage, /importDbsControlOfflineQueue/, "A fila criptografada precisa ser importada para a fila normal somente após desbloqueio autenticado.");
+assert.match(offlinePackage, /importDbsControlOfflineEvidence[\s\S]*importDbsControlOfflineCommands/, "Evidências e comandos precisam ser separados para impedir conclusão antes da assinatura confirmada.");
+assert.match(offlinePreparation, /importDbsControlOfflineEvidence[\s\S]*requestOfflineEvidenceSync[\s\S]*importDbsControlOfflineCommands/, "O desbloqueio autenticado deve enviar assinaturas antes de importar comandos de OS.");
 assert.match(offlinePreparation, /72 \* 60 \* 60 \* 1000/, "O pacote offline precisa ter validade limitada de 72 horas.");
 assert.match(iframe, /getElementById\('offline'\)|get\('offline'\) === '1'/, "O shell offline deve ignorar snapshots legados em localStorage.");
 assert.match(iframe, /offlineSession\) return JSON\.parse/, "O lançamento offline não pode reaproveitar localStorage de outro usuário.");

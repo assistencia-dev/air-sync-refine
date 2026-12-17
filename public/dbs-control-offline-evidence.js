@@ -15,6 +15,7 @@
   const OFFLINE_SHELL = new URLSearchParams(window.location.search).get("offline") === "1";
   let offlinePackageKey = null;
   let syncing = false;
+  const syncWaiters = [];
 
   window.addEventListener("message", event => {
     if (event.source !== window.parent || event.origin !== window.location.origin) return;
@@ -24,6 +25,9 @@
       void renderQueueStatus();
     }
     if (message.type === "DBS_CONTROL_OFFLINE_QUEUE_IMPORTED") {
+      void syncQueue();
+    }
+    if (message.type === "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC") {
       void syncQueue();
     }
   });
@@ -171,19 +175,45 @@
     return { pendingLocal: true, requestId, storagePath: null, signedUrl: null };
   }
 
+  async function reportEvidenceSyncResult() {
+    if (OFFLINE_SHELL || !window.parent || window.parent === window) return;
+    try {
+      const remaining = await getAll();
+      window.parent.postMessage({
+        type: "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC_RESULT",
+        pendingCount: remaining.length,
+        pendingSignatureCount: remaining.filter(item => item.attachmentType === "assinatura").length,
+        completedAt: Date.now(),
+      }, window.location.origin);
+    } catch (error) {
+      console.warn("DBS Control: não foi possível confirmar as dependências da fila offline.", error);
+    }
+  }
+
   async function syncQueue() {
     if (OFFLINE_SHELL) {
       await renderQueueStatus("Evidências criptografadas neste aparelho. Entre normalmente no DBS Air quando a internet voltar para sincronizar.");
       return;
     }
-    if (syncing || navigator.onLine === false) {
+    if (syncing) {
+      // A caller waiting for an explicit ACK must observe the active upload run.
+      // The active run reports the final queue state before releasing these waiters.
+      await new Promise(resolve => syncWaiters.push(resolve));
+      return;
+    }
+    if (navigator.onLine === false) {
       await renderQueueStatus();
+      await reportEvidenceSyncResult();
       return;
     }
     syncing = true;
     let uploadedAny = false;
     try {
-      const items = await getAll();
+      const items = (await getAll()).sort((left, right) => {
+        const leftRequired = left.attachmentType === "assinatura" ? 0 : 1;
+        const rightRequired = right.attachmentType === "assinatura" ? 0 : 1;
+        return leftRequired - rightRequired || left.createdAt - right.createdAt;
+      });
       if (!items.length) {
         await renderQueueStatus();
         return;
@@ -217,11 +247,17 @@
       console.warn("DBS Control: fila de evidências offline indisponível.", error);
       await renderQueueStatus("A fila local de evidências não pôde ser lida. Não apague os dados do navegador.");
     } finally {
-      syncing = false;
       if (uploadedAny && window.parent && window.parent !== window) {
         window.parent.postMessage({ type: "DBS_CONTROL_REFRESH_OPERATIONAL_STATE" }, window.location.origin);
       }
+      // Keep the mutex until the final queue snapshot has been reported. This
+      // prevents a second online/message event from racing the explicit ACK.
       await renderQueueStatus();
+      await reportEvidenceSyncResult();
+      syncing = false;
+      await renderQueueStatus();
+      const waiters = syncWaiters.splice(0);
+      waiters.forEach(resolve => resolve());
     }
   }
 

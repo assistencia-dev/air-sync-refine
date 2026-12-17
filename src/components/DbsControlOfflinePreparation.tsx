@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  importDbsControlOfflineQueue,
+  importDbsControlOfflineCommands,
+  importDbsControlOfflineEvidence,
   type DbsControlOfflineIdentity,
 } from "@/lib/dbs-control-offline-package";
 
@@ -31,31 +32,40 @@ async function ensureOfflineShellCached() {
   }
   await navigator.serviceWorker.ready;
   const cacheNames = await caches.keys();
-  const matchingCaches = cacheNames.filter((name) => name.startsWith("dbs-air-static-")).sort();
-  const cacheName = matchingCaches[matchingCaches.length - 1];
-  if (!cacheName) throw new Error("O armazenamento PWA ainda não foi instalado. Atualize a página conectado à internet e tente novamente.");
+  // Never prepare a new encrypted package against an older worker cache:
+  // its iframe or evidence queue could be a different version from this page.
+  const cacheName = "dbs-air-static-v9-offline-queue-integrity-20261217";
+  if (!cacheNames.includes(cacheName)) {
+    throw new Error("A atualização offline ainda não terminou neste aparelho. Mantenha a internet ativa, recarregue o DBS Air e prepare novamente; seus pacotes e filas atuais foram preservados.");
+  }
   const cache = await caches.open(cacheName);
   const required = [
     "/dbs-control-offline.html",
-    "/dbs-control-offline-launcher.js",
-    "/dbs-control-offline-secure.js",
+    "/dbs-control-offline-launcher.js?v=20261204-offline-launcher-1",
+    "/dbs-control-offline-secure.js?v=20261204-offline-package-1",
     "/dbs-control.html",
-    "/dbs-control-offline-evidence.js",
-    "/dbs-control-theme.css",
-    "/dbs-design-system.css",
-    "/dbs-control-pdf.js",
-    "/dbs-control-technician-route.js",
-    "/dbs-control-route-planner.js",
-    "/dbs-control-employee-days.js",
-    "/dbs-control-employee-nav.js",
-    "/dbs-control-pmoc-route.js",
-    "/dbs-control-os-viewer.js",
-    "/dbs-control-ux.js",
-    "/dbs-control-observations.js",
+    "/dbs-control-offline-evidence.js?v=20261217-offline-signature-order-1",
+    "/dbs-control-theme.css?v=20261211-day-activities-list-only-1-20261216-company-os-filter-1",
+    "/dbs-design-system.css?v=20261123-brand-header-cleanup-1&rev=20261207-filter-ux-1",
+    "/dbs-control-pdf.js?v=20261207-professional-os-1",
+    "/dbs-control-technician-route.js?v=20261125-11",
+    "/dbs-control-route-planner.js?v=20261125-4",
+    "/dbs-control-employee-days.js?v=20261202-activity-dates-2",
+    "/dbs-control-employee-nav.js?v=20261029-ops-workspace-1",
+    "/dbs-control-pmoc-route.js?v=20261201-2",
+    "/dbs-control-os-viewer.js?v=20261111-phase3-car-gas-1&recovery=20261117",
+    "/dbs-control-ux.js?v=20261114-erp-clean-ui-2&rev=20261209-os-filter-combo-ux-1-20261211-safe-media-url-1",
+    "/dbs-control-observations.js?v=20261011-main-1",
+    "/dbs-control-company-groups.js?v=20261216-company-groups-1",
+    "/dbs-control-import.js?v=20261006-1",
+    "/dbs-control-orcamentos-v2.js?v=20261111-relational-approval-2",
+    "/dbs-control-orcamentos-pdf.js?v=20261014-pdf-standard-1",
+    "/dbs-control-orcamentos-flex.js?v=20261204-draft-save-2",
     "/vendor/jspdf.umd.min.js",
-  ];
-  for (const asset of required) {
-    const response = await cache.match(asset, { ignoreSearch: true });
+    "/vendor/jszip.min.js",
+    "/vendor/xlsx.full.min.js",
+  ];  for (const asset of required) {
+    const response = await cache.match(asset);
     if (!response) {
       throw new Error("O recurso offline " + asset + " ainda não foi armazenado. Mantenha a internet ativa, recarregue o DBS CONTROL e tente preparar novamente.");
     }
@@ -74,6 +84,34 @@ function loadSecureApi() {
       : reject(new Error("Não foi possível carregar a proteção do pacote offline."));
     script.onerror = () => reject(new Error("Não foi possível carregar o módulo offline. Verifique a conexão."));
     document.head.appendChild(script);
+  });
+}
+
+async function requestOfflineEvidenceSync(frame: HTMLIFrameElement | null) {
+  if (!frame?.contentWindow) {
+    throw new Error("Abra o painel do colaborador para confirmar o envio das assinaturas offline.");
+  }
+  return new Promise<{ pendingCount: number; pendingSignatureCount: number }>((resolve, reject) => {
+    const finish = (error?: Error, result?: { pendingCount: number; pendingSignatureCount: number }) => {
+      window.removeEventListener("message", handleMessage);
+      window.clearTimeout(timeout);
+      if (error) reject(error);
+      else resolve(result ?? { pendingCount: 0, pendingSignatureCount: 0 });
+    };
+    const handleMessage = (event: MessageEvent) => {
+      if (event.source !== frame.contentWindow || event.origin !== window.location.origin) return;
+      const message = event.data ?? {};
+      if (message.type !== "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC_RESULT") return;
+      finish(undefined, {
+        pendingCount: Math.max(0, Number(message.pendingCount) || 0),
+        pendingSignatureCount: Math.max(0, Number(message.pendingSignatureCount) || 0),
+      });
+    };
+    const timeout = window.setTimeout(() => {
+      finish(new Error("Não foi possível confirmar o envio das assinaturas. A conclusão continua protegida e a fila permanece guardada neste aparelho."));
+    }, 150000);
+    window.addEventListener("message", handleMessage);
+    frame.contentWindow.postMessage({ type: "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC" }, window.location.origin);
   });
 }
 
@@ -136,12 +174,28 @@ export function DbsControlOfflinePreparation({ state, identity, onQueueImported 
       const metadata = await api.metadata();
       if (metadata.exists) {
         // An expired package may still be opened with the correct PIN to
-        // recover its encrypted queue before a fresh 72-hour package is made.
+        // recover its encrypted queue. Keep its key active until commands are
+        // safely imported; replacing the package earlier would strand them.
         const previous = await api.openPackage(pin, { allowExpired: true });
-        imported = await importDbsControlOfflineQueue(previous.key);
+        const evidence = await importDbsControlOfflineEvidence(previous.key);
+        imported.evidenceImported = evidence.evidenceImported;
+
+        // Upload required signatures first. Optional photos may remain pending,
+        // but no completion command is imported until every signature is in
+        // authenticated Storage and its relational attachment row is recorded.
+        const frame = document.querySelector<HTMLIFrameElement>('iframe[title="DBS CONTROL"]');
+        const evidenceStatus = await requestOfflineEvidenceSync(frame);
+        if (evidenceStatus.pendingSignatureCount > 0) {
+          throw new Error(
+            evidenceStatus.pendingSignatureCount +
+            " assinatura(s) ainda aguardam confirmação no armazenamento seguro. As conclusões permanecem criptografadas e não foram enviadas; tente novamente quando a conexão estabilizar.",
+          );
+        }
+
+        const commands = await importDbsControlOfflineCommands(previous.key);
+        imported.commandsImported = commands.commandsImported;
         if (imported.commandsImported || imported.evidenceImported) {
           onQueueImported?.();
-          const frame = document.querySelector<HTMLIFrameElement>('iframe[title="DBS CONTROL"]');
           frame?.contentWindow?.postMessage({ type: "DBS_CONTROL_OFFLINE_QUEUE_IMPORTED" }, window.location.origin);
         }
       }

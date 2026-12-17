@@ -11616,7 +11616,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     existingSignaturePath
                     || (uploadedSignaturePath && !signatureUpload?.error && !signatureUpload?.result?.pendingLocal)
                 );
-                if (atendimentoStatus === 'concluida' && !signatureConfirmedInStorage) {
+                // Offline completion is only a durable local intention. The encrypted
+                // evidence queue owns the signature bytes and the command stays local
+                // until the authenticated shell confirms Storage + relational attachment.
+                const offlineShell = new URLSearchParams(window.location.search).get('offline') === '1';
+                const signatureQueuedForOffline = Boolean(
+                    offlineShell
+                    && signatureUpload?.result?.pendingLocal === true
+                    && String(signatureUpload?.result?.requestId || '').trim()
+                );
+                if (atendimentoStatus === 'concluida' && !signatureConfirmedInStorage && !signatureQueuedForOffline) {
                     throw new Error('A assinatura é obrigatória e ainda não foi confirmada no armazenamento seguro. A OS NÃO será concluída. A assinatura e o relato permanecem salvos neste dispositivo; verifique a conexão e tente novamente.');
                 }
                 if (signature && signatureUpload?.error && atendimentoStatus !== 'concluida') {
@@ -13480,7 +13489,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 
 <script src="/dbs-control-technician-route.js?v=20261125-11"></script>
 <script src="/dbs-control-offline-secure.js?v=20261204-offline-package-1"></script>
-<script src="/dbs-control-offline-evidence.js?v=20261204-offline-evidence-2"></script>
+<script src="/dbs-control-offline-evidence.js?v=20261217-offline-signature-order-1"></script>
 <script id="dbs-technical-responsibility-controller">
 (function () {
   'use strict';

@@ -1,31 +1,45 @@
 /* DBS AIR PWA: cache public static assets and only the static technician iframe shell. Never cache authenticated app routes or API data. */
-const CACHE_NAME = "dbs-air-static-v8-safe-media-hardening-20261211";
+const CACHE_NAME = "dbs-air-static-v9-offline-queue-integrity-20261217";
 const STATIC_ASSET = /\.(?:js|css|svg|png|jpe?g|webp|woff2?|ttf|ico)$/i;
 
 self.addEventListener("install", (event) => {
-  self.skipWaiting();
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     const assets = [
       "/dbs-control-offline.html",
-      "/dbs-control-offline-launcher.js",
-      "/dbs-control-offline-secure.js",
+      "/dbs-control-offline-launcher.js?v=20261204-offline-launcher-1",
+      "/dbs-control-offline-secure.js?v=20261204-offline-package-1",
       "/dbs-control.html",
-      "/dbs-control-theme.css?v=20261201-visual-refine-1",
-      "/dbs-design-system.css?v=20261123-brand-header-cleanup-1",
+      "/dbs-control-theme.css?v=20261211-day-activities-list-only-1-20261216-company-os-filter-1",
+      "/dbs-design-system.css?v=20261123-brand-header-cleanup-1&rev=20261207-filter-ux-1",
       "/dbs-control-employee-days.js?v=20261202-activity-dates-2",
       "/dbs-control-route-planner.js?v=20261125-4",
+      "/dbs-control-company-groups.js?v=20261216-company-groups-1",
       "/dbs-control-pmoc-route.js?v=20261201-2",
       "/dbs-control-employee-nav.js?v=20261029-ops-workspace-1",
       "/dbs-control-os-viewer.js?v=20261111-phase3-car-gas-1&recovery=20261117",
       "/dbs-control-ux.js?v=20261114-erp-clean-ui-2&rev=20261209-os-filter-combo-ux-1-20261211-safe-media-url-1",
       "/dbs-control-observations.js?v=20261011-main-1",
       "/dbs-control-technician-route.js?v=20261125-11",
-      "/dbs-control-offline-evidence.js?v=20261204-offline-evidence-2",
-      "/dbs-control-pdf.js?v=20261201-client-filename-1",
-      "/vendor/jspdf.umd.min.js"
+      "/dbs-control-import.js?v=20261006-1",
+      "/dbs-control-orcamentos-v2.js?v=20261111-relational-approval-2",
+      "/dbs-control-orcamentos-pdf.js?v=20261014-pdf-standard-1",
+      "/dbs-control-orcamentos-flex.js?v=20261204-draft-save-2",
+      "/dbs-control-offline-evidence.js?v=20261217-offline-signature-order-1",
+      "/dbs-control-pdf.js?v=20261207-professional-os-1",
+      "/vendor/jspdf.umd.min.js",
+      "/vendor/jszip.min.js",
+      "/vendor/xlsx.full.min.js"
     ];
-    await Promise.all(assets.map((url) => cache.add(url).catch(() => null)));
+    try {
+      // These assets are the complete offline entry path. Do not activate a
+      // partial cache: the previous worker/cache must remain usable on mobile.
+      await Promise.all(assets.map((url) => cache.add(url)));
+      self.skipWaiting();
+    } catch (error) {
+      await caches.delete(CACHE_NAME);
+      throw error;
+    }
   })());
 });
 
@@ -85,7 +99,7 @@ self.addEventListener("fetch", (event) => {
       }
       return response;
     } catch (error) {
-      const cached = cache && await cache.match(request, { ignoreSearch: technicianShell || STATIC_ASSET.test(url.pathname) });
+      const cached = cache && await cache.match(request, { ignoreSearch: technicianShell });
       if (cached) return cached;
       throw error;
     }
