@@ -54,6 +54,8 @@ assert.match(route, /document\.visibilityState !== "visible" \|\| navigator\.onL
 assert.match(route, /setInterval\(\(\) => \{ void pollSyncCursor\(\); \}, 30000\)/, "O fallback de cursor deve respeitar intervalo de 30 segundos para não saturar o pool.");
 assert.match(route, /scheduleInitialHydrationRetry/,
   "Uma falha na primeira hidratação deve gerar novas tentativas limitadas sem depender de mudança no cursor.");
+assert.match(route, /if \(!latest\?\.state \|\| !latest\.updated_at\)[\s\S]*scheduleInitialHydrationRetry\(\)/,
+  "Resposta incompleta do estado canônico também deve agendar nova tentativa de hidratação.");
 assert.match(route, /if \(!cloudReadyRef\.current\)[\s\S]*refreshLatestCloudState\(true\)/,
   "O polling deve repetir uma leitura canônica completa enquanto o primeiro estado da nuvem não estiver pronto.");
 assert.match(route, /const staleConflictCommands = persistedConflictCommands/, "A hidratação precisa localizar todos os conflitos antigos já refletidos na versão canônica.");
