@@ -1250,9 +1250,49 @@ async function hydrateStoredAttachmentUrls(state: Record<string, unknown>) {
     }
   }
 
+  // Superseded internal-reference attachments stay immutable in the audit trail,
+  // but must not be shown beside the active replacement in the normal OS viewer/PDF.
+  const supersededAttachmentIds = new Set<string>();
+  let supersessionReadOk = true;
+  if (orderIds.length) {
+    for (let offset = 0; offset < orderIds.length; offset += 100) {
+      const batch = orderIds.slice(offset, offset + 100);
+      for (let page = 0; ; page += 1) {
+        const { data, error } = await supabaseAdmin
+          .from("dbs_control_work_order_events")
+          .select("details")
+          .in("work_order_id", batch)
+          .eq("event_type", "internal_signature_reference_superseded")
+          .order("created_at", { ascending: true })
+          .range(page * 500, page * 500 + 499);
+        if (error) {
+          console.error("[DBS Control] Falha ao carregar substituições de anexos:", error.message);
+          supersessionReadOk = false;
+          break;
+        }
+        const rows = data ?? [];
+        for (const event of rows) {
+          const details = event?.details && typeof event.details === "object"
+            ? event.details as Record<string, unknown>
+            : {};
+          const attachmentId = String(details.superseded_attachment_id ?? "").trim();
+          if (isDbsControlUuid(attachmentId)) supersededAttachmentIds.add(attachmentId);
+        }
+        if (rows.length < 500) break;
+      }
+      if (!supersessionReadOk) break;
+    }
+  }
+  // On a read failure, preserve the existing display instead of hiding an
+  // attachment without being able to verify its replacement event.
+  if (!supersessionReadOk) supersededAttachmentIds.clear();
+
+  const visibleAttachmentRows = attachmentRows.filter((attachment) =>
+    !supersededAttachmentIds.has(String(attachment?.id ?? "").trim()),
+  );
   const signedRows: any[] = [];
-  for (let offset = 0; offset < attachmentRows.length; offset += 40) {
-    const batch = attachmentRows.slice(offset, offset + 40);
+  for (let offset = 0; offset < visibleAttachmentRows.length; offset += 40) {
+    const batch = visibleAttachmentRows.slice(offset, offset + 40);
     signedRows.push(...await Promise.all(batch.map(async (attachment) => {
       const path = String(attachment?.storage_path ?? "").trim();
       if (!path) return { ...attachment, signedUrl: null };
@@ -1271,6 +1311,14 @@ async function hydrateStoredAttachmentUrls(state: Record<string, unknown>) {
 
   next.ordens = await Promise.all(orders.map(async (order) => {
     const copy = { ...order };
+    const isSupersededAttachment = (item: any) =>
+      supersededAttachmentIds.has(String(item?.id ?? "").trim());
+    if (Array.isArray(copy.anexos)) {
+      copy.anexos = copy.anexos.filter((item: any) => !isSupersededAttachment(item));
+    }
+    if (Array.isArray(copy.attachments)) {
+      copy.attachments = copy.attachments.filter((item: any) => !isSupersededAttachment(item));
+    }
     const fields = [["assinaturaStoragePath", "assinatura"], ["fotoAntesStoragePath", "fotoAntes"], ["fotoDepoisStoragePath", "fotoDepois"]] as const;
     for (const [pathField, valueField] of fields) {
       const path = String(copy[pathField] ?? "").trim();
