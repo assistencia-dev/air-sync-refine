@@ -659,6 +659,11 @@ assert.match(attachmentHydrator, /copy\.fotos = existingPhotos\.concat/, "Fotos 
 assert.match(attachmentHydrator, /copy\.anexos = existingDocs\.concat/, "Anexos relacionais adicionais devem permanecer visíveis no viewer.");
 assert.match(attachmentHydrator, /internal_signature_reference_superseded/, "Referências internas substituídas devem ser identificadas pelo histórico auditável.");
 assert.match(attachmentHydrator, /superseded_attachment_id/, "A hidratação deve ocultar somente o anexo explicitamente substituído.");
+assert.match(attachmentHydrator, /supersededAttachmentPaths/, "O filtro deve identificar referências substituídas também pelo caminho exato do Storage.");
+assert.match(attachmentHydrator, /supersededAttachmentNames/, "Snapshots legados sem ID devem poder ser filtrados pelo nome exato do arquivo.");
+assert.match(attachmentHydrator, /copy\.fotos = copy\.fotos\.filter/, "A galeria de fotos também deve remover referências substituídas já carregadas.");
+assert.match(attachmentHydrator, /copy\.anexos = copy\.anexos\.filter/, "A lista de anexos deve remover referências substituídas já carregadas.");
+assert.match(attachmentHydrator, /copy\.attachments = copy\.attachments\.filter/, "A lista alternativa de anexos deve remover referências substituídas já carregadas.");
 assert.match(attachmentHydrator, /visibleAttachmentRows = attachmentRows\.filter/, "Anexos substituídos não podem ser hidratados nem aparecer no viewer/PDF.");
 assert.match(attachmentHydrator, /if \(!supersessionReadOk\) supersededAttachmentIds\.clear\(\)/, "Falha na consulta do histórico não pode ocultar anexos sem validar a substituição.");
 assert.match(attachmentHydrator, /displayedEvidencePaths/, "A galeria não pode duplicar a foto mais recente que já aparece nos campos antes/depois.");

@@ -1287,6 +1287,31 @@ async function hydrateStoredAttachmentUrls(state: Record<string, unknown>) {
   // attachment without being able to verify its replacement event.
   if (!supersessionReadOk) supersededAttachmentIds.clear();
 
+  // Some legacy snapshots already contain the same attachment without its relational ID.
+  // Resolve the superseded row's exact storage path and file name so every copied
+  // representation can be filtered without deleting the immutable audit record.
+  const supersededAttachmentPaths = new Set(
+    attachmentRows
+      .filter((attachment) => supersededAttachmentIds.has(String(attachment?.id ?? "").trim()))
+      .map((attachment) => String(attachment?.storage_path ?? "").trim())
+      .filter(Boolean),
+  );
+  const supersededAttachmentNames = new Set(
+    attachmentRows
+      .filter((attachment) => supersededAttachmentIds.has(String(attachment?.id ?? "").trim()))
+      .map((attachment) => String(attachment?.file_name ?? "").trim().toLocaleLowerCase())
+      .filter(Boolean),
+  );
+  const isSupersededAttachment = (item: any) => {
+    const id = String(item?.id ?? item?.attachment_id ?? "").trim();
+    const path = String(item?.storagePath ?? item?.storage_path ?? item?.path ?? "").trim();
+    const name = String(item?.name ?? item?.file_name ?? item?.fileName ?? "").trim().toLocaleLowerCase();
+    return (
+      supersededAttachmentIds.has(id)
+      || (!!path && supersededAttachmentPaths.has(path))
+      || (!!name && supersededAttachmentNames.has(name))
+    );
+  };
   const visibleAttachmentRows = attachmentRows.filter((attachment) =>
     !supersededAttachmentIds.has(String(attachment?.id ?? "").trim()),
   );
@@ -1311,8 +1336,9 @@ async function hydrateStoredAttachmentUrls(state: Record<string, unknown>) {
 
   next.ordens = await Promise.all(orders.map(async (order) => {
     const copy = { ...order };
-    const isSupersededAttachment = (item: any) =>
-      supersededAttachmentIds.has(String(item?.id ?? "").trim());
+    if (Array.isArray(copy.fotos)) {
+      copy.fotos = copy.fotos.filter((item: any) => !isSupersededAttachment(item));
+    }
     if (Array.isArray(copy.anexos)) {
       copy.anexos = copy.anexos.filter((item: any) => !isSupersededAttachment(item));
     }
