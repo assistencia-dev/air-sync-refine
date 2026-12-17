@@ -88,9 +88,11 @@ assert.match(route, /dbsControlConflictAlreadyApplied/, "Conflitos antigos já r
 assert.match(route, /status: "quarantined"[\s\S]*A intenção original foi preservada para auditoria/, "A intenção stale deve ser preservada em quarentena, nunca apagada.");
 assert.match(route, /dbsControlUserFacingSyncMessage/, "Falhas de infraestrutura não devem despejar detalhes técnicos no painel operacional.");
 assert.match(iframe, /const localQueue = msg\.localQueue && typeof msg\.localQueue === 'object'/, "O login do colaborador deve distinguir erros da fila de alterações ainda aguardando envio.");
+assert.match(iframe, /const visibleError = String\(msg\.error \|\| ''\)[\s\S]*indicator\.textContent = \(waitingCount > 0/, "O motivo do erro deve ficar legível também em telas móveis, sem depender de tooltip.");
 assert.match(iframe, /indicator\.title = msg\.error/, "O login do colaborador deve expor o motivo real da pendência sem apagar a intenção local.");
 assert.match(route, /if \(pendingChangesRef\.current \|\| saveTimerRef\.current \|\| saveInFlightRef\.current\)[\s\S]*?await postLocalSyncStatus\("pending"\)/, "Atualizações Realtime durante um salvamento devem preservar o diagnóstico completo da fila, sem mascarar erros como pendências genéricas.");
 assert.match(shell, /const localQueue = msg\.localQueue && typeof msg\.localQueue === 'object'/, "O shell alternativo deve apresentar o mesmo diagnóstico da fila local.");
+assert.match(shell, /const visibleError = String\(msg\.error \|\| ''\)[\s\S]*indicator\.textContent = \(waitingCount > 0/, "O shell alternativo deve mostrar o motivo do erro sem depender de tooltip.");
 assert.match(shell, /indicator\.title = msg\.error/, "O shell alternativo deve exibir o motivo retornado pelo sincronizador.");
 assert.match(route, /withDbsControlTransientRetry\(\(\) => uploadDbsControlOsAttachment/, "Uploads de evidência precisam de retry transitório antes de falhar a conclusão.");
 assert.match(route, /activeCommand\?\.status === "conflict"/, "Eventos de foco/online não podem reabrir um conflito permanente automaticamente.");
