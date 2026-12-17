@@ -3096,7 +3096,10 @@ function DbsControlPage() {
         if (initialHydrationRetryTimer) clearTimeout(initialHydrationRetryTimer);
         initialHydrationRetryTimer = null;
         if (pendingChangesRef.current || saveTimerRef.current || saveInFlightRef.current) {
-          iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_SYNC_STATUS", status: "pending", pendingCount: 1 }, window.location.origin);
+          // Keep the durable queue summary and last server error attached to
+          // this status update. A generic "pending" message used to mask a
+          // permanent error whenever a Realtime refresh arrived mid-save.
+          await postLocalSyncStatus("pending");
           return;
         }
         if (force || latest.updated_at !== cloudUpdatedAtRef.current) {
