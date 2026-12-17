@@ -20,7 +20,7 @@ self.addEventListener("install", (event) => {
       "/dbs-control-ux.js?v=20261114-erp-clean-ui-2&rev=20261209-os-filter-combo-ux-1-20261211-safe-media-url-1",
       "/dbs-control-observations.js?v=20261011-main-1",
       "/dbs-control-technician-route.js?v=20261125-11",
-      "/dbs-control-offline-evidence.js?v=20261204-offline-evidence-2",
+      "/dbs-control-offline-evidence.js?v=20261217-offline-signature-order-1",
       "/dbs-control-pdf.js?v=20261201-client-filename-1",
       "/vendor/jspdf.umd.min.js"
     ];
