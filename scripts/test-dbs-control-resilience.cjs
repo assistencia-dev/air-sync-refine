@@ -9,6 +9,7 @@ const worker = fs.readFileSync("supabase/functions/dbs-control-outbox-worker/ind
 const workflow = fs.readFileSync(".github/workflows/dbs-control-outbox-worker.yml", "utf8");
 const runner = fs.readFileSync("scripts/run-dbs-control-outbox-worker.mjs", "utf8");
 const iframe = fs.readFileSync("public/dbs-control.html", "utf8");
+const shell = fs.readFileSync("public/dbs-control-shell.html", "utf8");
 const localSync = fs.readFileSync("src/lib/dbs-control.local-sync.ts", "utf8");
 const offlineEvidence = fs.readFileSync("public/dbs-control-offline-evidence.js", "utf8");
 const offlineSecure = fs.readFileSync("public/dbs-control-offline-secure.js", "utf8");
@@ -86,6 +87,10 @@ assert.match(route, /dbsControlConflictChecklistMatches\(local, canonical\)/, "U
 assert.match(route, /dbsControlConflictAlreadyApplied/, "Conflitos antigos já refletidos na versão canônica precisam sair da fila ativa sem regravar a OS.");
 assert.match(route, /status: "quarantined"[\s\S]*A intenção original foi preservada para auditoria/, "A intenção stale deve ser preservada em quarentena, nunca apagada.");
 assert.match(route, /dbsControlUserFacingSyncMessage/, "Falhas de infraestrutura não devem despejar detalhes técnicos no painel operacional.");
+assert.match(iframe, /const localQueue = msg\.localQueue && typeof msg\.localQueue === 'object'/, "O login do colaborador deve distinguir erros da fila de alterações ainda aguardando envio.");
+assert.match(iframe, /indicator\.title = msg\.error/, "O login do colaborador deve expor o motivo real da pendência sem apagar a intenção local.");
+assert.match(shell, /const localQueue = msg\.localQueue && typeof msg\.localQueue === 'object'/, "O shell alternativo deve apresentar o mesmo diagnóstico da fila local.");
+assert.match(shell, /indicator\.title = msg\.error/, "O shell alternativo deve exibir o motivo retornado pelo sincronizador.");
 assert.match(route, /withDbsControlTransientRetry\(\(\) => uploadDbsControlOsAttachment/, "Uploads de evidência precisam de retry transitório antes de falhar a conclusão.");
 assert.match(route, /activeCommand\?\.status === "conflict"/, "Eventos de foco/online não podem reabrir um conflito permanente automaticamente.");
 assert.match(route, /Only network\n\s*\/\/ and gateway failures enter the backoff queue|Only network and gateway failures enter the backoff queue/, "Erros permanentes não podem entrar em retry infinito.");
