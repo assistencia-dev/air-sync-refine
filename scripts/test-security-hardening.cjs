@@ -112,7 +112,7 @@ const attachmentFunctions = read("src/lib/attachments.functions.ts");
 includes(attachmentFunctions, "Somente o administrador pode remover um anexo.", "Attachment deletion must describe the attachment, not an OS.");
 excludes(attachmentFunctions, "Somente o administrador pode remover uma OS.", "Attachment deletion must not report the wrong resource.");
 
-const triggerAclMigration = read("supabase/migrations/20261216150000_dbs_control_trigger_function_execute_restrictions.sql");
+const triggerAclMigration = read("supabase/migrations/20261216153832_dbs_control_trigger_function_execute_restrictions.sql");
 const triggerOnlyDefiners = [
   ["dbs_control_enforce_os_attachment_actor", "trg_dbs_control_os_attachment_actor"],
   ["dbs_control_enforce_os_event_actor", "trg_dbs_control_os_event_actor"],
@@ -170,7 +170,7 @@ for (const businessRpc of [
 }
 
 
-const actorIdentityMigration = read("supabase/migrations/20261216170000_dbs_control_actor_identity_mapping.sql");
+const actorIdentityMigration = read("supabase/migrations/20261216155244_dbs_control_actor_identity_mapping.sql");
 const actorIdentityFunctions = [
   "dbs_control_assign_gas_cylinder",
   "dbs_control_initialize_existing_gas_cylinder_weights",
