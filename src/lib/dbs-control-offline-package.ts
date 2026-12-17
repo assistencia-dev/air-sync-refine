@@ -132,34 +132,9 @@ async function openTargetDb(name: string, storeName: string) {
  * package while authenticated online. The canonical sync worker then applies
  * its usual server-side employee/OS checks and optimistic version controls.
  */
-export async function importDbsControlOfflineQueue(key: CryptoKey) {
-  const secureCommands = await readSecureRecords<SecureRecord>("commands");
+export async function importDbsControlOfflineEvidence(key: CryptoKey) {
   const secureEvidence = await readSecureRecords<SecureRecord>("evidence");
-  let commandsImported = 0;
   let evidenceImported = 0;
-
-  if (secureCommands.length) {
-    const target = await openTargetDb("dbs-control-local-sync", "sync_commands");
-    try {
-      for (const record of secureCommands) {
-        const command = await decryptRecord<Record<string, unknown>>(record, key);
-        if (!command.id || !command.changes || !Array.isArray(command.requestIds)) {
-          throw new Error("Uma alteração offline está incompleta; nada foi descartado.");
-        }
-        await writeRecord(target, "sync_commands", command);
-        commandsImported += 1;
-      }
-    } finally {
-      target.close();
-    }
-    const secure = await openSecureDb();
-    try {
-      for (const record of secureCommands) await deleteRecord(secure, "commands", record.id);
-    } finally {
-      secure.close();
-    }
-  }
-
   if (secureEvidence.length) {
     const target = await openTargetDb("dbs-control-offline-evidence", "attachments");
     try {
@@ -174,6 +149,7 @@ export async function importDbsControlOfflineQueue(key: CryptoKey) {
     } finally {
       target.close();
     }
+    // Preserve the encrypted source until every durable target write completed.
     const secure = await openSecureDb();
     try {
       for (const record of secureEvidence) await deleteRecord(secure, "evidence", record.id);
@@ -181,8 +157,44 @@ export async function importDbsControlOfflineQueue(key: CryptoKey) {
       secure.close();
     }
   }
+  return { evidenceImported };
+}
 
-  return { commandsImported, evidenceImported };
+export async function importDbsControlOfflineCommands(key: CryptoKey) {
+  const secureCommands = await readSecureRecords<SecureRecord>("commands");
+  let commandsImported = 0;
+  if (secureCommands.length) {
+    const target = await openTargetDb("dbs-control-local-sync", "sync_commands");
+    try {
+      for (const record of secureCommands) {
+        const command = await decryptRecord<Record<string, unknown>>(record, key);
+        if (!command.id || !command.changes || !Array.isArray(command.requestIds)) {
+          throw new Error("Uma alteração offline está incompleta; nada foi descartado.");
+        }
+        await writeRecord(target, "sync_commands", command);
+        commandsImported += 1;
+      }
+    } finally {
+      target.close();
+    }
+    // Commands are acknowledged only after durable IndexedDB writes succeed.
+    const secure = await openSecureDb();
+    try {
+      for (const record of secureCommands) await deleteRecord(secure, "commands", record.id);
+    } finally {
+      secure.close();
+    }
+  }
+  return { commandsImported };
+}
+
+/** Backwards-compatible combined import. New online recovery must import evidence,
+ * confirm required signatures in Storage, and only then import commands.
+ */
+export async function importDbsControlOfflineQueue(key: CryptoKey) {
+  const evidence = await importDbsControlOfflineEvidence(key);
+  const commands = await importDbsControlOfflineCommands(key);
+  return { ...commands, ...evidence };
 }
 
 export async function getDbsControlOfflinePackageMetadata() {
