@@ -277,6 +277,16 @@ async function run() {
   assert.equal(blockedResult.pendingSignatureCount, 1, "Sem Storage confirmado, a assinatura deve continuar bloqueando a conclusão.");
   assert.equal(blockedSignature.values.size, 1, "A assinatura não pode ser descartada após falha.");
 
+  blockedSignature.setUploadBehavior(async () => ({
+    storagePath: "OS-TEST-006/assinatura/file.png",
+    signedUrl: "signed",
+  }));
+  blockedSignature.fire("online");
+  await blockedSignature.waitUntil(
+    () => blockedSignature.values.size === 0,
+    "A assinatura deve continuar tentando e concluir o envio após a conexão estabilizar.",
+  );
+
   // A transient failure while online must be queued, not discarded.
   const transient = createHarness({
     online: true,
