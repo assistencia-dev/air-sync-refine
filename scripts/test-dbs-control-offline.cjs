@@ -287,6 +287,42 @@ async function run() {
     "A assinatura deve continuar tentando e concluir o envio após a conexão estabilizar.",
   );
 
+  // A manual evidence-sync request arriving during an automatic upload must
+  // wait for that same run and receive its final ACK instead of timing out.
+  const concurrent = createHarness({ online: false });
+  await concurrent.window.uploadOsAttachmentToCloud(
+    "OS-TEST-007", "assinatura", sampleDataUrl, "assinatura.png", 40000, "signature-request-007",
+  );
+  let releaseConcurrentUpload;
+  let concurrentUploadStarted = false;
+  concurrent.setUploadBehavior(async () => {
+    concurrentUploadStarted = true;
+    await new Promise((resolve) => { releaseConcurrentUpload = resolve; });
+    return { storagePath: "OS-TEST-007/assinatura/file.png", signedUrl: "signed" };
+  });
+  concurrent.navigator.onLine = true;
+  concurrent.fire("online");
+  await concurrent.waitUntil(() => concurrentUploadStarted, "O envio automático deveria iniciar.");
+  concurrent.fire("message", {
+    source: concurrent.parentWindow,
+    origin: "https://air-sync-refine.lovable.app",
+    data: { type: "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC" },
+  });
+  await wait(20);
+  assert.equal(
+    concurrent.postedMessages.some((item) => item.type === "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC_RESULT"),
+    false,
+    "O ACK não pode declarar sucesso antes de o upload em andamento terminar.",
+  );
+  releaseConcurrentUpload();
+  await concurrent.waitUntil(
+    () => concurrent.postedMessages.some((item) => item.type === "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC_RESULT"),
+    "Uma solicitação concorrente precisa receber o ACK ao terminar o envio já em andamento.",
+  );
+  const concurrentResult = concurrent.postedMessages.find((item) => item.type === "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC_RESULT");
+  assert.equal(concurrentResult.pendingSignatureCount, 0);
+  assert.equal(concurrent.values.size, 0);
+
   // A transient failure while online must be queued, not discarded.
   const transient = createHarness({
     online: true,
