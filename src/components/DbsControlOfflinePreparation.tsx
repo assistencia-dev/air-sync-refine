@@ -88,7 +88,8 @@ function loadSecureApi() {
 }
 
 async function requestOfflineEvidenceSync(frame: HTMLIFrameElement | null) {
-  if (!frame?.contentWindow) {
+  const frameWindow = frame?.contentWindow;
+  if (!frameWindow) {
     throw new Error("Abra o painel do colaborador para confirmar o envio das assinaturas offline.");
   }
   return new Promise<{ pendingCount: number; pendingSignatureCount: number }>((resolve, reject) => {
@@ -99,7 +100,7 @@ async function requestOfflineEvidenceSync(frame: HTMLIFrameElement | null) {
       else resolve(result ?? { pendingCount: 0, pendingSignatureCount: 0 });
     };
     const handleMessage = (event: MessageEvent) => {
-      if (event.source !== frame.contentWindow || event.origin !== window.location.origin) return;
+      if (event.source !== frameWindow || event.origin !== window.location.origin) return;
       const message = event.data ?? {};
       if (message.type !== "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC_RESULT") return;
       finish(undefined, {
@@ -111,7 +112,7 @@ async function requestOfflineEvidenceSync(frame: HTMLIFrameElement | null) {
       finish(new Error("Não foi possível confirmar o envio das assinaturas. A conclusão continua protegida e a fila permanece guardada neste aparelho."));
     }, 150000);
     window.addEventListener("message", handleMessage);
-    frame.contentWindow.postMessage({ type: "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC" }, window.location.origin);
+    frameWindow.postMessage({ type: "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC" }, window.location.origin);
   });
 }
 
