@@ -7,8 +7,8 @@ self.addEventListener("install", (event) => {
     const cache = await caches.open(CACHE_NAME);
     const assets = [
       "/dbs-control-offline.html",
-      "/dbs-control-offline-launcher.js",
-      "/dbs-control-offline-secure.js",
+      "/dbs-control-offline-launcher.js?v=20261204-offline-launcher-1",
+      "/dbs-control-offline-secure.js?v=20261204-offline-package-1",
       "/dbs-control.html",
       "/dbs-control-theme.css?v=20261201-visual-refine-1",
       "/dbs-design-system.css?v=20261123-brand-header-cleanup-1",
