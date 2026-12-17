@@ -32,9 +32,12 @@ async function ensureOfflineShellCached() {
   }
   await navigator.serviceWorker.ready;
   const cacheNames = await caches.keys();
-  const matchingCaches = cacheNames.filter((name) => name.startsWith("dbs-air-static-")).sort();
-  const cacheName = matchingCaches[matchingCaches.length - 1];
-  if (!cacheName) throw new Error("O armazenamento PWA ainda não foi instalado. Atualize a página conectado à internet e tente novamente.");
+  // Never prepare a new encrypted package against an older worker cache:
+  // its iframe or evidence queue could be a different version from this page.
+  const cacheName = "dbs-air-static-v9-offline-queue-integrity-20261217";
+  if (!cacheNames.includes(cacheName)) {
+    throw new Error("A atualização offline ainda não terminou neste aparelho. Mantenha a internet ativa, recarregue o DBS Air e prepare novamente; seus pacotes e filas atuais foram preservados.");
+  }
   const cache = await caches.open(cacheName);
   const required = [
     "/dbs-control-offline.html",
