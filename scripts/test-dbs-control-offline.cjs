@@ -146,7 +146,8 @@ function createHarness({ online = false, failWrites = false, uploadBehavior = as
     postMessage(message) { postedMessages.push(message); },
     setTimeout,
   };
-  window.parent = window;
+  const parentWindow = { postMessage(message) { postedMessages.push(message); } };
+  window.parent = parentWindow;
 
   const context = {
     window,
@@ -170,6 +171,7 @@ function createHarness({ online = false, failWrites = false, uploadBehavior = as
 
   return {
     window,
+    parentWindow,
     navigator,
     values,
     postedMessages,
@@ -232,7 +234,7 @@ async function run() {
   });
   dependencyHarness.navigator.onLine = true;
   dependencyHarness.fire("message", {
-    source: dependencyHarness.window,
+    source: dependencyHarness.parentWindow,
     origin: "https://air-sync-refine.lovable.app",
     data: { type: "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC" },
   });
@@ -263,7 +265,7 @@ async function run() {
   );
   blockedSignature.navigator.onLine = true;
   blockedSignature.fire("message", {
-    source: blockedSignature.window,
+    source: blockedSignature.parentWindow,
     origin: "https://air-sync-refine.lovable.app",
     data: { type: "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC" },
   });
