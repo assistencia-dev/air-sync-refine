@@ -174,13 +174,33 @@
     return { pendingLocal: true, requestId, storagePath: null, signedUrl: null };
   }
 
+  async function reportEvidenceSyncResult() {
+    if (OFFLINE_SHELL || !window.parent || window.parent === window) return;
+    try {
+      const remaining = await getAll();
+      window.parent.postMessage({
+        type: "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC_RESULT",
+        pendingCount: remaining.length,
+        pendingSignatureCount: remaining.filter(item => item.attachmentType === "assinatura").length,
+        completedAt: Date.now(),
+      }, window.location.origin);
+    } catch (error) {
+      console.warn("DBS Control: não foi possível confirmar as dependências da fila offline.", error);
+    }
+  }
+
   async function syncQueue() {
     if (OFFLINE_SHELL) {
       await renderQueueStatus("Evidências criptografadas neste aparelho. Entre normalmente no DBS Air quando a internet voltar para sincronizar.");
       return;
     }
-    if (syncing || navigator.onLine === false) {
+    if (syncing) {
       await renderQueueStatus();
+      return;
+    }
+    if (navigator.onLine === false) {
+      await renderQueueStatus();
+      await reportEvidenceSyncResult();
       return;
     }
     syncing = true;
@@ -229,19 +249,7 @@
         window.parent.postMessage({ type: "DBS_CONTROL_REFRESH_OPERATIONAL_STATE" }, window.location.origin);
       }
       await renderQueueStatus();
-      if (!OFFLINE_SHELL && window.parent && window.parent !== window) {
-        try {
-          const remaining = await getAll();
-          window.parent.postMessage({
-            type: "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC_RESULT",
-            pendingCount: remaining.length,
-            pendingSignatureCount: remaining.filter(item => item.attachmentType === "assinatura").length,
-            completedAt: Date.now(),
-          }, window.location.origin);
-        } catch (error) {
-          console.warn("DBS Control: não foi possível confirmar as dependências da fila offline.", error);
-        }
-      }
+      await reportEvidenceSyncResult();
     }
   }
 
