@@ -26,6 +26,9 @@
     if (message.type === "DBS_CONTROL_OFFLINE_QUEUE_IMPORTED") {
       void syncQueue();
     }
+    if (message.type === "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC") {
+      void syncQueue();
+    }
   });
   let retryTimer = null;
 
@@ -183,7 +186,11 @@
     syncing = true;
     let uploadedAny = false;
     try {
-      const items = await getAll();
+      const items = (await getAll()).sort((left, right) => {
+        const leftRequired = left.attachmentType === "assinatura" ? 0 : 1;
+        const rightRequired = right.attachmentType === "assinatura" ? 0 : 1;
+        return leftRequired - rightRequired || left.createdAt - right.createdAt;
+      });
       if (!items.length) {
         await renderQueueStatus();
         return;
@@ -222,6 +229,19 @@
         window.parent.postMessage({ type: "DBS_CONTROL_REFRESH_OPERATIONAL_STATE" }, window.location.origin);
       }
       await renderQueueStatus();
+      if (!OFFLINE_SHELL && window.parent && window.parent !== window) {
+        try {
+          const remaining = await getAll();
+          window.parent.postMessage({
+            type: "DBS_CONTROL_OFFLINE_EVIDENCE_SYNC_RESULT",
+            pendingCount: remaining.length,
+            pendingSignatureCount: remaining.filter(item => item.attachmentType === "assinatura").length,
+            completedAt: Date.now(),
+          }, window.location.origin);
+        } catch (error) {
+          console.warn("DBS Control: não foi possível confirmar as dependências da fila offline.", error);
+        }
+      }
     }
   }
 
