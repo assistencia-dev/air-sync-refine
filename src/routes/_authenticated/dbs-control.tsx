@@ -3075,7 +3075,11 @@ function DbsControlPage() {
       const generation = ++refreshGeneration;
       try {
         const latest = await getCloudStateSingleFlight();
-        if (disposed || generation !== refreshGeneration || !latest?.state || !latest.updated_at) return false;
+        if (disposed || generation !== refreshGeneration) return false;
+        if (!latest?.state || !latest.updated_at) {
+          scheduleInitialHydrationRetry();
+          return false;
+        }
         // O payload do colaborador é filtrado no servidor; o cache local pode conter arrays maiores por design.
         // A leitura remota é canônica em todos os modos: uma resposta menor é
         // diagnosticada, mas nunca completada com cache local nem regravada.
