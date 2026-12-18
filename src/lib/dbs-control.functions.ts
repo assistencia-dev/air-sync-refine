@@ -6992,3 +6992,195 @@ export const fulfillDbsMaterialRequest = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return result;
   });
+
+
+type DbsControlDeliveryReceiptOrderInput = { workOrderId: string; version: number };
+
+export const recordDbsControlWorkOrderDeliveryReceipts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: {
+    stage: "received" | "viewed";
+    clientInstanceId: string;
+    orders: DbsControlDeliveryReceiptOrderInput[];
+  }) => {
+    const stage = input?.stage;
+    const clientInstanceId = String(input?.clientInstanceId ?? "").trim();
+    const orders = Array.isArray(input?.orders) ? input.orders : [];
+    if (stage !== "received" && stage !== "viewed") {
+      throw new Error("Etapa de confirmação de entrega inválida.");
+    }
+    if (!DBS_CONTROL_UUID_RE.test(clientInstanceId)) {
+      throw new Error("Identificador desta sessão inválido para confirmar a entrega.");
+    }
+    if (!orders.length || orders.length > 200) {
+      throw new Error("Envie entre 1 e 200 confirmações de OS por lote.");
+    }
+    const seen = new Set<string>();
+    const normalized = orders.map((item) => {
+      const workOrderId = String(item?.workOrderId ?? "").trim();
+      const version = Number(item?.version);
+      if (!DBS_CONTROL_UUID_RE.test(workOrderId) || !Number.isSafeInteger(version) || version < 1) {
+        throw new Error("Uma OS recebida não possui identificador relacional e versão válidos.");
+      }
+      if (seen.has(workOrderId)) {
+        throw new Error("O lote de confirmação contém a mesma OS mais de uma vez.");
+      }
+      seen.add(workOrderId);
+      return { workOrderId, version };
+    });
+    return { stage, clientInstanceId, orders: normalized };
+  })
+  .handler(async ({ context, data }) => {
+    const user = await requireDbsControlUser(context);
+    if (user.role_key !== "COLABORADOR") {
+      throw new Error("A confirmação individual de recebimento é exclusiva do login do colaborador.");
+    }
+    const employee = user.collaboratorEmployee ?? await getCollaboratorEmployee(user.id);
+    if (!employee || !employee.is_active || !employee.dbs_control_access_enabled) {
+      throw new Error("O vínculo ativo do colaborador não foi confirmado; nenhuma entrega foi registrada.");
+    }
+    const collaboratorScope = await getCollaboratorBaseScope(employee);
+    if (collaboratorScope.baseId && collaboratorScope.baseActive !== true) {
+      throw new Error("A base vinculada está inativa. Nenhuma confirmação de recebimento foi registrada.");
+    }
+    const scope = await resolveDbsControlScope(user, collaboratorScope);
+    const orderIds = data.orders.map((item) => item.workOrderId);
+    const canonical = await supabaseAdmin
+      .from("dbs_control_work_orders")
+      .select("id,client_id,assigned_employee_id,version")
+      .in("id", orderIds);
+    if (canonical.error) throw new Error("Não foi possível validar as OS antes de registrar o recebimento: " + canonical.error.message);
+
+    const canonicalById = new Map((canonical.data ?? []).map((row: any) => [String(row.id), row]));
+    const allowedClients = new Set((collaboratorScope.clientIds ?? []).map(String));
+    const permitted: Array<{ work_order_id: string; version: number }> = [];
+    const preRejected: Array<{ work_order_id: string; ok: false; reason: string }> = [];
+
+    for (const item of data.orders) {
+      const row = canonicalById.get(item.workOrderId) as any;
+      if (!row) {
+        preRejected.push({ work_order_id: item.workOrderId, ok: false, reason: "work_order_not_found" });
+        continue;
+      }
+      if (String(row.assigned_employee_id ?? "") !== String(employee.id)) {
+        preRejected.push({ work_order_id: item.workOrderId, ok: false, reason: "work_order_not_assigned" });
+        continue;
+      }
+      if (collaboratorScope.baseId && !allowedClients.has(String(row.client_id ?? ""))) {
+        preRejected.push({ work_order_id: item.workOrderId, ok: false, reason: "client_out_of_base_scope" });
+        continue;
+      }
+      permitted.push({ work_order_id: item.workOrderId, version: item.version });
+    }
+
+    if (!permitted.length) {
+      return {
+        ok: preRejected.length === 0,
+        stage: data.stage,
+        accepted_count: 0,
+        rejected_count: preRejected.length,
+        results: preRejected,
+      };
+    }
+
+    const { data: receiptResult, error: receiptError } = await (supabaseAdmin as any).rpc(
+      "dbs_control_record_work_order_delivery_receipts",
+      {
+        p_payload: {
+          stage: data.stage,
+          employee_id: employee.id,
+          recipient_user_id: user.id,
+          company_id: scope.companyId,
+          client_instance_id: data.clientInstanceId,
+          orders: permitted,
+        },
+      },
+    );
+    if (receiptError) {
+      throw new Error("Não foi possível confirmar a entrega da OS no aparelho: " + receiptError.message);
+    }
+    const dbResult = receiptResult && typeof receiptResult === "object" && !Array.isArray(receiptResult)
+      ? receiptResult as Record<string, unknown>
+      : {};
+    const dbResults = Array.isArray(dbResult.results) ? dbResult.results : [];
+    const results = [...preRejected, ...dbResults];
+    const acceptedCount = Number(dbResult.accepted_count ?? 0);
+    const rejectedCount = preRejected.length + Number(dbResult.rejected_count ?? 0);
+    return {
+      ...dbResult,
+      ok: rejectedCount === 0,
+      accepted_count: acceptedCount,
+      rejected_count: rejectedCount,
+      results,
+    };
+  });
+
+export const getDbsControlWorkOrderDeliveryReceiptStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { workOrderId: string }) => {
+    const workOrderId = String(input?.workOrderId ?? "").trim();
+    if (!workOrderId || workOrderId.length > 160) {
+      throw new Error("Informe uma OS válida para consultar o recebimento.");
+    }
+    return { workOrderId };
+  })
+  .handler(async ({ context, data }) => {
+    const user = await requireDbsControlUser(context);
+    if (!isDbsControlAdminRole(user.role_key)) {
+      throw new Error("A consulta de recibos de entrega é restrita à administração.");
+    }
+    const scope = await resolveDbsControlScope(user, null);
+    let orderQuery = supabaseAdmin
+      .from("dbs_control_work_orders")
+      .select("id,protocol,client_id,assigned_employee_id,version,status")
+      .limit(1);
+    orderQuery = DBS_CONTROL_UUID_RE.test(data.workOrderId)
+      ? orderQuery.eq("id", data.workOrderId)
+      : orderQuery.eq("protocol", data.workOrderId);
+    const orderResult = await orderQuery.maybeSingle();
+    if (orderResult.error) throw new Error("Não foi possível localizar a OS para consultar seu recebimento: " + orderResult.error.message);
+    const order = orderResult.data as any;
+    if (!order) throw new Error("OS não encontrada.");
+    const clientResult = await supabaseAdmin
+      .from("dbs_control_clients")
+      .select("company_id")
+      .eq("id", String(order.client_id))
+      .maybeSingle();
+    if (clientResult.error) throw new Error("Não foi possível validar a empresa desta OS: " + clientResult.error.message);
+    const clientCompanyId = clientResult.data?.company_id ? String(clientResult.data.company_id) : null;
+    if (scope.companyId && clientCompanyId !== String(scope.companyId)) {
+      throw new Error("Esta OS está fora da empresa vinculada ao seu acesso administrativo.");
+    }
+    if (!scope.companyId && clientCompanyId) {
+      throw new Error("Não foi possível confirmar o escopo empresarial desta OS para a consulta administrativa.");
+    }
+
+    let employeeName: string | null = null;
+    let receipts: any[] = [];
+    if (order.assigned_employee_id) {
+      const [employeeResult, receiptResult] = await Promise.all([
+        supabaseAdmin.from("rh_employees").select("full_name").eq("id", order.assigned_employee_id).maybeSingle(),
+        supabaseAdmin
+          .from("dbs_control_work_order_delivery_receipts")
+          .select("client_instance_id,received_version,first_received_at,last_received_at,viewed_version,first_viewed_at,last_viewed_at,updated_at")
+          .eq("work_order_id", String(order.id))
+          .eq("employee_id", String(order.assigned_employee_id))
+          .order("updated_at", { ascending: false })
+          .limit(20),
+      ]);
+      if (employeeResult.error) throw new Error("Não foi possível localizar o técnico da OS: " + employeeResult.error.message);
+      if (receiptResult.error) throw new Error("Não foi possível consultar as confirmações desta OS: " + receiptResult.error.message);
+      employeeName = employeeResult.data?.full_name ?? null;
+      receipts = receiptResult.data ?? [];
+    }
+    return {
+      workOrderId: String(order.id),
+      protocol: String(order.protocol ?? ""),
+      status: String(order.status ?? ""),
+      currentVersion: Number(order.version ?? 1),
+      assignedEmployeeId: order.assigned_employee_id ? String(order.assigned_employee_id) : null,
+      employeeName,
+      receipts,
+      source: "delivery_receipts_relational",
+    };
+  });
