@@ -96,6 +96,8 @@ assert.match(route, /if \(pendingChangesRef\.current \|\| queuedChangesRef\.curr
 assert.match(route, /pendingChanges: mergeDbsControlChanges\(pendingChangesRef\.current, queuedChangesRef\.current \?\? \{\}\)/, "O catch-up precisa identificar as linhas protegidas pela fila de gravação ativa.");
 assert.match(iframe, /if \(msg\.type === 'DBS_CONTROL_COLLABORATOR_CLOUD_ADDITIONS'\)/, "O iframe do colaborador deve processar catch-up incremental durante uma gravação pendente.");
 assert.match(iframe, /pendingTokens\.has\(token\)/, "O catch-up não pode substituir uma linha que esteja sendo editada localmente.");
+assert.match(iframe, /if \(collection === 'ordens'\)[\s\S]*add\('protocol'[\s\S]*else if \(collection === 'tecnicos'\)[\s\S]*add\('employee'/, "A deduplicação de OS deve usar sua própria identidade, nunca o ID compartilhado do técnico.");
+assert.match(iframe, /const currentCompleted[\s\S]*currentVersion >= incomingVersion/, "O catch-up não pode rebaixar uma conclusão local já confirmada.");
 assert.match(iframe, /counts\.ordersAdded/, "O catch-up precisa contabilizar novas OS efetivamente acrescentadas ao dispositivo.");
 assert.match(iframe, /DBS_CONTROL_SYNC_BASE_STATE = baseMerge\.state/, "A base canônica incremental deve avançar sem incorporar o rascunho local pendente.");
 const collaboratorCatchupStart = iframe.indexOf("if (msg.type === 'DBS_CONTROL_COLLABORATOR_CLOUD_ADDITIONS')");
