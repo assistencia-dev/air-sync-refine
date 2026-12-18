@@ -38,7 +38,7 @@ const imageCases = [
 for (const [input, expected] of imageCases) assert.equal(uxFns.safeImageSrc(input), expected, input);
 
 const serviceWorker = fs.readFileSync("public/sw.js", "utf8");
-assert.match(serviceWorker, /CACHE_NAME = "dbs-air-static-v8-safe-media-hardening-20261211"/);
+assert.match(serviceWorker, /CACHE_NAME = "dbs-air-static-v9-offline-queue-integrity-20261217"/);
 assert.ok(serviceWorker.includes('/dbs-control-ux.js?v=20261114-erp-clean-ui-2&rev=20261209-os-filter-combo-ux-1-20261211-safe-media-url-1'));
 assert.doesNotMatch(serviceWorker, /dbs-control-ux\.js\?v=20261114-erp-clean-ui-2"/);
 const treasury = fs.readFileSync('public/treasury.html', 'utf8');

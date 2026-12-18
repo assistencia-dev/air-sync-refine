@@ -1048,7 +1048,14 @@ async function hydrateDbsControlStateFromCanonicalDb(
       checklistTecnico: row.execution_checklist?.checklistTecnico ?? {},
       checklist: Array.isArray(row.execution_checklist?.checklist) ? row.execution_checklist.checklist : [],
       parametrosOperacionais: row.execution_checklist?.parametrosOperacionais ?? {},
-      completionStatusCode: row.completion_status_code || null,
+      // O status relacional e o timestamp de conclusão são a fonte de
+      // verdade. Algumas OS antigas têm completion_status_code desatualizado
+      // mesmo com status=concluida e trilha de evento confirmando o fechamento.
+      // Corrige a projeção de leitura sem reabrir nem alterar o documento.
+      completionStatusCode: ["concluida", "concluída", "concluido", "concluído", "completed", "complete"]
+        .includes(String(row.status ?? "").trim().toLocaleLowerCase("pt-BR"))
+        ? "concluida"
+        : (row.completion_status_code || null),
       geolocationCapturedAt: row.geolocation_captured_at || null,
       signature_name: row.signature_name || null,
       assinaturaStoragePath: row.assinatura_path || row.signature_path || null,
@@ -1254,7 +1261,15 @@ async function hydrateStoredAttachmentUrls(state: Record<string, unknown>) {
   // but must not be shown beside the active replacement in the normal OS viewer/PDF.
   const supersededAttachmentIds = new Set<string>();
   let supersessionReadOk = true;
-  if (orderIds.length) {
+  // Não consulte a trilha de eventos para cada OS quando nenhuma das ordens
+  // possui anexos que precisem ser comparados. Mantém a consulta completa
+  // sempre que houver anexo relacional ou legado no snapshot.
+  const hasAttachmentCandidates = attachmentRows.length > 0 || orders.some((order) =>
+    [order?.fotos, order?.anexos, order?.attachments].some((items) =>
+      Array.isArray(items) && items.length > 0
+    )
+  );
+  if (orderIds.length && hasAttachmentCandidates) {
     for (let offset = 0; offset < orderIds.length; offset += 100) {
       const batch = orderIds.slice(offset, offset + 100);
       for (let page = 0; ; page += 1) {
