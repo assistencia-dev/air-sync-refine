@@ -70,6 +70,15 @@ assert.match(route, /dbsControlStateOrderIsCancelled\(state, conflict\)/, "Confl
 assert.match(route, /\["cancelada", "cancelado", "cancelled", "canceled", "cancel"\]/, "A detecção terminal deve cobrir os status de cancelamento legados e normalizados.");
 assert.match(route, /applyDbsControlDelta/, "A reconciliação precisa persistir somente deltas relacionais.");
 assert.match(route, /getDbsControlSyncCursor/, "A recuperação precisa ter um cursor leve além do websocket.");
+assert.match(route, /if \(syncCursorRef\.current === null\) \{[\s\S]*?const refreshed = await refreshLatestCloudState\(true\);[\s\S]*?if \(refreshed\) syncCursorRef\.current = nextCursor;/,
+  "O primeiro cursor precisa executar catch-up canônico antes de se tornar baseline; aceitar o cursor sem hidratar pode esconder OS cuja notificação Realtime foi perdida.");
+assert.match(route, /if \(status === "SUBSCRIBED"\) \{\s*\/\/[\s\S]*?void refreshLatestCloudState\(true\);/,
+  "Toda reconexão Realtime deve buscar novamente as OS canônicas que podem ter chegado enquanto o canal estava fora.");
+assert.match(route, /const handleVisibilityChange = \(\) => \{[\s\S]*?void refreshLatestCloudState\(true\);/,
+  "Ao voltar do segundo plano, o login deve recuperar automaticamente qualquer OS recebida durante a suspensão.");
+assert.match(route, /const handleOnline = \(\) => \{[\s\S]*?void refreshLatestCloudState\(true\);/,
+  "Ao recuperar a internet, o login deve buscar as OS canônicas sem depender de evento Realtime.");
+
 assert.match(route, /hydrateLocalSyncQueue/, "A sessão precisa hidratar a fila local durável antes de aceitar novos deltas.");
 assert.match(route, /if \(cloudReadyRef\.current\)[\s\S]{0,1800}getCloudStateSingleFlight\(\)/, "Um novo READY após reload do iframe precisa buscar e reenviar o estado canônico, mesmo se a rota pai já estava pronta.");
 assert.match(functions, /completionStatusCode: \["concluida", "concluída", "concluido", "concluído", "completed", "complete"\][\s\S]{0,220}row\.completion_status_code/, "A hidratação deve alinhar o código auxiliar à conclusão canônica sem reabrir OS antigas.");
