@@ -3245,7 +3245,9 @@ function DbsControlPage() {
           if (disposed || subscriptionGeneration !== realtimeSubscriptionGeneration) return;
           logSyncEvent("realtime_status", { status });
           if (status === "SUBSCRIBED") {
-            void refreshLatestCloudState();
+            // Realtime can reconnect after missing events while the device slept.
+            // Always reconcile the full server-filtered state on subscription.
+            void refreshLatestCloudState(true);
             setCloudError(null);
           } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
             logSyncEvent("realtime_retry", { status, delayMs: 3000 });
@@ -3289,7 +3291,11 @@ function DbsControlPage() {
         const cursorResult = await withDbsControlTransientRetry(() => getDbsControlSyncCursor());
         const nextCursor = cursorResult?.cursor ?? null;
         if (syncCursorRef.current === null) {
-          syncCursorRef.current = nextCursor;
+          // The first cursor is not proof that this device has the latest OS.
+          // Force an authoritative catch-up before accepting it as the baseline;
+          // otherwise an event missed before subscription/poll startup is lost.
+          const refreshed = await refreshLatestCloudState(true);
+          if (refreshed) syncCursorRef.current = nextCursor;
         } else if (nextCursor !== syncCursorRef.current) {
           const refreshed = await refreshLatestCloudState(true);
           if (refreshed) syncCursorRef.current = nextCursor;
@@ -3304,7 +3310,9 @@ function DbsControlPage() {
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         retryPendingSaveRef.current?.();
-        void refreshLatestCloudState();
+        // Resume from sleep/background with a canonical catch-up, not only a
+        // best-effort timestamp comparison which may miss an OS delivery.
+        void refreshLatestCloudState(true);
       }
     };
     const handleOfflineQueueImported = () => {
@@ -3326,7 +3334,8 @@ function DbsControlPage() {
     const handleOnline = () => {
       logSyncEvent("network_online");
       retryPendingSaveRef.current?.(true);
-      void refreshLatestCloudState();
+      // The device may have missed Realtime notifications while offline.
+      void refreshLatestCloudState(true);
     };
     const handleOffline = () => {
       logSyncEvent("network_offline");
