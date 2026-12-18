@@ -228,7 +228,8 @@ assert.ok(resolverStart >= 0 && resolverEnd > resolverStart, "O resolvedor segur
 const resolverSource = functions.slice(resolverStart, resolverEnd)
   .replace(/record: Record<string, any>,\s*orderRows: any\[\],\s*legacyMap: Map<string, string>/, "record, orderRows, legacyMap")
   .replace(/\(value: unknown\)/g, "(value)")
-  .replace(/new Set<string>\(/g, "new Set(");
+  .replace(/new Set<string>\(/g, "new Set(")
+  .replace(/\): string \| null \{/, ") {");
 const resolverContext = { Map, Set, String, Array };
 vm.runInNewContext(resolverSource + "\nthis.resolve = resolveDbsControlCollaboratorEquipmentOrderId;", resolverContext, { timeout: 2000 });
 const equipmentUuid = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
