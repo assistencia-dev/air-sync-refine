@@ -12,7 +12,7 @@ assert.match(core, /tag_code text,/, "A tabela permite TAG opcional; o cadastro 
 assert.match(functions, /DBS_EQUIPMENT_OS_REQUIRED/, "O servidor deve exigir uma OS de origem.");
 assert.match(functions, /changedOrders: any\[\] = \[\]/, "O fallback só pode examinar OS enviadas no mesmo delta.");
 assert.match(functions, /const linkedOrders = changedOrders\.filter\([\s\S]*?return linkedIds\.includes\(rawId\)/, "A OS candidata precisa referenciar exatamente o ID do equipamento.");
-assert.match(functions, /if \(linkedOrders\.length === 1\)[\s\S]{0,160}orderId = String\(linkedOrders\[0\]\?\.id/, "A origem só pode ser inferida quando houver uma única OS candidata.");
+assert.match(functions, /if \(linkedOrders\.length === 1\)[\s\S]{0,280}workOrderLegacyMap\.get\(linkedOrderId\)/, "A origem só pode ser inferida de uma única OS candidata e convertida pelo mapa canônico quando legada.");
 assert.match(functions, /persistDbsControlCollaboratorEquipmentCreates\([\s\S]{0,240}changes\.ordens \?\? \[\]/, "O persistidor recebe as OS do mesmo delta para recuperação segura do vínculo.");
 assert.match(functions, /workOrderLegacyMap: Map<string, string> = new Map\(\)/, "O fallback aceita apenas mapeamentos legados já resolvidos.");
 assert.match(functions, /workOrderLegacyMap\.get\(linkedOrderId\)/, "Uma OS legada só é aceita quando o mapa canônico já resolve seu ID.");
