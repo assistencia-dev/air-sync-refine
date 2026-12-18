@@ -5,10 +5,12 @@ const vm = require("node:vm");
 const route = fs.readFileSync("src/routes/_authenticated/dbs-control.tsx", "utf8");
 const functions = fs.readFileSync("src/lib/dbs-control.functions.ts", "utf8");
 const migration = fs.readFileSync("supabase/migrations/20261026143541_dbs_control_observability_outbox_worker.sql", "utf8");
+const deliveryMigration = fs.readFileSync("supabase/migrations/20261218130000_dbs_control_work_order_delivery_receipts.sql", "utf8");
 const worker = fs.readFileSync("supabase/functions/dbs-control-outbox-worker/index.ts", "utf8");
 const workflow = fs.readFileSync(".github/workflows/dbs-control-outbox-worker.yml", "utf8");
 const runner = fs.readFileSync("scripts/run-dbs-control-outbox-worker.mjs", "utf8");
 const iframe = fs.readFileSync("public/dbs-control.html", "utf8");
+const deliveryViewer = fs.readFileSync("public/dbs-control-os-viewer.js", "utf8");
 const shell = fs.readFileSync("public/dbs-control-shell.html", "utf8");
 const localSync = fs.readFileSync("src/lib/dbs-control.local-sync.ts", "utf8");
 const offlineEvidence = fs.readFileSync("public/dbs-control-offline-evidence.js", "utf8");
@@ -120,6 +122,22 @@ assert.match(iframe, /employee-signature-section/, "A assinatura do cliente prec
 assert.doesNotMatch(iframe, /employee-execution-body \.employee-finish-row \{\s*position:\s*sticky/, "Os botões de execução não podem ficar fixos sobre a área de assinatura.");
 assert.match(iframe, /employee-execution-body \.employee-finish-row \{[\s\S]*position: static !important/, "Ações de limpar/concluir precisam permanecer no fluxo do formulário.");
 assert.match(iframe, /employee-signature-section canvas\.sig-canvas[\s\S]*touch-action: none !important/, "A área de assinatura deve ocupar a própria largura sem perder o desenho por toque.");
+
+assert.match(deliveryMigration, /create table if not exists public\.dbs_control_work_order_delivery_receipts/, "O recibo de entrega deve ter armazenamento relacional aditivo próprio.");
+assert.match(deliveryMigration, /greatest\(existing\.received_version, excluded\.received_version\)/, "Uma confirmação atrasada não pode regredir a versão já recebida.");
+assert.match(deliveryMigration, /greatest\(existing\.viewed_version, excluded\.viewed_version\)/, "Uma confirmação atrasada não pode regredir a versão já visualizada.");
+assert.match(deliveryMigration, /revoke all on function public\.dbs_control_record_work_order_delivery_receipts\(jsonb\) from public, anon, authenticated/, "O RPC de recibos não pode ser chamado diretamente por sessões públicas/autenticadas.");
+assert.match(functions, /export const recordDbsControlWorkOrderDeliveryReceipts/, "O recibo precisa passar por uma ação autenticada do servidor.");
+assert.match(functions, /user\.role_key !== "COLABORADOR"/, "Somente o login ativo do colaborador pode confirmar o recebimento.");
+assert.match(functions, /client_out_of_base_scope/, "O recibo precisa respeitar a base autorizada do colaborador.");
+assert.match(route, /delivery_receipt_retry/, "Falhas transitórias de recibo precisam ficar em nova tentativa automática.");
+assert.match(route, /DBS_CONTROL_WORK_ORDERS_RECEIVED/, "O shell autenticado precisa processar a confirmação de OS incorporadas no iframe.");
+assert.match(route, /DBS_CONTROL_REQUEST_DELIVERY_STATUS/, "A administração precisa poder consultar o recibo da OS individual.");
+assert.match(iframe, /postCollaboratorDeliveryReceipts/, "O iframe deve confirmar recebimento somente depois de incorporar o estado.");
+assert.match(deliveryViewer, /DBS_CONTROL_WORK_ORDER_VIEWED/, "A visualização da OS pelo colaborador deve produzir recibo de leitura.");
+assert.match(deliveryViewer, /DBS_CONTROL_DELIVERY_STATUS_RESULT/, "O administrador deve ver o estado de recebimento/visualização no detalhe da OS.");
+assert.match(pwaWorker, /dbs-air-static-v11-delivery-receipts-20261218/, "O PWA deve atualizar o cache para carregar a nova confirmação de entrega.");
+
 
 const queueIsolationFixture = [
   { id: "elias-order", ownerUserId: "elias-user", status: "pending" },
