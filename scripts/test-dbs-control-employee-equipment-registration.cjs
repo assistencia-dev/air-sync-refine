@@ -226,7 +226,9 @@ const resolverStart = functions.indexOf("function resolveDbsControlCollaboratorE
 const resolverEnd = functions.indexOf("\nasync function persistDbsControlCollaboratorEquipmentCreates(", resolverStart);
 assert.ok(resolverStart >= 0 && resolverEnd > resolverStart, "O resolvedor seguro de OS de equipamento deve existir no backend.");
 const resolverSource = functions.slice(resolverStart, resolverEnd)
-  .replace(/record: Record<string, any>,\s*orderRows: any\[\],\s*legacyMap: Map<string, string>/, "record, orderRows, legacyMap");
+  .replace(/record: Record<string, any>,\s*orderRows: any\[\],\s*legacyMap: Map<string, string>/, "record, orderRows, legacyMap")
+  .replace(/\(value: unknown\)/g, "(value)")
+  .replace(/new Set<string>\(/g, "new Set(");
 const resolverContext = { Map, Set, String, Array };
 vm.runInNewContext(resolverSource + "\nthis.resolve = resolveDbsControlCollaboratorEquipmentOrderId;", resolverContext, { timeout: 2000 });
 const equipmentUuid = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
@@ -247,6 +249,9 @@ assert.equal(resolverContext.resolve({ id: equipmentUuid }, [], new Map()), null
 assert.equal(resolverContext.resolve({ id: equipmentUuid, ordemServicoId: "OS-LEGADA-1" }, [
   { id: orderUuid, equipamentosIds: [equipmentUuid] },
 ], new Map([["OS-LEGADA-1", orderUuid]])), orderUuid, "Uma OS legada só pode ser resolvida por mapeamento canônico existente.");
+assert.equal(resolverContext.resolve({ id: equipmentUuid }, [
+  { id: "OS-LEGADA-2", equipamentosIds: [equipmentUuid] },
+], new Map([["OS-LEGADA-2", orderUuid]])), orderUuid, "A relação explícita com OS legada só vale quando o mapa já resolve seu ID canônico.");
 assert.match(functions, /changes\.ordens \?\? \[\],[\s\S]*?workOrderLegacyMap/, "O backend deve receber o mesmo delta de OS e seu mapa legado.");
 assert.match(route, /recoverableEquipmentOsRequiredFailure[\s\S]*?hasUnambiguousDbsEquipmentOsReference\(command\.changes\)/,
   "Somente OS_REQUIRED com vínculo único no mesmo delta pode sair de erro terminal.");
@@ -255,7 +260,10 @@ const recoveryStart = route.indexOf("const hasUnambiguousDbsEquipmentOsReference
 const recoveryEnd = route.indexOf("\n    const hydrateLocalSyncQueue", recoveryStart);
 assert.ok(recoveryStart >= 0 && recoveryEnd > recoveryStart, "A fila precisa ter um gate explícito de recuperação.");
 const recoverySource = route.slice(recoveryStart, recoveryEnd)
-  .replace(/\(changes: Record<string, any>\)/, "(changes)");
+  .replace(/\(changes: Record<string, any>\)/, "(changes)")
+  .replace(/\(equipment: any\)/g, "(equipment)")
+  .replace(/\(value: unknown\)/g, "(value)")
+  .replace(/new Set<string>\(/g, "new Set(");
 const recoveryContext = { Set, String, Array };
 vm.runInNewContext(recoverySource + "\nthis.check = hasUnambiguousDbsEquipmentOsReference;", recoveryContext, { timeout: 2000 });
 assert.equal(recoveryContext.check({ equipamentos: [{ id: equipmentUuid }], ordens: [{ id: orderUuid, equipamentosIds: [equipmentUuid] }] }), true,
