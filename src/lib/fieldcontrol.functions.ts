@@ -1546,7 +1546,6 @@ export const reconcileFieldControlEquipmentEnvironments = createServerFn({ metho
           continue;
         }
         seenLocalIds.add(localId);
-        const clientName = normalizeText(client?.trade_name ?? client?.legal_name) || "Cliente";
         summary.equipment_matched += 1;
 
         if (normalizeText(matched.environment) && !isOpaqueFieldControlEnvironment(matched.environment)) {
