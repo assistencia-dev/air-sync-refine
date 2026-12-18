@@ -14,6 +14,8 @@ export interface DbsControlLocalSyncCommand {
   leaseUntil?: number | null;
   lastError?: string | null;
   conflicts?: unknown[];
+  /** Authenticated DBS user that created this local intent. Missing only on pre-isolation legacy records. */
+  ownerUserId?: string;
 }
 
 export interface DbsControlLocalSyncSummary {
@@ -22,6 +24,8 @@ export interface DbsControlLocalSyncSummary {
   conflict: number;
   error: number;
   quarantined: number;
+  /** Active legacy records with no safe login owner; preserved but never auto-replayed. */
+  unassigned: number;
   total: number;
 }
 
@@ -131,15 +135,27 @@ export async function listDbsControlLocalSyncCommands() {
   }
 }
 
-export async function getDbsControlLocalSyncSummary(): Promise<DbsControlLocalSyncSummary> {
+export async function getDbsControlLocalSyncSummary(ownerUserId?: string): Promise<DbsControlLocalSyncSummary> {
   const commands = await listDbsControlLocalSyncCommands();
-  return commands.reduce<DbsControlLocalSyncSummary>(
+  const normalizedOwnerId = String(ownerUserId ?? "").trim();
+  const unassigned = normalizedOwnerId
+    ? commands.filter((command) =>
+        !String(command.ownerUserId ?? "").trim()
+        && ["pending", "sending", "conflict", "error"].includes(command.status)
+      ).length
+    : 0;
+  // A login sees only its own commands. Pre-isolation records are counted
+  // separately so they can be surfaced without ever replaying them as this user.
+  const scopedCommands = normalizedOwnerId
+    ? commands.filter((command) => String(command.ownerUserId ?? "").trim() === normalizedOwnerId)
+    : commands;
+  return scopedCommands.reduce<DbsControlLocalSyncSummary>(
     (summary, command) => {
       summary[command.status] += 1;
       summary.total += 1;
       return summary;
     },
-    { pending: 0, sending: 0, conflict: 0, error: 0, quarantined: 0, total: 0 },
+    { pending: 0, sending: 0, conflict: 0, error: 0, quarantined: 0, unassigned, total: 0 },
   );
 }
 
@@ -198,8 +214,12 @@ export async function deleteDbsControlLocalSyncCommand(id: string) {
  * A page crash can leave a command in `sending`. Recover only leases that have
  * expired; a second tab must not duplicate a live request.
  */
-export async function recoverExpiredDbsControlLocalSyncCommands(now = Date.now()) {
-  const commands = await listDbsControlLocalSyncCommands();
+export async function recoverExpiredDbsControlLocalSyncCommands(now = Date.now(), ownerUserId?: string) {
+  const allCommands = await listDbsControlLocalSyncCommands();
+  const normalizedOwnerId = String(ownerUserId ?? "").trim();
+  const commands = normalizedOwnerId
+    ? allCommands.filter((command) => String(command.ownerUserId ?? "").trim() === normalizedOwnerId)
+    : allCommands;
   for (const command of commands) {
     if (command.status !== "sending" || Number(command.leaseUntil ?? 0) >= now) continue;
     await updateDbsControlLocalSyncCommand(command.id, {
@@ -209,10 +229,13 @@ export async function recoverExpiredDbsControlLocalSyncCommands(now = Date.now()
       lastError: "Sessão anterior interrompida; a intenção foi retomada sem descarte.",
     });
   }
-  return listDbsControlLocalSyncCommands();
+  const refreshed = await listDbsControlLocalSyncCommands();
+  return normalizedOwnerId
+    ? refreshed.filter((command) => String(command.ownerUserId ?? "").trim() === normalizedOwnerId)
+    : refreshed;
 }
 
-export async function withDbsControlLocalSyncLock<T>(operation: () => Promise<T>) {
+export async function withDbsControlLocalSyncLock<T>(ownerUserId: string, operation: () => Promise<T>) {
   const locks =
     typeof navigator !== "undefined"
       ? (
@@ -227,9 +250,12 @@ export async function withDbsControlLocalSyncLock<T>(operation: () => Promise<T>
           }
         ).locks
       : undefined;
+  const normalizedOwnerId = String(ownerUserId ?? "").trim();
+  if (!normalizedOwnerId) throw new Error("Não foi possível identificar o login responsável pela fila local.");
+  const lockName = `dbs-control-local-sync:${normalizedOwnerId}`;
   if (locks?.request) {
     const result = await locks.request(
-      "dbs-control-local-sync",
+      lockName,
       { ifAvailable: true },
       async (lock) => {
         if (!lock)
