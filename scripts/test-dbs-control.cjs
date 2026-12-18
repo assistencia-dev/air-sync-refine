@@ -365,7 +365,7 @@ assert.match(html, /if \(key === 'ordens' && forcedOrderId && dbsControlOrderMat
   "Uma OS submetida criticamente deve ser enviada mesmo se a base local antiga a considera concluída.");
 assert.match(html, /const requiredOrderId = String\(options\?\.requiredOrderId \?\? ''\)\.trim\(\)/,
   "O salvamento crítico deve validar o identificador de OS exigido.");
-assert.match(html, /if \(requiredOrderId && !dbsControlDeltaHasRows\(changes\)\)[\s\S]*?throw new Error\(/,
+assert.match(html, /if \(!dbsControlDeltaHasRows\(changes\)\) \{\s*if \(requiredOrderId\) \{\s*throw new Error\(/,
   "O fechamento crítico nunca pode retornar noop silenciosamente quando nenhum delta foi gerado.");
 assert.match(html, /critical: options\?\.critical === true/,
   "A fila local durável deve preservar a prioridade crítica do fechamento para o shell autenticado.");
