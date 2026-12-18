@@ -262,7 +262,8 @@ assert.match(iframe, /part_id: peca\.id[\s\S]*?sku: peca\.sku/,
 const helperStart = functions.indexOf("function aggregateDbsControlResolvedWorkOrderParts");
 const helperEnd = functions.indexOf("\nasync function resolveDbsControlWorkOrderPartId", helperStart);
 assert.ok(helperStart >= 0 && helperEnd > helperStart, "The pure part aggregation helper must be present for unit validation.");
-const helperSource = functions.slice(helperStart, helperEnd);
+const helperSource = functions.slice(helperStart, helperEnd)
+  .replace("function aggregateDbsControlResolvedWorkOrderParts(parts: any[]) {", "function aggregateDbsControlResolvedWorkOrderParts(parts) {");
 const helperContext = { Map, Math, Number, String };
 vm.runInNewContext(helperSource + String.raw`
   const aggregated = aggregateDbsControlResolvedWorkOrderParts([
