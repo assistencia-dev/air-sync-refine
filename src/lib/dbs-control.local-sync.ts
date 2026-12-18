@@ -183,7 +183,7 @@ export function canSafelyAdoptDbsControlLegacyCommand(
       canonical.tecnicoId ?? canonical.employeeId ?? canonical.assigned_employee_id ?? "",
     ).trim();
     const status = normalize(canonical.status ?? canonical.situacao ?? canonical.statusOS)
-      .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     const isTerminal = terminalStatuses.has(status)
       || Boolean(canonical.completed_at ?? canonical.completedAt ?? canonical.concluidoEm)
       || Boolean(canonical.deleted_at ?? canonical.deletedAt ?? canonical.excluidaEm);
