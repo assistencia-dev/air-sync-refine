@@ -3132,6 +3132,7 @@ function DbsControlPage() {
             iframeRef.current?.contentWindow?.postMessage({
               type: "DBS_CONTROL_COLLABORATOR_CLOUD_ADDITIONS",
               state: latestCloudState,
+              pendingChanges: mergeDbsControlChanges(pendingChangesRef.current, queuedChangesRef.current ?? {}),
               updated_at: latest.updated_at,
             }, window.location.origin);
             cloudUpdatedAtRef.current = latest.updated_at;
