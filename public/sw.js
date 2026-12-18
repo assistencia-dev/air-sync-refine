@@ -1,5 +1,5 @@
 /* DBS AIR PWA: cache public static assets and only the static technician iframe shell. Never cache authenticated app routes or API data. */
-const CACHE_NAME = "dbs-air-static-v10-sync-ack-signature-layout-20261218";
+const CACHE_NAME = "dbs-air-static-v11-delivery-receipts-20261218";
 const STATIC_ASSET = /\.(?:js|css|svg|png|jpe?g|webp|woff2?|ttf|ico)$/i;
 
 self.addEventListener("install", (event) => {
@@ -17,7 +17,7 @@ self.addEventListener("install", (event) => {
       "/dbs-control-company-groups.js?v=20261216-company-groups-1",
       "/dbs-control-pmoc-route.js?v=20261201-2",
       "/dbs-control-employee-nav.js?v=20261029-ops-workspace-1",
-      "/dbs-control-os-viewer.js?v=20261111-phase3-car-gas-1&recovery=20261117",
+      "/dbs-control-os-viewer.js?v=20261218-delivery-receipts-1",
       "/dbs-control-ux.js?v=20261114-erp-clean-ui-2&rev=20261209-os-filter-combo-ux-1-20261211-safe-media-url-1",
       "/dbs-control-observations.js?v=20261011-main-1",
       "/dbs-control-technician-route.js?v=20261125-11",
