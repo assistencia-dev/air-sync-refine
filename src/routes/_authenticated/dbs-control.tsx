@@ -28,6 +28,7 @@ import {
   saveFieldControlApiKey,
   testFieldControlConnection,
   syncFieldControl,
+  reconcileFieldControlEquipmentEnvironments,
   getFieldControlImportedState,
   getFieldControlWorkOrderDetails,
 } from "@/lib/fieldcontrol.functions";
@@ -2557,6 +2558,24 @@ function DbsControlPage() {
           } else if (action === "test") {
             const result = await testFieldControlConnection();
             iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_FIELDCONTROL_RESULT", action, ok: true, result }, window.location.origin);
+          } else if (action === "environment_preview" || action === "environment_apply") {
+            const result = await reconcileFieldControlEquipmentEnvironments({
+              data: { mode: action === "environment_apply" ? "apply" : "preview" },
+            });
+            if (action === "environment_apply" && result?.ok) {
+              const cloud = await getCloudStateSingleFlight();
+              if (cloud?.state) iframeRef.current?.contentWindow?.postMessage({
+                type: "DBS_CONTROL_CLOUD_STATE",
+                state: cloud.state,
+                baseState: cloud.state,
+              }, window.location.origin);
+            }
+            iframeRef.current?.contentWindow?.postMessage({
+              type: "DBS_CONTROL_FIELDCONTROL_RESULT",
+              action,
+              ok: true,
+              result,
+            }, window.location.origin);
           } else if (action === "sync_preview" || action === "sync_apply") {
             const result = await syncFieldControl({ data: { mode: action === "sync_apply" ? "apply" : "preview" } });
             if (action === "sync_apply" && result?.ok && (result as any)?.status !== "error") {
