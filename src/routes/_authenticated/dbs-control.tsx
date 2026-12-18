@@ -715,6 +715,11 @@ function DbsControlPage() {
   };
 
   useEffect(() => {
+    const syncOwnerUserId = String(profile.data?.id ?? "").trim();
+    // Do not hydrate, send or classify a local queue until the canonical
+    // authenticated DBS profile has been resolved.
+    if (!syncOwnerUserId) return;
+
     const logSyncEvent = (event: string, details: Record<string, unknown> = {}) => {
       const entry = JSON.stringify({ scope: "dbs-control-sync", event, at: new Date().toISOString(), ...details });
       if (event.includes("error") || event.includes("conflict") || event.includes("retry")) console.warn(entry);
@@ -761,24 +766,31 @@ function DbsControlPage() {
     };
 
     const postLocalSyncStatus = async (fallbackStatus?: "synced" | "pending" | "conflict" | "error") => {
-      const summary = await getDbsControlLocalSyncSummary();
+      const summary = await getDbsControlLocalSyncSummary(syncOwnerUserId);
       const pendingCount = summary.pending + summary.sending + summary.error;
       const failedCommand = [...localSyncCommandsRef.current.values()]
-        .filter((command) => ["pending", "sending", "error"].includes(command.status) && Boolean(command.lastError))
+        .filter((command) => ["pending", "sending", "error", "conflict"].includes(command.status) && Boolean(command.lastError))
         .sort((a, b) => b.updatedAt - a.updatedAt)[0];
       const status = summary.conflict > 0
         ? "conflict"
         : pendingCount > 0
           ? "pending"
-          : (fallbackStatus ?? "synced");
+          : summary.unassigned > 0
+            ? "synced"
+            : (fallbackStatus ?? "synced");
+      const messages: string[] = [];
+      if (summary.unassigned > 0) {
+        messages.push(`Há ${summary.unassigned} registro(s) de uma fila antiga sem identificação segura de login. Permanecem preservados no aparelho e não serão enviados por outra conta.`);
+      }
+      if (failedCommand?.lastError) {
+        messages.push(`Nova tentativa pendente: ${String(failedCommand.lastError).slice(0, 500)}. A intenção local foi preservada.`);
+      }
       iframeRef.current?.contentWindow?.postMessage({
         type: "DBS_CONTROL_SYNC_STATUS",
         status,
         pendingCount,
         localQueue: summary,
-        error: failedCommand?.lastError
-          ? `Nova tentativa pendente: ${String(failedCommand.lastError).slice(0, 500)}. A intenção local foi preservada.`
-          : undefined,
+        error: messages.length ? messages.join(" ") : undefined,
       }, window.location.origin);
     };
 
@@ -806,6 +818,7 @@ function DbsControlPage() {
       const existing = localSyncCommandsRef.current.get(id);
       const command: DbsControlLocalSyncCommand = {
         id,
+        ownerUserId: existing?.ownerUserId ?? syncOwnerUserId,
         requestIds: [...new Set([...(existing?.requestIds ?? []), ...requestIds].filter(Boolean))],
         changes: dbsControlClone(changes) as Record<string, any[]>,
         status,
@@ -837,7 +850,7 @@ function DbsControlPage() {
         .filter((command) => {
           if (command.status === "conflict" || command.status === "quarantined") return false;
           // A live lease belongs to another tab/session. Never force a second
-          // request for it; recoverExpiredDbsControlLocalSyncCommands() is the
+          // request for it; recoverExpiredDbsControlLocalSyncCommands(Date.now(), syncOwnerUserId) is the
           // only path allowed to reclaim a sending command.
           if (command.status === "sending" && Number(command.leaseUntil ?? 0) > now) return false;
           if (force) return command.status === "pending" || command.status === "error" || command.status === "sending";
@@ -889,7 +902,7 @@ function DbsControlPage() {
     const hydrateLocalSyncQueue = async () => {
       if (localSyncHydrationRef.current) return localSyncHydrationRef.current;
       localSyncHydrationRef.current = (async () => {
-        let commands = await recoverExpiredDbsControlLocalSyncCommands();
+        let commands = await recoverExpiredDbsControlLocalSyncCommands(Date.now(), syncOwnerUserId);
         // Reclaim recoverable error records left by older builds. Preserve the
         // payload and request IDs exactly; retrying uses the same idempotency key.
         const recoverableErrors = commands.filter((command) => {
@@ -922,7 +935,7 @@ function DbsControlPage() {
           });
         }
         if (recoverableErrors.length) {
-          commands = await recoverExpiredDbsControlLocalSyncCommands();
+          commands = await recoverExpiredDbsControlLocalSyncCommands(Date.now(), syncOwnerUserId);
           logSyncEvent("local_sync_errors_recovered", {
             count: recoverableErrors.length,
             equipmentOsRequiredRecovered: recoverableErrors.filter((command) =>
@@ -944,7 +957,7 @@ function DbsControlPage() {
             lastError: "Comando legado de reconciliação automática isolado; nenhuma regravação foi executada.",
             updatedAt: Date.now(),
           })));
-          commands = await recoverExpiredDbsControlLocalSyncCommands();
+          commands = await recoverExpiredDbsControlLocalSyncCommands(Date.now(), syncOwnerUserId);
         }
         localSyncCommandsRef.current = new Map(commands.map((command) => [command.id, command]));
         if (!pendingChangesRef.current) promoteNextLocalSyncCommand();
@@ -968,7 +981,7 @@ function DbsControlPage() {
         // Releia o IndexedDB no vencimento do backoff, recupere leases órfãos
         // e só então promova a intenção mais antiga. O payload e requestId
         // permanecem inalterados durante toda a recuperação.
-        void recoverExpiredDbsControlLocalSyncCommands()
+        void recoverExpiredDbsControlLocalSyncCommands(Date.now(), syncOwnerUserId)
           .then((commands) => {
             localSyncCommandsRef.current = new Map(commands.map((command) => [command.id, command]));
             if (!pendingChangesRef.current) promoteNextLocalSyncCommand();
@@ -1072,7 +1085,7 @@ function DbsControlPage() {
           return;
         }
 
-        const result = await withDbsControlLocalSyncLock(() => withDbsControlTransientRetry(() =>
+        const result = await withDbsControlLocalSyncLock(syncOwnerUserId, () => withDbsControlTransientRetry(() =>
           applyDbsControlDelta({ data: { requestId: batchId, changes } }),
         ));
         const conflicts = Array.isArray(result.conflicts) ? result.conflicts : [];
@@ -3402,7 +3415,7 @@ function DbsControlPage() {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       employeeFrameDocumentRef.current = null;
     };
-  }, []);
+  }, [profile.data?.id]);
 
   if (profile.isLoading || access.isLoading) {
     return <div className="min-h-screen grid place-items-center bg-slate-50 text-sm text-slate-500">Carregando DBS CONTROL...</div>;
