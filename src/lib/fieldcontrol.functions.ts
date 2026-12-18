@@ -1414,9 +1414,11 @@ export const reconcileFieldControlEquipmentEnvironments = createServerFn({ metho
       summary.customers_fetched = customers.length;
       summary.equipment_fetched = externalEquipment.length;
 
-      const localClientById = new Map<string, any>(
-        clients.map((client: any) => [String(client.id), client]),
-      );
+      const localClientEntries: Array<[string, any]> = clients.map((client: any) => [
+        String(client.id),
+        client,
+      ]);
+      const localClientById = new Map<string, any>(localClientEntries);
       const localClientsByDocument = new Map<string, any[]>();
       const localClientsByName = new Map<string, any[]>();
       for (const client of clients as any[]) {
@@ -1474,9 +1476,11 @@ export const reconcileFieldControlEquipmentEnvironments = createServerFn({ metho
       }
       summary.customers_matched = localClientByExternalId.size;
 
-      const localEquipmentById = new Map<string, any>(
-        (localEquipment as any[]).map((item: any) => [String(item.id), item]),
-      );
+      const localEquipmentEntries: Array<[string, any]> = (localEquipment as any[]).map((item: any) => [
+        String(item.id),
+        item,
+      ]);
+      const localEquipmentById = new Map<string, any>(localEquipmentEntries);
       const localEquipmentByClient = new Map<string, any[]>();
       for (const equipment of localEquipment as any[]) {
         const clientId = String(equipment.client_id ?? "");
