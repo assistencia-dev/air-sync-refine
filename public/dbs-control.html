@@ -4643,6 +4643,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     <button id="dbs-fc-preview-static" class="btn btn-secondary btn-sm" type="button">Pré-visualizar sincronização</button>
                     <button id="dbs-fc-apply-static" class="btn btn-success btn-sm" type="button">Sincronizar base</button>
                 </div>
+                <div style="margin-top:16px;padding-top:14px;border-top:1px solid #e2e8f0;">
+                    <strong style="display:block;font-size:12px;">Identificação de ambientes nos equipamentos existentes</strong>
+                    <p style="margin:5px 0 10px;font-size:10px;color:var(--text-muted);max-width:760px;">Recupera o nome legível do ambiente no FieldControl e atualiza somente equipamentos já cadastrados com referência técnica ou ambiente vazio. Não cria equipamentos nem altera OS, assinaturas ou histórico. A prévia não grava alterações.</p>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button id="dbs-fc-env-preview-static" class="btn btn-secondary btn-sm" type="button">Pré-visualizar ambientes</button>
+                        <button id="dbs-fc-env-apply-static" class="btn btn-primary btn-sm" type="button">Atualizar identificação dos ambientes</button>
+                    </div>
+                </div>
                 <div id="dbs-fc-message-static" style="margin-top:12px;font-size:11px;color:var(--text-muted);"></div>
                 <div id="dbs-fc-summary-static" style="display:none;margin-top:12px;"></div>
             </div>
@@ -12248,6 +12256,8 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             document.getElementById('dbs-fc-test-static').onclick=function(){send('test');};
             document.getElementById('dbs-fc-preview-static').onclick=function(){send('sync_preview');};
             document.getElementById('dbs-fc-apply-static').onclick=function(){if(confirm('A sincronização é não destrutiva e não apaga registros existentes. Continuar?'))send('sync_apply');};
+            document.getElementById('dbs-fc-env-preview-static').onclick=function(){send('environment_preview');};
+            document.getElementById('dbs-fc-env-apply-static').onclick=function(){if(confirm('Atualizar somente o campo Ambiente dos equipamentos existentes que tiverem correspondência exata e única no FieldControl? OS, assinaturas, anexos, histórico, TAG, série e vínculos não serão alterados.'))send('environment_apply');};
             window.addEventListener('message',function(event){
                 if (event.origin !== window.location.origin || event.source !== window.parent) return;
                 const m=event.data||{};
@@ -12256,6 +12266,21 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const result=m.result||{};
                 if(m.action==='status'){const configured=!!result.configured;status.textContent=configured?'Configurado':'Não configurado';status.style.background=configured?'#dcfce7':'#f1f5f9';status.style.color=configured?'#166534':'#64748b';msg.textContent=configured?'Chave já configurada no servidor.':'';return;}
                 if(m.action==='save_key'||m.action==='test'){status.textContent='Conectado';status.style.background='#dcfce7';status.style.color='#166534';msg.textContent=m.action==='save_key'?'Chave salva e conexão validada com sucesso.':'Conexão FieldControl validada.';return;}
+                if(m.action==='environment_preview'||m.action==='environment_apply'){
+                    const s=result.summary||{};
+                    const cards=[
+                        ['Clientes identificados',s.customers_matched],
+                        ['Equipamentos correspondentes',s.equipment_matched],
+                        ['Ambientes recuperados',s.environments_resolved],
+                        ['Equipamentos atualizados',s.updated],
+                        ['Sem nome na fonte',s.unresolved],
+                        ['Correspondência ambígua',s.ambiguous]
+                    ];
+                    summary.style.display='block';
+                    summary.innerHTML='<div style="font-weight:900;margin-bottom:8px;">'+(m.action==='environment_apply'?'Reconciliação de ambientes concluída':'Prévia da identificação dos ambientes')+'</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;">'+cards.map(function(x){return '<div style="padding:9px;border:1px solid #e2e8f0;border-radius:9px;background:#f8fafc;"><small style="display:block;font-size:9px;color:#64748b;font-weight:800;text-transform:uppercase;">'+x[0]+'</small><b style="display:block;margin-top:3px;">'+String(Number(x[1]||0))+'</b></div>';}).join('')+'</div>';
+                    msg.textContent=(result.errors&&result.errors.length)?result.errors.join(' | '):(m.action==='environment_apply'?'Somente o campo Ambiente dos equipamentos encontrados foi atualizado.':'Prévia concluída. Nenhum equipamento foi alterado.');
+                    return;
+                }
                 const s=result.summary||{};
                 const rows=[['Clientes',s.customers?.fetched,s.customers?.upserted],['Locais',s.sites?.fetched,s.sites?.upserted],['Equipamentos',s.equipment?.fetched,s.equipment?.upserted],['Serviços',s.services?.fetched,s.services?.upserted],['OS',s.orders?.fetched,s.orders?.upserted],['Técnicos',s.employees?.fetched,'—']];
                 summary.style.display='block';

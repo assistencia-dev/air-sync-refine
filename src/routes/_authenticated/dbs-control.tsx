@@ -28,6 +28,7 @@ import {
   saveFieldControlApiKey,
   testFieldControlConnection,
   syncFieldControl,
+  reconcileFieldControlEquipmentEnvironments,
   getFieldControlImportedState,
   getFieldControlWorkOrderDetails,
 } from "@/lib/fieldcontrol.functions";
@@ -2557,6 +2558,25 @@ function DbsControlPage() {
           } else if (action === "test") {
             const result = await testFieldControlConnection();
             iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_FIELDCONTROL_RESULT", action, ok: true, result }, window.location.origin);
+          } else if (action === "environment_preview" || action === "environment_apply") {
+            const result = await reconcileFieldControlEquipmentEnvironments({
+              data: { mode: action === "environment_apply" ? "apply" : "preview" },
+            });
+            if (action === "environment_apply" && result?.ok) {
+              // Force a fresh relational read after the narrowly scoped update.
+              const cloud = await getDbsControlCloudState();
+              if (cloud?.state) iframeRef.current?.contentWindow?.postMessage({
+                type: "DBS_CONTROL_CLOUD_STATE",
+                state: cloud.state,
+                baseState: cloud.state,
+              }, window.location.origin);
+            }
+            iframeRef.current?.contentWindow?.postMessage({
+              type: "DBS_CONTROL_FIELDCONTROL_RESULT",
+              action,
+              ok: true,
+              result,
+            }, window.location.origin);
           } else if (action === "sync_preview" || action === "sync_apply") {
             const result = await syncFieldControl({ data: { mode: action === "sync_apply" ? "apply" : "preview" } });
             if (action === "sync_apply" && result?.ok && (result as any)?.status !== "error") {
@@ -3566,8 +3586,8 @@ function DbsControlPage() {
   // The shell is intentionally isolated in a full-width block so a stale
   // preview/debug node can never render beside the actual DBS CONTROL UI.
   const src = employeeMode
-    ? `/dbs-control.html?mode=employee&employee_id=${encodeURIComponent(access.data.employee?.id ?? "")}&employee_name=${encodeURIComponent(employeeName)}&employee_email=${encodeURIComponent(access.data.employee?.email ?? "")}&can_issue_os=${access.data.employee?.can_issue_work_orders ? "1" : "0"}&base_active=${access.data.employee?.base_active ? "1" : "0"}&base_name=${encodeURIComponent(access.data.employee?.base_name ?? "")}&v=20261209-technician-management-2-20261209-technician-lifecycle-1-20261209-collaborator-equipment-registration-1-20261209-os-grids-1-20261209-os-filter-combo-ux-1-20261211-employee-execution-stability-1-20261211-day-activities-list-only-1-20261211-postmessage-origin-1-20261216-equipment-environment-visibility-1-20261216-mobile-equipment-search-1-20261216-os-company-group-filter-1-20261216-os-scheduling-backdating-1-20261218-per-user-sync-queue-2-20261218-green-ack-signature-layout-1`
-    : "/dbs-control.html?v=20261209-technician-management-2-20261209-technician-lifecycle-1-20261209-collaborator-equipment-registration-1-20261209-os-grids-1-20261209-os-filter-combo-ux-1-20261211-employee-execution-stability-1-20261211-day-activities-list-only-1-20261211-postmessage-origin-1-20261216-equipment-environment-visibility-1-20261216-mobile-equipment-search-1-20261216-os-company-group-filter-1-20261216-os-scheduling-backdating-1-20261218-per-user-sync-queue-2-20261218-green-ack-signature-layout-1"
+    ? `/dbs-control.html?mode=employee&employee_id=${encodeURIComponent(access.data.employee?.id ?? "")}&employee_name=${encodeURIComponent(employeeName)}&employee_email=${encodeURIComponent(access.data.employee?.email ?? "")}&can_issue_os=${access.data.employee?.can_issue_work_orders ? "1" : "0"}&base_active=${access.data.employee?.base_active ? "1" : "0"}&base_name=${encodeURIComponent(access.data.employee?.base_name ?? "")}&v=20261209-technician-management-2-20261209-technician-lifecycle-1-20261209-collaborator-equipment-registration-1-20261209-os-grids-1-20261209-os-filter-combo-ux-1-20261211-employee-execution-stability-1-20261211-day-activities-list-only-1-20261211-postmessage-origin-1-20261216-equipment-environment-visibility-1-20261216-mobile-equipment-search-1-20261216-os-company-group-filter-1-20261216-os-scheduling-backdating-1-20261218-per-user-sync-queue-2-20261218-green-ack-signature-layout-1-20261218-fieldcontrol-environments-1`
+    : "/dbs-control.html?v=20261209-technician-management-2-20261209-technician-lifecycle-1-20261209-collaborator-equipment-registration-1-20261209-os-grids-1-20261209-os-filter-combo-ux-1-20261211-employee-execution-stability-1-20261211-day-activities-list-only-1-20261211-postmessage-origin-1-20261216-equipment-environment-visibility-1-20261216-mobile-equipment-search-1-20261216-os-company-group-filter-1-20261216-os-scheduling-backdating-1-20261218-per-user-sync-queue-2-20261218-green-ack-signature-layout-1-20261218-fieldcontrol-environments-1"
 
   if (employeeMode) {
     return (

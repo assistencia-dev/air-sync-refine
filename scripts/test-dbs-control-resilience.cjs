@@ -411,8 +411,8 @@ assert.match(iframe, /get\('offline'\) === '1'\) return true/, "O modo offline n
 assert.match(offlineEvidence, /storeEvidence\(item, offlinePackageKey\)/, "Fotos e assinaturas offline precisam ser criptografadas antes de persistir.");
 assert.match(pwaWorker, /request\.mode === "navigate"/, "O PWA deve abrir a tela PIN-gated quando a navegação falhar sem internet.");
 assert.match(pwaWorker, /request\.mode === "navigate" && url\.origin === self\.location\.origin && \(technicianShell \|\| offlineEntry\)/, "O fallback offline não pode interceptar navegações administrativas ou de clientes.");
-assert.match(pwaWorker, /if \(technicianShell\) \{[\s\S]*cachedShell = await cache\.match\(request, \{ ignoreSearch: true \}\)/, "O iframe do DBS Control deve recuperar o HTML estático próprio, sem cair na tela de desbloqueio recursiva.");
-assert.match(pwaWorker, /cache\.match\(request, \{ ignoreSearch: technicianShell \|\| STATIC_ASSET\.test\(url\.pathname\) \}\)/, "O PWA deve recuperar o shell e os assets versionados de cache sem armazenar rotas autenticadas.");
+assert.match(pwaWorker, /if \(technicianShell\) \{[\s\S]*cachedShell = await cache\.match\(request\) \|\| await cache\.match\("\/dbs-control\.html"\)/, "O iframe deve preferir o shell da mesma versão e manter fallback para o HTML offline já armazenado.");
+assert.match(pwaWorker, /cache\.match\(request, \{ ignoreSearch: STATIC_ASSET\.test\(url\.pathname\) \}\)/, "O PWA deve respeitar a versão do HTML do colaborador e continuar ignorando query strings apenas para assets estáticos.");
 assert.doesNotThrow(() => new vm.Script(offlineSecure), "O módulo criptográfico offline precisa ter sintaxe JavaScript válida.");
 assert.doesNotThrow(() => new vm.Script(offlineLauncher), "O lançador offline precisa ter sintaxe JavaScript válida.");
 

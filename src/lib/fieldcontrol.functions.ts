@@ -160,6 +160,46 @@ function pickName(item: any) {
   return normalizeText(item?.name ?? item?.legalName ?? item?.tradeName ?? item?.description);
 }
 
+function isOpaqueFieldControlEnvironment(value: unknown) {
+  const raw = normalizeText(value);
+  if (!raw) return false;
+  const isReference = (candidate: string) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?::[a-z0-9_-]+)?$/i.test(candidate);
+  if (isReference(raw)) return true;
+  try {
+    const decoded = Buffer.from(raw, "base64").toString("utf8").trim();
+    return isReference(decoded);
+  } catch {
+    return false;
+  }
+}
+
+function fieldControlEquipmentEnvironment(
+  equipment: any,
+  environmentNameByLocationId: Map<string, string>,
+) {
+  const directNames = [
+    equipment?.location?.name,
+    equipment?.location?.description,
+    equipment?.locationName,
+    equipment?.environment?.name,
+    equipment?.environment?.description,
+    equipment?.environmentName,
+    equipment?.room?.name,
+    equipment?.roomName,
+    typeof equipment?.location === "string" ? equipment.location : "",
+  ];
+  for (const candidate of directNames) {
+    const name = normalizeText(candidate);
+    if (name && !isOpaqueFieldControlEnvironment(name)) return name;
+  }
+
+  const locationId = pickId(equipment?.location)
+    || normalizeText(equipment?.locationId ?? equipment?.siteId);
+  const mappedName = locationId ? normalizeText(environmentNameByLocationId.get(locationId)) : "";
+  return mappedName && !isOpaqueFieldControlEnvironment(mappedName) ? mappedName : "";
+}
+
 let lastFieldControlRequestAt = 0;
 
 async function fetchJson(path: string, apiKey: string) {
@@ -857,6 +897,7 @@ export const syncFieldControl = createServerFn({ method: "POST" })
       const equipmentByCustomer = new Map<string, any[]>();
       const equipmentLocalByExternal = new Map<string, string>();
       const localSiteByExternal = new Map<string, string>();
+      const environmentNameByLocationId = new Map<string, string>();
       for (const eq of allEquipment) {
         const customerId = pickId(eq?.customer) || normalizeText(eq?.customerId ?? eq?.clientId ?? eq?.client?.id);
         if (!customerId) continue;
@@ -891,6 +932,10 @@ export const syncFieldControl = createServerFn({ method: "POST" })
               for (let index = 0; index < locations.length; index += 1) {
                 const location = locations[index];
                 const locationId = pickId(location) || `location:${externalCustomerId}:${index}`;
+                const locationName = normalizeText(location?.name ?? location?.description);
+                if (locationName && !isOpaqueFieldControlEnvironment(locationName)) {
+                  environmentNameByLocationId.set(locationId, locationName);
+                }
                 const locationRef = await supabaseAdmin
                   .from("dbs_control_external_refs")
                   .select("local_id")
@@ -981,7 +1026,11 @@ export const syncFieldControl = createServerFn({ method: "POST" })
             model: normalizeText(eq.model ?? eq.modelName) || null,
             serial_number: normalizeText(eq.number ?? eq.serialNumber ?? eq.serial ?? eq.serie) || null,
             capacity: normalizeText(eq.capacity ?? eq.capacityValue) || null,
-            environment: normalizeText(eq.location?.id ?? eq.locationName ?? eq.location) || null,
+            // Nunca grave o ID externo de uma localização no campo exibido como ambiente.
+            // Se a API não devolver o nome legível, preserve o valor atual do equipamento.
+            ...(fieldControlEquipmentEnvironment(eq, environmentNameByLocationId)
+              ? { environment: fieldControlEquipmentEnvironment(eq, environmentNameByLocationId) }
+              : {}),
             installation_date: normalizeDate(eq.installationDate ?? eq.installedAt ?? eq.createdAt),
             technical_notes: normalizeText(eq.notes ?? eq.observations) || null,
             updated_at: new Date().toISOString(),
@@ -1285,3 +1334,305 @@ export const syncFieldControl = createServerFn({ method: "POST" })
       throw new Error(message);
     }
   });
+
+/**
+ * Reconcilia somente o nome do ambiente em equipamentos já existentes.
+ * Não cria clientes/equipamentos, não altera OS nem vínculos operacionais.
+ * A correspondência exige cliente identificado e TAG/série exata e única.
+ */
+export const reconcileFieldControlEquipmentEnvironments = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { mode?: "preview" | "apply" }) => ({
+    mode: input?.mode === "apply" ? "apply" as const : "preview" as const,
+  }))
+  .handler(async ({ context, data }) => {
+    const user = await requireDbsControlAdmin(context);
+    const companyId = user.company_id as string;
+    const integration = await getIntegration(companyId);
+    if (!integration?.api_key || integration.status !== "ativo") {
+      throw new Error("Configure e teste a chave API do FieldControl antes de recuperar os nomes dos ambientes.");
+    }
+
+    const run = await supabaseAdmin.from("dbs_control_sync_runs").insert({
+      company_id: companyId,
+      provider: "fieldcontrol",
+      mode: data.mode,
+      status: "running",
+      created_by_user_id: user.id,
+    }).select("id").single();
+    if (run.error) throw new Error(run.error.message);
+
+    const runId = String(run.data.id);
+    const errors: string[] = [];
+    const summary: Record<string, any> = {
+      customers_fetched: 0,
+      equipment_fetched: 0,
+      customers_matched: 0,
+      equipment_matched: 0,
+      environments_resolved: 0,
+      updated: 0,
+      unresolved: 0,
+      ambiguous: 0,
+      skipped_readable: 0,
+      samples: [],
+    };
+
+    try {
+      const [
+        customersResult,
+        externalEquipmentResult,
+        clientsResult,
+        localEquipmentResult,
+        clientRefsResult,
+        equipmentRefsResult,
+      ] = await Promise.all([
+        listAll("/customers", integration.api_key),
+        listAll("/equipments", integration.api_key),
+        supabaseAdmin.from("dbs_control_clients").select("id,legal_name,trade_name,cnpj"),
+        supabaseAdmin.from("dbs_control_equipment")
+          .select("id,client_id,tag_code,serial_number,environment"),
+        supabaseAdmin.from("dbs_control_external_refs")
+          .select("external_id,local_id")
+          .eq("company_id", companyId)
+          .eq("provider", "fieldcontrol")
+          .eq("entity_type", "client"),
+        supabaseAdmin.from("dbs_control_external_refs")
+          .select("external_id,local_id")
+          .eq("company_id", companyId)
+          .eq("provider", "fieldcontrol")
+          .eq("entity_type", "equipment"),
+      ]);
+
+      for (const result of [clientsResult, localEquipmentResult, clientRefsResult, equipmentRefsResult]) {
+        if (result.error) throw new Error(result.error.message);
+      }
+
+      const customers = customersResult.items;
+      const externalEquipment = externalEquipmentResult.items;
+      const clients = clientsResult.data ?? [];
+      const localEquipment = localEquipmentResult.data ?? [];
+      summary.customers_fetched = customers.length;
+      summary.equipment_fetched = externalEquipment.length;
+
+      const localClientEntries: Array<[string, any]> = clients.map((client: any) => [
+        String(client.id),
+        client,
+      ]);
+      const localClientById = new Map<string, any>(localClientEntries);
+      const localClientsByDocument = new Map<string, any[]>();
+      const localClientsByName = new Map<string, any[]>();
+      for (const client of clients as any[]) {
+        const document = normalizeText(client.cnpj).replace(/\D/g, "");
+        if (document) {
+          const bucket = localClientsByDocument.get(document) ?? [];
+          bucket.push(client);
+          localClientsByDocument.set(document, bucket);
+        }
+        for (const name of [client.trade_name, client.legal_name]) {
+          const key = normalizeKey(name);
+          if (!key) continue;
+          const bucket = localClientsByName.get(key) ?? [];
+          if (!bucket.some((item: any) => String(item.id) === String(client.id))) bucket.push(client);
+          localClientsByName.set(key, bucket);
+        }
+      }
+
+      const localClientByExternalId = new Map<string, string>();
+      for (const ref of clientRefsResult.data ?? []) {
+        if (ref.local_id && localClientById.has(String(ref.local_id))) {
+          localClientByExternalId.set(String(ref.external_id), String(ref.local_id));
+        }
+      }
+      for (const customer of customers) {
+        const externalId = pickId(customer);
+        if (!externalId || localClientByExternalId.has(externalId)) continue;
+        const documents = [
+          customer?.cnpj,
+          customer?.document,
+          customer?.taxId,
+          customer?.documentNumber,
+        ].map((value: unknown) => normalizeText(value).replace(/\D/g, "")).filter(Boolean);
+        let candidates: any[] = [];
+        for (const document of documents) {
+          const matches = localClientsByDocument.get(document) ?? [];
+          if (matches.length) {
+            candidates = matches;
+            break;
+          }
+        }
+        if (!candidates.length) {
+          const names = [pickName(customer), customer?.legalName, customer?.tradeName]
+            .map((value: unknown) => normalizeKey(value))
+            .filter(Boolean);
+          const matchedIds = new Set<string>();
+          for (const name of names) {
+            for (const candidate of localClientsByName.get(name) ?? []) matchedIds.add(String(candidate.id));
+          }
+          candidates = [...matchedIds].map((id) => localClientById.get(id)).filter(Boolean);
+        }
+        if (candidates.length === 1) {
+          localClientByExternalId.set(externalId, String(candidates[0].id));
+        }
+      }
+      summary.customers_matched = localClientByExternalId.size;
+
+      const localEquipmentEntries: Array<[string, any]> = (localEquipment as any[]).map((item: any) => [
+        String(item.id),
+        item,
+      ]);
+      const localEquipmentById = new Map<string, any>(localEquipmentEntries);
+      const localEquipmentByClient = new Map<string, any[]>();
+      for (const equipment of localEquipment as any[]) {
+        const clientId = String(equipment.client_id ?? "");
+        const bucket = localEquipmentByClient.get(clientId) ?? [];
+        bucket.push(equipment);
+        localEquipmentByClient.set(clientId, bucket);
+      }
+      const localEquipmentByExternalId = new Map<string, string>();
+      for (const ref of equipmentRefsResult.data ?? []) {
+        if (ref.local_id && localEquipmentById.has(String(ref.local_id))) {
+          localEquipmentByExternalId.set(String(ref.external_id), String(ref.local_id));
+        }
+      }
+
+      const normalizeMatchKey = (value: unknown) => normalizeKey(value);
+      const pending: Array<{ external: any; local: any; client: any; externalCustomerId: string }> = [];
+      const seenLocalIds = new Set<string>();
+
+      for (const equipment of externalEquipment) {
+        const externalId = pickId(equipment);
+        const externalCustomerId = pickId(equipment?.customer)
+          || normalizeText(equipment?.customerId ?? equipment?.clientId ?? equipment?.client?.id);
+        const localClientId = localClientByExternalId.get(externalCustomerId);
+        if (!externalId || !localClientId) continue;
+        const client = localClientById.get(localClientId);
+        const candidates = localEquipmentByClient.get(localClientId) ?? [];
+        const referencedLocalId = localEquipmentByExternalId.get(externalId);
+        let matched: any = referencedLocalId ? localEquipmentById.get(referencedLocalId) : null;
+        if (matched && String(matched.client_id) !== localClientId) matched = null;
+
+        if (!matched) {
+          const externalTags = [
+            equipment?.qrCode,
+            equipment?.tagCode,
+            equipment?.tag,
+            equipment?.assetTag,
+            equipment?.name,
+            ...(!equipment?.qrCode && !equipment?.name ? [equipment?.number] : []),
+          ].map(normalizeMatchKey).filter(Boolean);
+          const externalSerials = [
+            equipment?.serialNumber,
+            equipment?.serial,
+            equipment?.serie,
+            ...(equipment?.qrCode || equipment?.name ? [equipment?.number] : []),
+          ].map(normalizeMatchKey).filter(Boolean);
+          const tagMatches = candidates.filter((local: any) => {
+            const key = normalizeMatchKey(local.tag_code);
+            return key && externalTags.includes(key);
+          });
+          const serialMatches = candidates.filter((local: any) => {
+            const key = normalizeMatchKey(local.serial_number);
+            return key && externalSerials.includes(key);
+          });
+          if (tagMatches.length === 1 && (!serialMatches.length || serialMatches.some((item: any) => String(item.id) === String(tagMatches[0].id)))) {
+            matched = tagMatches[0];
+          } else if (!tagMatches.length && serialMatches.length === 1) {
+            matched = serialMatches[0];
+          } else if (tagMatches.length > 1 || serialMatches.length > 1 || (tagMatches.length && serialMatches.length)) {
+            summary.ambiguous += 1;
+          }
+        }
+
+        if (!matched) continue;
+        const localId = String(matched.id);
+        if (seenLocalIds.has(localId)) {
+          summary.ambiguous += 1;
+          continue;
+        }
+        seenLocalIds.add(localId);
+        summary.equipment_matched += 1;
+
+        if (normalizeText(matched.environment) && !isOpaqueFieldControlEnvironment(matched.environment)) {
+          summary.skipped_readable += 1;
+          continue;
+        }
+        pending.push({ external: equipment, local: matched, client, externalCustomerId });
+      }
+
+      const environmentNameByLocationId = new Map<string, string>();
+      const customerIdsToFetch = new Set(
+        pending
+          .filter((item) => {
+            const direct = fieldControlEquipmentEnvironment(item.external, new Map());
+            return !direct;
+          })
+          .map((item) => item.externalCustomerId),
+      );
+      for (const externalCustomerId of customerIdsToFetch) {
+        try {
+          const locationResult = await listAll(
+            `/customers/${encodeURIComponent(externalCustomerId)}/locations`,
+            integration.api_key,
+          );
+          for (const location of locationResult.items) {
+            const locationId = pickId(location);
+            const locationName = normalizeText(location?.name ?? location?.description);
+            if (locationId && locationName && !isOpaqueFieldControlEnvironment(locationName)) {
+              environmentNameByLocationId.set(locationId, locationName);
+            }
+          }
+        } catch (error) {
+          errors.push(`Não foi possível consultar as localizações do cliente ${externalCustomerId}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+
+      for (const item of pending) {
+        const resolvedEnvironment = fieldControlEquipmentEnvironment(item.external, environmentNameByLocationId);
+        if (!resolvedEnvironment) {
+          summary.unresolved += 1;
+          continue;
+        }
+        summary.environments_resolved += 1;
+        const sample = {
+          client: normalizeText(item.client?.trade_name ?? item.client?.legal_name) || "Cliente",
+          tag: normalizeText(item.local.tag_code) || "Sem TAG",
+          serial: normalizeText(item.local.serial_number),
+          environment: resolvedEnvironment,
+        };
+        if (summary.samples.length < 20) summary.samples.push(sample);
+
+        if (data.mode === "apply") {
+          const update = await supabaseAdmin.from("dbs_control_equipment")
+            .update({ environment: resolvedEnvironment, updated_at: new Date().toISOString() })
+            .eq("id", String(item.local.id))
+            .eq("client_id", String(item.local.client_id))
+            .select("id")
+            .maybeSingle();
+          if (update.error) throw new Error(`Falha ao atualizar o ambiente do equipamento ${sample.tag}: ${update.error.message}`);
+          if (update.data?.id) summary.updated += 1;
+          else summary.unresolved += 1;
+        }
+      }
+
+      const status = errors.length ? "partial" : "success";
+      const finishedAt = new Date().toISOString();
+      await supabaseAdmin.from("dbs_control_sync_runs").update({
+        status,
+        finished_at: finishedAt,
+        summary,
+        errors,
+      }).eq("id", runId);
+      return { ok: true, run_id: runId, mode: data.mode, status, summary, errors };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Falha ao recuperar a identificação dos ambientes.";
+      errors.push(message);
+      await supabaseAdmin.from("dbs_control_sync_runs").update({
+        status: "error",
+        finished_at: new Date().toISOString(),
+        summary,
+        errors,
+      }).eq("id", runId);
+      throw new Error(message);
+    }
+  });
+

@@ -69,7 +69,7 @@ self.addEventListener("fetch", (event) => {
       } catch (_) {
         const cache = await caches.open(CACHE_NAME);
         if (technicianShell) {
-          const cachedShell = await cache.match(request, { ignoreSearch: true });
+          const cachedShell = await cache.match(request) || await cache.match("/dbs-control.html");
           if (cachedShell) return cachedShell;
         }
         const offlineEntry = await cache.match("/dbs-control-offline.html");
@@ -99,7 +99,9 @@ self.addEventListener("fetch", (event) => {
       }
       return response;
     } catch (error) {
-      const cached = cache && await cache.match(request, { ignoreSearch: technicianShell || STATIC_ASSET.test(url.pathname) });
+      // Preserve the version query for the technician shell so a new HTML
+      // release cannot be shadowed by an older cached iframe document.
+      const cached = cache && await cache.match(request, { ignoreSearch: STATIC_ASSET.test(url.pathname) });
       if (cached) return cached;
       throw error;
     }
