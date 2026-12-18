@@ -2911,6 +2911,49 @@ function normalizeDbsControlEquipmentInstallationDate(value: unknown): string | 
   return iso;
 }
 
+function resolveDbsControlCollaboratorEquipmentOrderId(
+  record: Record<string, any>,
+  orderRows: any[],
+  legacyMap: Map<string, string>,
+): string | null {
+  const isUuid = (value: unknown) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value ?? "").trim());
+  const explicitKey = String(
+    record?.ordemServicoId ?? record?.workOrderId ?? record?.work_order_id ?? "",
+  ).trim();
+  const explicitId = isUuid(explicitKey) ? explicitKey : String(legacyMap?.get(explicitKey) ?? "").trim();
+  if (isUuid(explicitId)) return explicitId;
+
+  const equipmentId = String(record?.id ?? "").trim();
+  if (!isUuid(equipmentId) || !Array.isArray(orderRows)) return null;
+
+  const candidates = new Set<string>();
+  for (const order of orderRows) {
+    const linkedEquipmentIds = [
+      ...(Array.isArray(order?.equipamentosIds) ? order.equipamentosIds : []),
+      ...(Array.isArray(order?.equipamentoIds) ? order.equipamentoIds : []),
+      ...(order?.equipamentoId ? [order.equipamentoId] : []),
+    ].map((value: unknown) => String(value ?? "").trim()).filter(Boolean);
+    if (!linkedEquipmentIds.includes(equipmentId)) continue;
+
+    const orderKeys = [
+      order?.id,
+      order?.workOrderId,
+      order?.work_order_id,
+      order?.protocolo,
+      order?.protocol,
+      order?.numero,
+    ].map((value: unknown) => String(value ?? "").trim()).filter(Boolean);
+    for (const key of orderKeys) {
+      const canonicalId = isUuid(key) ? key : String(legacyMap?.get(key) ?? "").trim();
+      if (isUuid(canonicalId)) candidates.add(canonicalId.toLowerCase());
+    }
+  }
+
+  // Ambiguous, missing, or noncanonical links remain blocked for review.
+  return candidates.size === 1 ? [...candidates][0] : null;
+}
+
 async function persistDbsControlCollaboratorEquipmentCreates(
   records: any[],
   employee: any,
@@ -2920,6 +2963,8 @@ async function persistDbsControlCollaboratorEquipmentCreates(
     clientIds?: string[];
     companyId?: string | null;
   } | null,
+  orderRows: any[],
+  workOrderLegacyMap: Map<string, string>,
 ) {
   if (!Array.isArray(records) || records.length === 0) {
     return { equipmentMap: new Map<string, string>(), applied: 0 };
@@ -2980,12 +3025,12 @@ async function persistDbsControlCollaboratorEquipmentCreates(
 
   for (const record of records) {
     const rawId = String(record?.id ?? "").trim();
-    const orderId = String(record?.ordemServicoId ?? record?.workOrderId ?? record?.work_order_id ?? "").trim();
+    const orderId = resolveDbsControlCollaboratorEquipmentOrderId(record, orderRows, workOrderLegacyMap);
     if (!DBS_CONTROL_UUID_RE.test(rawId)) {
       throw new Error("DBS_EQUIPMENT_ID_INVALID: não foi possível identificar o equipamento para sincronizar.");
     }
-    if (!DBS_CONTROL_UUID_RE.test(orderId)) {
-      throw new Error("DBS_EQUIPMENT_OS_REQUIRED: não foi possível identificar a OS de origem do equipamento.");
+    if (!orderId || !DBS_CONTROL_UUID_RE.test(orderId)) {
+      throw new Error("DBS_EQUIPMENT_OS_REQUIRED: não foi possível identificar uma OS de origem única e explícita para este equipamento. A alteração foi preservada para revisão.");
     }
 
     // O cliente é obtido da OS canônica no banco, nunca escolhido pelo colaborador.
@@ -3513,6 +3558,8 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
         changes.equipamentos ?? [],
         collaboratorEmployee,
         collaboratorScope,
+        changes.ordens ?? [],
+        workOrderLegacyMap,
       );
       savedEquipment.equipmentMap.forEach((canonicalId, rawId) => {
         maps.equipmentMap.set(rawId, canonicalId);
