@@ -46,7 +46,7 @@ assert.match(workflow, /SUPABASE_SERVICE_ROLE_KEY/, "O worker agendado precisa u
 assert.match(runner, /functions\/v1\/dbs-control-outbox-worker/, "O runner precisa chamar a Edge Function oficial.");
 assert.match(runner, /authorization: `Bearer \$\{serviceRoleKey\}`/, "A chave precisa ser enviada somente pelo ambiente protegido do worker.");
 
-assert.ok(cronFallbackMigration.includes("CREATE OR REPLACE FUNCTION public.dbs_control_process_outbox_cron"), "A Outbox precisa ter um worker alternativo executado pelo próprio banco.");
+assert.ok(cronFallbackMigration.toLowerCase().includes("create or replace function public.dbs_control_process_outbox_cron"), "A Outbox precisa ter um worker alternativo executado pelo próprio banco.");
 assert.ok(cronFallbackMigration.includes("SECURITY DEFINER") && cronFallbackMigration.includes("SET search_path to public, pg_temp"), "O worker do banco precisa usar contexto e search_path controlados.");
 assert.ok(cronFallbackMigration.includes("dbs_control_claim_outbox") && cronFallbackMigration.includes("dbs_control_complete_outbox"), "O fallback precisa reutilizar o claim e o ACK transacionais existentes.");
 assert.ok(cronFallbackMigration.includes("dbs_control_work_orders") && cronFallbackMigration.includes("aggregate_version_behind"), "O fallback precisa validar a versão canônica antes de confirmar um evento de OS.");
