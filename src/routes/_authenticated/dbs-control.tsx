@@ -913,7 +913,7 @@ function DbsControlPage() {
           const allPersistedCommands = await listDbsControlLocalSyncCommands();
           const legacyCandidates = allPersistedCommands.filter((command) =>
             !String(command.ownerUserId ?? "").trim()
-            && ["pending", "sending", "error"].includes(command.status)
+            && ["pending", "sending", "error", "conflict"].includes(command.status)
           );
           if (legacyCandidates.length) {
             let canonicalState: Record<string, unknown> | null = null;
@@ -942,10 +942,12 @@ function DbsControlPage() {
                 await putDbsControlLocalSyncCommandDurably({
                   ...command,
                   ownerUserId: syncOwnerUserId,
-                  status: "pending",
-                  nextAttemptAt: Date.now(),
+                  // Permanent conflicts are assigned to the verified owner for
+                  // visibility, but never converted into automatic retries.
+                  status: command.status === "conflict" ? "conflict" : "pending",
+                  nextAttemptAt: command.status === "conflict" ? Number.MAX_SAFE_INTEGER : Date.now(),
                   leaseUntil: null,
-                  lastError: null,
+                  lastError: command.status === "conflict" ? command.lastError : null,
                   updatedAt: Date.now(),
                 });
                 adoptedCount += 1;
