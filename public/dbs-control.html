@@ -11488,7 +11488,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             if (os && peca) {
                 os.valor = Number(os.valor || 0) + Number(peca.venda || 0);
                 if (!Array.isArray(os.pecasUsadas)) os.pecasUsadas = [];
-                os.pecasUsadas.push({ id: peca.id, nome: peca.nome || peca.name, venda: peca.venda ?? Number(peca.sale_cents || 0) / 100, qtd: 1 });
+                os.pecasUsadas.push({
+                    id: peca.id,
+                    part_id: peca.id,
+                    sku: peca.sku || peca.codigo || peca.part_sku || null,
+                    nome: peca.nome || peca.name,
+                    venda: peca.venda ?? Number(peca.sale_cents || 0) / 100,
+                    qtd: 1
+                });
                 os.employeeId = os.employeeId || ERP_STATE.sessionTecnicoLogado?.employeeId || null;
                 saveState();
                 agendarRascunhoExecucaoMobile(osId);
