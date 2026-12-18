@@ -1012,6 +1012,10 @@ function DbsControlPage() {
       const requestIds = [...pendingSaveRequestIdsRef.current];
       const previousCommand = localSyncCommandsRef.current.get(batchId);
       const attempt = Number(previousCommand?.attempts ?? 0) + 1;
+      // Permanent conflicts/errors are retained durably, but must not keep
+      // owning the active writer slot. The queue can continue with unrelated
+      // commands while this exact intent remains available for review.
+      let releaseLocalSyncQueueSlot = false;
       saveInFlightRef.current = true;
       await persistLocalSyncCommand({
         id: batchId,
@@ -1108,6 +1112,7 @@ function DbsControlPage() {
             // acknowledgement, quarantine the original intent for audit and
             // clear the operator banner; never replay data over a signed OS.
             if (latestState && dbsControlConflictAlreadyApplied(latestState, { changes, conflicts })) {
+              releaseLocalSyncQueueSlot = true;
               const protectedMessage = "A versão canônica já confirmou esta OS. A intenção repetida foi preservada para auditoria.";
               await persistLocalSyncCommand({
                 id: batchId,
@@ -1160,6 +1165,7 @@ function DbsControlPage() {
             const completedInLatest = conflicts.some((conflict) => dbsControlStateOrderIsCompleted(latestState, conflict));
             const visibleInLatest = conflicts.every((conflict) => Boolean(dbsControlStateOrderForConflict(latestState, conflict)));
             if (latestState && visibleInLatest && !completedInLatest) {
+              releaseLocalSyncQueueSlot = true;
               const replayChanges = mergeDbsControlChanges(changes, queuedChangesRef.current ?? {});
               // Preserve the original conflicted intent as an immutable audit
               // record before handing the rebased delta back to the iframe.
@@ -1222,6 +1228,7 @@ function DbsControlPage() {
           }
         }
 
+        if (hasConflict) releaseLocalSyncQueueSlot = true;
         if (hasConflict && !autoResolvableConflict) {
           await persistLocalSyncCommand({
             id: batchId,
@@ -1328,6 +1335,10 @@ function DbsControlPage() {
         // validation and business conflicts remain visible for review.
         const explicitPermanent = /invalid api key|missing supabase environment|unauthorized|forbidden|não autorizado|acesso não autorizado|DBS_OS_[A-Z_]+|DBS_EQUIPMENT_[A-Z_]+|Colaborador só pode cadastrar equipamento|invalid input syntax|violates .* constraint|not-null constraint/i.test(message);
         const transient = !explicitPermanent || isDbsControlTransientError(err) || /Outra aba está sincronizando/i.test(message);
+        // A permanent validation/business error is terminal for this command.
+        // Keep it in IndexedDB as "error", release the writer slot, and let
+        // independent OS commands continue instead of stalling behind it.
+        if (!transient) releaseLocalSyncQueueSlot = true;
         const retryDelay = DBS_CONTROL_SYNC_RETRY_DELAYS_MS[Math.min(retryAttemptRef.current, DBS_CONTROL_SYNC_RETRY_DELAYS_MS.length - 1)];
         if (transient) retryAttemptRef.current += 1;
         const queued = await persistLocalSyncCommand({
@@ -1362,6 +1373,24 @@ function DbsControlPage() {
         }
       } finally {
         saveInFlightRef.current = false;
+        if (releaseLocalSyncQueueSlot && pendingBatchIdRef.current === batchId) {
+          pendingChangesRef.current = null;
+          pendingBatchIdRef.current = null;
+          pendingSaveRequestIdsRef.current = [];
+          logSyncEvent("local_sync_terminal_command_isolated", {
+            commandId: batchId,
+            attempts: attempt,
+          });
+        }
+        // A conflict/error command remains durably stored for review. Once it
+        // no longer owns the active slot, continue with the next queued intent.
+        // A fresh promotion here is required because earlier promotion attempts
+        // can run while saveInFlightRef is still true and therefore do nothing.
+        if (!pendingChangesRef.current) {
+          promoteQueuedCommandAfterCommit();
+          if (pendingChangesRef.current) scheduleLocalSyncRetry(0);
+          else scheduleNextLocalSyncQueueWake();
+        }
       }
     };
 
