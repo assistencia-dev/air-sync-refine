@@ -428,5 +428,10 @@ assert.ok(iframe.includes("saveStateAndConfirmCloud(next === 'concluida' ? { cri
   "A conclusão manual do administrador também deve usar sincronização crítica validada para a OS correta.");
 console.log("DBS CONTROL: conclusão manual bloqueada sem assinatura do cliente.");
 
+assert.match(functions, /dbsControlHydrationInFlight/, "Leituras simultâneas do mesmo login e watermark devem compartilhar uma única hidratação completa.");
+assert.match(functions, /cacheKey \+ ":" \+ \(snapshotUpdatedAt \?\? "no-snapshot"\)/, "A deduplicação de hidratação deve separar versões de snapshot diferentes.");
+assert.match(functions, /dbsControlHydrationInFlight\.clear\(\)/, "Uma gravação deve impedir que uma hidratação antiga seja reutilizada após invalidação.");
+assert.match(functions, /dbsControlHydrationInFlight\.get\(hydrationFlightKey\) === hydrationPromise/, "Uma hidratação invalidada não pode repovoar o cache depois de uma gravação.");
+assert.match(functions, /DBS_CONTROL_HYDRATION_CACHE_TTL_MS = 3000/, "O cache curto deve amortecer rajadas simultâneas sem substituir o polling de 30 segundos.");
 assert.ok(functions.includes("const hasAttachmentCandidates = attachmentRows.length > 0 || orders.some("), "A leitura de auditoria deve identificar OS com anexos.");
 assert.ok(functions.includes("if (orderIds.length && hasAttachmentCandidates)"), "Não consultar eventos de substituição quando nenhuma OS possui anexos.");
