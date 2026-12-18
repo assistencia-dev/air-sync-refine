@@ -84,6 +84,7 @@ const DBS_CONTROL_PERMANENT_CONFLICT_CODES = new Set([
   "DBS_OS_SIGNATURE_REQUIRED",
   "DBS_OS_STOCK_INSUFFICIENT",
   "DBS_OS_PART_NOT_FOUND",
+  "DBS_OS_PART_REFERENCE_AMBIGUOUS",
   "DBS_OS_ISSUE_FORBIDDEN",
   "DBS_OS_ISSUE_CLIENT_OUT_OF_SCOPE",
   "DBS_OS_ISSUE_CLIENT_INACTIVE",
@@ -138,6 +139,9 @@ function dbsControlUserFacingSyncMessage(error: unknown) {
   }
   if (/DBS_OS_CONFLICT|conflito|alterada em outro/i.test(raw)) {
     return "Esta OS foi atualizada em outro dispositivo. A alteração ficou disponível para reconciliação.";
+  }
+  if (/DBS_OS_PART_REFERENCE_AMBIGUOUS/i.test(raw)) {
+    return "Uma peça desta OS não pôde ser identificada com segurança no catálogo. A OS e as peças foram preservadas para conferência; nenhuma baixa de estoque foi feita.";
   }
   if (/DBS_OS_SIGNATURE_REQUIRED|assinatura do cliente.*obrigat/i.test(raw)) {
     return "Para concluir esta OS, primeiro registre a assinatura do cliente e confirme o envio para a nuvem.";
