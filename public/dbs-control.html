@@ -5260,7 +5260,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             return copy;
         }
 
-        function buildDbsControlDelta(previousState, nextState) {
+        function dbsControlOrderMatchesRequiredId(order, requiredOrderId) {
+            const required = String(requiredOrderId ?? '').trim();
+            if (!required || !order || typeof order !== 'object') return false;
+            return [order.id, order.protocolo, order.protocol, order.numero]
+                .some(value => String(value ?? '').trim() === required);
+        }
+
+        function buildDbsControlDelta(previousState, nextState, forcedOrderId = '') {
             const previous = previousState && typeof previousState === 'object' ? previousState : {};
             const next = nextState && typeof nextState === 'object' ? nextState : {};
             const changes = {};
@@ -5272,10 +5279,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 nextRows.forEach((row, index) => {
                     const identity = dbsControlDeltaIdentity(row, key, index);
                     const previousRow = previousById.get(identity);
-                    // OS assinada/concluída é imutável no banco. Diferenças de
-                    // hidratação entre o formato legado e o relacional não
-                    // podem transformar uma simples abertura da tela em uma
-                    // tentativa de regravar OS concluídas.
+                    // Autosaves comuns nunca reenviam uma OS concluída.
+                    // O fechamento crítico é exceção: quando o colaborador
+                    // explicitamente submete esta OS, precisamos enviar seu
+                    // delta mesmo que a base otimista local esteja marcada como
+                    // concluída. O servidor continua sendo a autoridade final
+                    // e valida versão, responsável, assinatura e estado atual.
+                    if (key === 'ordens' && forcedOrderId && dbsControlOrderMatchesRequiredId(row, forcedOrderId)) {
+                        changedRows.push(dbsControlDeltaRecord(row, key));
+                        return;
+                    }
                     if (key === 'ordens' && previousRow && dbsControlIsCompletedOrder(previousRow)) return;
                     if (!previousRow || dbsControlStableStringify(dbsControlDeltaRecord(previousRow, key)) !== dbsControlStableStringify(dbsControlDeltaRecord(row, key))) {
                         changedRows.push(dbsControlDeltaRecord(row, key));
@@ -5559,8 +5572,25 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             if (!DBS_CONTROL_SYNC_BASE_STATE || typeof DBS_CONTROL_SYNC_BASE_STATE !== 'object') {
                 throw new Error('A base compartilhada ainda não foi carregada. A OS permanece no dispositivo; aguarde a conexão e tente novamente.');
             }
-            const changes = buildDbsControlDelta(DBS_CONTROL_SYNC_BASE_STATE, persistableState);
-            if (!dbsControlDeltaHasRows(changes)) return { ok: true, noop: true };
+            const requiredOrderId = String(options?.requiredOrderId ?? '').trim();
+            const requiredOrder = requiredOrderId
+                ? (Array.isArray(persistableState.ordens)
+                    ? persistableState.ordens.find(order => dbsControlOrderMatchesRequiredId(order, requiredOrderId))
+                    : null)
+                : null;
+            if (requiredOrderId && !requiredOrder) {
+                throw new Error('A OS solicitada para confirmação não está no estado deste atendimento. Nenhum fechamento foi enviado.');
+            }
+            const changes = buildDbsControlDelta(DBS_CONTROL_SYNC_BASE_STATE, persistableState, requiredOrderId);
+            if (requiredOrderId && !(changes.ordens || []).some(order => dbsControlOrderMatchesRequiredId(order, requiredOrderId))) {
+                throw new Error('Não foi possível gerar o envio crítico desta OS. Nenhum fechamento foi confirmado na nuvem.');
+            }
+            if (!dbsControlDeltaHasRows(changes)) {
+                if (requiredOrderId) {
+                    throw new Error('O fechamento desta OS não gerou uma alteração enviável. A conclusão não foi confirmada.');
+                }
+                return { ok: true, noop: true };
+            }
             // A confirmação síncrona é usada pelos fluxos críticos (concluir OS).
             // Não avance a base de comparação antes do ACK: se a API ou a rede
             // falhar, a próxima tentativa precisa reenviar exatamente o delta.
@@ -5604,7 +5634,12 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     new Error('Não foi possível confirmar a gravação offline neste aparelho. A OS permanece como rascunho; não feche o aplicativo até reconectar e tentar novamente.'),
                 ), 20000);
                 window.addEventListener('message', onMessage);
-                window.parent.postMessage({ type: 'DBS_CONTROL_SAVE', changes, requestId }, window.location.origin);
+                window.parent.postMessage({
+                    type: 'DBS_CONTROL_SAVE',
+                    changes,
+                    requestId,
+                    critical: options?.critical === true,
+                }, window.location.origin);
             });
             if (!DBS_CONTROL_CLOUD_READY || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
                 return queueLocally('A conexão com a nuvem está temporariamente indisponível.');
