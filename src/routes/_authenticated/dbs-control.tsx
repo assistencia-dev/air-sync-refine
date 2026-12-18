@@ -2563,7 +2563,8 @@ function DbsControlPage() {
               data: { mode: action === "environment_apply" ? "apply" : "preview" },
             });
             if (action === "environment_apply" && result?.ok) {
-              const cloud = await getCloudStateSingleFlight();
+              // Force a fresh relational read after the narrowly scoped update.
+              const cloud = await getDbsControlCloudState();
               if (cloud?.state) iframeRef.current?.contentWindow?.postMessage({
                 type: "DBS_CONTROL_CLOUD_STATE",
                 state: cloud.state,
