@@ -3994,7 +3994,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 <p id="view-subtitle">Ordens de serviço, ativos e operação em campo</p>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-<span id="dbs-sync-indicator" data-testid="sync-status" role="status" aria-live="polite" style="display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #dbe5ef;border-radius:999px;background:#f8fafc;color:#475569;font-size:11px;font-weight:700;">Sincronização aguardando</span><span id="dbs-sync-pending-count" data-testid="pending-changes-count" aria-label="Alterações pendentes" hidden>0</span>
+<span id="dbs-sync-indicator" data-testid="sync-status" role="status" aria-live="polite" style="display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #dbe5ef;border-radius:999px;background:#f8fafc;color:#475569;font-size:11px;font-weight:700;">Sincronização aguardando</span><details id="dbs-sync-legacy-details" hidden style="font-size:10px;color:#64748b;"><summary id="dbs-sync-legacy-summary" style="cursor:pointer;user-select:none;">Histórico legado preservado</summary><p id="dbs-sync-legacy-note" style="max-width:320px;margin:6px 0 0;padding:8px 10px;border:1px solid #e2e8f0;border-radius:9px;background:#fff;color:#475569;font-size:11px;line-height:1.45;"></p></details><span id="dbs-sync-pending-count" data-testid="pending-changes-count" aria-label="Alterações pendentes" hidden>0</span>
                 <button type="button" class="dbs-admin-session-back" data-dbs-admin-session-action="back" onclick="voltarMenuPrincipalAdmin()" aria-label="Voltar ao menu principal" title="Voltar ao menu principal">← Menu principal</button>
                 <div class="dbs-employee-session-actions" aria-label="Ações da sessão do colaborador">
                     <button type="button" class="dbs-employee-session-action dbs-employee-session-back" data-dbs-session-action="back" onclick="voltarMenuPrincipalColaborador()" aria-label="Voltar ao menu principal" title="Voltar ao menu principal">← Menu principal</button>
@@ -6261,15 +6261,34 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                             DBS_CONTROL_HAS_PENDING_SAVE = false;
                         }
                         const unassignedCount = Math.max(0, Number(msg.localQueue?.unassigned || 0));
-                        if (unassignedCount > 0) {
-                            indicator.textContent = 'Login atual sincronizado · ' + unassignedCount + ' registro(s) antigo(s) isolado(s)';
-                            indicator.title = msg.error || 'A fila antiga foi preservada e não será enviada por outro login. Ela precisa de identificação segura do usuário original.';
+                        // Verde só depois que não existe ACK em trânsito nem comando ativo aguardando nuvem.
+                        // Comandos legados sem proprietário continuam preservados e isolados; eles não pertencem
+                        // à fila da conta atual e nunca podem ser enviados sob a identidade de outro usuário.
+                        const awaitingAckCount = DBS_CONTROL_PENDING_SAVE_REQUESTS.size;
+                        const reportedPendingCount = Math.max(0, Number(msg.pendingCount || 0));
+                        const activePendingCount = Math.max(awaitingAckCount, reportedPendingCount);
+                        const legacyDetails = document.getElementById('dbs-sync-legacy-details');
+                        const legacySummary = document.getElementById('dbs-sync-legacy-summary');
+                        const legacyNote = document.getElementById('dbs-sync-legacy-note');
+                        if (legacyDetails && legacySummary && legacyNote) {
+                            legacyDetails.hidden = unassignedCount <= 0;
+                            if (unassignedCount > 0) {
+                                legacySummary.textContent = unassignedCount + ' registro(s) legado(s) preservado(s)';
+                                legacyNote.textContent = 'Este aparelho mantém ' + unassignedCount + ' comando(s) antigo(s) criado(s) antes do vínculo seguro por usuário. Eles ficam fora da fila desta sessão e não são enviados por outra conta. Nenhum dado foi apagado. A sincronização da conta atual é acompanhada separadamente.';
+                            }
+                        }
+                        if (activePendingCount > 0) {
+                            DBS_CONTROL_HAS_PENDING_SAVE = true;
+                            indicator.textContent = 'Confirmando na nuvem · ' + activePendingCount + ' alteração(ões)';
+                            indicator.title = 'Há gravação(ões) aguardando confirmação do servidor. O estado só ficará verde depois do ACK.';
                             indicator.style.color = '#92400e';
                             indicator.style.background = '#fffbeb';
                             indicator.style.borderColor = '#fde68a';
                         } else {
+                            DBS_CONTROL_HAS_PENDING_SAVE = false;
                             const time = msg.updated_at ? new Date(msg.updated_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
                             indicator.textContent = 'Sincronizado' + (time ? ' às ' + time : '');
+                            indicator.title = 'Todas as alterações da conta atual foram confirmadas na nuvem.';
                             indicator.style.color = '#0f766e';
                             indicator.style.background = '#f0fdfa';
                             indicator.style.borderColor = '#99f6e4';
@@ -11013,8 +11032,11 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                                 <label>Foto antes <span class="field-optional">Opcional</span><input type="file" accept="image/*" capture="environment" id="dbs-mob-before-${o.id}"></label>
                                 <label>Foto depois <span class="field-optional">Opcional</span><input type="file" accept="image/*" capture="environment" id="dbs-mob-after-${o.id}"></label>
                               </div>
-                              <label>Assinatura do cliente <span class="field-required">Obrigatória para concluir</span></label>
-                              <canvas id="sig-canvas-${o.id}" data-testid="sign-os" class="sig-canvas" tabindex="0" aria-required="true" aria-label="Assinatura obrigatória do cliente para concluir a OS. Desenhe com o dedo ou mouse."></canvas>
+                              <section class="employee-signature-section" aria-label="Assinatura do cliente">
+                                <div class="employee-signature-heading"><strong>Assinatura do cliente</strong><span class="field-required">Obrigatória para concluir</span></div>
+                                <p>Peça ao cliente para assinar dentro da área abaixo.</p>
+                                <canvas id="sig-canvas-${o.id}" data-testid="sign-os" class="sig-canvas" tabindex="0" aria-required="true" aria-label="Assinatura obrigatória do cliente para concluir a OS. Desenhe com o dedo ou mouse."></canvas>
+                              </section>
                               <div class="employee-inline employee-finish-row"><button class="btn btn-secondary btn-sm" onclick="limparCanvas('${o.id}')">Limpar assinatura</button><button class="btn btn-success btn-sm employee-finish" data-testid="save-os" onclick="concluirOSMobile('${o.id}')">Concluir atendimento</button><span class="employee-save-status" role="status" aria-live="polite"></span></div>
                             </div>
                           </details>
@@ -13115,15 +13137,15 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     width: 100%;
   }
   body.dbs-control-employee-mode .employee-execution-body .employee-finish-row {
-    position: sticky;
-    bottom: 8px;
-    z-index: 4;
-    padding: 10px;
-    border: 1px solid #cbddec;
-    border-radius: 15px;
-    background: rgba(255,255,255,.96);
-    box-shadow: 0 10px 26px rgba(15,23,42,.12);
-    backdrop-filter: blur(8px);
+    position: static !important;
+    inset: auto !important;
+    z-index: 0 !important;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
   }
   body.dbs-control-employee-mode .employee-execution-body .employee-finish-row .employee-finish {
     box-shadow: 0 8px 18px rgba(5, 122, 85, .22);
@@ -13956,3 +13978,108 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     body.dbs-control-employee-mode .employee-order[hidden] { display:none !important; }
     @media(max-width:480px) { body.dbs-control-employee-mode .employee-os-search { grid-template-columns:minmax(0,1fr) auto; padding:10px; } body.dbs-control-employee-mode .employee-os-search button { padding-inline:10px; font-size:11px; } }
   </style>
+
+<style id="dbs-sync-ack-signature-layout-20261218">
+  body.dbs-control-employee-mode #dbs-sync-legacy-details {
+    display: inline-block;
+    max-width: 100%;
+    font-size: 10px;
+    line-height: 1.4;
+  }
+  body.dbs-control-employee-mode #dbs-sync-legacy-details summary {
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    padding: 6px 9px;
+    background: #f8fafc;
+    color: #64748b;
+  }
+  body.dbs-control-employee-mode .employee-signature-section {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    margin-top: 6px;
+    padding: 14px;
+    border: 1px solid #d7e4ef;
+    border-radius: 14px;
+    background: #f8fbff;
+    box-sizing: border-box;
+  }
+  body.dbs-control-employee-mode .employee-signature-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+    color: #173858;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  body.dbs-control-employee-mode .employee-signature-section > p {
+    margin: 0;
+    color: #647b91;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  body.dbs-control-employee-mode .employee-execution-body .employee-signature-section canvas.sig-canvas {
+    position: relative !important;
+    inset: auto !important;
+    z-index: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 188px !important;
+    min-height: 188px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    border: 2px dashed #9bbbd7 !important;
+    border-radius: 12px !important;
+    background: #fff !important;
+    touch-action: none !important;
+  }
+  body.dbs-control-employee-mode .employee-execution-body .employee-finish-row {
+    position: static !important;
+    inset: auto !important;
+    z-index: 0 !important;
+    display: grid !important;
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 12px 0 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+  body.dbs-control-employee-mode .employee-execution-body .employee-finish-row .btn {
+    position: static !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 48px !important;
+    margin: 0 !important;
+  }
+  body.dbs-control-employee-mode .employee-execution-body .employee-finish-row .employee-save-status {
+    grid-column: 1 / -1;
+    min-width: 0;
+    text-align: center;
+  }
+  @media (max-width: 760px) {
+    body.dbs-control-employee-mode .employee-execution-body .employee-finish-row {
+      grid-template-columns: minmax(0,1fr) !important;
+      gap: 8px !important;
+    }
+    body.dbs-control-employee-mode .employee-execution-body .employee-signature-section canvas.sig-canvas {
+      height: 176px !important;
+      min-height: 176px !important;
+    }
+    body.dbs-control-employee-mode #tab-pwa {
+      padding-bottom: calc(112px + env(safe-area-inset-bottom)) !important;
+    }
+  }
+</style>

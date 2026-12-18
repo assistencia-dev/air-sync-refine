@@ -96,7 +96,7 @@ assert.match(route, /ownerUserId: existing\?\.ownerUserId \?\? syncOwnerUserId/,
 assert.match(route, /getDbsControlLocalSyncSummary\(syncOwnerUserId\)/, "O indicador deve contar somente a fila do login atual.");
 assert.match(route, /recoverExpiredDbsControlLocalSyncCommands\(Date\.now\(\), syncOwnerUserId\)/, "A recuperação de leases deve ignorar a fila de outros logins.");
 assert.match(route, /if \(!syncOwnerUserId \|\| access\.isLoading \|\| access\.isError \|\| !access\.data\?\.enabled\) return;/, "Nenhuma fila pode ser hidratada antes da resolução do perfil e do vínculo RH autenticados.");
-assert.match(route, /20261218-per-user-sync-queue-1/, "O iframe deve carregar o HTML novo de sincronização e não reutilizar o shell em cache.");
+assert.match(route, /20261218-per-user-sync-queue-2-20261218-green-ack-signature-layout-1/, "O iframe deve carregar a camada nova de ACK e layout móvel sem reutilizar HTML em cache.");
 assert.match(localSync, /ownerUserId\?: string/, "Comandos novos devem carregar o login responsável sem invalidar registros antigos.");
 assert.match(localSync, /export function canSafelyAdoptDbsControlLegacyCommand/, "Uma fila antiga só pode recuperar o login por validação determinística da atribuição canônica.");
 assert.match(localSync, /changedCollections.length !== 1 \|\| changedCollections\[0\]\[0\] !== "ordens"/, "Comandos antigos com conteúdo misto não podem ser atribuídos automaticamente.");
@@ -112,6 +112,15 @@ assert.match(localSync, /recoverExpiredDbsControlLocalSyncCommands\(now = Date\.
 assert.match(localSync, /dbs-control-local-sync:\$\{normalizedOwnerId\}/, "Duas contas diferentes não podem disputar o mesmo lock de sincronização.");
 assert.match(iframe, /const unassignedCount = Math\.max\(0, Number\(msg\.localQueue\?\.unassigned \|\| 0\)\)/, "A tela deve distinguir a fila legada preservada da fila pendente do login atual.");
 assert.match(shell, /const unassignedCount = Math\.max\(0, Number\(msg\.localQueue\?\.unassigned \|\| 0\)\)/, "O shell alternativo também deve mostrar a fila legada sem atribuí-la a outro login.");
+assert.match(iframe, /const awaitingAckCount = DBS_CONTROL_PENDING_SAVE_REQUESTS\.size/, "O indicador verde deve aguardar todos os ACKs locais em trânsito.");
+assert.match(iframe, /if \(activePendingCount > 0\)[\s\S]*Confirmando na nuvem/, "Uma escrita sem ACK deve permanecer em estado de confirmação, nunca verde.");
+assert.match(iframe, /indicator\.textContent = 'Sincronizado'[\s\S]*Todas as alterações da conta atual foram confirmadas na nuvem/, "O verde deve confirmar somente a fila ativa da conta atual.");
+assert.match(iframe, /dbs-sync-legacy-details[\s\S]*Este aparelho mantém[\s\S]*não são enviados por outra conta/, "A fila sem proprietário deve continuar isolada e explicada fora do estado da conta atual.");
+assert.match(iframe, /employee-signature-section/, "A assinatura do cliente precisa ter um bloco visual próprio.");
+assert.doesNotMatch(iframe, /employee-execution-body \.employee-finish-row \{\s*position:\s*sticky/, "Os botões de execução não podem ficar fixos sobre a área de assinatura.");
+assert.match(iframe, /employee-execution-body \.employee-finish-row \{[\s\S]*position: static !important/, "Ações de limpar/concluir precisam permanecer no fluxo do formulário.");
+assert.match(iframe, /employee-signature-section canvas\.sig-canvas[\s\S]*touch-action: none !important/, "A área de assinatura deve ocupar a própria largura sem perder o desenho por toque.");
+
 const queueIsolationFixture = [
   { id: "elias-order", ownerUserId: "elias-user", status: "pending" },
   { id: "william-order", ownerUserId: "william-user", status: "pending" },
