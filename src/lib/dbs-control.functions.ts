@@ -3450,7 +3450,10 @@ function aggregateDbsControlResolvedWorkOrderParts(parts: Array<{
     const partId = String(part?.part_id ?? "").trim();
     const quantity = Math.max(0, Number(part?.quantity ?? 0));
     if (!partId || !quantity || !Number.isFinite(quantity)) continue;
-    const unitCents = Number.isFinite(Number(part?.unit_cents)) ? Number(part.unit_cents) : null;
+    const rawUnitCents = part?.unit_cents;
+    const unitCents = rawUnitCents === null || rawUnitCents === undefined || rawUnitCents === ""
+      ? null
+      : (Number.isFinite(Number(rawUnitCents)) ? Number(rawUnitCents) : null);
     const current = grouped.get(partId) ?? {
       part_id: partId,
       quantity: 0,
@@ -3774,8 +3777,14 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
         const resolvedParts: Array<{ part_id: string; quantity: number; unit_cents: number | null }> = [];
         let unresolvedPart: any = null;
         for (const part of order.pecasUsadas) {
-          const quantity = Math.max(0, Number(part?.qtd ?? part?.quantity ?? 0));
-          if (!Number.isFinite(quantity) || quantity <= 0) continue;
+          const rawQuantity = part?.qtd ?? part?.quantity ?? 0;
+          const parsedQuantity = Number(rawQuantity);
+          if (!Number.isFinite(parsedQuantity) || parsedQuantity < 0) {
+            unresolvedPart = { ...part, __dbsPartResolutionCode: "DBS_OS_PART_QUANTITY_INVALID" };
+            break;
+          }
+          const quantity = parsedQuantity;
+          if (quantity === 0) continue;
           const partId = await resolveDbsControlWorkOrderPartId(part, maps.partMap, partResolutionCache);
           if (!partId) {
             unresolvedPart = part;
@@ -3792,12 +3801,17 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
             String(unresolvedPart?.sku ?? unresolvedPart?.codigo ?? "").trim()
             || String(unresolvedPart?.nome ?? unresolvedPart?.name ?? "").trim(),
           );
+          const partCode = String(unresolvedPart?.__dbsPartResolutionCode ?? (
+            hasIdentity ? "DBS_OS_PART_REFERENCE_AMBIGUOUS" : "DBS_OS_PART_NOT_FOUND"
+          ));
           conflicts.push({
-            code: hasIdentity ? "DBS_OS_PART_REFERENCE_AMBIGUOUS" : "DBS_OS_PART_NOT_FOUND",
+            code: partCode,
             protocol: orderLabel,
-            message: hasIdentity
-              ? "Uma peça desta OS não pôde ser ligada a um único item ativo do catálogo. A OS e a quantidade informada foram preservadas para conferência."
-              : "Uma peça desta OS não possui ID, SKU ou nome suficiente para resolver o cadastro. A intenção foi preservada.",
+            message: partCode === "DBS_OS_PART_QUANTITY_INVALID"
+              ? "A quantidade de uma peça desta OS está inválida. A OS e os dados informados foram preservados para conferência."
+              : hasIdentity
+                ? "Uma peça desta OS não pôde ser ligada a um único item ativo do catálogo. A OS e a quantidade informada foram preservadas para conferência."
+                : "Uma peça desta OS não possui ID, SKU ou nome suficiente para resolver o cadastro. A intenção foi preservada.",
           });
           continue;
         }
