@@ -12,8 +12,10 @@ assert.match(core, /tag_code text,/, "A tabela permite TAG opcional; o cadastro 
 assert.match(functions, /DBS_EQUIPMENT_OS_REQUIRED/, "O servidor deve exigir uma OS de origem.");
 assert.match(functions, /changedOrders: any\[\] = \[\]/, "O fallback só pode examinar OS enviadas no mesmo delta.");
 assert.match(functions, /const linkedOrders = changedOrders\.filter\([\s\S]*?return linkedIds\.includes\(rawId\)/, "A OS candidata precisa referenciar exatamente o ID do equipamento.");
-assert.match(functions, /if \(linkedOrders\.length === 1\)[\s\S]{0,160}orderId = String\(linkedOrders\[0\]\?\.id/, "A origem só pode ser inferida quando houver uma única OS candidata.");
+assert.match(functions, /if \(linkedOrders\.length === 1\)[\s\S]{0,280}workOrderLegacyMap\.get\(linkedOrderId\)/, "A origem só pode ser inferida de uma única OS candidata e convertida pelo mapa canônico quando legada.");
 assert.match(functions, /persistDbsControlCollaboratorEquipmentCreates\([\s\S]{0,240}changes\.ordens \?\? \[\]/, "O persistidor recebe as OS do mesmo delta para recuperação segura do vínculo.");
+assert.match(functions, /workOrderLegacyMap: Map<string, string> = new Map\(\)/, "O fallback aceita apenas mapeamentos legados já resolvidos.");
+assert.match(functions, /workOrderLegacyMap\.get\(linkedOrderId\)/, "Uma OS legada só é aceita quando o mapa canônico já resolve seu ID.");
 assert.match(route, /DBS_CONTROL_REGISTER_EQUIPMENT/, "A rota deve aceitar o fluxo direto de cadastro do equipamento.");
 assert.match(route, /applyDbsControlDelta\(\{[\s\S]*?changes:\s*\{[\s\S]*?equipamentos:\s*\[equipment\],[\s\S]*?ordens:\s*\[nextOrder\]/, "O cadastro direto deve continuar usando o delta relacional oficial de equipamento + OS.");
 assert.match(route, /onlyVersionConflicts[\s\S]*?attempt === 2/, "Conflitos de versão devem reler a OS e tentar novamente com limite definido.");
@@ -223,6 +225,31 @@ function createHarness({ saveCloud, registerEquipment, online = true, commitEqui
     registerTree,
   };
 }
+
+const equipmentUuid = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const orderUuid = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const otherOrderUuid = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+assert.match(route, /recoverableEquipmentOsRequiredFailure[\s\S]*?hasUnambiguousDbsEquipmentOsReference\(command\.changes\)/,
+  "Somente OS_REQUIRED com vínculo único no mesmo delta pode sair de erro terminal.");
+const recoveryStart = route.indexOf("const hasUnambiguousDbsEquipmentOsReference =");
+const recoveryEnd = route.indexOf("\n    const hydrateLocalSyncQueue", recoveryStart);
+assert.ok(recoveryStart >= 0 && recoveryEnd > recoveryStart, "A fila precisa ter um gate explícito de recuperação.");
+const recoverySource = route.slice(recoveryStart, recoveryEnd)
+  .replace(/\(changes: Record<string, any>\)/, "(changes)")
+  .replace(/\(equipment: any\)/g, "(equipment)")
+  .replace(/\(value: unknown\)/g, "(value)")
+  .replace(/new Set<string>\(/g, "new Set(");
+const recoveryContext = { Set, String, Array };
+vm.runInNewContext(recoverySource + "\nthis.check = hasUnambiguousDbsEquipmentOsReference;", recoveryContext, { timeout: 2000 });
+assert.equal(recoveryContext.check({ equipamentos: [{ id: equipmentUuid }], ordens: [{ id: orderUuid, equipamentosIds: [equipmentUuid] }] }), true,
+  "A fila deve recuperar quando uma única OS UUID lista o equipamento.");
+assert.equal(recoveryContext.check({ equipamentos: [{ id: equipmentUuid }], ordens: [{ id: orderUuid, equipamentosIds: [equipmentUuid] }, { id: otherOrderUuid, equipamentosIds: [equipmentUuid] }] }), false,
+  "A fila não deve recuperar quando duas OS distintas apontam para o mesmo equipamento.");
+assert.equal(recoveryContext.check({ equipamentos: [{ id: equipmentUuid }], ordens: [] }), false,
+  "A fila não deve recuperar sem uma OS explícita no mesmo comando.");
+assert.equal(recoveryContext.check({ equipamentos: [{ id: equipmentUuid }], ordens: [{ id: "OS-LEGADA-1", equipamentosIds: [equipmentUuid] }] }), false,
+  "A fila não deve reprocessar ID legado sem mapeamento no navegador.");
+
 (async () => {
   // A mesma OS aceita diversos equipamentos, cada um com formulário e UUID próprios.
   let saveCalls = 0;

@@ -848,6 +848,36 @@ function DbsControlPage() {
       return true;
     };
 
+    const hasUnambiguousDbsEquipmentOsReference = (changes: Record<string, any>) => {
+      const equipmentRows = Array.isArray(changes?.equipamentos) ? changes.equipamentos : [];
+      const orderRows = Array.isArray(changes?.ordens) ? changes.ordens : [];
+      if (!equipmentRows.length || !orderRows.length) return false;
+      const isUuid = (value: unknown) =>
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value ?? "").trim());
+
+      return equipmentRows.every((equipment: any) => {
+        const explicitOrderId = String(
+          equipment?.ordemServicoId ?? equipment?.workOrderId ?? equipment?.work_order_id ?? "",
+        ).trim();
+        if (isUuid(explicitOrderId)) return true;
+
+        const equipmentId = String(equipment?.id ?? "").trim();
+        if (!isUuid(equipmentId)) return false;
+        const candidates = new Set<string>();
+        for (const order of orderRows) {
+          const linkedIds = [
+            ...(Array.isArray(order?.equipamentosIds) ? order.equipamentosIds : []),
+            ...(Array.isArray(order?.equipamentoIds) ? order.equipamentoIds : []),
+            ...(order?.equipamentoId ? [order.equipamentoId] : []),
+          ].map((value: unknown) => String(value ?? "").trim()).filter(Boolean);
+          if (!linkedIds.includes(equipmentId)) continue;
+          const orderId = String(order?.id ?? order?.workOrderId ?? order?.work_order_id ?? "").trim();
+          if (isUuid(orderId)) candidates.add(orderId.toLowerCase());
+        }
+        return candidates.size === 1;
+      });
+    };
+
     const hydrateLocalSyncQueue = async () => {
       if (localSyncHydrationRef.current) return localSyncHydrationRef.current;
       localSyncHydrationRef.current = (async () => {
@@ -866,9 +896,12 @@ function DbsControlPage() {
             /invalid input syntax for type date: *""/i.test(lastError)
             && Array.isArray(command.changes?.equipamentos)
             && command.changes.equipamentos.length > 0;
+          const recoverableEquipmentOsRequiredFailure =
+            /DBS_EQUIPMENT_OS_REQUIRED/.test(lastError)
+            && hasUnambiguousDbsEquipmentOsReference(command.changes);
           const permanentFailure =
             /invalid api key|missing supabase environment|unauthorized|forbidden|não autorizado|acesso não autorizado|DBS_OS_[A-Z_]+|DBS_EQUIPMENT_[A-Z_]+|invalid input syntax|violates .* constraint|not-null constraint/i.test(lastError);
-          return recoverableEmptyInstallationDateFailure || !permanentFailure;
+          return recoverableEmptyInstallationDateFailure || recoverableEquipmentOsRequiredFailure || !permanentFailure;
         });
         for (const command of recoverableErrors) {
           await putDbsControlLocalSyncCommand({
@@ -882,7 +915,13 @@ function DbsControlPage() {
         }
         if (recoverableErrors.length) {
           commands = await recoverExpiredDbsControlLocalSyncCommands();
-          logSyncEvent("local_sync_errors_recovered", { count: recoverableErrors.length });
+          logSyncEvent("local_sync_errors_recovered", {
+            count: recoverableErrors.length,
+            equipmentOsRequiredRecovered: recoverableErrors.filter((command) =>
+              /DBS_EQUIPMENT_OS_REQUIRED/.test(String(command.lastError ?? ""))
+              && hasUnambiguousDbsEquipmentOsReference(command.changes)
+            ).length,
+          });
         }
         const legacyCommands = commands.filter(isLegacyAutomaticReconcileCommand);
         if (legacyCommands.length > 0) {
