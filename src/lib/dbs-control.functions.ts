@@ -3435,7 +3435,7 @@ function buildDbsControlWorkOrderPatch(
   return patch;
 }
 
-function aggregateDbsControlResolvedWorkOrderParts(parts) {
+function aggregateDbsControlResolvedWorkOrderParts(parts: any[]) {
   const grouped = new Map();
   for (const part of parts) {
     const partId = String(part?.part_id ?? "").trim();
