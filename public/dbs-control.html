@@ -6225,11 +6225,20 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         if (DBS_CONTROL_PENDING_SAVE_REQUESTS.size === 0 && Number(msg.pendingCount || 0) === 0) {
                             DBS_CONTROL_HAS_PENDING_SAVE = false;
                         }
-                        const time = msg.updated_at ? new Date(msg.updated_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
-                        indicator.textContent = 'Sincronizado' + (time ? ' às ' + time : '');
-                        indicator.style.color = '#0f766e';
-                        indicator.style.background = '#f0fdfa';
-                        indicator.style.borderColor = '#99f6e4';
+                        const unassignedCount = Math.max(0, Number(msg.localQueue?.unassigned || 0));
+                        if (unassignedCount > 0) {
+                            indicator.textContent = 'Login atual sincronizado · ' + unassignedCount + ' registro(s) antigo(s) isolado(s)';
+                            indicator.title = msg.error || 'A fila antiga foi preservada e não será enviada por outro login. Ela precisa de identificação segura do usuário original.';
+                            indicator.style.color = '#92400e';
+                            indicator.style.background = '#fffbeb';
+                            indicator.style.borderColor = '#fde68a';
+                        } else {
+                            const time = msg.updated_at ? new Date(msg.updated_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+                            indicator.textContent = 'Sincronizado' + (time ? ' às ' + time : '');
+                            indicator.style.color = '#0f766e';
+                            indicator.style.background = '#f0fdfa';
+                            indicator.style.borderColor = '#99f6e4';
+                        }
                     } else if (msg.status === 'pending') {
                         const localQueue = msg.localQueue && typeof msg.localQueue === 'object' ? msg.localQueue : {};
                         const errorCount = Math.max(0, Number(localQueue.error || 0));

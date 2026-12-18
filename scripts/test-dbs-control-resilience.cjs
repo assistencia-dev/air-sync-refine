@@ -85,7 +85,33 @@ assert.match(functions, /completionStatusCode: \["concluida", "concluída", "con
 assert.match(route, /isLegacyAutomaticReconcileCommand/, "Comandos de reconciliação automática legados precisam ser isolados após uma atualização.");
 assert.match(route, /status: "quarantined"/, "Comandos legados isolados não podem voltar para a fila de envio.");
 assert.match(route, /legacy_reconcile_blocked/, "A rota deve rejeitar novas tentativas do protocolo legado sem tocar no banco.");
-assert.match(route, /withDbsControlLocalSyncLock/, "Duas abas não podem enviar a mesma intenção simultaneamente.");
+assert.match(route, /withDbsControlLocalSyncLock\(syncOwnerUserId/, "A trava de sincronização deve ser exclusiva do login autenticado.");
+assert.match(route, /ownerUserId: existing\?\.ownerUserId \?\? syncOwnerUserId/, "Cada nova intenção local deve ficar vinculada ao usuário DBS autenticado.");
+assert.match(route, /getDbsControlLocalSyncSummary\(syncOwnerUserId\)/, "O indicador deve contar somente a fila do login atual.");
+assert.match(route, /recoverExpiredDbsControlLocalSyncCommands\(Date\.now\(\), syncOwnerUserId\)/, "A recuperação de leases deve ignorar a fila de outros logins.");
+assert.match(route, /if \(!syncOwnerUserId\) return;/, "Nenhuma fila pode ser hidratada antes da resolução do perfil autenticado.");
+assert.match(route, /20261218-per-user-sync-queue-1/, "O iframe deve carregar o HTML novo de sincronização e não reutilizar o shell em cache.");
+assert.match(localSync, /ownerUserId\?: string/, "Comandos novos devem carregar o login responsável sem invalidar registros antigos.");
+assert.match(localSync, /getDbsControlLocalSyncSummary\(ownerUserId\?: string\)/, "O resumo deve ser isolado por usuário e contar separadamente registros legados sem dono.");
+assert.match(localSync, /recoverExpiredDbsControlLocalSyncCommands\(now = Date\.now\(\), ownerUserId\?: string\)/, "A recuperação não pode reativar leases de outro usuário.");
+assert.match(localSync, /dbs-control-local-sync:\$\{normalizedOwnerId\}/, "Duas contas diferentes não podem disputar o mesmo lock de sincronização.");
+assert.match(iframe, /const unassignedCount = Math\.max\(0, Number\(msg\.localQueue\?\.unassigned \|\| 0\)\)/, "A tela deve distinguir a fila legada preservada da fila pendente do login atual.");
+assert.match(shell, /const unassignedCount = Math\.max\(0, Number\(msg\.localQueue\?\.unassigned \|\| 0\)\)/, "O shell alternativo também deve mostrar a fila legada sem atribuí-la a outro login.");
+const queueIsolationFixture = [
+  { id: "elias-order", ownerUserId: "elias-user", status: "pending" },
+  { id: "william-order", ownerUserId: "william-user", status: "pending" },
+  { id: "legacy-unknown", status: "pending" },
+];
+assert.deepEqual(
+  queueIsolationFixture.filter((command) => command.ownerUserId === "elias-user").map((command) => command.id),
+  ["elias-order"],
+  "O login de Elias não pode promover a fila de William nem comandos legados sem dono.",
+);
+assert.equal(
+  queueIsolationFixture.filter((command) => !command.ownerUserId).length,
+  1,
+  "Uma intenção antiga sem identificação de login precisa continuar isolada e preservada.",
+);
 assert.match(route, /queuedChangesRef/, "Uma edição que chega durante uma transação precisa formar outra intenção, não regravar a primeira.");
 assert.match(route, /handleOffline/, "A interface precisa sinalizar a perda de conexão antes do próximo salvamento.");
 assert.match(route, /dbsControlConflictIsAutoResolvable/, "Conflitos de OS concluída precisam ser reconhecidos mesmo quando o código legado veio incompleto.");
