@@ -72,6 +72,7 @@ assert.match(route, /applyDbsControlDelta/, "A reconciliação precisa persistir
 assert.match(route, /getDbsControlSyncCursor/, "A recuperação precisa ter um cursor leve além do websocket.");
 assert.match(route, /hydrateLocalSyncQueue/, "A sessão precisa hidratar a fila local durável antes de aceitar novos deltas.");
 assert.match(route, /if \(cloudReadyRef\.current\)[\s\S]{0,1800}getCloudStateSingleFlight\(\)/, "Um novo READY após reload do iframe precisa buscar e reenviar o estado canônico, mesmo se a rota pai já estava pronta.");
+assert.match(functions, /completionStatusCode: \["concluida", "concluída", "concluido", "concluído", "completed", "complete"\][\s\S]{0,220}row\.completion_status_code/, "A hidratação deve alinhar o código auxiliar à conclusão canônica sem reabrir OS antigas.");
 assert.match(route, /isLegacyAutomaticReconcileCommand/, "Comandos de reconciliação automática legados precisam ser isolados após uma atualização.");
 assert.match(route, /status: "quarantined"/, "Comandos legados isolados não podem voltar para a fila de envio.");
 assert.match(route, /legacy_reconcile_blocked/, "A rota deve rejeitar novas tentativas do protocolo legado sem tocar no banco.");
