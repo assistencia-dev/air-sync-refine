@@ -92,6 +92,13 @@ assert.match(route, /recoverExpiredDbsControlLocalSyncCommands\(Date\.now\(\), s
 assert.match(route, /if \(!syncOwnerUserId\) return;/, "Nenhuma fila pode ser hidratada antes da resolução do perfil autenticado.");
 assert.match(route, /20261218-per-user-sync-queue-1/, "O iframe deve carregar o HTML novo de sincronização e não reutilizar o shell em cache.");
 assert.match(localSync, /ownerUserId\?: string/, "Comandos novos devem carregar o login responsável sem invalidar registros antigos.");
+assert.match(localSync, /export function canSafelyAdoptDbsControlLegacyCommand/, "Uma fila antiga só pode recuperar o login por validação determinística da atribuição canônica.");
+assert.match(localSync, /changedCollections.length !== 1 \|\| changedCollections\[0\]\[0\] !== "ordens"/, "Comandos antigos com conteúdo misto não podem ser atribuídos automaticamente.");
+assert.match(localSync, /matches.length !== 1/, "Referências de OS ausentes ou ambíguas devem permanecer isoladas.");
+assert.match(localSync, /assignedEmployeeId === ownerEmployeeId && !isTerminal/, "A recuperação antiga exige atribuição canônica ao colaborador atual e OS não terminal.");
+assert.match(route, /canSafelyAdoptDbsControlLegacyCommand\(command\.changes, canonicalState, syncEmployeeId\)/, "A associação do registro antigo precisa comparar o payload com o estado canônico do login atual.");
+assert.match(route, /putDbsControlLocalSyncCommandDurably\(\{[\s\S]{0,220}ownerUserId: syncOwnerUserId/, "A associação só pode acontecer depois que o dono for gravado duravelmente no IndexedDB.");
+assert.match(route, /legacy_queue_command_adopted_by_canonical_assignment/, "A recuperação da fila antiga precisa gerar trilha de diagnóstico.");
 assert.match(localSync, /getDbsControlLocalSyncSummary\(ownerUserId\?: string\)/, "O resumo deve ser isolado por usuário e contar separadamente registros legados sem dono.");
 assert.match(localSync, /recoverExpiredDbsControlLocalSyncCommands\(now = Date\.now\(\), ownerUserId\?: string\)/, "A recuperação não pode reativar leases de outro usuário.");
 assert.match(localSync, /dbs-control-local-sync:\$\{normalizedOwnerId\}/, "Duas contas diferentes não podem disputar o mesmo lock de sincronização.");
