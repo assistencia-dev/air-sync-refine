@@ -983,7 +983,7 @@ const signatureRequiredMigration = fs.readFileSync(
   "supabase/migrations/20261209054806_20261209010000_dbs_control_require_customer_signature_to_complete.sql",
   "utf8",
 );
-assert.match(html, /employee-signature-section[\\s\\S]*employee-signature-heading[\\s\\S]*Assinatura do cliente[\\s\\S]*Obrigatória para concluir[\\s\\S]*sig-canvas-/,
+assert.match(html, /employee-signature-section[\s\S]*employee-signature-heading[\s\S]*Assinatura do cliente[\s\S]*Obrigatória para concluir[\s\S]*sig-canvas-/,
   "A tela do colaborador deve identificar a assinatura obrigatória dentro de um bloco próprio.");
 assert.match(html, /atendimentoStatus === 'concluida' && !hasSignature/,
   "O colaborador não pode concluir a OS sem assinatura capturada ou já salva.");
