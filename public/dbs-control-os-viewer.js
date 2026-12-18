@@ -92,6 +92,7 @@
     const st = S();
     const o = L(st.ordens).find(r => String(r.id) === String(osId) || String(r.protocolo || '') === String(osId));
     if (!o) { alert('OS não encontrada na base carregada. Atualize a tela e tente novamente.'); return; }
+    const isEmployeeMode = document.body.classList.contains('dbs-control-employee-mode');
     const cli = find(st.clientes, first(o.clienteId, o.client_id, o.clientId)) || {};
     const site = find(st.locais || st.sites || st.unidades, first(o.siteId, o.localId, o.site_id)) || {};
     const srv = find(st.servicos, first(o.servicoId, o.service_id)) || {};
@@ -126,6 +127,7 @@
     const pend = /\[PENDÊNCIA OPERACIONAL[^\]]*\][^\n]*/i.exec(String(o.observacao || o.observacaoTecnico || o.observacaoComplementarTecnico || ''));
 
     const html = [
+      !isEmployeeMode ? sec('Entrega ao colaborador', '<div id="osv-delivery-status" class="osv-field-card" style="white-space:pre-line">Consultando confirmação de recebimento do aplicativo…</div>') : '',
       sec('Atendimento', `<div class="osv-grid">${F('Status', o.status)}${F('Tipo', o.tipo)}${F('Prioridade', first(o.prioridade, o.priority))}${F('SLA', o.sla)}${F('Data', o.data)}${F('Início', fmt(o.startedAt))}${F('Conclusão', fmt(first(o.concluidoEm, o.completedAt)))}${F('Técnico', first(tec.nome, o.tecnicoNome))}${F('Serviço', first(srv.nome, srv.descricao, o.servicoNome))}</div>`),
       sec('Cliente e local', `<div class="osv-grid">${F('Cliente', cli.nome)}${F('CNPJ/CPF', cli.cnpj)}${F('Contato', first(cli.contato, o.contatoNome))}${F('Telefone', first(cli.telefone, cli.phone))}${F('Local de atendimento', first(o.localAtendimento, site.nome))}${F('Endereço', first(site.endereco, o.endereco, cli.endereco))}</div>`),
       sec(`Equipamentos (${eqs.length})`, eqs.length ? `<ul class="osv-list">${eqs.map(e => `<li><span><strong>${esc(first(e.tag, 'S/N'))}</strong> ${esc([e.tipo, e.marca, e.modelo, e.capacidade].filter(Boolean).join(' · '))}${e.ambiente ? `<br><small style="color:#64748b">${esc(e.ambiente)}</small>` : ''}${e.serie ? ` <small style="color:#64748b">Série ${esc(e.serie)}</small>` : ''}</span></li>`).join('')}</ul>` : ''),
@@ -178,6 +180,45 @@
     const fieldMessage = event => {
       if (event.origin !== window.location.origin || event.source !== window.parent || !event.data) return;
       const msg = event.data;
+      if (msg.type === 'DBS_CONTROL_DELIVERY_STATUS_RESULT' && String(msg.workOrderId || '') === plannedId) {
+        const deliveryBody = back.querySelector('#osv-delivery-status');
+        if (deliveryBody) {
+          if (!msg.ok || !msg.result) {
+            deliveryBody.textContent = msg.error || 'Não foi possível consultar o recebimento desta OS.';
+          } else {
+            const delivery = msg.result;
+            const currentVersion = Number(delivery.currentVersion || 0);
+            const receipts = Array.isArray(delivery.receipts) ? delivery.receipts : [];
+            const employeeName = String(delivery.employeeName || 'Colaborador não identificado');
+            if (!delivery.assignedEmployeeId) {
+              deliveryBody.textContent = 'Esta OS está sem responsável técnico atribuído.';
+            } else if (!receipts.length) {
+              deliveryBody.textContent = employeeName + ' · ainda não existe confirmação registrada por nenhum aparelho deste login.';
+            } else {
+              const formatTime = value => {
+                if (!value) return 'horário não registrado';
+                const date = new Date(value);
+                return Number.isNaN(date.getTime()) ? 'horário não registrado' : date.toLocaleString('pt-BR');
+              };
+              deliveryBody.textContent = employeeName + ' · versão atual da OS: ' + currentVersion + '\\n' +
+                receipts.slice(0, 10).map(receipt => {
+                  const receivedVersion = Number(receipt.received_version || 0);
+                  const viewedVersion = Number(receipt.viewed_version || 0);
+                  const received = receivedVersion >= currentVersion
+                    ? 'Recebida na versão atual'
+                    : 'Recebida na versão ' + receivedVersion + ' · atualização pendente';
+                  const viewed = viewedVersion >= currentVersion
+                    ? 'Visualizada na versão atual'
+                    : (viewedVersion > 0 ? 'Visualizada até a versão ' + viewedVersion : 'Ainda não visualizada');
+                  const session = String(receipt.client_instance_id || '').slice(0, 8);
+                  return 'Sessão ' + (session || 'sem identificação') + ' · ' + received + ' · ' + viewed
+                    + '\\nRecebimento: ' + formatTime(receipt.last_received_at)
+                    + (viewedVersion > 0 ? '\\nVisualização: ' + formatTime(receipt.last_viewed_at) : '');
+                }).join('\\n\\n');
+            }
+          }
+        }
+      }
       if (msg.type === 'DBS_CONTROL_FIELD_CAR_STOCK_RESULT') renderCarStock(msg.items);
       if (msg.type === 'DBS_CONTROL_FIELD_GAS_RESULT') renderGas(msg.cylinders);
       if (msg.type === 'DBS_CONTROL_FIELD_INVENTORY_ERROR') {
@@ -313,6 +354,21 @@
     });
     document.addEventListener('keydown', key);
     document.body.appendChild(back);
+    if (isEmployeeMode) {
+      const viewedVersion = Number(o.version);
+      if (viewedVersion > 0) {
+        window.parent.postMessage({
+          type: 'DBS_CONTROL_WORK_ORDER_VIEWED',
+          workOrderId: plannedId,
+          version: viewedVersion
+        }, window.location.origin);
+      }
+    } else if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(plannedId)) {
+      window.parent.postMessage({
+        type: 'DBS_CONTROL_REQUEST_DELIVERY_STATUS',
+        workOrderId: plannedId
+      }, window.location.origin);
+    }
     back.querySelector('[data-close]').focus();
   }
 
