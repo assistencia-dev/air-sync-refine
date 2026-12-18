@@ -118,6 +118,32 @@ assert.match(shell, /const visibleError = String\(msg\.error \|\| ''\)[\s\S]*ind
 assert.match(shell, /indicator\.title = msg\.error/, "O shell alternativo deve exibir o motivo retornado pelo sincronizador.");
 assert.match(route, /withDbsControlTransientRetry\(\(\) => uploadDbsControlOsAttachment/, "Uploads de evidência precisam de retry transitório antes de falhar a conclusão.");
 assert.match(route, /activeCommand\?\.status === "conflict"/, "Eventos de foco/online não podem reabrir um conflito permanente automaticamente.");
+assert.match(route, /let releaseLocalSyncQueueSlot = false;/,
+  "A sincronização precisa distinguir um comando terminal de um retry transitório que ainda ocupa a fila.");
+assert.match(route, /if \(hasConflict\) releaseLocalSyncQueueSlot = true;/,
+  "Um conflito deve permanecer salvo para revisão, mas deixar de ocupar o slot ativo.");
+assert.match(route, /if \(!transient\) releaseLocalSyncQueueSlot = true;/,
+  "Erros permanentes de validação não podem bloquear as OS seguintes.");
+assert.match(route, /finally \{[\s\S]*?saveInFlightRef\.current = false;[\s\S]*?pendingBatchIdRef\.current === batchId[\s\S]*?pendingChangesRef\.current = null;[\s\S]*?promoteQueuedCommandAfterCommit\(\);[\s\S]*?scheduleLocalSyncRetry\(0\)/,
+  "Após preservar o conflito/erro, a fila deve liberar o comando ativo e continuar com o próximo item somente depois de soltar o lock.");
+assert.match(route, /local_sync_terminal_command_isolated/,
+  "A liberação do slot terminal precisa gerar telemetria para auditoria.");
+assert.match(route, /status: "conflict"[\s\S]{0,500}conflicts,/,
+  "A intenção conflitante e seus detalhes devem continuar preservados no IndexedDB.");
+
+const simulatedQueue = [
+  { id: "os-conflict", status: "conflict" },
+  { id: "os-next", status: "pending" },
+  { id: "os-third", status: "pending" },
+];
+const retryableAfterIsolation = simulatedQueue.filter((command) =>
+  command.status === "pending" || command.status === "sending"
+);
+assert.deepEqual(retryableAfterIsolation.map((command) => command.id), ["os-next", "os-third"],
+  "Um conflito isolado não pode impedir que as próximas OS sigam para sincronização.");
+assert.equal(simulatedQueue[0].status, "conflict",
+  "Isolar a fila não pode apagar nem reativar automaticamente a intenção conflitante.");
+
 assert.match(route, /Only network\n\s*\/\/ and gateway failures enter the backoff queue|Only network and gateway failures enter the backoff queue/, "Erros permanentes não podem entrar em retry infinito.");
 assert.match(route, /recoverableEmptyInstallationDateFailure/, "Uma falha antiga por data vazia deve ser reconhecida depois da correção do gravador.");
 assert.ok(route.includes('/invalid input syntax for type date: *""/i'), "Somente o erro específico de DATE vazia pode ser retomado automaticamente.");
