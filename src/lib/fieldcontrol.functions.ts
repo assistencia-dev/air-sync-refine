@@ -1514,11 +1514,13 @@ export const reconcileFieldControlEquipmentEnvironments = createServerFn({ metho
             equipment?.tag,
             equipment?.assetTag,
             equipment?.name,
+            ...(!equipment?.qrCode && !equipment?.name ? [equipment?.number] : []),
           ].map(normalizeMatchKey).filter(Boolean);
           const externalSerials = [
             equipment?.serialNumber,
             equipment?.serial,
             equipment?.serie,
+            ...(equipment?.qrCode || equipment?.name ? [equipment?.number] : []),
           ].map(normalizeMatchKey).filter(Boolean);
           const tagMatches = candidates.filter((local: any) => {
             const key = normalizeMatchKey(local.tag_code);
