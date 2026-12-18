@@ -10,6 +10,10 @@ const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
 
 assert.match(core, /tag_code text,/, "A tabela permite TAG opcional; o cadastro do colaborador não pode bloqueá-la.");
 assert.match(functions, /DBS_EQUIPMENT_OS_REQUIRED/, "O servidor deve exigir uma OS de origem.");
+assert.match(functions, /changedOrders: any\[\] = \[\]/, "O fallback só pode examinar OS enviadas no mesmo delta.");
+assert.match(functions, /const linkedOrders = changedOrders\.filter\([\s\S]*?return linkedIds\.includes\(rawId\)/, "A OS candidata precisa referenciar exatamente o ID do equipamento.");
+assert.match(functions, /if \(linkedOrders\.length === 1\)[\s\S]{0,160}orderId = String\(linkedOrders\[0\]\?\.id/, "A origem só pode ser inferida quando houver uma única OS candidata.");
+assert.match(functions, /persistDbsControlCollaboratorEquipmentCreates\([\s\S]{0,240}changes\.ordens \?\? \[\]/, "O persistidor recebe as OS do mesmo delta para recuperação segura do vínculo.");
 assert.match(route, /DBS_CONTROL_REGISTER_EQUIPMENT/, "A rota deve aceitar o fluxo direto de cadastro do equipamento.");
 assert.match(route, /applyDbsControlDelta\(\{[\s\S]*?changes:\s*\{[\s\S]*?equipamentos:\s*\[equipment\],[\s\S]*?ordens:\s*\[nextOrder\]/, "O cadastro direto deve continuar usando o delta relacional oficial de equipamento + OS.");
 assert.match(route, /onlyVersionConflicts[\s\S]*?attempt === 2/, "Conflitos de versão devem reler a OS e tentar novamente com limite definido.");

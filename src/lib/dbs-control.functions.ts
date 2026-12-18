@@ -2920,6 +2920,7 @@ async function persistDbsControlCollaboratorEquipmentCreates(
     clientIds?: string[];
     companyId?: string | null;
   } | null,
+  changedOrders: any[] = [],
 ) {
   if (!Array.isArray(records) || records.length === 0) {
     return { equipmentMap: new Map<string, string>(), applied: 0 };
@@ -2980,9 +2981,26 @@ async function persistDbsControlCollaboratorEquipmentCreates(
 
   for (const record of records) {
     const rawId = String(record?.id ?? "").trim();
-    const orderId = String(record?.ordemServicoId ?? record?.workOrderId ?? record?.work_order_id ?? "").trim();
+    let orderId = String(record?.ordemServicoId ?? record?.workOrderId ?? record?.work_order_id ?? "").trim();
     if (!DBS_CONTROL_UUID_RE.test(rawId)) {
       throw new Error("DBS_EQUIPMENT_ID_INVALID: não foi possível identificar o equipamento para sincronizar.");
+    }
+    if (!DBS_CONTROL_UUID_RE.test(orderId)) {
+      // Alguns clientes offline antigos preservam o vínculo na OS, mas não
+      // repetem ordemServicoId dentro do registro de equipamento. Só derive a
+      // origem quando exatamente uma OS do mesmo delta referencia este ID;
+      // a consulta canônica abaixo ainda valida atribuição, cliente e status.
+      const linkedOrders = changedOrders.filter((order: any) => {
+        const linkedIds = [
+          ...(Array.isArray(order?.equipamentosIds) ? order.equipamentosIds : []),
+          ...(Array.isArray(order?.equipamentoIds) ? order.equipamentoIds : []),
+          ...(order?.equipamentoId ? [order.equipamentoId] : []),
+        ].map((id: unknown) => String(id ?? "").trim());
+        return linkedIds.includes(rawId);
+      });
+      if (linkedOrders.length === 1) {
+        orderId = String(linkedOrders[0]?.id ?? "").trim();
+      }
     }
     if (!DBS_CONTROL_UUID_RE.test(orderId)) {
       throw new Error("DBS_EQUIPMENT_OS_REQUIRED: não foi possível identificar a OS de origem do equipamento.");
@@ -3513,6 +3531,7 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
         changes.equipamentos ?? [],
         collaboratorEmployee,
         collaboratorScope,
+        changes.ordens ?? [],
       );
       savedEquipment.equipmentMap.forEach((canonicalId, rawId) => {
         maps.equipmentMap.set(rawId, canonicalId);
