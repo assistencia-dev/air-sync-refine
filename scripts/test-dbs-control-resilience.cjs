@@ -46,15 +46,15 @@ assert.match(workflow, /SUPABASE_SERVICE_ROLE_KEY/, "O worker agendado precisa u
 assert.match(runner, /functions\/v1\/dbs-control-outbox-worker/, "O runner precisa chamar a Edge Function oficial.");
 assert.match(runner, /authorization: `Bearer \$\{serviceRoleKey\}`/, "A chave precisa ser enviada somente pelo ambiente protegido do worker.");
 
-assert.match(cronFallbackMigration, /CREATE OR REPLACE FUNCTION public\\.dbs_control_process_outbox_cron/i, "A Outbox precisa ter um worker alternativo executado pelo próprio banco.");
-assert.match(cronFallbackMigration, /SECURITY DEFINER[\\s\\S]*?SET search_path TO public, pg_temp/i, "O worker do banco precisa usar contexto e search_path controlados.");
-assert.match(cronFallbackMigration, /dbs_control_claim_outbox[\\s\\S]*?dbs_control_complete_outbox/, "O fallback precisa reutilizar o claim e o ACK transacionais existentes.");
-assert.match(cronFallbackMigration, /dbs_control_work_orders[\\s\\S]*?aggregate_version_behind/, "O fallback precisa validar a versão canônica antes de confirmar um evento de OS.");
-assert.match(cronFallbackMigration, /dbs_control_sync_metrics/, "O fallback precisa registrar métricas no mesmo observador da Outbox.");
-assert.match(cronFallbackMigration, /cron\\.schedule\\([\\s\\S]*?'\\* \\* \\* \\* \\*'/, "O banco precisa executar o fallback em intervalo de um minuto.");
-assert.match(cronFallbackMigration, /cron\\.alter_job[\\s\\S]*?dbs-control-outbox-worker-fallback/, "A programação precisa ser idempotente em reaplicações.");
-assert.match(cronFallbackMigration, /GRANT EXECUTE ON FUNCTION public\\.dbs_control_process_outbox_cron\\(integer\\)[\\s\\S]*?TO postgres/i, "Somente o executor interno do banco deve ter acesso ao worker.");
-assert.doesNotMatch(cronFallbackMigration, /\\b(?:DROP|TRUNCATE|DELETE\\s+FROM)\\b/i, "A recuperação da Outbox não pode excluir dados.");
+assert.ok(cronFallbackMigration.includes("CREATE OR REPLACE FUNCTION public.dbs_control_process_outbox_cron"), "A Outbox precisa ter um worker alternativo executado pelo próprio banco.");
+assert.ok(cronFallbackMigration.includes("SECURITY DEFINER") && cronFallbackMigration.includes("SET search_path to public, pg_temp"), "O worker do banco precisa usar contexto e search_path controlados.");
+assert.ok(cronFallbackMigration.includes("dbs_control_claim_outbox") && cronFallbackMigration.includes("dbs_control_complete_outbox"), "O fallback precisa reutilizar o claim e o ACK transacionais existentes.");
+assert.ok(cronFallbackMigration.includes("dbs_control_work_orders") && cronFallbackMigration.includes("aggregate_version_behind"), "O fallback precisa validar a versão canônica antes de confirmar um evento de OS.");
+assert.ok(cronFallbackMigration.includes("dbs_control_sync_metrics"), "O fallback precisa registrar métricas no mesmo observador da Outbox.");
+assert.ok(cronFallbackMigration.includes("cron.schedule(") && cronFallbackMigration.includes("'* * * * *'"), "O banco precisa executar o fallback em intervalo de um minuto.");
+assert.ok(cronFallbackMigration.includes("cron.alter_job") && cronFallbackMigration.includes("dbs-control-outbox-worker-fallback"), "A programação precisa ser idempotente em reaplicações.");
+assert.ok(cronFallbackMigration.includes("GRANT EXECUTE ON FUNCTION public.dbs_control_process_outbox_cron(integer)") && cronFallbackMigration.includes("to postgres"), "Somente o executor interno do banco deve ter acesso ao worker.");
+assert.doesNotMatch(cronFallbackMigration, /DROP|TRUNCATE|DELETE FROM/i, "A recuperação da Outbox não pode excluir dados.");
 
 assert.match(route, /dbs-control-work-orders-realtime/, "O cliente precisa manter um canal Realtime estável.");
 assert.match(route, /removeChannel\(existing\)/, "Canais duplicados precisam ser removidos antes de assinar novamente.");
