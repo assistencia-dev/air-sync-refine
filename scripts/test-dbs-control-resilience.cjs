@@ -8,6 +8,7 @@ const migration = fs.readFileSync("supabase/migrations/20261026143541_dbs_contro
 const worker = fs.readFileSync("supabase/functions/dbs-control-outbox-worker/index.ts", "utf8");
 const workflow = fs.readFileSync(".github/workflows/dbs-control-outbox-worker.yml", "utf8");
 const runner = fs.readFileSync("scripts/run-dbs-control-outbox-worker.mjs", "utf8");
+const cronFallbackMigration = fs.readFileSync("supabase/migrations/20261218170000_dbs_control_outbox_cron_fallback.sql", "utf8");
 const iframe = fs.readFileSync("public/dbs-control.html", "utf8");
 const shell = fs.readFileSync("public/dbs-control-shell.html", "utf8");
 const localSync = fs.readFileSync("src/lib/dbs-control.local-sync.ts", "utf8");
@@ -44,6 +45,18 @@ assert.match(workflow, /cron:\s*"\*\/5 \* \* \* \*"/, "A outbox precisa de execu
 assert.match(workflow, /SUPABASE_SERVICE_ROLE_KEY/, "O worker agendado precisa usar secret, nunca uma chave no repositório.");
 assert.match(runner, /functions\/v1\/dbs-control-outbox-worker/, "O runner precisa chamar a Edge Function oficial.");
 assert.match(runner, /authorization: `Bearer \$\{serviceRoleKey\}`/, "A chave precisa ser enviada somente pelo ambiente protegido do worker.");
+
+const cronFallbackSource = cronFallbackMigration.toLowerCase();
+assert.ok(cronFallbackSource.includes("create or replace function public.dbs_control_process_outbox_cron"), "A Outbox precisa ter um worker alternativo executado pelo próprio banco.");
+assert.ok(cronFallbackSource.includes("security definer") && cronFallbackSource.includes("set search_path to public, pg_temp"), "O worker do banco precisa usar contexto e search_path controlados.");
+assert.ok(cronFallbackSource.includes("dbs_control_claim_outbox") && cronFallbackSource.includes("dbs_control_complete_outbox"), "O fallback precisa reutilizar o claim e o ACK transacionais existentes.");
+assert.ok(cronFallbackSource.includes("dbs_control_work_orders") && cronFallbackSource.includes("aggregate_version_behind"), "O fallback precisa validar a versão canônica antes de confirmar um evento de OS.");
+assert.ok(cronFallbackSource.includes("dbs_control_sync_metrics"), "O fallback precisa registrar métricas no mesmo observador da Outbox.");
+assert.ok(cronFallbackSource.includes("cron.schedule(") && cronFallbackSource.includes("'* * * * *'"), "O banco precisa executar o fallback em intervalo de um minuto.");
+assert.ok(cronFallbackSource.includes("cron.alter_job") && cronFallbackSource.includes("dbs-control-outbox-worker-fallback"), "A programação precisa ser idempotente em reaplicações.");
+assert.ok(cronFallbackSource.includes("grant execute on function public.dbs_control_process_outbox_cron(integer)") && cronFallbackSource.includes("to postgres"), "Somente o executor interno do banco deve ter acesso ao worker.");
+assert.doesNotMatch(cronFallbackMigration, /DROP|TRUNCATE|DELETE FROM/i, "A recuperação da Outbox não pode excluir dados.");
+
 assert.match(route, /dbs-control-work-orders-realtime/, "O cliente precisa manter um canal Realtime estável.");
 assert.match(route, /removeChannel\(existing\)/, "Canais duplicados precisam ser removidos antes de assinar novamente.");
 assert.match(route, /retryAttemptRef/, "Falhas temporárias precisam entrar em uma fila de retry.");
