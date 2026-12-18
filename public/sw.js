@@ -1,5 +1,5 @@
 /* DBS AIR PWA: cache public static assets and only the static technician iframe shell. Never cache authenticated app routes or API data. */
-const CACHE_NAME = "dbs-air-static-v9-offline-queue-integrity-20261217";
+const CACHE_NAME = "dbs-air-static-v10-sync-ack-signature-layout-20261218";
 const STATIC_ASSET = /\.(?:js|css|svg|png|jpe?g|webp|woff2?|ttf|ico)$/i;
 
 self.addEventListener("install", (event) => {
