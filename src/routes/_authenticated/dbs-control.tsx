@@ -1948,7 +1948,35 @@ function DbsControlPage() {
 
       if (msg.type === "DBS_CONTROL_READY") {
         iframeRef.current?.contentWindow?.postMessage({ type: "DBS_CONTROL_PARENT_READY" }, window.location.origin);
-        if (cloudReadyRef.current || readyHydrationInFlightRef.current) return;
+        if (readyHydrationInFlightRef.current) return;
+        // O iframe pode recarregar sem remontar a rota React. Nesse caso o
+        // estado cloudReadyRef continua true, mas o novo documento perdeu o
+        // estado em memória. Reenvie a leitura canônica a cada novo READY;
+        // não trate o handshake anterior como prova de que este iframe já foi
+        // hidratado. Intenções pendentes continuam guardadas na fila durável.
+        if (cloudReadyRef.current) {
+          try {
+            const latest = await getCloudStateSingleFlight();
+            const latestState = latest?.state && typeof latest.state === "object" && !Array.isArray(latest.state)
+              ? latest.state as Record<string, unknown>
+              : null;
+            if (!latestState) throw new Error("A base compartilhada não retornou dados para reidratar o login do colaborador.");
+            if (employeeModeRef.current) setEmployeeOfflineState(latestState);
+            cloudUpdatedAtRef.current = latest?.updated_at ?? cloudUpdatedAtRef.current;
+            iframeRef.current?.contentWindow?.postMessage(
+              { type: "DBS_CONTROL_CLOUD_STATE", state: latestState, baseState: latestState },
+              window.location.origin,
+            );
+            sendDashboardSummary();
+            await postLocalSyncStatus("synced");
+            setCloudError(null);
+          } catch (refreshError) {
+            const message = refreshError instanceof Error ? refreshError.message : "Falha ao reidratar a sessão do colaborador.";
+            logSyncEvent("ready_rehydration_error", { message });
+            setCloudError(dbsControlUserFacingSyncMessage(refreshError));
+          }
+          return;
+        }
         readyHydrationInFlightRef.current = true;
         sendDashboardSummary();
         try {
