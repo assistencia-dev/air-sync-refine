@@ -6440,7 +6440,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 // canonical rows into the current view, but never replace rows
                 // touched by the durable local queue. This delivers newly assigned
                 // OS without acknowledging, replaying or discarding local edits.
-                const identityTokens = row => {
+                const identityTokens = (row, collection) => {
                     if (!row || typeof row !== 'object' || Array.isArray(row)) return [];
                     const tokens = [];
                     const add = (key, value) => {
@@ -6448,12 +6448,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         if (normalized) tokens.push(key + ':' + normalized);
                     };
                     add('id', row.id);
-                    add('employee', row.employeeId);
-                    add('protocol', row.protocolo);
-                    add('protocol', row.protocol);
-                    add('protocol', row.numero);
-                    add('sku', row.sku);
-                    add('email', row.email);
+                    if (collection === 'ordens') {
+                        add('protocol', row.protocolo);
+                        add('protocol', row.protocol);
+                        add('protocol', row.numero);
+                    } else if (collection === 'tecnicos') {
+                        add('employee', row.employeeId);
+                        add('email', row.email);
+                    } else if (collection === 'pecas') {
+                        add('sku', row.sku);
+                    }
                     return [...new Set(tokens)];
                 };
                 const pendingChanges = msg.pendingChanges && typeof msg.pendingChanges === 'object'
@@ -6472,16 +6476,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         const currentRows = Array.isArray(nextState[key]) ? [...nextState[key]] : [];
                         const indexes = new Map();
                         currentRows.forEach((row, index) => {
-                            identityTokens(row).forEach(token => {
+                            identityTokens(row, key).forEach(token => {
                                 if (!indexes.has(token)) indexes.set(token, index);
                             });
                         });
                         const pendingTokens = new Set();
                         if (protectPendingRows && Array.isArray(pendingChanges[key])) {
-                            pendingChanges[key].forEach(row => identityTokens(row).forEach(token => pendingTokens.add(token)));
+                            pendingChanges[key].forEach(row => identityTokens(row, key).forEach(token => pendingTokens.add(token)));
                         }
                         for (const incomingRow of incomingRows) {
-                            const tokens = identityTokens(incomingRow);
+                            const tokens = identityTokens(incomingRow, key);
                             if (!tokens.length) continue;
                             const existingIndex = tokens.map(token => indexes.get(token)).find(index => index !== undefined);
                             if (existingIndex === undefined) {
@@ -6510,7 +6514,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                             }
                             if (JSON.stringify(currentRow) !== JSON.stringify(incomingRow)) {
                                 currentRows[existingIndex] = incomingRow;
-                                identityTokens(incomingRow).forEach(token => indexes.set(token, existingIndex));
+                                identityTokens(incomingRow, key).forEach(token => indexes.set(token, existingIndex));
                                 counts.updated += 1;
                             }
                         }
