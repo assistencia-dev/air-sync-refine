@@ -90,6 +90,7 @@ assert.match(route, /ownerUserId: existing\?\.ownerUserId \?\? syncOwnerUserId/,
 assert.match(route, /getDbsControlLocalSyncSummary\(syncOwnerUserId\)/, "O indicador deve contar somente a fila do login atual.");
 assert.match(route, /recoverExpiredDbsControlLocalSyncCommands\(Date\.now\(\), syncOwnerUserId\)/, "A recuperação de leases deve ignorar a fila de outros logins.");
 assert.match(route, /if \(!syncOwnerUserId\) return;/, "Nenhuma fila pode ser hidratada antes da resolução do perfil autenticado.");
+assert.match(route, /20261218-per-user-sync-queue-1/, "O iframe deve carregar o HTML novo de sincronização e não reutilizar o shell em cache.");
 assert.match(localSync, /ownerUserId\?: string/, "Comandos novos devem carregar o login responsável sem invalidar registros antigos.");
 assert.match(localSync, /getDbsControlLocalSyncSummary\(ownerUserId\?: string\)/, "O resumo deve ser isolado por usuário e contar separadamente registros legados sem dono.");
 assert.match(localSync, /recoverExpiredDbsControlLocalSyncCommands\(now = Date\.now\(\), ownerUserId\?: string\)/, "A recuperação não pode reativar leases de outro usuário.");
