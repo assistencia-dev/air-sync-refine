@@ -1261,7 +1261,15 @@ async function hydrateStoredAttachmentUrls(state: Record<string, unknown>) {
   // but must not be shown beside the active replacement in the normal OS viewer/PDF.
   const supersededAttachmentIds = new Set<string>();
   let supersessionReadOk = true;
-  if (orderIds.length) {
+  // Não consulte a trilha de eventos para cada OS quando nenhuma das ordens
+  // possui anexos que precisem ser comparados. Mantém a consulta completa
+  // sempre que houver anexo relacional ou legado no snapshot.
+  const hasAttachmentCandidates = attachmentRows.length > 0 || orders.some((order) =>
+    [order?.fotos, order?.anexos, order?.attachments].some((items) =>
+      Array.isArray(items) && items.length > 0
+    )
+  );
+  if (orderIds.length && hasAttachmentCandidates) {
     for (let offset = 0; offset < orderIds.length; offset += 100) {
       const batch = orderIds.slice(offset, offset + 100);
       for (let page = 0; ; page += 1) {
