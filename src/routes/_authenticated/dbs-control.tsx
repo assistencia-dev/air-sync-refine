@@ -3123,12 +3123,29 @@ function DbsControlPage() {
         initialHydrationRetryAttempt = 0;
         if (initialHydrationRetryTimer) clearTimeout(initialHydrationRetryTimer);
         initialHydrationRetryTimer = null;
-        if (pendingChangesRef.current || saveTimerRef.current || saveInFlightRef.current) {
+        if (pendingChangesRef.current || queuedChangesRef.current || saveTimerRef.current || saveInFlightRef.current) {
+          // A pending local save must not freeze delivery of newly assigned OS.
+          // The iframe receives a dedicated append-only message: it adds only
+          // rows absent from its local state and never replaces an OS currently
+          // being edited or a signature/execution draft waiting for an ACK.
+          if (employeeModeRef.current) {
+            iframeRef.current?.contentWindow?.postMessage({
+              type: "DBS_CONTROL_COLLABORATOR_CLOUD_ADDITIONS",
+              state: latestCloudState,
+              pendingChanges: mergeDbsControlChanges(pendingChangesRef.current, queuedChangesRef.current ?? {}),
+              updated_at: latest.updated_at,
+            }, window.location.origin);
+            cloudUpdatedAtRef.current = latest.updated_at;
+            logSyncEvent("collaborator_cloud_additions_delivered", {
+              incomingOrders: Array.isArray(latestCloudState.ordens) ? latestCloudState.ordens.length : 0,
+              pendingSave: Boolean(pendingChangesRef.current || queuedChangesRef.current || saveInFlightRef.current),
+            });
+          }
           // Keep the durable queue summary and last server error attached to
-          // this status update. A generic "pending" message used to mask a
-          // permanent error whenever a Realtime refresh arrived mid-save.
+          // this status update. The new OS delivery does not ACK or replay
+          // the pending local command.
           await postLocalSyncStatus("pending");
-          return;
+          return true;
         }
         if (force || latest.updated_at !== cloudUpdatedAtRef.current) {
           logSyncEvent("canonical_reconciled", { forced: force, changed: latest.updated_at !== cloudUpdatedAtRef.current });

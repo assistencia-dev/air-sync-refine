@@ -6429,6 +6429,133 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 }
                 return;
             }
+            if (msg.type === 'DBS_CONTROL_COLLABORATOR_CLOUD_ADDITIONS') {
+                const isCollaboratorSession = new URLSearchParams(window.location.search).get('mode') === 'employee';
+                const incomingState = msg.state && typeof msg.state === 'object' && !Array.isArray(msg.state)
+                    ? msg.state
+                    : null;
+                if (!isCollaboratorSession || !incomingState) return;
+
+                // A cloud catch-up can arrive while an OS save is pending. Merge
+                // canonical rows into the current view, but never replace rows
+                // touched by the durable local queue. This delivers newly assigned
+                // OS without acknowledging, replaying or discarding local edits.
+                const identityTokens = (row, collection) => {
+                    if (!row || typeof row !== 'object' || Array.isArray(row)) return [];
+                    const tokens = [];
+                    const add = (key, value) => {
+                        const normalized = String(value ?? '').trim().toLocaleLowerCase('pt-BR');
+                        if (normalized) tokens.push(key + ':' + normalized);
+                    };
+                    add('id', row.id);
+                    if (collection === 'ordens') {
+                        add('protocol', row.protocolo);
+                        add('protocol', row.protocol);
+                        add('protocol', row.numero);
+                    } else if (collection === 'tecnicos') {
+                        add('employee', row.employeeId);
+                        add('email', row.email);
+                    } else if (collection === 'pecas') {
+                        add('sku', row.sku);
+                    }
+                    return [...new Set(tokens)];
+                };
+                const pendingChanges = msg.pendingChanges && typeof msg.pendingChanges === 'object'
+                    ? msg.pendingChanges
+                    : {};
+                const mergeCloudRows = (baseState, protectPendingRows) => {
+                    const nextState = { ...(baseState && typeof baseState === 'object' ? baseState : {}) };
+                    const counts = { added: 0, updated: 0, preservedPending: 0, ordersAdded: 0 };
+                    const collections = [
+                        'tecnicos', 'clientes', 'equipamentos', 'servicos', 'sites',
+                        'locais', 'pecas', 'compras', 'ordens', 'orcamentos',
+                    ];
+                    for (const key of collections) {
+                        const incomingRows = Array.isArray(incomingState[key]) ? incomingState[key] : null;
+                        if (!incomingRows) continue;
+                        const currentRows = Array.isArray(nextState[key]) ? [...nextState[key]] : [];
+                        const indexes = new Map();
+                        currentRows.forEach((row, index) => {
+                            identityTokens(row, key).forEach(token => {
+                                if (!indexes.has(token)) indexes.set(token, index);
+                            });
+                        });
+                        const pendingTokens = new Set();
+                        if (protectPendingRows && Array.isArray(pendingChanges[key])) {
+                            pendingChanges[key].forEach(row => identityTokens(row, key).forEach(token => pendingTokens.add(token)));
+                        }
+                        for (const incomingRow of incomingRows) {
+                            const tokens = identityTokens(incomingRow, key);
+                            if (!tokens.length) continue;
+                            const existingIndex = tokens.map(token => indexes.get(token)).find(index => index !== undefined);
+                            if (existingIndex === undefined) {
+                                const newIndex = currentRows.length;
+                                currentRows.push(incomingRow);
+                                tokens.forEach(token => indexes.set(token, newIndex));
+                                counts.added += 1;
+                                if (key === 'ordens') counts.ordersAdded += 1;
+                                continue;
+                            }
+                            if (protectPendingRows && tokens.some(token => pendingTokens.has(token))) {
+                                counts.preservedPending += 1;
+                                continue;
+                            }
+                            const currentRow = currentRows[existingIndex];
+                            if (key === 'ordens') {
+                                const currentCompleted = typeof isOSConcluida === 'function'
+                                    ? isOSConcluida(currentRow)
+                                    : /conclu[ií]d/.test(String(currentRow?.status || '').toLocaleLowerCase('pt-BR'));
+                                const incomingCompleted = typeof isOSConcluida === 'function'
+                                    ? isOSConcluida(incomingRow)
+                                    : /conclu[ií]d/.test(String(incomingRow?.status || '').toLocaleLowerCase('pt-BR'));
+                                const currentVersion = Number(currentRow?.version || 0);
+                                const incomingVersion = Number(incomingRow?.version || 0);
+                                if (currentCompleted && !incomingCompleted && currentVersion >= incomingVersion) continue;
+                            }
+                            if (JSON.stringify(currentRow) !== JSON.stringify(incomingRow)) {
+                                currentRows[existingIndex] = incomingRow;
+                                identityTokens(incomingRow, key).forEach(token => indexes.set(token, existingIndex));
+                                counts.updated += 1;
+                            }
+                        }
+                        nextState[key] = currentRows;
+                    }
+                    return { state: nextState, counts };
+                };
+
+                const currentSession = ERP_STATE?.sessionTecnicoLogado || null;
+                const liveMerge = mergeCloudRows(ERP_STATE, true);
+                const baseMerge = mergeCloudRows(DBS_CONTROL_SYNC_BASE_STATE, false);
+                ERP_STATE = liveMerge.state;
+                DBS_CONTROL_SYNC_BASE_STATE = baseMerge.state;
+                if (currentSession) ERP_STATE.sessionTecnicoLogado = currentSession;
+                if (!Array.isArray(ERP_STATE.osHistorico)) ERP_STATE.osHistorico = [];
+                DBS_CONTROL_CLOUD_READY = true;
+                window.__DBS_PENDING_CLOUD_CATCHUP_AT = String(msg.updated_at || new Date().toISOString());
+
+                const changedRows = liveMerge.counts.added + liveMerge.counts.updated;
+                if (changedRows > 0) {
+                    DBS_CONTROL_LAST_OS_SNAPSHOT = criarSnapshotHistoricoOS(ERP_STATE.ordens);
+                    if (typeof persistDbsControlLocalSnapshot === 'function') {
+                        persistDbsControlLocalSnapshot(getPersistableState());
+                    }
+                    if (typeof renderizarDbsControlCurrentMode === 'function') renderizarDbsControlCurrentMode();
+                    else renderizarTudo();
+
+                    const indicator = document.getElementById('dbs-sync-indicator');
+                    if (indicator && DBS_CONTROL_HAS_PENDING_SAVE) {
+                        indicator.textContent = liveMerge.counts.ordersAdded > 0
+                            ? liveMerge.counts.ordersAdded + ' nova(s) OS recebida(s) · alterações locais pendentes'
+                            : 'Dados atualizados · alterações locais pendentes';
+                        indicator.title = 'As novas informações oficiais foram incorporadas sem alterar a OS que aguarda confirmação de sincronização.';
+                        indicator.style.color = '#92400e';
+                        indicator.style.background = '#fffbeb';
+                        indicator.style.borderColor = '#fde68a';
+                    }
+                    console.info('[DBS Control] Atualização incremental do colaborador:', liveMerge.counts);
+                }
+                return;
+            }
             if (msg.type !== 'DBS_CONTROL_CLOUD_STATE') return;
             if (!msg.state || typeof msg.state !== 'object' || Array.isArray(msg.state)) return;
 
