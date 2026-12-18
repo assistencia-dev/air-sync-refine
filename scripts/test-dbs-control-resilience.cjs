@@ -53,6 +53,12 @@ assert.match(route, /status === 500 \|\| \(status >= 502 && status <= 599\)/, "E
 assert.match(route, /promoteNextLocalSyncCommand\(true\)/, "O retry manual precisa promover comandos error persistidos após reload.");
 assert.match(route, /document\.visibilityState !== "visible" \|\| navigator\.onLine === false/, "O polling de cursor não deve executar em aba oculta ou offline.");
 assert.match(route, /setInterval\(\(\) => \{ void pollSyncCursor\(\); \}, 30000\)/, "O fallback de cursor deve respeitar intervalo de 30 segundos para não saturar o pool.");
+assert.match(route, /const scheduleRealtimeRefresh = \(\) => \{[\s\S]*?realtimeRefreshTimer = setTimeout\([\s\S]*?refreshLatestCloudState\(true\)/, "Eventos Realtime próximos devem ser agrupados em uma leitura canônica para reduzir rajadas.");
+assert.match(route, /let deferredRefreshRequested = false/, "Notificações que chegam durante leitura ou salvamento precisam deixar uma reconciliação pendente.");
+assert.match(route, /if \(saveTimerRef\.current \|\| refreshInFlight\) \{\s*scheduleDeferredRefresh\(\);\s*return false;/, "Uma notificação durante salvamento/leitura não pode ser descartada.");
+assert.match(route, /if \(deferredRefreshRequested\) scheduleDeferredRefresh\(\)/, "A leitura em andamento deve disparar a reconciliação de seguimento depois que liberar.");
+assert.match(route, /if \(realtimeRefreshTimer\) clearTimeout\(realtimeRefreshTimer\)/, "Uma rajada de eventos deve manter um único timer de debounce.");
+assert.match(route, /clearTimeout\(deferredRefreshTimer\)/, "Timers de reconciliação atrasada precisam ser limpos ao desmontar o login.");
 assert.match(route, /scheduleInitialHydrationRetry/,
   "Uma falha na primeira hidratação deve gerar novas tentativas limitadas sem depender de mudança no cursor.");
 assert.match(route, /if \(!latest\?\.state \|\| !latest\.updated_at\)[\s\S]*scheduleInitialHydrationRetry\(\)/,
