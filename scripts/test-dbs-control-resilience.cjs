@@ -99,6 +99,8 @@ assert.match(localSync, /assignedEmployeeId === ownerEmployeeId && !isTerminal/,
 assert.match(route, /canSafelyAdoptDbsControlLegacyCommand\(command\.changes, canonicalState, syncEmployeeId\)/, "A associação do registro antigo precisa comparar o payload com o estado canônico do login atual.");
 assert.match(route, /putDbsControlLocalSyncCommandDurably\(\{[\s\S]{0,220}ownerUserId: syncOwnerUserId/, "A associação só pode acontecer depois que o dono for gravado duravelmente no IndexedDB.");
 assert.match(route, /legacy_queue_command_adopted_by_canonical_assignment/, "A recuperação da fila antiga precisa gerar trilha de diagnóstico.");
+assert.match(route, /\["pending", "sending", "error", "conflict"\]\.includes\(command\.status\)/, "Conflitos antigos também devem ser vinculados ao dono verificado para revisão no login correto.");
+assert.match(route, /command\.status === "conflict" \? "conflict" : "pending"/, "Um conflito antigo nunca pode ser convertido em retry automático ao recuperar sua identidade.");
 assert.match(localSync, /getDbsControlLocalSyncSummary\(ownerUserId\?: string\)/, "O resumo deve ser isolado por usuário e contar separadamente registros legados sem dono.");
 assert.match(localSync, /recoverExpiredDbsControlLocalSyncCommands\(now = Date\.now\(\), ownerUserId\?: string\)/, "A recuperação não pode reativar leases de outro usuário.");
 assert.match(localSync, /dbs-control-local-sync:\$\{normalizedOwnerId\}/, "Duas contas diferentes não podem disputar o mesmo lock de sincronização.");
