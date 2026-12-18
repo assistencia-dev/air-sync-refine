@@ -3232,6 +3232,9 @@ function DbsControlPage() {
     let refreshInFlight = false;
     let refreshGeneration = 0;
     let disposed = false;
+    let realtimeRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+    let deferredRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+    let deferredRefreshRequested = false;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let initialHydrationRetryTimer: ReturnType<typeof setTimeout> | null = null;
     let initialHydrationRetryAttempt = 0;
@@ -3246,8 +3249,39 @@ function DbsControlPage() {
       // sessionStorage can be unavailable in a restricted/private context;
       // the per-effect UUID still gives this mounted shell a unique topic.
     }
+    const scheduleDeferredRefresh = () => {
+      deferredRefreshRequested = true;
+      if (disposed || deferredRefreshTimer) return;
+      // A Realtime notification that arrives during a read or a local save is
+      // not discarded. Retry after the current critical section/debounce has
+      // released, keeping the trailing refresh bounded to one timer.
+      deferredRefreshTimer = setTimeout(() => {
+        deferredRefreshTimer = null;
+        if (disposed || !deferredRefreshRequested) return;
+        if (refreshInFlight || saveTimerRef.current) {
+          scheduleDeferredRefresh();
+          return;
+        }
+        deferredRefreshRequested = false;
+        void refreshLatestCloudState(true);
+      }, 250);
+    };
+    const scheduleRealtimeRefresh = () => {
+      if (disposed) return;
+      // A single OS update can emit several row/event notifications. Collapse
+      // that burst into one canonical read, without dropping a later burst.
+      if (realtimeRefreshTimer) clearTimeout(realtimeRefreshTimer);
+      realtimeRefreshTimer = setTimeout(() => {
+        realtimeRefreshTimer = null;
+        void refreshLatestCloudState(true);
+      }, 250);
+    };
     const refreshLatestCloudState = async (force = false) => {
-      if (disposed || saveTimerRef.current || refreshInFlight) return false;
+      if (disposed) return false;
+      if (saveTimerRef.current || refreshInFlight) {
+        scheduleDeferredRefresh();
+        return false;
+      }
       refreshInFlight = true;
       const generation = ++refreshGeneration;
       try {
@@ -3312,6 +3346,7 @@ function DbsControlPage() {
         return false;
       } finally {
         refreshInFlight = false;
+        if (deferredRefreshRequested) scheduleDeferredRefresh();
       }
     };
     const scheduleInitialHydrationRetry = () => {
@@ -3343,13 +3378,13 @@ function DbsControlPage() {
       }
       realtimeChannel = supabase.channel(channelName)
         .on("postgres_changes", { event: "*", schema: "public", table: "dbs_control_work_orders" }, () => {
-          void refreshLatestCloudState(true);
+          scheduleRealtimeRefresh();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "dbs_control_work_order_events" }, () => {
-          void refreshLatestCloudState(true);
+          scheduleRealtimeRefresh();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "dbs_control_clients" }, () => {
-          void refreshLatestCloudState(true);
+          scheduleRealtimeRefresh();
         })
         .subscribe((status) => {
           if (disposed || subscriptionGeneration !== realtimeSubscriptionGeneration) return;
@@ -3465,6 +3500,11 @@ function DbsControlPage() {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       clearInterval(refreshTimer);
       clearTimeout(realtimeInitialFallbackTimer);
+      if (realtimeRefreshTimer) clearTimeout(realtimeRefreshTimer);
+      if (deferredRefreshTimer) clearTimeout(deferredRefreshTimer);
+      realtimeRefreshTimer = null;
+      deferredRefreshTimer = null;
+      deferredRefreshRequested = false;
       if (initialHydrationRetryTimer) clearTimeout(initialHydrationRetryTimer);
       initialHydrationRetryTimer = null;
       if (reconnectTimer) clearTimeout(reconnectTimer);
