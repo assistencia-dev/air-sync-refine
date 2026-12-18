@@ -9,7 +9,7 @@ import { MobileAdminNavigation } from "@/components/MobileAdminNavigation";
 import { DbsOperationalInventoryPage } from "@/components/DbsOperationalInventoryPage";
 import { DbsControlOfflinePreparation } from "@/components/DbsControlOfflinePreparation";
 import { supabase } from "@/integrations/supabase/client";
-import { applyDbsControlDelta, deleteDbsControlWorkOrder, getDbsControlCloudState, getDbsControlSyncCursor, getDbsControlDashboardSummary, auditDbsControlDatabase, uploadDbsControlOsAttachment, getDbsControlWorkOrderAudit, getDbsControlOperationalHistory, getDbsControlCatalogMasterData, saveDbsControlSiteMapCoordinates, geocodeDbsControlSiteAddress, saveDbsControlTechnicalResponsibilityProfile } from "@/lib/dbs-control.functions";
+import { applyDbsControlDelta, deleteDbsControlWorkOrder, getDbsControlCloudState, getDbsControlSyncCursor, getDbsControlDashboardSummary, auditDbsControlDatabase, uploadDbsControlOsAttachment, getDbsControlWorkOrderAudit, getDbsControlOperationalHistory, getDbsControlCatalogMasterData, saveDbsControlSiteMapCoordinates, geocodeDbsControlSiteAddress, saveDbsControlTechnicalResponsibilityProfile, recordDbsControlWorkOrderDeliveryReceipts, getDbsControlWorkOrderDeliveryReceiptStatus } from "@/lib/dbs-control.functions";
 import {
   deleteDbsControlLocalSyncCommand,
   getDbsControlLocalSyncSummary,
@@ -1520,10 +1520,137 @@ function DbsControlPage() {
       saveQueueRef.current = saveQueueRef.current.then(persist, persist);
     };
 
+
+    // Confirmação de entrega é independente do autosave da OS: ela só é enviada
+    // depois que o iframe incorporou a versão recebida. Falhas transitórias ficam
+    // em memória e tentam novamente; ao reabrir, a hidratação reenvia os recibos.
+    type DbsDeliveryAckStage = "received" | "viewed";
+    type DbsDeliveryAckItem = {
+      stage: DbsDeliveryAckStage;
+      workOrderId: string;
+      version: number;
+      attempts: number;
+    };
+    let deliveryClientInstanceId = crypto.randomUUID();
+    const deliveryAckQueue = new Map<string, DbsDeliveryAckItem>();
+    const deliveryAckConfirmed = new Map<string, number>();
+    let deliveryAckInFlight = false;
+    let deliveryAckRetryTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleDeliveryAckFlush = (delayMs = 0) => {
+      if (deliveryAckRetryTimer) return;
+      deliveryAckRetryTimer = setTimeout(() => {
+        deliveryAckRetryTimer = null;
+        void flushDeliveryAcks();
+      }, Math.max(0, delayMs));
+    };
+    const flushDeliveryAcks = async () => {
+      if (deliveryAckInFlight || !employeeModeRef.current || navigator.onLine === false || !deliveryAckQueue.size) return;
+      deliveryAckInFlight = true;
+      let retryDelay: number | null = null;
+      try {
+        const first = deliveryAckQueue.values().next().value as DbsDeliveryAckItem | undefined;
+        if (!first) return;
+        const batch = [...deliveryAckQueue.values()]
+          .filter((item) => item.stage === first.stage)
+          .slice(0, 200);
+        const response = await withDbsControlTransientRetry(() => recordDbsControlWorkOrderDeliveryReceipts({
+          data: {
+            stage: first.stage,
+            clientInstanceId: deliveryClientInstanceId,
+            orders: batch.map((item) => ({ workOrderId: item.workOrderId, version: item.version })),
+          },
+        }));
+        const results = Array.isArray((response as any)?.results) ? (response as any).results : [];
+        const resultById = new Map(results.map((item: any) => [String(item?.work_order_id ?? ""), item]));
+        for (const item of batch) {
+          const key = item.stage + ":" + item.workOrderId;
+          const receipt = resultById.get(item.workOrderId) as any;
+          const queued = deliveryAckQueue.get(key);
+          if (receipt?.ok === true) {
+            const acknowledgedVersion = Number(receipt.received_version ?? receipt.requested_version ?? item.version);
+            deliveryAckConfirmed.set(key, Math.max(deliveryAckConfirmed.get(key) ?? 0, acknowledgedVersion));
+            if (queued && queued.version <= item.version) deliveryAckQueue.delete(key);
+            if (receipt.up_to_date === false) {
+              logSyncEvent("delivery_receipt_stale_version", {
+                stage: item.stage, workOrderId: item.workOrderId,
+                receivedVersion: item.version, currentVersion: Number(receipt.current_version ?? 0),
+              });
+            }
+          } else {
+            // Rejeições de escopo/atribuição/versão não são falhas de rede.
+            // Não repetir cegamente um recibo para uma OS que já não pertence ao login.
+            if (queued && queued.version <= item.version) deliveryAckQueue.delete(key);
+            logSyncEvent("delivery_receipt_rejected", {
+              stage: item.stage, workOrderId: item.workOrderId,
+              reason: String(receipt?.reason ?? "ack_missing"),
+            });
+          }
+        }
+      } catch (error) {
+        const entries = [...deliveryAckQueue.values()];
+        entries.forEach((item) => { item.attempts = Math.min(item.attempts + 1, 20); });
+        const attempt = Math.max(1, ...entries.map((item) => item.attempts));
+        retryDelay = DBS_CONTROL_SYNC_RETRY_DELAYS_MS[Math.min(attempt - 1, DBS_CONTROL_SYNC_RETRY_DELAYS_MS.length - 1)];
+        logSyncEvent("delivery_receipt_retry", {
+          queued: deliveryAckQueue.size,
+          attempt,
+          delayMs: retryDelay,
+          message: error instanceof Error ? error.message : "Falha ao confirmar recebimento das OS.",
+        });
+      } finally {
+        deliveryAckInFlight = false;
+        if (deliveryAckQueue.size) scheduleDeliveryAckFlush(retryDelay ?? 0);
+      }
+    };
+    const enqueueDeliveryAcks = (stage: DbsDeliveryAckStage, rawOrders: unknown) => {
+      if (!employeeModeRef.current || !Array.isArray(rawOrders)) return;
+      for (const raw of rawOrders.slice(0, 200)) {
+        const row = raw as any;
+        const workOrderId = String(row?.workOrderId ?? row?.work_order_id ?? row?.id ?? "").trim();
+        const version = Number(row?.version);
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(workOrderId)
+            || !Number.isSafeInteger(version) || version < 1) continue;
+        const key = stage + ":" + workOrderId;
+        if ((deliveryAckConfirmed.get(key) ?? 0) >= version) continue;
+        const existing = deliveryAckQueue.get(key);
+        if (!existing || version > existing.version) {
+          deliveryAckQueue.set(key, { stage, workOrderId, version, attempts: existing?.attempts ?? 0 });
+        }
+      }
+      if (deliveryAckQueue.size) scheduleDeliveryAckFlush(0);
+    };
+
     const handler = async (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
       if (event.source !== iframeRef.current?.contentWindow) return;
       const msg = event.data || {};
+      if (msg.type === "DBS_CONTROL_WORK_ORDERS_RECEIVED" || msg.type === "DBS_CONTROL_WORK_ORDER_VIEWED") {
+        if (!employeeModeRef.current) return;
+        const stage: DbsDeliveryAckStage = msg.type === "DBS_CONTROL_WORK_ORDER_VIEWED" ? "viewed" : "received";
+        const orders = Array.isArray(msg.orders) ? msg.orders : (msg.workOrderId ? [{ id: msg.workOrderId, version: msg.version }] : []);
+        enqueueDeliveryAcks(stage, orders);
+        return;
+      }
+      if (msg.type === "DBS_CONTROL_REQUEST_DELIVERY_STATUS") {
+        if (employeeModeRef.current) return;
+        const workOrderId = String(msg.workOrderId ?? "").trim();
+        if (!workOrderId) return;
+        try {
+          const result = await getDbsControlWorkOrderDeliveryReceiptStatus({ data: { workOrderId } });
+          iframeRef.current?.contentWindow?.postMessage({
+            type: "DBS_CONTROL_DELIVERY_STATUS_RESULT", workOrderId, ok: true, result,
+          }, window.location.origin);
+        } catch (error) {
+          iframeRef.current?.contentWindow?.postMessage({
+            type: "DBS_CONTROL_DELIVERY_STATUS_RESULT",
+            workOrderId,
+            ok: false,
+            error: error instanceof Error ? error.message : "Não foi possível consultar o recebimento desta OS.",
+          }, window.location.origin);
+        }
+        return;
+      }
+
       if (msg.type === "DBS_CONTROL_LIST_ACTIVE_TECHNICIANS") {
         const requestId = String(msg.requestId ?? "").trim().slice(0, 160);
         const reply = (payload: Record<string, unknown>) => {
@@ -3249,6 +3376,7 @@ function DbsControlPage() {
       // sessionStorage can be unavailable in a restricted/private context;
       // the per-effect UUID still gives this mounted shell a unique topic.
     }
+    deliveryClientInstanceId = realtimeOwnerId;
     const scheduleDeferredRefresh = () => {
       deferredRefreshRequested = true;
       if (disposed || deferredRefreshTimer) return;
@@ -3458,6 +3586,7 @@ function DbsControlPage() {
         // Resume from sleep/background with a canonical catch-up, not only a
         // best-effort timestamp comparison which may miss an OS delivery.
         void refreshLatestCloudState(true);
+        void flushDeliveryAcks();
       }
     };
     const handleOfflineQueueImported = () => {
@@ -3481,6 +3610,7 @@ function DbsControlPage() {
       retryPendingSaveRef.current?.(true);
       // The device may have missed Realtime notifications while offline.
       void refreshLatestCloudState(true);
+      void flushDeliveryAcks();
     };
     const handleOffline = () => {
       logSyncEvent("network_offline");
@@ -3499,6 +3629,9 @@ function DbsControlPage() {
       window.removeEventListener("focus", handleVisibilityChange);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       clearInterval(refreshTimer);
+      if (deliveryAckRetryTimer) clearTimeout(deliveryAckRetryTimer);
+      deliveryAckRetryTimer = null;
+      deliveryAckQueue.clear();
       clearTimeout(realtimeInitialFallbackTimer);
       if (realtimeRefreshTimer) clearTimeout(realtimeRefreshTimer);
       if (deferredRefreshTimer) clearTimeout(deferredRefreshTimer);
@@ -3566,8 +3699,8 @@ function DbsControlPage() {
   // The shell is intentionally isolated in a full-width block so a stale
   // preview/debug node can never render beside the actual DBS CONTROL UI.
   const src = employeeMode
-    ? `/dbs-control.html?mode=employee&employee_id=${encodeURIComponent(access.data.employee?.id ?? "")}&employee_name=${encodeURIComponent(employeeName)}&employee_email=${encodeURIComponent(access.data.employee?.email ?? "")}&can_issue_os=${access.data.employee?.can_issue_work_orders ? "1" : "0"}&base_active=${access.data.employee?.base_active ? "1" : "0"}&base_name=${encodeURIComponent(access.data.employee?.base_name ?? "")}&v=20261209-technician-management-2-20261209-technician-lifecycle-1-20261209-collaborator-equipment-registration-1-20261209-os-grids-1-20261209-os-filter-combo-ux-1-20261211-employee-execution-stability-1-20261211-day-activities-list-only-1-20261211-postmessage-origin-1-20261216-equipment-environment-visibility-1-20261216-mobile-equipment-search-1-20261216-os-company-group-filter-1-20261216-os-scheduling-backdating-1-20261218-per-user-sync-queue-2-20261218-green-ack-signature-layout-1`
-    : "/dbs-control.html?v=20261209-technician-management-2-20261209-technician-lifecycle-1-20261209-collaborator-equipment-registration-1-20261209-os-grids-1-20261209-os-filter-combo-ux-1-20261211-employee-execution-stability-1-20261211-day-activities-list-only-1-20261211-postmessage-origin-1-20261216-equipment-environment-visibility-1-20261216-mobile-equipment-search-1-20261216-os-company-group-filter-1-20261216-os-scheduling-backdating-1-20261218-per-user-sync-queue-2-20261218-green-ack-signature-layout-1"
+    ? `/dbs-control.html?mode=employee&employee_id=${encodeURIComponent(access.data.employee?.id ?? "")}&employee_name=${encodeURIComponent(employeeName)}&employee_email=${encodeURIComponent(access.data.employee?.email ?? "")}&can_issue_os=${access.data.employee?.can_issue_work_orders ? "1" : "0"}&base_active=${access.data.employee?.base_active ? "1" : "0"}&base_name=${encodeURIComponent(access.data.employee?.base_name ?? "")}&v=20261209-technician-management-2-20261209-technician-lifecycle-1-20261209-collaborator-equipment-registration-1-20261209-os-grids-1-20261209-os-filter-combo-ux-1-20261211-employee-execution-stability-1-20261211-day-activities-list-only-1-20261211-postmessage-origin-1-20261216-equipment-environment-visibility-1-20261216-mobile-equipment-search-1-20261216-os-company-group-filter-1-20261216-os-scheduling-backdating-1-20261218-per-user-sync-queue-2-20261218-green-ack-signature-layout-1-20261218-delivery-receipts-1`
+    : "/dbs-control.html?v=20261209-technician-management-2-20261209-technician-lifecycle-1-20261209-collaborator-equipment-registration-1-20261209-os-grids-1-20261209-os-filter-combo-ux-1-20261211-employee-execution-stability-1-20261211-day-activities-list-only-1-20261211-postmessage-origin-1-20261216-equipment-environment-visibility-1-20261216-mobile-equipment-search-1-20261216-os-company-group-filter-1-20261216-os-scheduling-backdating-1-20261218-per-user-sync-queue-2-20261218-green-ack-signature-layout-1-20261218-delivery-receipts-1"
 
   if (employeeMode) {
     return (
