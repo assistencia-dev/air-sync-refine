@@ -3435,17 +3435,8 @@ function buildDbsControlWorkOrderPatch(
   return patch;
 }
 
-function aggregateDbsControlResolvedWorkOrderParts(parts: Array<{
-  part_id: string;
-  quantity: number;
-  unit_cents: number | null;
-}>) {
-  const grouped = new Map<string, {
-    part_id: string;
-    quantity: number;
-    weighted_unit_cents: number;
-    priced_quantity: number;
-  }>();
+function aggregateDbsControlResolvedWorkOrderParts(parts: any[]) {
+  const grouped = new Map();
   for (const part of parts) {
     const partId = String(part?.part_id ?? "").trim();
     const quantity = Math.max(0, Number(part?.quantity ?? 0));
