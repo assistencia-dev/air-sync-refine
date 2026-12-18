@@ -3541,6 +3541,70 @@ async function resolveDbsControlWorkOrderPartId(
   return resolved;
 }
 
+async function ensureDbsControlAssignedClientDeliveryScope(
+  employeeIdValue: unknown,
+  clientIdValue: unknown,
+  actorUserId: string,
+  companyId: string | null,
+) {
+  const employeeId = String(employeeIdValue ?? "").trim();
+  const clientId = String(clientIdValue ?? "").trim();
+  if (!isDbsControlUuid(employeeId) || !isDbsControlUuid(clientId)) return;
+
+  const employeeResult = await supabaseAdmin
+    .from("rh_employees")
+    .select("id,full_name,is_active,dbs_control_access_enabled,dbs_control_base_id")
+    .eq("id", employeeId)
+    .maybeSingle();
+  if (employeeResult.error) throw new Error("Falha ao validar o colaborador destinado à OS: " + employeeResult.error.message);
+  const employee = employeeResult.data as any;
+  if (!employee || employee.is_active !== true || employee.dbs_control_access_enabled !== true) {
+    throw new Error("DBS_OS_EMPLOYEE_NOT_FOUND: o colaborador atribuído precisa estar ativo e com acesso ao DBS Control habilitado antes do envio.");
+  }
+
+  // Colaboradores legados sem base configurada continuam no escopo restrito
+  // pelo próprio assigned_employee_id. Uma base configurada, porém, precisa
+  // estar ativa e receber o cliente explicitamente no momento da atribuição.
+  const baseId = String(employee.dbs_control_base_id ?? "").trim();
+  if (!baseId) return;
+
+  const [baseResult, clientResult] = await Promise.all([
+    supabaseAdmin.from("dbs_control_bases")
+      .select("id,company_id,status")
+      .eq("id", baseId)
+      .maybeSingle(),
+    supabaseAdmin.from("dbs_control_clients")
+      .select("id,status,deleted_at,archived_at")
+      .eq("id", clientId)
+      .maybeSingle(),
+  ]);
+  if (baseResult.error) throw new Error("Falha ao validar a base do colaborador: " + baseResult.error.message);
+  if (clientResult.error) throw new Error("Falha ao validar o cliente da OS: " + clientResult.error.message);
+  if (!baseResult.data || normalizeDbsStatus(baseResult.data.status) !== "ativo") {
+    throw new Error("DBS_OS_ISSUE_BASE_INACTIVE: a base do colaborador está inativa ou não foi encontrada; a OS não foi enviada.");
+  }
+  if (baseResult.data.company_id && companyId && String(baseResult.data.company_id) !== String(companyId)) {
+    throw new Error("DBS_OS_ISSUE_COMPANY_MISMATCH: a base do colaborador pertence a outra empresa; a OS não foi enviada.");
+  }
+  if (!clientResult.data
+    || normalizeDbsStatus(clientResult.data.status) !== "ativo"
+    || clientResult.data.deleted_at
+    || clientResult.data.archived_at) {
+    throw new Error("DBS_OS_ISSUE_CLIENT_INACTIVE: o cliente da OS está inativo, arquivado ou não foi encontrado.");
+  }
+
+  const linked = await supabaseAdmin
+    .from("dbs_control_base_clients")
+    .upsert({
+      base_id: baseId,
+      client_id: clientId,
+      created_by_user_id: actorUserId,
+    }, { onConflict: "base_id,client_id", ignoreDuplicates: true });
+  if (linked.error) {
+    throw new Error("Falha ao liberar o cliente na base do colaborador; a OS não foi enviada: " + linked.error.message);
+  }
+}
+
 export const applyDbsControlDelta = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: DbsControlDeltaInput) => {
@@ -3606,11 +3670,18 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
     // the browser lost its response). Keep that mapping for collaborators too.
     // New drafts have no mapping and remain CREATE intents automatically.
     const mappedCanonicalIds = [...new Set([...workOrderLegacyMap.values()])];
-    const canonicalWorkOrders = new Map<string, { id: string; protocol: string | null; version: number; status: string | null }>();
+    const canonicalWorkOrders = new Map<string, {
+      id: string;
+      protocol: string | null;
+      version: number;
+      status: string | null;
+      assignedEmployeeId: string | null;
+      clientId: string | null;
+    }>();
     if (mappedCanonicalIds.length) {
       const canonicalResult = await supabaseAdmin
         .from("dbs_control_work_orders")
-        .select("id,protocol,protocolo,version,status")
+        .select("id,protocol,protocolo,version,status,assigned_employee_id,client_id")
         .in("id", mappedCanonicalIds);
       if (canonicalResult.error) throw new Error(canonicalResult.error.message);
       for (const row of canonicalResult.data ?? []) {
@@ -3619,6 +3690,8 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
           protocol: String((row as any).protocol ?? (row as any).protocolo ?? "").trim() || null,
           version: Number((row as any).version ?? 1),
           status: String((row as any).status ?? "").trim().toLocaleLowerCase("pt-BR") || null,
+          assignedEmployeeId: String((row as any).assigned_employee_id ?? "").trim() || null,
+          clientId: String((row as any).client_id ?? "").trim() || null,
         });
       }
     }
@@ -3745,7 +3818,7 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
         // A UUID may be either a fresh local draft or an already-persisted OS.
         // Resolve it before setting the creator so edits never reassign authorship.
         const existingOrder = await supabaseAdmin.from("dbs_control_work_orders")
-          .select("id,created_by_user_id")
+          .select("id,created_by_user_id,assigned_employee_id,client_id")
           .eq("id", String(order.id))
           .maybeSingle();
         if (existingOrder.error) throw new Error("Falha ao verificar a autoria da OS: " + existingOrder.error.message);
@@ -3781,6 +3854,35 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
             "completion_status_code", "geolocation_captured_at",
           ].map((key) => [key, (fullPatch as any)[key]]))
         : fullPatch;
+
+      if (isDbsControlAdminRole(user.role_key)) {
+        // A successful Super Admin assignment is the authorization to deliver
+        // this OS. Guarantee that its active client belongs to the assigned
+        // collaborator's active base before committing the work order; never
+        // save an OS that the collaborator's canonical query will silently hide.
+        const assignedEmployeeId = String(
+          (fullPatch as any).assigned_employee_id
+            ?? mappedCanonical?.assignedEmployeeId
+            ?? currentCanonicalOrder?.assigned_employee_id
+            ?? "",
+        ).trim();
+        const assignedClientId = String(
+          (fullPatch as any).client_id
+            ?? mappedCanonical?.clientId
+            ?? currentCanonicalOrder?.client_id
+            ?? "",
+        ).trim();
+        const normalizedOrderStatus = normalizeDbsStatus((fullPatch as any).status);
+        if (assignedEmployeeId && assignedClientId && normalizedOrderStatus !== "cancelada") {
+          await ensureDbsControlAssignedClientDeliveryScope(
+            assignedEmployeeId,
+            assignedClientId,
+            user.id,
+            scope.companyId,
+          );
+        }
+      }
+
       const isNewCollaboratorOrder = user.role_key === "COLABORADOR" && !currentCanonicalOrder;
       if (isNewCollaboratorOrder && !collaboratorScope?.canIssueWorkOrders) {
         throw new Error("DBS_OS_ISSUE_FORBIDDEN: este colaborador não está autorizado a emitir OS.");
