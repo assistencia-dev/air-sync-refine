@@ -1,5 +1,5 @@
-import assert from "node:assert/strict";
-import fs from "node:fs";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
 
 const fieldControl = fs.readFileSync("src/lib/fieldcontrol.functions.ts", "utf8");
 const route = fs.readFileSync("src/routes/_authenticated/dbs-control.tsx", "utf8");
