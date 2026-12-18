@@ -439,5 +439,14 @@ assert.match(functions, /cacheKey \+ ":" \+ \(snapshotUpdatedAt \?\? "no-snapsho
 assert.match(functions, /dbsControlHydrationInFlight\.clear\(\)/, "Uma gravação deve impedir que uma hidratação antiga seja reutilizada após invalidação.");
 assert.match(functions, /dbsControlHydrationInFlight\.get\(hydrationFlightKey\) === hydrationPromise/, "Uma hidratação invalidada não pode repovoar o cache depois de uma gravação.");
 assert.match(functions, /DBS_CONTROL_HYDRATION_CACHE_TTL_MS = 3000/, "O cache curto deve amortecer rajadas simultâneas sem substituir o polling de 30 segundos.");
+assert.match(functions, /async function ensureDbsControlAssignedClientDeliveryScope\(/, "A emissão administrativa deve garantir o escopo de entrega ao colaborador antes de gravar uma OS.");
+assert.match(functions, /employee\.is_active !== true \|\| employee\.dbs_control_access_enabled !== true/, "Não pode existir emissão silenciosa para colaborador inativo ou sem acesso.");
+assert.match(functions, /DBS_OS_ISSUE_BASE_INACTIVE/, "Uma base inativa deve bloquear explicitamente o envio, nunca ocultar a OS depois.");
+assert.match(functions, /DBS_OS_ISSUE_COMPANY_MISMATCH/, "A garantia de entrega não pode vincular clientes a uma base de outra empresa.");
+assert.match(functions, /DBS_OS_ISSUE_CLIENT_INACTIVE/, "Cliente inativo ou arquivado deve bloquear explicitamente a emissão.");
+assert.match(functions, /from\("dbs_control_base_clients"\)[\s\S]*?upsert\([\s\S]*?onConflict: "base_id,client_id", ignoreDuplicates: true/, "A atribuição administrativa deve criar o vínculo de base de forma idempotente.");
+assert.match(functions, /if \(isDbsControlAdminRole\(user\.role_key\)\) \{[\s\S]*?await ensureDbsControlAssignedClientDeliveryScope\(/, "A regra de entrega deve executar no caminho real do Super Admin antes da RPC de gravação da OS.");
+assert.match(functions, /assignedEmployeeId: string \| null;[\s\S]*?clientId: string \| null;/, "Atualizações administrativas de OS existentes devem preservar a atribuição e o cliente canônicos para validar o escopo.");
+
 assert.ok(functions.includes("const hasAttachmentCandidates = attachmentRows.length > 0 || orders.some("), "A leitura de auditoria deve identificar OS com anexos.");
 assert.ok(functions.includes("if (orderIds.length && hasAttachmentCandidates)"), "Não consultar eventos de substituição quando nenhuma OS possui anexos.");
