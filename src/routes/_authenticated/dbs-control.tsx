@@ -13,10 +13,12 @@ import { applyDbsControlDelta, deleteDbsControlWorkOrder, getDbsControlCloudStat
 import {
   deleteDbsControlLocalSyncCommand,
   getDbsControlLocalSyncSummary,
+  listDbsControlLocalSyncCommands,
   putDbsControlLocalSyncCommand,
   putDbsControlLocalSyncCommandDurably,
   recoverExpiredDbsControlLocalSyncCommands,
   updateDbsControlLocalSyncCommand,
+  canSafelyAdoptDbsControlLegacyCommand,
   withDbsControlLocalSyncLock,
   type DbsControlLocalSyncCommand,
 } from "@/lib/dbs-control.local-sync";
@@ -716,9 +718,10 @@ function DbsControlPage() {
 
   useEffect(() => {
     const syncOwnerUserId = String(profile.data?.id ?? "").trim();
-    // Do not hydrate, send or classify a local queue until the canonical
-    // authenticated DBS profile has been resolved.
-    if (!syncOwnerUserId) return;
+    const syncEmployeeId = String(access.data?.employee?.id ?? "").trim();
+    // Wait for both the authenticated DBS profile and the RH access decision.
+    // The employee ID is required before a legacy command can be safely adopted.
+    if (!syncOwnerUserId || access.isLoading || access.isError || !access.data?.enabled) return;
 
     const logSyncEvent = (event: string, details: Record<string, unknown> = {}) => {
       const entry = JSON.stringify({ scope: "dbs-control-sync", event, at: new Date().toISOString(), ...details });
@@ -902,6 +905,61 @@ function DbsControlPage() {
     const hydrateLocalSyncQueue = async () => {
       if (localSyncHydrationRef.current) return localSyncHydrationRef.current;
       localSyncHydrationRef.current = (async () => {
+        // Pre-isolation commands have no ownerUserId. Never attach them merely
+        // because a login opened the app. A collaborator may adopt one only
+        // when every changed OS is independently confirmed in that login's
+        // canonical, employee-scoped cloud state as assigned to this RH record.
+        if (syncEmployeeId) {
+          const allPersistedCommands = await listDbsControlLocalSyncCommands();
+          const legacyCandidates = allPersistedCommands.filter((command) =>
+            !String(command.ownerUserId ?? "").trim()
+            && ["pending", "sending", "error"].includes(command.status)
+          );
+          if (legacyCandidates.length) {
+            let canonicalState: Record<string, unknown> | null = null;
+            try {
+              const latest = await getCloudStateSingleFlight();
+              canonicalState = latest?.state && typeof latest.state === "object" && !Array.isArray(latest.state)
+                ? latest.state as Record<string, unknown>
+                : null;
+            } catch (error) {
+              logSyncEvent("legacy_queue_identity_read_error", {
+                count: legacyCandidates.length,
+                message: error instanceof Error ? error.message : "Não foi possível conferir a atribuição canônica das OS antigas.",
+              });
+            }
+
+            let adoptedCount = 0;
+            if (canonicalState) {
+              for (const command of legacyCandidates) {
+                const lastError = String(command.lastError ?? "");
+                const terminalError = /invalid api key|missing supabase environment|unauthorized|forbidden|não autorizado|acesso não autorizado|DBS_OS_[A-Z_]+|DBS_EQUIPMENT_[A-Z_]+|invalid input syntax|violates .* constraint|not-null constraint/i.test(lastError);
+                if (command.status === "error" && terminalError) continue;
+                if (!canSafelyAdoptDbsControlLegacyCommand(command.changes, canonicalState, syncEmployeeId)) continue;
+
+                // Durable write first: if IndexedDB cannot commit the owner,
+                // keep the record unassigned and never send it from this login.
+                await putDbsControlLocalSyncCommandDurably({
+                  ...command,
+                  ownerUserId: syncOwnerUserId,
+                  status: "pending",
+                  nextAttemptAt: Date.now(),
+                  leaseUntil: null,
+                  lastError: null,
+                  updatedAt: Date.now(),
+                });
+                adoptedCount += 1;
+              }
+            }
+            if (adoptedCount) {
+              logSyncEvent("legacy_queue_command_adopted_by_canonical_assignment", {
+                count: adoptedCount,
+                employeeId: syncEmployeeId,
+              });
+            }
+          }
+        }
+
         let commands = await recoverExpiredDbsControlLocalSyncCommands(Date.now(), syncOwnerUserId);
         // Reclaim recoverable error records left by older builds. Preserve the
         // payload and request IDs exactly; retrying uses the same idempotency key.
@@ -3415,7 +3473,7 @@ function DbsControlPage() {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       employeeFrameDocumentRef.current = null;
     };
-  }, [profile.data?.id]);
+  }, [profile.data?.id, access.data?.employee?.id, access.data?.enabled, access.isLoading, access.isError]);
 
   if (profile.isLoading || access.isLoading) {
     return <div className="min-h-screen grid place-items-center bg-slate-50 text-sm text-slate-500">Carregando DBS CONTROL...</div>;
