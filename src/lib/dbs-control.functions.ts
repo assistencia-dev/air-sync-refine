@@ -1447,11 +1447,17 @@ type DbsControlHydrationCacheEntry = {
   expiresAt: number;
 };
 
-const DBS_CONTROL_HYDRATION_CACHE_TTL_MS = 1500;
+const DBS_CONTROL_HYDRATION_CACHE_TTL_MS = 3000;
+type DbsControlHydrationResult = Pick<DbsControlHydrationCacheEntry, "state" | "hasCanonicalRecords">;
 const dbsControlHydrationCache = new Map<string, DbsControlHydrationCacheEntry>();
+// Deduplicate a cold hydration across requests for the same authenticated scope.
+// The key includes the snapshot watermark, and invalidation drops in-flight joins
+// so a post-write request never attaches itself to a pre-write read.
+const dbsControlHydrationInFlight = new Map<string, Promise<DbsControlHydrationResult>>();
 
 function invalidateDbsControlHydrationCache() {
   dbsControlHydrationCache.clear();
+  dbsControlHydrationInFlight.clear();
 }
 
 function dbsControlHydrationCacheKey(
@@ -2410,46 +2416,79 @@ export const getDbsControlCloudState = createServerFn({ method: "GET" })
       ? data.state as Record<string, unknown>
       : {};
     const cacheKey = dbsControlHydrationCacheKey(user, scope, collaboratorEmployee, collaboratorScope);
-    const now = Date.now();
+    const snapshotUpdatedAt = data?.updated_at ?? null;
     const cached = dbsControlHydrationCache.get(cacheKey);
     let hydratedState: Record<string, unknown>;
     let hasCanonicalRecords: boolean;
-    if (cached && cached.expiresAt > now && cached.snapshotUpdatedAt === (data?.updated_at ?? null)) {
+    if (cached && cached.expiresAt > Date.now() && cached.snapshotUpdatedAt === snapshotUpdatedAt) {
       hydratedState = cached.state;
       hasCanonicalRecords = cached.hasCanonicalRecords;
     } else {
-      const canonicalHydratedState = await hydrateDbsControlStateFromCanonicalDb(
-        snapshotState,
-        scope.companyId,
-        scope.scopeKey,
-        collaboratorEmployee
-          ? {
-              employeeId: String(collaboratorEmployee.id),
-              baseId: collaboratorScope?.baseId ?? null,
-              baseActive: collaboratorScope?.baseActive,
-              clientIds: collaboratorScope?.clientIds ?? [],
-              canIssueWorkOrders: collaboratorScope?.canIssueWorkOrders ?? false,
-            }
-          : undefined,
-      );
-      hydratedState = await hydrateStoredAttachmentUrls(canonicalHydratedState);
-      hasCanonicalRecords = [
-        hydratedState.clientes,
-        hydratedState.equipamentos,
-        hydratedState.tecnicos,
-        hydratedState.ordens,
-        hydratedState.sites,
-        hydratedState.locais,
-        hydratedState.servicos,
-        hydratedState.pecas,
-        hydratedState.compras,
-      ].some((items) => Array.isArray(items) && items.length > 0);
-      dbsControlHydrationCache.set(cacheKey, {
-        snapshotUpdatedAt: data?.updated_at ?? null,
-        state: hydratedState,
-        hasCanonicalRecords,
-        expiresAt: Date.now() + DBS_CONTROL_HYDRATION_CACHE_TTL_MS,
-      });
+      // Concurrent tabs/devices using the same login and snapshot watermark share
+      // one relational + attachment hydration instead of fanning out duplicate
+      // reads across OS, event, attachment and catalog tables.
+      const hydrationFlightKey = cacheKey + ":" + (snapshotUpdatedAt ?? "no-snapshot");
+      let hydrationPromise = dbsControlHydrationInFlight.get(hydrationFlightKey);
+      if (!hydrationPromise) {
+        hydrationPromise = (async (): Promise<DbsControlHydrationResult> => {
+          const canonicalHydratedState = await hydrateDbsControlStateFromCanonicalDb(
+            snapshotState,
+            scope.companyId,
+            scope.scopeKey,
+            collaboratorEmployee
+              ? {
+                  employeeId: String(collaboratorEmployee.id),
+                  baseId: collaboratorScope?.baseId ?? null,
+                  baseActive: collaboratorScope?.baseActive,
+                  clientIds: collaboratorScope?.clientIds ?? [],
+                  canIssueWorkOrders: collaboratorScope?.canIssueWorkOrders ?? false,
+                }
+              : undefined,
+          );
+          const hydrated = await hydrateStoredAttachmentUrls(canonicalHydratedState);
+          const hasRecords = [
+            hydrated.clientes,
+            hydrated.equipamentos,
+            hydrated.tecnicos,
+            hydrated.ordens,
+            hydrated.sites,
+            hydrated.locais,
+            hydrated.servicos,
+            hydrated.pecas,
+            hydrated.compras,
+          ].some((items) => Array.isArray(items) && items.length > 0);
+          return { state: hydrated, hasCanonicalRecords: hasRecords };
+        })();
+        dbsControlHydrationInFlight.set(hydrationFlightKey, hydrationPromise);
+      }
+
+      try {
+        const hydrated = await hydrationPromise;
+        hydratedState = hydrated.state;
+        hasCanonicalRecords = hydrated.hasCanonicalRecords;
+        const currentCache = dbsControlHydrationCache.get(cacheKey);
+        const incomingAt = snapshotUpdatedAt ? Date.parse(snapshotUpdatedAt) : null;
+        const currentAt = currentCache?.snapshotUpdatedAt ? Date.parse(currentCache.snapshotUpdatedAt) : null;
+        const notOlderThanCached = !currentCache
+          || currentCache.snapshotUpdatedAt === snapshotUpdatedAt
+          || currentAt === null
+          || (incomingAt !== null && Number.isFinite(incomingAt) && Number.isFinite(currentAt) && incomingAt >= currentAt);
+        // A write invalidates the map while this promise is running. In that
+        // case the old result may finish for its original caller, but cannot
+        // repopulate the cache or block the next request from rehydrating.
+        if (dbsControlHydrationInFlight.get(hydrationFlightKey) === hydrationPromise && notOlderThanCached) {
+          dbsControlHydrationCache.set(cacheKey, {
+            snapshotUpdatedAt,
+            state: hydratedState,
+            hasCanonicalRecords,
+            expiresAt: Date.now() + DBS_CONTROL_HYDRATION_CACHE_TTL_MS,
+          });
+        }
+      } finally {
+        if (dbsControlHydrationInFlight.get(hydrationFlightKey) === hydrationPromise) {
+          dbsControlHydrationInFlight.delete(hydrationFlightKey);
+        }
+      }
     }
 
     const technicalResponsibility = await loadDbsControlTechnicalResponsibility(scope.scopeKey);
