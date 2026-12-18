@@ -171,7 +171,7 @@ export function DbsControlOfflinePreparation({ state, identity, onQueueImported 
     try {
       await ensureOfflineShellCached();
       const api = await loadSecureApi();
-      let imported = { commandsImported: 0, evidenceImported: 0 };
+      const imported = { commandsImported: 0, evidenceImported: 0 };
       const metadata = await api.metadata();
       if (metadata.exists) {
         // An expired package may still be opened with the correct PIN to
