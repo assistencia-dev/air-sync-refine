@@ -252,8 +252,10 @@ assert.match(functions, /\.eq\("status", "ativo"\)[\s\S]*?\.eq\(column, value\)[
   "A resolução de peça legada deve consultar somente candidatos ativos e detectar ambiguidades.");
 assert.match(functions, /function aggregateDbsControlResolvedWorkOrderParts[\s\S]*?current\.quantity \+= quantity[\s\S]*?weighted_unit_cents/,
   "Linhas repetidas da mesma peça devem ser consolidadas somando quantidade, sem duplicar vínculos no banco.");
-assert.match(functions, /if \(unresolvedPart\) \{[\s\S]*?DBS_OS_PART_QUANTITY_INVALID[\s\S]*?DBS_OS_PART_REFERENCE_AMBIGUOUS[\s\S]*?conflicts\.push\([\s\S]*?continue;/,
-  "Uma peça sem referência inequívoca ou com quantidade inválida deve bloquear somente aquela OS e ficar registrada como conflito; nunca ser removida silenciosamente.");
+assert.match(functions, /unresolvedPart = \{ \.\.\.part, __dbsPartResolutionCode: "DBS_OS_PART_QUANTITY_INVALID" \}/,
+  "Uma quantidade inválida precisa ser transformada em conflito explícito, não descartada.");
+assert.match(functions, /if \(unresolvedPart\) \{[\s\S]*?DBS_OS_PART_REFERENCE_AMBIGUOUS[\s\S]*?conflicts\.push\([\s\S]*?continue;/,
+  "Uma peça sem referência inequívoca deve bloquear somente aquela OS e ficar registrada como conflito; nunca ser removida silenciosamente.");
 assert.match(iframe, /part_id: peca\.id[\s\S]*?sku: peca\.sku/,
   "Novas adições de peça na OS devem persistir o ID canônico e o SKU como referência estável.");
 
