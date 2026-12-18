@@ -4,6 +4,7 @@ import fs from "node:fs";
 const fieldControl = fs.readFileSync("src/lib/fieldcontrol.functions.ts", "utf8");
 const route = fs.readFileSync("src/routes/_authenticated/dbs-control.tsx", "utf8");
 const html = fs.readFileSync("public/dbs-control.html", "utf8");
+const serviceWorker = fs.readFileSync("public/sw.js", "utf8");
 
 assert.match(fieldControl, /function isOpaqueFieldControlEnvironment/, "Opaque external environment references must be detected.");
 assert.match(fieldControl, /function fieldControlEquipmentEnvironment/, "Environment labels must be resolved to readable names.");
@@ -30,5 +31,8 @@ assert.match(route, /action === "environment_preview" \|\| action === "environme
 assert.match(html, /dbs-fc-env-preview-static/, "The UI must offer a preview before updating existing equipment.");
 assert.match(html, /dbs-fc-env-apply-static/, "The UI must provide a dedicated apply control.");
 assert.match(html, /Prévia concluída\. Nenhum equipamento foi alterado\./, "The preview must clearly report that it writes no equipment data.");
+
+assert.match(route, /20261218-fieldcontrol-environments-1/, "The iframe URL must carry a new shell version.");
+assert.match(serviceWorker, /cache\.match\(request, \{ ignoreSearch: STATIC_ASSET\.test\(url\.pathname\) \}\)/, "The service worker must respect query-string versions for the technician shell.");
 
 console.log("FieldControl equipment environment reconciliation contracts passed.");
