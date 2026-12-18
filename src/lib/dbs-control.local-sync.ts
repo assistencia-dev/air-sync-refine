@@ -135,6 +135,62 @@ export async function listDbsControlLocalSyncCommands() {
   }
 }
 
+/**
+ * Safely identify a pre-isolation local command without guessing its owner.
+ * Automatic adoption is allowed only for OS-only deltas whose every OS already
+ * exists in the authenticated collaborator's canonical cloud state and is
+ * currently assigned to that exact RH employee. Mixed catalog/equipment/client
+ * payloads, new local OSs, terminal OSs and ambiguous references stay isolated.
+ */
+export function canSafelyAdoptDbsControlLegacyCommand(
+  changes: DbsControlLocalChanges,
+  canonicalState: Record<string, unknown> | null | undefined,
+  employeeId: string,
+) {
+  const ownerEmployeeId = String(employeeId ?? "").trim();
+  if (!ownerEmployeeId || !canonicalState || typeof canonicalState !== "object") return false;
+
+  const changedCollections = Object.entries(changes ?? {})
+    .filter(([, rows]) => Array.isArray(rows) && rows.length > 0);
+  if (changedCollections.length !== 1 || changedCollections[0][0] !== "ordens") return false;
+
+  const changedOrders = changedCollections[0][1].filter(
+    (row): row is Record<string, unknown> => Boolean(row) && typeof row === "object" && !Array.isArray(row),
+  );
+  const canonicalOrders = Array.isArray(canonicalState.ordens)
+    ? canonicalState.ordens.filter(
+        (row): row is Record<string, unknown> => Boolean(row) && typeof row === "object" && !Array.isArray(row),
+      )
+    : [];
+  if (!changedOrders.length || !canonicalOrders.length || changedOrders.length !== changedCollections[0][1].length) return false;
+
+  const normalize = (value: unknown) => String(value ?? "").trim().toLocaleLowerCase("pt-BR");
+  const terminalStatuses = new Set(["concluida", "concluido", "completed", "complete", "cancelada", "cancelado", "cancelled", "canceled"]);
+  return changedOrders.every((changedOrder) => {
+    const id = normalize(changedOrder.id ?? changedOrder.work_order_id ?? changedOrder.workOrderId);
+    const protocol = normalize(changedOrder.protocolo ?? changedOrder.protocol ?? changedOrder.numero);
+    if (!id && !protocol) return false;
+
+    const matches = canonicalOrders.filter((canonicalOrder) => {
+      const canonicalId = normalize(canonicalOrder.id ?? canonicalOrder.work_order_id ?? canonicalOrder.workOrderId);
+      const canonicalProtocol = normalize(canonicalOrder.protocolo ?? canonicalOrder.protocol ?? canonicalOrder.numero);
+      return Boolean((!id || canonicalId === id) && (!protocol || canonicalProtocol === protocol));
+    });
+    if (matches.length !== 1) return false;
+
+    const canonical = matches[0];
+    const assignedEmployeeId = String(
+      canonical.tecnicoId ?? canonical.employeeId ?? canonical.assigned_employee_id ?? "",
+    ).trim();
+    const status = normalize(canonical.status ?? canonical.situacao ?? canonical.statusOS)
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const isTerminal = terminalStatuses.has(status)
+      || Boolean(canonical.completed_at ?? canonical.completedAt ?? canonical.concluidoEm)
+      || Boolean(canonical.deleted_at ?? canonical.deletedAt ?? canonical.excluidaEm);
+    return assignedEmployeeId === ownerEmployeeId && !isTerminal;
+  });
+}
+
 export async function getDbsControlLocalSyncSummary(ownerUserId?: string): Promise<DbsControlLocalSyncSummary> {
   const commands = await listDbsControlLocalSyncCommands();
   const normalizedOwnerId = String(ownerUserId ?? "").trim();
