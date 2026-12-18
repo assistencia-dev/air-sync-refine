@@ -43,6 +43,10 @@ const start = html.indexOf("function adicionarFormularioEquipamentoNaOS(osId)");
 const end = html.indexOf("\n        function initCanvas(id)", start);
 assert.ok(start >= 0 && end > start, "A função assíncrona de cadastro do colaborador deve existir.");
 const registrationSource = html.slice(start, end);
+const environmentResolverStart = html.indexOf("function obterAmbienteEquipamento(equipamento) {");
+const environmentResolverEnd = html.indexOf("\n        function formatarEquipamentoOS", environmentResolverStart);
+assert.ok(environmentResolverStart >= 0 && environmentResolverEnd > environmentResolverStart, "O resolvedor global de ambiente deve existir para todas as telas.");
+const environmentResolverSource = html.slice(environmentResolverStart, environmentResolverEnd);
 assert.match(registrationSource, /await window\.registerDbsControlEquipmentOnWorkOrder\(equipamento\)/, "O cadastro online mantém o envio direto quando existe confirmação.");
 assert.match(registrationSource, /usedDirectOnlineRegistration/, "O fallback deve ser restrito à falha do caminho direto online.");
 assert.match(registrationSource, /await window\.saveStateAndConfirmCloud\(\{[\s\S]*?requiredOrderId: String\(os\?\.id \|\| osId\)/, "Falha do envio direto precisa entrar na fila durável com a OS correta.");
@@ -67,18 +71,20 @@ assert.match(html, /equipmentLabel\)\}/, "O cartão da OS deve exibir todos os e
 assert.ok(html.includes("employee-os-search"), "O colaborador precisa localizar sua OS sem percorrer todos os cartões.");
 assert.ok(html.includes("data-employee-search"), "Cada OS deve indexar cliente, protocolo, TAG, modelo e ambiente.");
 assert.ok(html.includes("window.filtrarAtendimentosColaborador"), "A busca do colaborador deve filtrar a lista sem reconstruir a tela durante a digitação.");
-assert.ok(html.includes("e.ambiente, e.environment, e.localizacao, e.setor, e.local"), "A busca da OS deve considerar ambiente/sala dos equipamentos vinculados.");
+assert.match(html, /function obterAmbienteEquipamento/, "A busca da OS deve usar um resolvedor central de ambiente/sala.");
+assert.ok(html.includes("obterAmbienteEquipamento(e)"), "A busca da OS deve indexar o ambiente legível de cada equipamento vinculado.");
+assert.ok(html.includes("environmentName") && html.includes("room_name") && html.includes("location_name"), "A busca deve reconhecer aliases de ambiente, sala e localização do FieldControl.");
 assert.ok(route.includes("20261216-mobile-equipment-search-1"), "O iframe do colaborador deve invalidar o cache para a pesquisa e rolagem mobile corrigidas.");
 assert.match(html, /employee-equipment-environments/, "O cartão do mecânico precisa mostrar uma área própria para os ambientes dos equipamentos.");
 assert.match(html, /employee-environment-badge/, "O ambiente deve aparecer em destaque visual no cartão do mecânico.");
 assert.match(html, /employee-equipment-environment-field/, "O campo ambiente também precisa ficar destacado no cadastro feito pelo mecânico.");
 assert.match(html, /environmentList\.innerHTML = rows\.map/, "O ambiente deve ser atualizado no cartão logo após o cadastro confirmado.");
-assert.match(html, /escHtml\(environment\)/, "O texto do ambiente precisa ser escapado antes de entrar no cartão.");
+assert.match(html, /escHtml\(environment \|\| 'Não informado no cadastro'\)/, "O texto do ambiente, inclusive o fallback, precisa ser escapado antes de entrar no cartão.");
 assert.match(route, /20261216-equipment-environment-visibility-1/, "O iframe deve invalidar o cache para exibir ambientes no cartão do mecânico.");
 assert.equal(pkg.scripts["test:dbs-employee-equipment-registration"], "node scripts/test-dbs-control-employee-equipment-registration.cjs");
 assert.match(pkg.scripts.prebuild, /test-dbs-control-employee-equipment-registration\.cjs/);
 
-const functionCode = registrationSource + "\nthis.adicionarFormularioEquipamentoNaOS = adicionarFormularioEquipamentoNaOS;\nthis.cadastrarEquipamentoNaOS = cadastrarEquipamentoNaOS;";
+const functionCode = environmentResolverSource + "\n" + registrationSource + "\nthis.adicionarFormularioEquipamentoNaOS = adicionarFormularioEquipamentoNaOS;\nthis.cadastrarEquipamentoNaOS = cadastrarEquipamentoNaOS;";
 function createHarness({ saveCloud, registerEquipment, online = true, commitEquipment }) {
   const CLIENT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const ORDER_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";

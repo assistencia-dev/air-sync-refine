@@ -139,10 +139,15 @@
         .employee-grid>div { padding:10px 12px; border-radius:12px; background:#f8fafc; }
         .employee-grid small,.employee-description small { display:block; color:#94a3b8; font-size:9px; font-weight:900; text-transform:uppercase; letter-spacing:.08em; }
         .employee-grid b { display:block; margin-top:4px; color:#334155; font-size:11px; }
-        .employee-equipment-environments { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-        .employee-environment-badge { display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:6px 9px; border-left:3px solid #0756a6; border-radius:7px; background:#e8f2fd; color:#123e69; }
+        .employee-equipment-environments { display:grid; gap:6px; margin-top:8px; }
+        .employee-equipment-environment-item { display:grid; grid-template-columns:minmax(82px,.72fr) minmax(0,1.28fr); align-items:center; gap:8px; padding:7px 9px; border:1px solid #dbeafe; border-radius:9px; background:#f8fbff; }
+        .employee-equipment-environment-item > span:first-child { color:#64748b; font-size:9px; font-weight:800; line-height:1.35; overflow-wrap:anywhere; }
+        .employee-environment-badge { display:flex; align-items:flex-start; gap:6px; max-width:100%; padding:3px 0 3px 9px; border-left:3px solid #0756a6; border-radius:2px; background:transparent; color:#123e69; }
         .employee-environment-badge span { font-size:8px; font-weight:900; letter-spacing:.08em; color:#0756a6; text-transform:uppercase; white-space:nowrap; }
-        .employee-environment-badge strong { margin:0; color:#123e69; font-size:11px; font-weight:900; overflow-wrap:anywhere; }
+        .employee-environment-badge strong { margin:0; color:#123e69; font-size:12px; line-height:1.35; font-weight:900; overflow-wrap:anywhere; }
+        .employee-environment-badge.is-empty { border-left-color:#94a3b8; }
+        .employee-environment-badge.is-empty span,.employee-environment-badge.is-empty strong { color:#64748b; }
+        @media(max-width:560px){ .employee-equipment-environment-item { grid-template-columns:1fr; gap:4px; } }
         .employee-equipment-environment-field { grid-column:1/-1; padding:9px 10px; border:1px solid #b8d4f1; border-left:3px solid #0756a6; border-radius:9px; background:#f0f7ff; }
         .employee-equipment-environment-field input { min-height:42px; font-weight:700; }
         .employee-description { margin-top:12px; padding-top:12px; border-top:1px solid #f1f5f9; }
@@ -1725,7 +1730,7 @@
 .dbs-equipment-option{display:flex;width:100%;flex-direction:column;gap:3px;padding:10px 11px;border:0;border-radius:9px;background:#fff;text-align:left;cursor:pointer}
 .dbs-equipment-option:hover,.dbs-equipment-option:focus{background:#f1f7fd;outline:none}
 .dbs-equipment-option-title{font-size:12px;font-weight:900;line-height:1.25;color:#153b61}
-.dbs-equipment-option-meta{font-size:10px;line-height:1.35;color:#708399;white-space:normal;overflow-wrap:anywhere} .dbs-equipment-environment{display:flex;align-items:center;gap:7px;align-self:flex-start;max-width:100%;margin-top:5px;padding:5px 9px;border-left:3px solid #0756a6;border-radius:5px;background:#eaf3fc;color:#123e69} .dbs-equipment-environment-label{font-size:8px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#0756a6;white-space:nowrap} .dbs-equipment-environment strong{font-size:11px;font-weight:900;line-height:1.3;color:#123e69;overflow-wrap:anywhere} .dbs-equipment-selected .dbs-equipment-environment{margin-top:8px}
+.dbs-equipment-option-meta{font-size:10px;line-height:1.35;color:#708399;white-space:normal;overflow-wrap:anywhere} .dbs-equipment-environment{display:flex;align-items:center;gap:6px;align-self:flex-start;max-width:100%;margin-top:4px;padding:3px 7px;border-left:2px solid #cbd5e1;border-radius:4px;background:#f8fafc;color:#64748b} .dbs-equipment-environment-label{font-size:8px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#64748b;white-space:nowrap} .dbs-equipment-environment strong{font-size:10px;font-weight:700;line-height:1.3;color:#475569;overflow-wrap:anywhere} .dbs-equipment-selected .dbs-equipment-environment{margin-top:7px}
 .dbs-equipment-empty{padding:16px 12px;text-align:center;font-size:11px;color:#728397;line-height:1.45}
 .dbs-equipment-native{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .dbs-field-hint{display:block;margin-top:6px;font-size:10px;line-height:1.35;color:#7a8da2}
@@ -8910,6 +8915,32 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             return escDbsControl(String(value ?? '').trim());
         }
 
+        // Normaliza variações de nome entregues pelo FieldControl e pelos cadastros
+        // locais. Nunca apresenta UUID/referência técnica como se fosse uma sala.
+        function obterAmbienteEquipamento(equipamento) {
+            const e = equipamento || {};
+            const candidates = [
+                e.ambiente, e.ambienteNome, e.ambiente_nome,
+                e.environment, e.environmentName, e.environment_name,
+                e.room?.name, e.room?.description, e.roomName, e.room_name, e.room,
+                e.location?.name, e.location?.description, e.locationName, e.location_name, e.location,
+                e.localizacao, e.local, e.setor
+            ];
+            const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+            for (const value of candidates) {
+                const candidate = value && typeof value === 'object' && !Array.isArray(value)
+                    ? (value.name ?? value.description ?? value.label ?? value.title ?? '')
+                    : value;
+                const label = String(candidate ?? '').trim();
+                if (!label || uuidPattern.test(label)) continue;
+                try {
+                    if (typeof atob === 'function' && uuidPattern.test(atob(label).trim())) continue;
+                } catch (_) {}
+                return label;
+            }
+            return '';
+        }
+
         function formatarEquipamentoOS(equipamento) {
             const e = equipamento || {};
             const tipo = String(e.tipo || e.nome || e.descricao || '').trim();
@@ -8918,7 +8949,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const marca = String(e.marca || e.fabricante || '').trim();
             const modelo = String(e.modelo || '').trim();
             const capacidade = String(e.capacidade || e.capacidadeBtu || e.btus || '').trim();
-            const ambiente = String(e.ambiente || e.localizacao || e.setor || e.local || '').trim();
+            const ambiente = obterAmbienteEquipamento(e);
             const serie = String(e.serie || e.numeroSerie || '').trim();
 
             const primary = tipo || tag || modelo || 'Equipamento sem identificação';
@@ -8934,7 +8965,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 
             const meta = [...codeParts, ...technicalParts].filter(Boolean).join(' · ');
             const shortLabel = [primary, tag && normalizarBuscaEquipamentoOS(tag) !== normalizarBuscaEquipamentoOS(primary) ? tag : ''].filter(Boolean).join(' · ');
-            const searchText = [tipo, e.nome, e.descricao, tag, patrimonio, e.numeroPatrimonio, e.codigo, e.identificacao, marca, modelo, capacidade, ambiente, serie, e.localizacao, e.setor].filter(Boolean).join(' ');
+            const searchText = [tipo, e.nome, e.descricao, tag, patrimonio, e.numeroPatrimonio, e.codigo, e.identificacao, marca, modelo, capacidade, ambiente, serie, e.ambienteNome, e.environmentName, e.environment_name, e.roomName, e.room_name, e.locationName, e.location_name].filter(Boolean).join(' ');
 
             return {
                 id: String(e.id ?? ''),
@@ -10917,9 +10948,10 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                       .map(e => [e.tag || e.tipo || 'Equipamento', e.marca, e.modelo].filter(Boolean).join(' · '))
                       .join(' | ') || 'Não informado';
                     const equipmentEnvironmentHtml = linkedEquipment.map(e => {
-                      const environment = String(e.ambiente || e.localizacao || e.setor || e.environment || '').trim();
-                      return environment ? `<span class="employee-environment-badge"><span>Ambiente</span><strong>${escHtml(environment)}</strong></span>` : '';
-                    }).filter(Boolean).join('');
+                      const environment = obterAmbienteEquipamento(e);
+                      const equipmentName = String(e.tag || e.tag_code || e.tipo || e.equipment_type || 'Equipamento').trim();
+                      return `<div class="employee-equipment-environment-item"><span>${escHtml(equipmentName)}</span><span class="employee-environment-badge ${environment ? '' : 'is-empty'}"><span>Ambiente / sala</span><strong>${escHtml(environment || 'Não informado no cadastro')}</strong></span></div>`;
+                    }).join('');
                     const meta = statusMeta(o.status);
                     const isConcluido = isOSConcluida(o);
                     const normalizedOrderStatus = String(o.status || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
@@ -10942,7 +10974,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                       <article class="employee-order" data-dbs-order-id="${escHtml(o.id)}" data-employee-search="${escHtml([
                         o.id, o.protocolo, o.numero, o.data, o.tipo, o.desc, o.localAtendimento,
                         cli.nome, cli.nomeFantasia, cli.razaoSocial, cli.endereco,
-                        ...linkedEquipment.flatMap(e => [e.tag, e.tag_code, e.patrimonio, e.numeroPatrimonio, e.codigo, e.tipo, e.equipment_type, e.marca, e.brand, e.modelo, e.model, e.capacidade, e.capacity, e.ambiente, e.environment, e.localizacao, e.setor, e.local])
+                        ...linkedEquipment.flatMap(e => [e.tag, e.tag_code, e.patrimonio, e.numeroPatrimonio, e.codigo, e.tipo, e.equipment_type, e.marca, e.brand, e.modelo, e.model, e.capacidade, e.capacity, obterAmbienteEquipamento(e)])
                       ].filter(Boolean).join(' '))}">
                         <div class="employee-order-top">
                           <div>
@@ -11238,8 +11270,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     [item.tag || item.tipo || 'Equipamento', item.marca, item.modelo].filter(Boolean).join(' · ')
                 ).join(' | ') || 'Não informado';
                 if (environmentList) environmentList.innerHTML = rows.map(item => {
-                    const environment = String(item.ambiente || item.localizacao || item.setor || item.environment || '').trim();
-                    return environment ? `<span class="employee-environment-badge"><span>Ambiente</span><strong>${escHtml(environment)}</strong></span>` : '';
+                    const environment = obterAmbienteEquipamento(item);
+                    const equipmentName = String(item.tag || item.tag_code || item.tipo || item.equipment_type || 'Equipamento').trim();
+                    return `<div class="employee-equipment-environment-item"><span>${escHtml(equipmentName)}</span><span class="employee-environment-badge ${environment ? '' : 'is-empty'}"><span>Ambiente / sala</span><strong>${escHtml(environment || 'Não informado no cadastro')}</strong></span></div>`;
                 }).filter(Boolean).join('');
             };
 
@@ -12362,7 +12395,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     const marca = human(e.marca, e.fabricante, e.brand);
     const modelo = human(e.modelo, e.model);
     const capacidade = human(e.capacidade, e.capacidadeBtu, e.btus, e.capacity);
-    const ambiente = human(e.ambiente, e.localizacao, e.setor, e.local, e.environment, e.room, e.room_name);
+    const ambiente = obterAmbienteEquipamento(e);
     const unidade = human(e.siteNome, e.site_name, e.unidadeNome, e.unidade_nome);
     const serie = human(e.serie, e.numeroSerie, e.serial_number);
     const primary = tipo || tag || modelo || 'Equipamento sem identificação';
@@ -12371,7 +12404,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
       serie ? 'Série ' + serie : ''].filter(Boolean).join(' · ');
     const shortLabel = [primary, tag && tag.toLocaleLowerCase('pt-BR') !== primary.toLocaleLowerCase('pt-BR') ? tag : ''].filter(Boolean).join(' · ');
     const searchText = [tipo, e.nome, e.descricao, e.equipment_type, tag, patrimonio, e.numeroPatrimonio, e.codigo, e.identificacao,
-      marca, modelo, capacidade, ambiente, unidade, serie, e.localizacao, e.setor, e.room, e.room_name, e.siteNome, e.site_name, e.site].filter(Boolean).join(' ');
+      marca, modelo, capacidade, ambiente, unidade, serie, e.ambienteNome, e.ambiente_nome, e.environmentName, e.environment_name, e.roomName, e.room_name, e.locationName, e.location_name, e.siteNome, e.site_name, e.site].filter(Boolean).join(' ');
     return { id:String(e.id ?? ''), primary, tag, meta, environment:ambiente, site:unidade, shortLabel, searchText:normalizarTextoBuscaEquipamentoMobile(searchText) };
   }
 
