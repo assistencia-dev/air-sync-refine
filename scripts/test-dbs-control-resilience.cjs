@@ -246,6 +246,36 @@ assert.match(syncCursorFunction, /dbs_control_work_order_events/, "O fallback de
 assert.match(syncCursorFunction, /dbs_control_work_order_revisions/, "O cursor precisa perceber revisões de OS perdidas pelo Realtime.");
 assert.match(syncCursorFunction, /dbs_control_work_order_attachments/, "O cursor precisa perceber anexos mesmo quando a OS não é atualizada.");
 assert.match(syncCursorFunction, /dbs_control_work_orders!inner/, "O cursor de eventos do colaborador precisa respeitar o escopo da OS vinculada.");
+assert.match(functions, /async function resolveDbsControlWorkOrderPartId[\s\S]*?partMap\.get\(rawId\)[\s\S]*?isDbsControlUuid\(rawId\)[\s\S]*?lookupActivePart\("sku", sku\)[\s\S]*?lookupActivePart\("name", name\)/,
+  "Uma peça com ID local antigo deve ser resolvida por SKU ou nome somente quando houver exatamente um item ativo.");
+assert.match(functions, /\.eq\("status", "ativo"\)[\s\S]*?\.eq\(column, value\)[\s\S]*?\.limit\(2\)/,
+  "A resolução de peça legada deve consultar somente candidatos ativos e detectar ambiguidades.");
+assert.match(functions, /function aggregateDbsControlResolvedWorkOrderParts[\s\S]*?current\.quantity \+= quantity[\s\S]*?weighted_unit_cents/,
+  "Linhas repetidas da mesma peça devem ser consolidadas somando quantidade, sem duplicar vínculos no banco.");
+assert.match(functions, /unresolvedPart = \{ \.\.\.part, __dbsPartResolutionCode: "DBS_OS_PART_QUANTITY_INVALID" \}/,
+  "Uma quantidade inválida precisa ser transformada em conflito explícito, não descartada.");
+assert.match(functions, /if \(unresolvedPart\) \{[\s\S]*?DBS_OS_PART_REFERENCE_AMBIGUOUS[\s\S]*?conflicts\.push\([\s\S]*?continue;/,
+  "Uma peça sem referência inequívoca deve bloquear somente aquela OS e ficar registrada como conflito; nunca ser removida silenciosamente.");
+assert.match(iframe, /part_id: peca\.id[\s\S]*?sku: peca\.sku/,
+  "Novas adições de peça na OS devem persistir o ID canônico e o SKU como referência estável.");
+
+const helperStart = functions.indexOf("function aggregateDbsControlResolvedWorkOrderParts");
+const helperEnd = functions.indexOf("\nasync function resolveDbsControlWorkOrderPartId", helperStart);
+assert.ok(helperStart >= 0 && helperEnd > helperStart, "The pure part aggregation helper must be present for unit validation.");
+const helperSource = functions.slice(helperStart, helperEnd)
+  .replace("function aggregateDbsControlResolvedWorkOrderParts(parts: any[]) {", "function aggregateDbsControlResolvedWorkOrderParts(parts) {");
+const helperContext = { Map, Math, Number, String };
+vm.runInNewContext(helperSource + String.raw`
+  const aggregated = aggregateDbsControlResolvedWorkOrderParts([
+    { part_id: "part-a", quantity: 1, unit_cents: 11000 },
+    { part_id: "part-a", quantity: 2, unit_cents: 10000 },
+    { part_id: "part-b", quantity: 0, unit_cents: 5000 },
+  ]);
+  if (aggregated.length !== 1 || aggregated[0].part_id !== "part-a" || aggregated[0].quantity !== 3 || aggregated[0].unit_cents !== 10333) {
+    throw new Error("Repeated part entries must aggregate quantity and weighted unit value.");
+  }
+`, helperContext);
+
 assert.match(syncCursorFunction, /dbs_control_work_orders\.assigned_employee_id/, "O cursor do colaborador deve respeitar simultaneamente a atribuição e a base ativa.");
 assert.match(operationalHistoryFunction, /\.range\(offset, offset \+ pageSize - 1\)/, "O histórico global precisa paginar todas as linhas sem depender do limite padrão do PostgREST.");
 assert.doesNotMatch(operationalHistoryFunction, /\.limit\(1000\)|items\.slice\(0,\s*300\)/, "O histórico global não pode cortar silenciosamente eventos antigos.");

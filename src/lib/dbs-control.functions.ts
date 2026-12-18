@@ -3435,6 +3435,73 @@ function buildDbsControlWorkOrderPatch(
   return patch;
 }
 
+function aggregateDbsControlResolvedWorkOrderParts(parts: any[]) {
+  const grouped = new Map();
+  for (const part of parts) {
+    const partId = String(part?.part_id ?? "").trim();
+    const quantity = Math.max(0, Number(part?.quantity ?? 0));
+    if (!partId || !quantity || !Number.isFinite(quantity)) continue;
+    const rawUnitCents = part?.unit_cents;
+    const unitCents = rawUnitCents === null || rawUnitCents === undefined || rawUnitCents === ""
+      ? null
+      : (Number.isFinite(Number(rawUnitCents)) ? Number(rawUnitCents) : null);
+    const current = grouped.get(partId) ?? {
+      part_id: partId,
+      quantity: 0,
+      weighted_unit_cents: 0,
+      priced_quantity: 0,
+    };
+    current.quantity += quantity;
+    if (unitCents !== null) {
+      current.weighted_unit_cents += unitCents * quantity;
+      current.priced_quantity += quantity;
+    }
+    grouped.set(partId, current);
+  }
+  return [...grouped.values()].map((part) => ({
+    part_id: part.part_id,
+    quantity: part.quantity,
+    unit_cents: part.priced_quantity > 0
+      ? Math.round(part.weighted_unit_cents / part.priced_quantity)
+      : null,
+  }));
+}
+
+async function resolveDbsControlWorkOrderPartId(
+  part: any,
+  partMap: Map<string, string>,
+  cache: Map<string, string | null>,
+) {
+  const rawId = String(part?.part_id ?? part?.id ?? "").trim();
+  const mapped = rawId ? partMap.get(rawId) : null;
+  if (mapped && isDbsControlUuid(mapped)) return mapped;
+  if (isDbsControlUuid(rawId)) return rawId;
+
+  const sku = String(part?.sku ?? part?.codigo ?? part?.part_sku ?? "").trim().slice(0, 120);
+  const name = String(part?.nome ?? part?.name ?? part?.descricao ?? "").trim().slice(0, 180);
+  const cacheKey = sku ? `sku:${sku.toLocaleLowerCase("pt-BR")}` : `name:${name.toLocaleLowerCase("pt-BR")}`;
+  if (!sku && !name) return null;
+  if (cache.has(cacheKey)) return cache.get(cacheKey) ?? null;
+
+  const lookupActivePart = async (column: "sku" | "name", value: string) => {
+    const result = await supabaseAdmin
+      .from("dbs_control_parts")
+      .select("id")
+      .eq("status", "ativo")
+      .eq(column, value)
+      .limit(2);
+    if (result.error) throw new Error("Falha ao resolver a referência de peça da OS: " + result.error.message);
+    const rows = result.data ?? [];
+    return rows.length === 1 ? String(rows[0].id) : null;
+  };
+
+  let resolved: string | null = null;
+  if (sku) resolved = await lookupActivePart("sku", sku);
+  if (!resolved && name) resolved = await lookupActivePart("name", name);
+  cache.set(cacheKey, resolved);
+  return resolved;
+}
+
 export const applyDbsControlDelta = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: DbsControlDeltaInput) => {
@@ -3695,15 +3762,52 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
             ? `${scope.scopeKey}:work_order_create:${legacyOrderKey}`.slice(0, 240)
             : `${data.requestId}:work_order:${String(order?.id ?? protocol)}:${index}`.slice(0, 240);
       const expectedVersion = Number(order?.version);
-      const parts = Array.isArray(order?.pecasUsadas)
-        ? order.pecasUsadas.map((part: any) => ({
-            part_id: maps.partMap.get(String(part?.id ?? "")) ?? (isDbsControlUuid(part?.id) ? String(part.id) : null),
-            quantity: Math.max(0, Number(part?.qtd ?? part?.quantity ?? 0)),
-            unit_cents: Number.isFinite(Number(part?.unit_cents))
-              ? Math.round(Number(part.unit_cents))
-              : Number.isFinite(Number(part?.venda)) ? Math.round(Number(part.venda) * 100) : null,
-          })).filter((part: any) => part.part_id && part.quantity > 0)
-        : undefined;
+      let parts: Array<{ part_id: string; quantity: number; unit_cents: number | null }> | undefined;
+      if (Array.isArray(order?.pecasUsadas)) {
+        const partResolutionCache = new Map<string, string | null>();
+        const resolvedParts: Array<{ part_id: string; quantity: number; unit_cents: number | null }> = [];
+        let unresolvedPart: any = null;
+        for (const part of order.pecasUsadas) {
+          const rawQuantity = part?.qtd ?? part?.quantity ?? 0;
+          const parsedQuantity = Number(rawQuantity);
+          if (!Number.isFinite(parsedQuantity) || parsedQuantity < 0) {
+            unresolvedPart = { ...part, __dbsPartResolutionCode: "DBS_OS_PART_QUANTITY_INVALID" };
+            break;
+          }
+          const quantity = parsedQuantity;
+          if (quantity === 0) continue;
+          const partId = await resolveDbsControlWorkOrderPartId(part, maps.partMap, partResolutionCache);
+          if (!partId) {
+            unresolvedPart = part;
+            break;
+          }
+          const rawUnitCents = part?.unit_cents;
+          const unitCents = Number.isFinite(Number(rawUnitCents))
+            ? Math.round(Number(rawUnitCents))
+            : Number.isFinite(Number(part?.venda)) ? Math.round(Number(part.venda) * 100) : null;
+          resolvedParts.push({ part_id: partId, quantity, unit_cents: unitCents });
+        }
+        if (unresolvedPart) {
+          const hasIdentity = Boolean(
+            String(unresolvedPart?.sku ?? unresolvedPart?.codigo ?? "").trim()
+            || String(unresolvedPart?.nome ?? unresolvedPart?.name ?? "").trim(),
+          );
+          const partCode = String(unresolvedPart?.__dbsPartResolutionCode ?? (
+            hasIdentity ? "DBS_OS_PART_REFERENCE_AMBIGUOUS" : "DBS_OS_PART_NOT_FOUND"
+          ));
+          conflicts.push({
+            code: partCode,
+            protocol: orderLabel,
+            message: partCode === "DBS_OS_PART_QUANTITY_INVALID"
+              ? "A quantidade de uma peça desta OS está inválida. A OS e os dados informados foram preservados para conferência."
+              : hasIdentity
+                ? "Uma peça desta OS não pôde ser ligada a um único item ativo do catálogo. A OS e a quantidade informada foram preservadas para conferência."
+                : "Uma peça desta OS não possui ID, SKU ou nome suficiente para resolver o cadastro. A intenção foi preservada.",
+          });
+          continue;
+        }
+        parts = aggregateDbsControlResolvedWorkOrderParts(resolvedParts);
+      }
       const payload = {
         idempotency_key: idempotencyKey,
         actor_user_id: user.id,
