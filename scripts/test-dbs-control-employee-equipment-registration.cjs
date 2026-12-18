@@ -43,6 +43,10 @@ const start = html.indexOf("function adicionarFormularioEquipamentoNaOS(osId)");
 const end = html.indexOf("\n        function initCanvas(id)", start);
 assert.ok(start >= 0 && end > start, "A função assíncrona de cadastro do colaborador deve existir.");
 const registrationSource = html.slice(start, end);
+const environmentResolverStart = html.indexOf("function obterAmbienteEquipamento(equipamento) {");
+const environmentResolverEnd = html.indexOf("\n        function formatarEquipamentoOS", environmentResolverStart);
+assert.ok(environmentResolverStart >= 0 && environmentResolverEnd > environmentResolverStart, "O resolvedor global de ambiente deve existir para todas as telas.");
+const environmentResolverSource = html.slice(environmentResolverStart, environmentResolverEnd);
 assert.match(registrationSource, /await window\.registerDbsControlEquipmentOnWorkOrder\(equipamento\)/, "O cadastro online mantém o envio direto quando existe confirmação.");
 assert.match(registrationSource, /usedDirectOnlineRegistration/, "O fallback deve ser restrito à falha do caminho direto online.");
 assert.match(registrationSource, /await window\.saveStateAndConfirmCloud\(\{[\s\S]*?requiredOrderId: String\(os\?\.id \|\| osId\)/, "Falha do envio direto precisa entrar na fila durável com a OS correta.");
@@ -80,7 +84,7 @@ assert.match(route, /20261216-equipment-environment-visibility-1/, "O iframe dev
 assert.equal(pkg.scripts["test:dbs-employee-equipment-registration"], "node scripts/test-dbs-control-employee-equipment-registration.cjs");
 assert.match(pkg.scripts.prebuild, /test-dbs-control-employee-equipment-registration\.cjs/);
 
-const functionCode = registrationSource + "\nthis.adicionarFormularioEquipamentoNaOS = adicionarFormularioEquipamentoNaOS;\nthis.cadastrarEquipamentoNaOS = cadastrarEquipamentoNaOS;";
+const functionCode = environmentResolverSource + "\n" + registrationSource + "\nthis.adicionarFormularioEquipamentoNaOS = adicionarFormularioEquipamentoNaOS;\nthis.cadastrarEquipamentoNaOS = cadastrarEquipamentoNaOS;";
 function createHarness({ saveCloud, registerEquipment, online = true, commitEquipment }) {
   const CLIENT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const ORDER_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
