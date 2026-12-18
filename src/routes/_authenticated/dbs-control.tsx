@@ -1531,7 +1531,7 @@ function DbsControlPage() {
       version: number;
       attempts: number;
     };
-    let deliveryClientInstanceId = crypto.randomUUID();
+    let deliveryClientInstanceId: string = crypto.randomUUID();
     const deliveryAckQueue = new Map<string, DbsDeliveryAckItem>();
     const deliveryAckConfirmed = new Map<string, number>();
     let deliveryAckInFlight = false;
