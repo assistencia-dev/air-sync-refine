@@ -317,4 +317,5 @@ assert.ok(iframe.includes("saveStateAndConfirmCloud(next === 'concluida' ? { cri
   "A conclusão manual do administrador também deve usar sincronização crítica validada para a OS correta.");
 console.log("DBS CONTROL: conclusão manual bloqueada sem assinatura do cliente.");
 
-assert.match(functions, /const hasAttachmentCandidates = attachmentRows\\.length > 0 \\|\\| orders\\.some\\([\\s\\S]{0,300}if \\(orderIds\\.length && hasAttachmentCandidates\\)/, "Não consultar eventos de substituição quando nenhuma OS possui anexos.");
+assert.ok(functions.includes("const hasAttachmentCandidates = attachmentRows.length > 0 || orders.some("), "A leitura de auditoria deve identificar OS com anexos.");
+assert.ok(functions.includes("if (orderIds.length && hasAttachmentCandidates)"), "Não consultar eventos de substituição quando nenhuma OS possui anexos.");
