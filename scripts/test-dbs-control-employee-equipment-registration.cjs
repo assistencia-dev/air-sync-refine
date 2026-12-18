@@ -219,6 +219,54 @@ function createHarness({ saveCloud, registerEquipment, online = true, commitEqui
     registerTree,
   };
 }
+
+// Equipment->OS recovery is allowed only through one explicit relationship in
+// the same delta; client/technician similarity is intentionally insufficient.
+const resolverStart = functions.indexOf("function resolveDbsControlCollaboratorEquipmentOrderId(");
+const resolverEnd = functions.indexOf("\nasync function persistDbsControlCollaboratorEquipmentCreates(", resolverStart);
+assert.ok(resolverStart >= 0 && resolverEnd > resolverStart, "O resolvedor seguro de OS de equipamento deve existir no backend.");
+const resolverSource = functions.slice(resolverStart, resolverEnd)
+  .replace(/record: Record<string, any>,\s*orderRows: any\[\],\s*legacyMap: Map<string, string>/, "record, orderRows, legacyMap");
+const resolverContext = { Map, Set, String, Array };
+vm.runInNewContext(resolverSource + "\nthis.resolve = resolveDbsControlCollaboratorEquipmentOrderId;", resolverContext, { timeout: 2000 });
+const equipmentUuid = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const orderUuid = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const otherOrderUuid = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+assert.equal(resolverContext.resolve({ id: equipmentUuid }, [
+  { id: orderUuid, equipamentosIds: [equipmentUuid] },
+], new Map()), orderUuid, "Uma única OS que lista o UUID do equipamento deve recuperar a origem.");
+assert.equal(resolverContext.resolve({ id: equipmentUuid }, [
+  { id: orderUuid, equipamentoIds: [equipmentUuid] },
+  { id: orderUuid, equipamentoId: equipmentUuid },
+], new Map()), orderUuid, "Aliases repetidos da mesma OS não podem criar falsa ambiguidade.");
+assert.equal(resolverContext.resolve({ id: equipmentUuid }, [
+  { id: orderUuid, equipamentosIds: [equipmentUuid] },
+  { id: otherOrderUuid, equipamentoIds: [equipmentUuid] },
+], new Map()), null, "Duas OS diferentes associadas ao mesmo equipamento devem continuar bloqueadas.");
+assert.equal(resolverContext.resolve({ id: equipmentUuid }, [], new Map()), null, "Sem relação explícita, a origem não pode ser inventada.");
+assert.equal(resolverContext.resolve({ id: equipmentUuid, ordemServicoId: "OS-LEGADA-1" }, [
+  { id: orderUuid, equipamentosIds: [equipmentUuid] },
+], new Map([["OS-LEGADA-1", orderUuid]])), orderUuid, "Uma OS legada só pode ser resolvida por mapeamento canônico existente.");
+assert.match(functions, /changes\.ordens \?\? \[\],[\s\S]*?workOrderLegacyMap/, "O backend deve receber o mesmo delta de OS e seu mapa legado.");
+assert.match(route, /recoverableEquipmentOsRequiredFailure[\s\S]*?hasUnambiguousDbsEquipmentOsReference\(command\.changes\)/,
+  "Somente OS_REQUIRED com vínculo único no mesmo delta pode sair de erro terminal.");
+
+const recoveryStart = route.indexOf("const hasUnambiguousDbsEquipmentOsReference =");
+const recoveryEnd = route.indexOf("\n    const hydrateLocalSyncQueue", recoveryStart);
+assert.ok(recoveryStart >= 0 && recoveryEnd > recoveryStart, "A fila precisa ter um gate explícito de recuperação.");
+const recoverySource = route.slice(recoveryStart, recoveryEnd)
+  .replace(/\(changes: Record<string, any>\)/, "(changes)");
+const recoveryContext = { Set, String, Array };
+vm.runInNewContext(recoverySource + "\nthis.check = hasUnambiguousDbsEquipmentOsReference;", recoveryContext, { timeout: 2000 });
+assert.equal(recoveryContext.check({ equipamentos: [{ id: equipmentUuid }], ordens: [{ id: orderUuid, equipamentosIds: [equipmentUuid] }] }), true,
+  "A fila deve poder recuperar a alteração quando a mesma OS UUID lista o equipamento.");
+assert.equal(recoveryContext.check({ equipamentos: [{ id: equipmentUuid }], ordens: [{ id: orderUuid, equipamentosIds: [equipmentUuid] }, { id: otherOrderUuid, equipamentosIds: [equipmentUuid] }] }), false,
+  "A fila não pode auto-recuperar quando há duas OS candidatas.");
+assert.equal(recoveryContext.check({ equipamentos: [{ id: equipmentUuid }], ordens: [] }), false,
+  "A fila não pode auto-recuperar sem o delta explícito da OS.");
+assert.equal(recoveryContext.check({ equipamentos: [{ id: equipmentUuid }], ordens: [{ id: "OS-LEGADA-1", equipamentosIds: [equipmentUuid] }] }), false,
+  "A fila não deve auto-reprocessar OS legada não canônica sem uma resolução validada.");
+
 (async () => {
   // A mesma OS aceita diversos equipamentos, cada um com formulário e UUID próprios.
   let saveCalls = 0;
