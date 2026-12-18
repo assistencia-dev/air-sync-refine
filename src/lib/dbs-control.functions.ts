@@ -2921,6 +2921,7 @@ async function persistDbsControlCollaboratorEquipmentCreates(
     companyId?: string | null;
   } | null,
   changedOrders: any[] = [],
+  workOrderLegacyMap: Map<string, string> = new Map(),
 ) {
   if (!Array.isArray(records) || records.length === 0) {
     return { equipmentMap: new Map<string, string>(), applied: 0 };
@@ -2999,7 +3000,10 @@ async function persistDbsControlCollaboratorEquipmentCreates(
         return linkedIds.includes(rawId);
       });
       if (linkedOrders.length === 1) {
-        orderId = String(linkedOrders[0]?.id ?? "").trim();
+        const linkedOrderId = String(linkedOrders[0]?.id ?? "").trim();
+        orderId = DBS_CONTROL_UUID_RE.test(linkedOrderId)
+          ? linkedOrderId
+          : String(workOrderLegacyMap.get(linkedOrderId) ?? "").trim();
       }
     }
     if (!DBS_CONTROL_UUID_RE.test(orderId)) {
@@ -3532,6 +3536,7 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
         collaboratorEmployee,
         collaboratorScope,
         changes.ordens ?? [],
+        workOrderLegacyMap,
       );
       savedEquipment.equipmentMap.forEach((canonicalId, rawId) => {
         maps.equipmentMap.set(rawId, canonicalId);
