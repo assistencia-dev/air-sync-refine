@@ -355,6 +355,20 @@ assert.match(html, /uploadOsAttachmentToCloud\(os\.id, 'assinatura', signature, 
 assert.match(html, /signatureConfirmedInStorage[\s\S]*?!signatureUpload\?\.result\?\.pendingLocal/, "A conclusão só pode avançar depois que a assinatura estiver confirmada no Storage.");
 assert.match(html, /signatureQueuedForOffline[\s\S]*offlineShell[\s\S]*signatureUpload\?\.result\?\.pendingLocal[\s\S]*signatureUpload\?\.result\?\.requestId/,
   "A assinatura pendente só pode acompanhar uma conclusão local no shell offline protegido e com requestId durável.");
+// Critical close must never be silently discarded because a stale local
+// baseline already labels the same OS as completed.
+assert.match(html, /function dbsControlOrderMatchesRequiredId\(order, requiredOrderId\)/,
+  "O fechamento crítico precisa identificar a OS exata por ID/protocolo.");
+assert.match(html, /function buildDbsControlDelta\(previousState, nextState, forcedOrderId = ''\)/,
+  "O construtor de delta deve aceitar a OS explicitamente submetida para fechamento.");
+assert.match(html, /if \(key === 'ordens' && forcedOrderId && dbsControlOrderMatchesRequiredId\(row, forcedOrderId\)\) \{\s*changedRows\.push\(dbsControlDeltaRecord\(row, key\)\);\s*return;/,
+  "Uma OS submetida criticamente deve ser enviada mesmo se a base local antiga a considera concluída.");
+assert.match(html, /const requiredOrderId = String\(options\?\.requiredOrderId \?\? ''\)\.trim\(\)/,
+  "O salvamento crítico deve validar o identificador de OS exigido.");
+assert.match(html, /if \(requiredOrderId && !dbsControlDeltaHasRows\(changes\)\)[\s\S]*?throw new Error\(/,
+  "O fechamento crítico nunca pode retornar noop silenciosamente quando nenhum delta foi gerado.");
+assert.match(html, /critical: options\?\.critical === true/,
+  "A fila local durável deve preservar a prioridade crítica do fechamento para o shell autenticado.");
 assert.match(html, /atendimentoStatus === 'concluida' && !signatureConfirmedInStorage && !signatureQueuedForOffline/,
   "O fluxo online não pode concluir uma OS com assinatura ainda pendente no dispositivo.");
 assert.match(html, /employee-execution-body canvas\.sig-canvas\[data-dbs-drawing="true"\]/, "O renderizador deve preservar o formulário enquanto o cliente estiver assinando.");
