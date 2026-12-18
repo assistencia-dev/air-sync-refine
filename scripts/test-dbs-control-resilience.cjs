@@ -6,6 +6,7 @@ const route = fs.readFileSync("src/routes/_authenticated/dbs-control.tsx", "utf8
 const functions = fs.readFileSync("src/lib/dbs-control.functions.ts", "utf8");
 const migration = fs.readFileSync("supabase/migrations/20261026143541_dbs_control_observability_outbox_worker.sql", "utf8");
 const deliveryMigration = fs.readFileSync("supabase/migrations/20261218130000_dbs_control_work_order_delivery_receipts.sql", "utf8");
+const deliveryGuardMigration = fs.readFileSync("supabase/migrations/20261218132000_dbs_control_delivery_receipt_active_employee_guard.sql", "utf8");
 const worker = fs.readFileSync("supabase/functions/dbs-control-outbox-worker/index.ts", "utf8");
 const workflow = fs.readFileSync(".github/workflows/dbs-control-outbox-worker.yml", "utf8");
 const runner = fs.readFileSync("scripts/run-dbs-control-outbox-worker.mjs", "utf8");
@@ -127,6 +128,7 @@ assert.match(deliveryMigration, /create table if not exists public\.dbs_control_
 assert.match(deliveryMigration, /greatest\(existing\.received_version, excluded\.received_version\)/, "Uma confirmação atrasada não pode regredir a versão já recebida.");
 assert.match(deliveryMigration, /greatest\(existing\.viewed_version, excluded\.viewed_version\)/, "Uma confirmação atrasada não pode regredir a versão já visualizada.");
 assert.match(deliveryMigration, /revoke all on function public\.dbs_control_record_work_order_delivery_receipts\(jsonb\) from public, anon, authenticated/, "O RPC de recibos não pode ser chamado diretamente por sessões públicas/autenticadas.");
+assert.match(deliveryGuardMigration, /re\.is_active = true[\s\S]*?re\.dbs_control_access_enabled = true/, "O próprio banco precisa revalidar o vínculo RH ativo a cada confirmação.");
 assert.match(functions, /export const recordDbsControlWorkOrderDeliveryReceipts/, "O recibo precisa passar por uma ação autenticada do servidor.");
 assert.match(functions, /user\.role_key !== "COLABORADOR"/, "Somente o login ativo do colaborador pode confirmar o recebimento.");
 assert.match(functions, /client_out_of_base_scope/, "O recibo precisa respeitar a base autorizada do colaborador.");
