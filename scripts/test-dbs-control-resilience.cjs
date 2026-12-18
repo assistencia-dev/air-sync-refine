@@ -89,7 +89,7 @@ assert.match(route, /withDbsControlLocalSyncLock\(syncOwnerUserId/, "A trava de 
 assert.match(route, /ownerUserId: existing\?\.ownerUserId \?\? syncOwnerUserId/, "Cada nova intenção local deve ficar vinculada ao usuário DBS autenticado.");
 assert.match(route, /getDbsControlLocalSyncSummary\(syncOwnerUserId\)/, "O indicador deve contar somente a fila do login atual.");
 assert.match(route, /recoverExpiredDbsControlLocalSyncCommands\(Date\.now\(\), syncOwnerUserId\)/, "A recuperação de leases deve ignorar a fila de outros logins.");
-assert.match(route, /if \(!syncOwnerUserId\) return;/, "Nenhuma fila pode ser hidratada antes da resolução do perfil autenticado.");
+assert.match(route, /if \(!syncOwnerUserId \|\| access\.isLoading \|\| access\.isError \|\| !access\.data\?\.enabled\) return;/, "Nenhuma fila pode ser hidratada antes da resolução do perfil e do vínculo RH autenticados.");
 assert.match(route, /20261218-per-user-sync-queue-1/, "O iframe deve carregar o HTML novo de sincronização e não reutilizar o shell em cache.");
 assert.match(localSync, /ownerUserId\?: string/, "Comandos novos devem carregar o login responsável sem invalidar registros antigos.");
 assert.match(localSync, /export function canSafelyAdoptDbsControlLegacyCommand/, "Uma fila antiga só pode recuperar o login por validação determinística da atribuição canônica.");
