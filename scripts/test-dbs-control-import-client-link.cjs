@@ -14,6 +14,7 @@ this.resolveEquipment = equipment;
 this.equipmentCandidates = equipmentCandidates;
 this.importKey = key;
 this.existingKey = recordKey;
+this.duplicateImportRows = duplicateImportRows;
 `;
 const context = {
   ERP_STATE: {
@@ -43,6 +44,38 @@ assert.notEqual(
   "A chave de importação deve incluir o cliente para evitar colisão entre clientes.",
 );
 assert.equal(
+  context.resolveEquipment({ cliente: "Árvore", tag: "TAG-RENOMEADA", serie: "SER-A" }).id,
+  "eq-a",
+  "A série exata deve localizar o equipamento existente mesmo quando a TAG da planilha foi alterada.",
+);
+assert.equal(
+  context.resolveEquipment({ cliente: "Árvore", tag: "COND-01", serie: "SER-OUTRA" }).id,
+  "eq-a",
+  "Uma TAG exata única pode localizar o mesmo equipamento quando a série foi atualizada.",
+);
+context.ERP_STATE.equipamentos.push({ id: "eq-c", clienteId: "client-a", tag: "COND-03", serie: "SER-C" });
+assert.equal(
+  context.resolveEquipment({ cliente: "Árvore", tag: "COND-01", serie: "SER-C" }),
+  null,
+  "TAG e série que apontam para equipamentos diferentes devem ser bloqueadas como ambíguas.",
+);
+assert.equal(
+  context.duplicateImportRows([
+    { cliente: "Árvore", tag: "TAG-DUP", serie: "SER-01" },
+    { cliente: "Árvore", tag: "TAG-DUP", serie: "SER-02" },
+  ], "equipamentos").size,
+  1,
+  "TAG repetida no mesmo cliente deve ser bloqueada, mesmo com série diferente.",
+);
+assert.equal(
+  context.duplicateImportRows([
+    { cliente: "Árvore", tag: "TAG-01", serie: "SER-DUP" },
+    { cliente: "Árvore", tag: "TAG-02", serie: "SER-DUP" },
+  ], "equipamentos").size,
+  1,
+  "Série repetida no mesmo cliente deve ser bloqueada, mesmo com TAG diferente.",
+);
+assert.equal(
   context.existingKey("equipamentos", context.ERP_STATE.equipamentos[0]),
   "client-a|cond-01",
   "A chave de equipamento existente deve incluir o cliente proprietário.",
@@ -54,5 +87,6 @@ assert.equal(context.resolveEquipment({ cliente: "Árvore", tag: "COND-01" }), n
 assert.match(source, /cliente não encontrado ou ambíguo/);
 assert.match(source, /TAG\/série corresponde a mais de um equipamento deste cliente/);
 assert.match(source, /const map=new Map\(list\.map\(x=>\[recordKey\(t,x\),x\]\)/);
-assert.match(source, /String\(client\(r\.cliente\)\?\.id\?\?'cliente:'\+norm\(r\.cliente\)\)\+'\|'\+norm\(r\.tag\|\|r\.serie\)/);
+assert.ok(source.includes("x=t==='equipamentos'?equipment(r):map.get(k)"), "Equipamentos existentes devem ser localizados por TAG ou série antes de inserir.");
+assert.match(source, /Nenhum registro existente foi apagado/);
 console.log("OK: importação de equipamentos mantém o vínculo por cliente, normaliza CNPJ/nome e bloqueia correspondências ambíguas.");
