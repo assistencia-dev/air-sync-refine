@@ -8990,7 +8990,8 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             return escDbsControl(String(value ?? '').trim());
         }
 
-        // Ambientes usam apenas nomes de sala legíveis, nunca UUIDs do FieldControl.
+        // Mantém o resolvedor independente: também é usado pelo cadastro do colaborador.
+        // Ambientes usam apenas nomes de sala legíveis, nunca UUIDs/referências do FieldControl.
         function obterAmbienteEquipamento(equipamento) {
             const e = equipamento || {};
             const candidates = [
@@ -9000,9 +9001,30 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 e.location?.name, e.location?.description, e.locationName, e.location_name, e.location,
                 e.localizacao, e.local, e.setor
             ];
+            const isOpaqueLabel = value => {
+                const candidate = value && typeof value === 'object' && !Array.isArray(value)
+                    ? (value.name ?? value.description ?? value.label ?? value.title ?? '')
+                    : value;
+                const label = String(candidate ?? '').trim();
+                if (!label) return true;
+                const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+                if (uuidPattern.test(label) || /^[0-9a-f]{32}$/i.test(label)) return true;
+                if (/^[A-Za-z0-9+/_-]{20,}={0,2}$/.test(label) && typeof atob === 'function') {
+                    try {
+                        const base64 = label.replace(/-/g, '+').replace(/_/g, '/');
+                        const padded = base64 + '='.repeat((4 - base64.length % 4) % 4);
+                        const decoded = atob(padded).trim();
+                        if (uuidPattern.test(decoded) || /^[0-9a-f]{32}$/i.test(decoded)) return true;
+                    } catch (_) {}
+                }
+                return false;
+            };
             for (const value of candidates) {
-                const label = textoLegivelEquipamentoOS(value);
-                if (label) return label;
+                const candidate = value && typeof value === 'object' && !Array.isArray(value)
+                    ? (value.name ?? value.description ?? value.label ?? value.title ?? '')
+                    : value;
+                const label = String(candidate ?? '').trim();
+                if (label && !isOpaqueLabel(label)) return label;
             }
             return '';
         }
