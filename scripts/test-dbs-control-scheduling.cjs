@@ -11,8 +11,20 @@ const route = fs.readFileSync(path.join(root, "src/routes/_authenticated/dbs-con
 const pkg = fs.readFileSync(path.join(root, "package.json"), "utf8");
 const theme = fs.readFileSync(path.join(root, "public/dbs-control-theme.css"), "utf8");
 
-assert.match(html, /id="os-scheduled-at" type="datetime-local" required/,
-  "A emissão precisa permitir escolher data e hora do atendimento.");
+assert.match(html, /id="os-scheduled-at" type="datetime-local" step="60" required/,
+  "A emissão precisa permitir escolher data e hora do atendimento com precisão de minuto.");
+assert.match(html, /oninput="this\.dataset\.userEdited='true'; atualizarAvisoAgendamentoOS\(\)"/,
+  "A escolha manual da data/hora precisa ser identificada.");
+assert.match(html, /function preencherDataHoraPadraoOS\(\)/,
+  "A abertura da tela deve preencher automaticamente o horário atual.");
+assert.match(html, /if \(!input \|\| input\.dataset\.userEdited === 'true'\) return;/,
+  "A atualização automática não deve sobrescrever uma escolha manual.");
+assert.match(html, /if \(employeeTab === 'tab-nova-os'\)[\s\S]*?preencherDataHoraPadraoOS\(\)/,
+  "O horário deve ser atualizado ao entrar na tela de emissão nos dois modos de acesso.");
+assert.match(html, /delete scheduledInput\.dataset\.userEdited;/,
+  "Após a emissão confirmada, a próxima OS deve voltar ao horário automático.");
+assert.match(html, /scheduledInput\.dataset\.userEdited !== 'true'/,
+  "O carregamento dos seletores não deve substituir um campo editado manualmente.");
 assert.match(html, /function atualizarAvisoAgendamentoOS\(\)/,
   "A tela deve explicar quando o agendamento está no passado ou no futuro.");
 assert.match(html, /function agendamentoOSFicouNoPassado\(value, now = new Date\(\)\)/,
@@ -23,6 +35,31 @@ assert.ok(comparatorStart >= 0 && comparatorEnd > comparatorStart, "O comparador
 const comparatorSource = html.slice(comparatorStart, comparatorEnd) + "\nthis.compareSchedule = agendamentoOSFicouNoPassado;";
 const comparatorContext = {};
 vm.runInNewContext(comparatorSource, comparatorContext, { filename: "dbs-control-schedule-helper.js" });
+const defaultInput = { value: "", dataset: {} };
+const defaultContext = {
+  document: { getElementById: (id) => id === "os-scheduled-at" ? defaultInput : null },
+  formatarDataHoraInputLocal: () => "2026-12-21T19:00",
+  atualizarAvisoAgendamentoOS: () => {},
+};
+const defaultHelperStart = html.indexOf("function preencherDataHoraPadraoOS()");
+const defaultHelperEnd = html.indexOf("function agendamentoOSFicouNoPassado", defaultHelperStart);
+assert.ok(defaultHelperStart >= 0 && defaultHelperEnd > defaultHelperStart,
+  "O preenchimento automático deve estar isolado para teste.");
+vm.runInNewContext(
+  html.slice(defaultHelperStart, defaultHelperEnd) + "\nthis.fillScheduleDefault = preencherDataHoraPadraoOS;",
+  defaultContext,
+  { filename: "dbs-control-schedule-default.js" },
+);
+defaultContext.fillScheduleDefault();
+assert.equal(defaultInput.value, "2026-12-21T19:00",
+  "Uma nova emissão deve iniciar com o horário local atual.");
+defaultInput.value = "2026-12-20T08:15";
+defaultInput.dataset.userEdited = "true";
+defaultContext.formatarDataHoraInputLocal = () => "2026-12-21T19:01";
+defaultContext.fillScheduleDefault();
+assert.equal(defaultInput.value, "2026-12-20T08:15",
+  "O preenchimento automático não pode sobrescrever a data/hora escolhida pelo usuário.");
+
 const now = new Date("2026-12-16T12:30:45-03:00");
 assert.equal(comparatorContext.compareSchedule(new Date("2026-12-16T12:30:00-03:00"), now), true,
   "Uma data/hora anterior por segundos também deve exigir confirmação.");
@@ -98,6 +135,10 @@ assert.match(route, /20261216-os-scheduling-backdating-1/,
   "O shell deve invalidar o cache para carregar o agendamento.");
 assert.match(theme, /#form-nova-os \.os-premium-schedule-panel/,
   "O campo de agendamento deve ter estilo isolado.");
+assert.match(theme, /width: min\(100%, 350px\)/,
+  "O painel de data/hora deve ter largura compacta.");
+assert.match(theme, /min-height: 36px/,
+  "O campo de data/hora deve ter altura padrão e discreta.");
 assert.match(pkg, /test-dbs-control-scheduling\.cjs/,
   "Os testes de agendamento devem entrar no prebuild.");
 

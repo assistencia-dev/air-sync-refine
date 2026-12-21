@@ -2720,7 +2720,7 @@
     .dbs-history-body { padding:12px 14px 16px; }
   }
 </style>
-    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261211-day-activities-list-only-1-20261216-company-os-filter-1">
+    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261211-day-activities-list-only-1-20261216-company-os-filter-1-20261221-os-datetime-default-compact-1">
     <style id="dbs-employee-experience-v2">
       body.dbs-control-employee-mode { background:#f3f7fc !important; color:#14243a; }
       /* Colaborador: área de trabalho própria, sem menu administrativo lateral. Ocultar navegação não remove nem altera funções/dados administrativos. */
@@ -4341,8 +4341,8 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         <section class="os-premium-schedule-panel" aria-label="Agendamento da ordem de serviço">
                             <div class="form-group">
                                 <label for="os-scheduled-at">Data e hora do atendimento</label>
-                                <input id="os-scheduled-at" type="datetime-local" required oninput="atualizarAvisoAgendamentoOS()" onchange="atualizarAvisoAgendamentoOS()" aria-describedby="os-scheduled-at-help">
-                                <small id="os-scheduled-at-help">A data e hora programadas ficam separadas do horário real de criação, início e conclusão da OS.</small>
+                                <input id="os-scheduled-at" type="datetime-local" step="60" required oninput="this.dataset.userEdited='true'; atualizarAvisoAgendamentoOS()" onchange="this.dataset.userEdited='true'; atualizarAvisoAgendamentoOS()" aria-describedby="os-scheduled-at-help">
+                                <small id="os-scheduled-at-help">Preenchida automaticamente com o momento atual. Altere somente quando necessário.</small>
                                 <p id="os-scheduled-at-feedback" role="status" aria-live="polite"></p>
                             </div>
                         </section>
@@ -7453,6 +7453,12 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     if (title) title.textContent = meta[0];
                     if (subtitle) subtitle.textContent = meta[1];
                 }
+                // Cada nova abertura da tela de emissão recebe o horário atual.
+                // Se o usuário já alterou a data/hora neste formulário, preservamos a escolha.
+                if (employeeTab === 'tab-nova-os') {
+                    try { preencherDataHoraPadraoOS(); }
+                    catch (error) { console.error('DBS CONTROL: falha ao preencher data/hora padrão da OS', error); }
+                }
                 // Peças & Estoque e Compras são telas React próprias, montadas
                 // dentro de suas respectivas abas do DBS CONTROL. Não há troca de rota.
                 const materialsSection = employeeTab === 'tab-compras'
@@ -10275,6 +10281,13 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             return local.toISOString().slice(0, 16);
         }
 
+        function preencherDataHoraPadraoOS() {
+            const input = document.getElementById('os-scheduled-at');
+            if (!input || input.dataset.userEdited === 'true') return;
+            input.value = formatarDataHoraInputLocal(new Date());
+            atualizarAvisoAgendamentoOS();
+        }
+
         function agendamentoOSFicouNoPassado(value, now = new Date()) {
             const scheduled = value instanceof Date ? value : new Date(value);
             if (Number.isNaN(scheduled.getTime())) return false;
@@ -10404,6 +10417,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 // relacional usado pelo colaborador para impedir OS fantasma
                 // quando a rede falhar ou a página for atualizada.
                 const confirmation = await saveStateAndConfirmCloud();
+                // A emissão foi confirmada: a próxima OS deve voltar ao padrão automático.
+                const scheduledInput = document.getElementById('os-scheduled-at');
+                if (scheduledInput) delete scheduledInput.dataset.userEdited;
                 DBS_ACTIVE_ISSUE_DRAFT_ID = null;
                 if (employeeMode) {
                     const applied = Array.isArray(confirmation?.appliedOrders) ? confirmation.appliedOrders[0] : null;
@@ -12113,7 +12129,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
 
         function atualizarSelects() {
             const scheduledInput = document.getElementById('os-scheduled-at');
-            if (scheduledInput && !scheduledInput.value) scheduledInput.value = formatarDataHoraInputLocal();
+            if (scheduledInput && !scheduledInput.value && scheduledInput.dataset.userEdited !== 'true') {
+                scheduledInput.value = formatarDataHoraInputLocal();
+            }
             atualizarAvisoAgendamentoOS();
             const cli = document.getElementById('os-select-cliente');
             const eqCli = document.getElementById('eq-select-cliente');

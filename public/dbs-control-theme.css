@@ -1337,42 +1337,44 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
 }
 
 
-/* Agendamento da OS: campo local de data/hora, isolado dos demais formulários. */
+/* Agendamento da OS: compacto e consistente nos acessos administrativo e colaborador. */
 #form-nova-os .os-premium-schedule-panel {
   display: grid;
-  grid-template-columns: minmax(0, 520px);
-  gap: 8px;
-  margin: 0 0 18px;
-  padding: 13px 15px;
-  border: 1px solid #cfe1f1;
-  border-left: 3px solid #1677d2;
-  border-radius: 12px;
-  background: #f7fbff;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 350px);
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-left: 2px solid #94a3b8;
+  border-radius: 8px;
+  background: #fff;
 }
+#form-nova-os .os-premium-schedule-panel .form-group { gap: 3px; }
 #form-nova-os .os-premium-schedule-panel label {
   display: block;
-  margin-bottom: 6px;
-  color: #173b5d;
-  font-size: 11px;
-  font-weight: 900;
+  margin-bottom: 2px;
+  color: #475569;
+  font-size: 10px;
+  font-weight: 700;
 }
 #form-nova-os #os-scheduled-at {
   width: 100%;
-  min-height: 44px;
-  padding: 9px 11px;
-  border: 1px solid #bfd3e5;
-  border-radius: 9px;
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
   background: #fff;
-  color: #173b5d;
-  font-size: 13px;
+  color: #1e293b;
+  font-size: 12px;
 }
 #form-nova-os #os-scheduled-at-help,
 #form-nova-os #os-scheduled-at-feedback {
   display: block;
-  margin-top: 6px;
-  color: #647b91;
-  font-size: 10px;
-  line-height: 1.45;
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 9px;
+  line-height: 1.35;
 }
 #form-nova-os #os-scheduled-at-feedback[data-kind="warning"] { color: #9a5b00; font-weight: 800; }
 #form-nova-os #os-scheduled-at-feedback[data-kind="success"] { color: #166534; }
