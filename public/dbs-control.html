@@ -2720,7 +2720,7 @@
     .dbs-history-body { padding:12px 14px 16px; }
   }
 </style>
-    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261211-day-activities-list-only-1-20261216-company-os-filter-1-20261221-os-datetime-default-compact-1">
+    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261211-day-activities-list-only-1-20261216-company-os-filter-1-20261221-os-datetime-default-compact-1-20261221-os-grid-readable-1">
     <style id="dbs-employee-experience-v2">
       body.dbs-control-employee-mode { background:#f3f7fc !important; color:#14243a; }
       /* Colaborador: área de trabalho própria, sem menu administrativo lateral. Ocultar navegação não remove nem altera funções/dados administrativos. */
@@ -7956,16 +7956,30 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const table = document.getElementById('os-table');
             const headRow = table?.querySelector('thead tr');
             if (!table || !headRow) return;
-            const currentHeaders = Array.from(headRow.children);
-            const currentKeys = currentHeaders.map((header, index) => header.getAttribute('data-column-key') || DBS_OS_COLUMN_DEFAULT_ORDER[index]);
-            const headerByKey = new Map(currentHeaders.map((header, index) => [currentKeys[index], header]));
+
+            // Cabeçalho e células são associados pela chave estável, não pela posição atual.
+            // Isso preserva a ordem personalizada mesmo após uma nova renderização das OS.
+            const headerByKey = new Map(
+                Array.from(headRow.children)
+                    .map(header => [header.getAttribute('data-column-key'), header])
+                    .filter(([key]) => key)
+            );
             const order = lerOrdemColunasOSTabela();
-            order.forEach(key => { const header = headerByKey.get(key); if (header) headRow.appendChild(header); });
+            order.forEach(key => {
+                const header = headerByKey.get(key);
+                if (header) headRow.appendChild(header);
+            });
+
             table.querySelectorAll('tbody tr').forEach(row => {
-                const cells = Array.from(row.children);
-                order.forEach((key, index) => {
-                    const currentIndex = currentKeys.indexOf(key);
-                    if (currentIndex >= 0 && cells[currentIndex]) row.appendChild(cells[currentIndex]);
+                const cellsByKey = new Map(
+                    Array.from(row.children)
+                        .map(cell => [cell.getAttribute('data-column-key'), cell])
+                        .filter(([key]) => key)
+                );
+                if (!cellsByKey.size) return; // Mantém intactas mensagens vazias e linhas especiais.
+                order.forEach(key => {
+                    const cell = cellsByKey.get(key);
+                    if (cell) row.appendChild(cell);
                 });
             });
         }
@@ -8727,16 +8741,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const completedAtLabel = o.completedAt || o.concluidoEm ? formatarDataHoraHistorico(o.completedAt || o.concluidoEm) : 'Em aberto';
                 return `
                     <tr data-status="${escDbsControl(o.status)}" data-archived="${archived ? 'true' : 'false'}" data-date="${normalizarDataFiltroOS(o.data)}" data-client="${escDbsControl(o.clienteId || '')}" data-technician="${escDbsControl(technicianId)}" data-priority="${escDbsControl(priority)}" data-type-filter="${escDbsControl(chaveFiltroTipoOS(o.tipo ?? o.type ?? o.tipoOS))}" data-company-group="${escDbsControl(companyGroup.key)}" data-classifications="${escDbsControl(classificationCodes.join('|'))}" data-search="${escDbsControl(searchText)}" data-sort-protocol="${escDbsControl(o.protocolo || o.id || '')}" data-sort-client="${escDbsControl(cli.nome || '')}" data-sort-equipment="${escDbsControl([eq.tag,eq.tipo,eq.modelo].filter(Boolean).join(' '))}" data-sort-technician="${escDbsControl(tec.nome || o.tecnicoNome || '')}" data-sort-type="${escDbsControl(o.tipo || '')}" data-sort-value="${Number(o.valor || 0)}" data-sort-status="${escDbsControl(statusLabel)}">
-                        <td><input type="checkbox" class="chk-os-item" value="${escDbsControl(o.id)}" onchange="atualizarSelecaoOS()" ${archived ? 'disabled' : ''}></td>
-                        <td><button type="button" class="os-id-link" style="all:unset;cursor:pointer;font-weight:800;color:#0369a1;text-decoration:underline" onclick="abrirVisualizacaoOS('${o.id}')">${escDbsControl(o.id)}</button>${archived ? '<small style="display:block;color:#64748b">Arquivada</small>' : ''}</td>
-                        <td><strong>${escDbsControl(o.data || '—')}</strong><div class="os-row-timeline"><small>Agendada: ${escDbsControl(o.scheduledAt ? formatarDataHoraHistorico(o.scheduledAt) : (o.data || '—'))}</small><small>Criada: ${escDbsControl(createdAtLabel)}</small><small>Início: ${escDbsControl(startedAtLabel)}</small><small>Conclusão: ${escDbsControl(completedAtLabel)}</small></div></td>
-                        <td>${escDbsControl(cli.nome || '-')}</td>
-                        <td><span class="badge badge-tag">${escDbsControl(eq.tag || 'S/N')}</span> ${escDbsControl([eq.tipo,eq.modelo].filter(Boolean).join(' '))}</td>
-                        <td>${escDbsControl(tec.nome || o.tecnicoNome || '-')}</td>
-                        <td><span class="badge badge-pmoc dbs-os-type-chip">${escDbsControl(o.tipo || 'Serviço')}</span></td>
-                        <td>R$ ${Number(o.valor||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
-                        <td><span class="badge ${badgeClass}">${escDbsControl(statusLabel)}</span>${classificationHtml ? `<div class="os-classification-list" aria-label="Classificações">${classificationHtml}</div>` : ''}</td>
-                        <td class="os-actions-cell">
+                        <td data-column-key="select" data-label="Selecionar"><input type="checkbox" class="chk-os-item" value="${escDbsControl(o.id)}" onchange="atualizarSelecaoOS()" ${archived ? 'disabled' : ''}></td>
+                        <td data-column-key="protocol" data-label="Nº OS"><button type="button" class="os-id-link" style="all:unset;cursor:pointer;font-weight:800;color:#0369a1;text-decoration:underline" onclick="abrirVisualizacaoOS('${o.id}')">${escDbsControl(o.id)}</button>${archived ? '<small style="display:block;color:#64748b">Arquivada</small>' : ''}</td>
+                        <td data-column-key="date" data-label="Datas"><strong>${escDbsControl(o.data || '—')}</strong><div class="os-row-timeline"><small>Agendada: ${escDbsControl(o.scheduledAt ? formatarDataHoraHistorico(o.scheduledAt) : (o.data || '—'))}</small><small>Criada: ${escDbsControl(createdAtLabel)}</small><small>Início: ${escDbsControl(startedAtLabel)}</small><small>Conclusão: ${escDbsControl(completedAtLabel)}</small></div></td>
+                        <td data-column-key="client" data-label="Cliente">${escDbsControl(cli.nome || '-')}</td>
+                        <td data-column-key="equipment" data-label="Equipamento"><span class="badge badge-tag">${escDbsControl(eq.tag || 'S/N')}</span> ${escDbsControl([eq.tipo,eq.modelo].filter(Boolean).join(' '))}</td>
+                        <td data-column-key="technician" data-label="Técnico">${escDbsControl(tec.nome || o.tecnicoNome || '-')}</td>
+                        <td data-column-key="type" data-label="Tipo de OS"><span class="badge badge-pmoc dbs-os-type-chip">${escDbsControl(o.tipo || 'Serviço')}</span></td>
+                        <td data-column-key="value" data-label="Valor">R$ ${Number(o.valor||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+                        <td data-column-key="status" data-label="Status"><span class="badge ${badgeClass}">${escDbsControl(statusLabel)}</span>${classificationHtml ? `<div class="os-classification-list" aria-label="Classificações">${classificationHtml}</div>` : ''}</td>
+                        <td class="os-actions-cell" data-column-key="actions" data-label="Ações">
                             <div class="os-row-actions">
                                 <button type="button" class="os-row-action" title="Visualizar OS" onclick="abrirVisualizacaoOS('${o.id}')">Ver</button><button type="button" class="os-row-action" title="Baixar PDF" onclick="baixarPDFIndividual('${o.id}')">PDF</button>
                                 <button type="button" class="os-row-action" onclick="alternarArquivoOS('${o.id}')">${archived ? 'Restaurar' : 'Arquivar'}</button>
