@@ -3834,8 +3834,10 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
       // only after the operator accepted the explicit confirmation dialog.
       // Older automatically-filled drafts have no manual-edit marker and a
       // false confirmation flag, so delayed offline sync must not block them.
-      const scheduleWasManuallyEdited = order?.scheduledAtManuallyEdited === true
-        || (order?.scheduledAtManuallyEdited == null && order?.retroactiveConfirmed === true);
+      // New clients explicitly send false for the automatic default. Older
+      // clients lack this marker, so keep their conservative retroactive check
+      // rather than silently bypassing a manually backdated OS.
+      const scheduleWasManuallyEdited = order?.scheduledAtManuallyEdited !== false;
       const isBeforeCurrentMinute = Number.isFinite(scheduledTimestamp)
         && Math.floor(scheduledTimestamp / 60_000) < Math.floor(Date.now() / 60_000);
       const isRetroactiveCreate = isNewWorkOrder

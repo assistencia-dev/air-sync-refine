@@ -982,9 +982,19 @@ function DbsControlPage() {
           const recoverableEquipmentOsRequiredFailure =
             /DBS_EQUIPMENT_OS_REQUIRED/.test(lastError)
             && hasUnambiguousDbsEquipmentOsReference(command.changes);
+          // Older clients stored this validation as a terminal exception. Replay
+          // that exact durable command once: the new backend turns it into an
+          // isolated per-OS conflict and lets unrelated deltas in the batch pass.
+          const recoverableRetroactiveGuardFailure =
+            /DBS_OS_RETROACTIVE_CONFIRMATION_REQUIRED/.test(lastError)
+            && Array.isArray(command.changes?.ordens)
+            && command.changes.ordens.length > 0;
           const permanentFailure =
             /invalid api key|missing supabase environment|unauthorized|forbidden|não autorizado|acesso não autorizado|DBS_OS_[A-Z_]+|DBS_EQUIPMENT_[A-Z_]+|invalid input syntax|violates .* constraint|not-null constraint/i.test(lastError);
-          return recoverableEmptyInstallationDateFailure || recoverableEquipmentOsRequiredFailure || !permanentFailure;
+          return recoverableEmptyInstallationDateFailure
+            || recoverableEquipmentOsRequiredFailure
+            || recoverableRetroactiveGuardFailure
+            || !permanentFailure;
         });
         for (const command of recoverableErrors) {
           await putDbsControlLocalSyncCommand({
@@ -1003,6 +1013,11 @@ function DbsControlPage() {
             equipmentOsRequiredRecovered: recoverableErrors.filter((command) =>
               /DBS_EQUIPMENT_OS_REQUIRED/.test(String(command.lastError ?? ""))
               && hasUnambiguousDbsEquipmentOsReference(command.changes)
+            ).length,
+            retroactiveGuardRecovered: recoverableErrors.filter((command) =>
+              /DBS_OS_RETROACTIVE_CONFIRMATION_REQUIRED/.test(String(command.lastError ?? ""))
+              && Array.isArray(command.changes?.ordens)
+              && command.changes.ordens.length > 0
             ).length,
           });
         }
