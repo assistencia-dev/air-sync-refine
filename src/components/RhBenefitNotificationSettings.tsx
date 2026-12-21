@@ -116,7 +116,7 @@ export function RhBenefitNotificationSettings() {
             </label>
 
             <label className="flex min-w-0 flex-col gap-1 text-[11px] font-medium leading-4 text-slate-600">
-              Horário de envio
+              Horário de emissão
               <span className="relative block min-w-0">
                 <Clock3 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
@@ -132,7 +132,7 @@ export function RhBenefitNotificationSettings() {
 
           <div className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-[#eeeae0] pt-2.5">
             <p className="min-w-0 flex-1 text-[10px] leading-4 text-slate-500">
-              Horário de Brasília · a frequência diária respeita os dias úteis restantes.
+              Horário de Brasília (America/Sao_Paulo) · a frequência diária respeita os dias úteis restantes.
             </p>
             <button
               type="button"
