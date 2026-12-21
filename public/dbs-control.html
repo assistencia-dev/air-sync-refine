@@ -2720,7 +2720,7 @@
     .dbs-history-body { padding:12px 14px 16px; }
   }
 </style>
-    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261211-day-activities-list-only-1-20261216-company-os-filter-1-20261221-os-datetime-default-compact-1-20261221-os-grid-readable-1">
+    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261211-day-activities-list-only-1-20261216-company-os-filter-1-20261221-os-datetime-default-compact-1-20261221-os-grid-finish-2">
     <style id="dbs-employee-experience-v2">
       body.dbs-control-employee-mode { background:#f3f7fc !important; color:#14243a; }
       /* Colaborador: área de trabalho própria, sem menu administrativo lateral. Ocultar navegação não remove nem altera funções/dados administrativos. */
@@ -8723,7 +8723,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             const rowsHtml = sourceOrders.map(o => {
                 const cli = clientById.get(String(o.clienteId)) || {};
                 const companyGroup = obterGrupoEmpresaOS(cli);
-                const eq = equipmentById.get(String(o.equipamentoId)) || {};
+                const linkedEquipmentIds = Array.from(new Set([
+                    o.equipamentoId, o.equipmentId, o.equipment_id,
+                    ...(Array.isArray(o.equipamentoIds) ? o.equipamentoIds : []),
+                    ...(Array.isArray(o.equipamentosIds) ? o.equipamentosIds : [])
+                ].map(value => String(value ?? '').trim()).filter(Boolean)));
+                const equipmentRecords = linkedEquipmentIds.map(id => equipmentById.get(id)).filter(Boolean);
+                const eq = equipmentRecords[0] || {};
+                const equipmentDisplay = equipmentRecords.length ? formatarEquipamentoOS(eq) : null;
+                const additionalEquipmentCount = Math.max(0, equipmentRecords.length - 1);
+                const equipmentSearchText = equipmentRecords.map(item => formatarEquipamentoOS(item).searchText).filter(Boolean).join(' ');
                 const technicianId = String(o.tecnicoId ?? o.employeeId ?? '');
                 const tec = technicianById.get(technicianId) || {};
                 const isConcluido = isOSConcluida(o);
@@ -8734,18 +8743,19 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const classificationCodes = classificacoesOS(o);
                 const classificationLabels = classificationCodes.map(code => ROTULOS_CLASSIFICACAO_OS[code] || code);
                 const priority = normalizarTextoOperacional(o.prioridade || o.priority || 'normal');
-                const searchText = [o.id,o.data,o.status,o.tipo,o.desc,o.diagnostico,o.trabalhoExecutado,o.observacao,o.observacaoTecnico,o.observacaoComplementarTecnico,o.localAtendimento,o.prioridade,o.sla,classificationLabels.join(' '),companyGroup.label,cli.nome,cli.cnpj,cli.endereco,eq.tag,eq.tipo,eq.modelo,eq.ambiente,tec.nome,o.tecnicoNome].join(' ').replace(/"/g,'&quot;');
+                const protocolLabel = formatarProtocoloListaOS(o);
+                const searchText = [o.id,protocolLabel,o.data,o.status,o.tipo,o.desc,o.diagnostico,o.trabalhoExecutado,o.observacao,o.observacaoTecnico,o.observacaoComplementarTecnico,o.localAtendimento,o.prioridade,o.sla,classificationLabels.join(' '),companyGroup.label,cli.nome,cli.cnpj,cli.endereco,equipmentSearchText,tec.nome,o.tecnicoNome].join(' ').replace(/"/g,'&quot;');
                 const classificationHtml = classificationLabels.map((label, index) => `<span class="os-classification-chip ${classeVisualClassificacao(classificationCodes[index])}">${escDbsControl(label)}</span>`).join('');
                 const createdAtLabel = o.createdAt || o.dataCriacao ? formatarDataHoraHistorico(o.createdAt || o.dataCriacao) : 'Não registrada';
                 const startedAtLabel = o.startedAt ? formatarDataHoraHistorico(o.startedAt) : 'Aguardando início';
                 const completedAtLabel = o.completedAt || o.concluidoEm ? formatarDataHoraHistorico(o.completedAt || o.concluidoEm) : 'Em aberto';
                 return `
-                    <tr data-status="${escDbsControl(o.status)}" data-archived="${archived ? 'true' : 'false'}" data-date="${normalizarDataFiltroOS(o.data)}" data-client="${escDbsControl(o.clienteId || '')}" data-technician="${escDbsControl(technicianId)}" data-priority="${escDbsControl(priority)}" data-type-filter="${escDbsControl(chaveFiltroTipoOS(o.tipo ?? o.type ?? o.tipoOS))}" data-company-group="${escDbsControl(companyGroup.key)}" data-classifications="${escDbsControl(classificationCodes.join('|'))}" data-search="${escDbsControl(searchText)}" data-sort-protocol="${escDbsControl(o.protocolo || o.id || '')}" data-sort-client="${escDbsControl(cli.nome || '')}" data-sort-equipment="${escDbsControl([eq.tag,eq.tipo,eq.modelo].filter(Boolean).join(' '))}" data-sort-technician="${escDbsControl(tec.nome || o.tecnicoNome || '')}" data-sort-type="${escDbsControl(o.tipo || '')}" data-sort-value="${Number(o.valor || 0)}" data-sort-status="${escDbsControl(statusLabel)}">
+                    <tr data-status="${escDbsControl(o.status)}" data-archived="${archived ? 'true' : 'false'}" data-date="${normalizarDataFiltroOS(o.data)}" data-client="${escDbsControl(o.clienteId || '')}" data-technician="${escDbsControl(technicianId)}" data-priority="${escDbsControl(priority)}" data-type-filter="${escDbsControl(chaveFiltroTipoOS(o.tipo ?? o.type ?? o.tipoOS))}" data-company-group="${escDbsControl(companyGroup.key)}" data-classifications="${escDbsControl(classificationCodes.join('|'))}" data-search="${escDbsControl(searchText)}" data-sort-protocol="${escDbsControl(protocolLabel)}" data-sort-client="${escDbsControl(cli.nome || '')}" data-sort-equipment="${escDbsControl(equipmentDisplay?.searchText || '')}" data-sort-technician="${escDbsControl(tec.nome || o.tecnicoNome || '')}" data-sort-type="${escDbsControl(o.tipo || '')}" data-sort-value="${Number(o.valor || 0)}" data-sort-status="${escDbsControl(statusLabel)}">
                         <td data-column-key="select" data-label="Selecionar"><input type="checkbox" class="chk-os-item" value="${escDbsControl(o.id)}" onchange="atualizarSelecaoOS()" ${archived ? 'disabled' : ''}></td>
-                        <td data-column-key="protocol" data-label="Nº OS"><button type="button" class="os-id-link" style="all:unset;cursor:pointer;font-weight:800;color:#0369a1;text-decoration:underline" onclick="abrirVisualizacaoOS('${o.id}')">${escDbsControl(o.id)}</button>${archived ? '<small style="display:block;color:#64748b">Arquivada</small>' : ''}</td>
+                        <td data-column-key="protocol" data-label="Nº OS"><button type="button" class="os-id-link ${protocolLabel ? '' : 'is-missing'}" title="${escDbsControl(protocolLabel || 'Protocolo não informado')}" aria-label="Abrir ${escDbsControl(protocolLabel || 'OS sem protocolo')}" onclick="abrirVisualizacaoOS('${o.id}')">${escDbsControl(protocolLabel || 'Sem protocolo')}</button>${archived ? '<small style="display:block;color:#64748b">Arquivada</small>' : ''}</td>
                         <td data-column-key="date" data-label="Datas"><strong>${escDbsControl(o.data || '—')}</strong><div class="os-row-timeline"><small>Agendada: ${escDbsControl(o.scheduledAt ? formatarDataHoraHistorico(o.scheduledAt) : (o.data || '—'))}</small><small>Criada: ${escDbsControl(createdAtLabel)}</small><small>Início: ${escDbsControl(startedAtLabel)}</small><small>Conclusão: ${escDbsControl(completedAtLabel)}</small></div></td>
                         <td data-column-key="client" data-label="Cliente">${escDbsControl(cli.nome || '-')}</td>
-                        <td data-column-key="equipment" data-label="Equipamento"><span class="badge badge-tag">${escDbsControl(eq.tag || 'S/N')}</span> ${escDbsControl([eq.tipo,eq.modelo].filter(Boolean).join(' '))}</td>
+                        <td data-column-key="equipment" data-label="Equipamento">${equipmentDisplay ? `<div class="os-equipment-summary" title="${escDbsControl([equipmentDisplay.primary,equipmentDisplay.meta,equipmentDisplay.environment].filter(Boolean).join(' · '))}"><strong>${escDbsControl(equipmentDisplay.primary)}</strong>${equipmentDisplay.meta ? `<span class="os-equipment-meta">${escDbsControl(equipmentDisplay.meta)}</span>` : ''}${equipmentDisplay.environment ? `<small class="os-equipment-environment"><b>Ambiente</b> · ${escDbsControl(equipmentDisplay.environment)}</small>` : ''}${additionalEquipmentCount ? `<small class="os-equipment-count">+ ${additionalEquipmentCount} equipamento(s)</small>` : ''}</div>` : '<span class="os-equipment-empty">Não vinculado</span>'}</td>
                         <td data-column-key="technician" data-label="Técnico">${escDbsControl(tec.nome || o.tecnicoNome || '-')}</td>
                         <td data-column-key="type" data-label="Tipo de OS"><span class="badge badge-pmoc dbs-os-type-chip">${escDbsControl(o.tipo || 'Serviço')}</span></td>
                         <td data-column-key="value" data-label="Valor">R$ ${Number(o.valor||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
@@ -8931,12 +8941,56 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 .trim();
         }
 
+        // UUIDs são chaves internas; não são protocolos comerciais, TAGs ou nomes de ambiente.
+        function ehReferenciaOpacaOS(value) {
+            const raw = String(value ?? '').trim();
+            if (!raw) return false;
+            const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+            if (uuidPattern.test(raw) || /^[0-9a-f]{32}$/i.test(raw)) return true;
+            if (/^[A-Za-z0-9+/_-]{20,}={0,2}$/.test(raw)) {
+                try {
+                    const base64 = raw.replace(/-/g, '+').replace(/_/g, '/');
+                    const padded = base64 + '='.repeat((4 - base64.length % 4) % 4);
+                    const decoded = atob(padded).trim();
+                    if (uuidPattern.test(decoded) || /^[0-9a-f]{32}$/i.test(decoded)) return true;
+                } catch (_) {}
+            }
+            return false;
+        }
+
+        function textoLegivelEquipamentoOS(value) {
+            const candidate = value && typeof value === 'object' && !Array.isArray(value)
+                ? (value.name ?? value.description ?? value.label ?? value.title ?? '')
+                : value;
+            const label = String(candidate ?? '').trim();
+            return label && !ehReferenciaOpacaOS(label) ? label : '';
+        }
+
+        function formatarProtocoloListaOS(order) {
+            const o = order || {};
+            const candidates = [
+                o.protocolo, o.protocol, o.numero, o.number,
+                o.numeroOS, o.numero_os, o.osNumber, o.workOrderNumber
+            ];
+            let protocol = candidates
+                .map(value => String(value ?? '').trim())
+                .find(value => value && !ehReferenciaOpacaOS(value)) || '';
+
+            if (!protocol) {
+                const legacyId = String(o.id ?? '').trim();
+                const isHumanLegacyId = /^(?:OS(?:[-#]\s*|\s+)[A-Z0-9][A-Z0-9._/-]{0,31}|\d{1,12})$/i.test(legacyId);
+                if (isHumanLegacyId && !ehReferenciaOpacaOS(legacyId)) protocol = legacyId;
+            }
+
+            if (!protocol) return '';
+            return /^OS(?:\s*[-#]|\s)/i.test(protocol) ? protocol : 'OS-' + protocol;
+        }
+
         function escaparTextoSeguroEquipamentoOS(value) {
             return escDbsControl(String(value ?? '').trim());
         }
 
-        // Normaliza variações de nome entregues pelo FieldControl e pelos cadastros
-        // locais. Nunca apresenta UUID/referência técnica como se fosse uma sala.
+        // Ambientes usam apenas nomes de sala legíveis, nunca UUIDs do FieldControl.
         function obterAmbienteEquipamento(equipamento) {
             const e = equipamento || {};
             const candidates = [
@@ -8946,50 +9000,65 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 e.location?.name, e.location?.description, e.locationName, e.location_name, e.location,
                 e.localizacao, e.local, e.setor
             ];
-            const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
             for (const value of candidates) {
-                const candidate = value && typeof value === 'object' && !Array.isArray(value)
-                    ? (value.name ?? value.description ?? value.label ?? value.title ?? '')
-                    : value;
-                const label = String(candidate ?? '').trim();
-                if (!label || uuidPattern.test(label)) continue;
-                try {
-                    if (typeof atob === 'function' && uuidPattern.test(atob(label).trim())) continue;
-                } catch (_) {}
-                return label;
+                const label = textoLegivelEquipamentoOS(value);
+                if (label) return label;
             }
             return '';
         }
 
         function formatarEquipamentoOS(equipamento) {
             const e = equipamento || {};
-            const tipo = String(e.tipo || e.nome || e.descricao || '').trim();
-            const tag = String(e.tag || e.patrimonio || e.codigo || e.identificacao || '').trim();
-            const patrimonio = String(e.patrimonio || e.numeroPatrimonio || '').trim();
-            const marca = String(e.marca || e.fabricante || '').trim();
-            const modelo = String(e.modelo || '').trim();
-            const capacidade = String(e.capacidade || e.capacidadeBtu || e.btus || '').trim();
+            const tipo = textoLegivelEquipamentoOS(e.tipo ?? e.equipment_type)
+                || textoLegivelEquipamentoOS(e.nome)
+                || textoLegivelEquipamentoOS(e.descricao);
+            const tag = [
+                e.tag, e.tag_code, e.patrimonio, e.codigo, e.identificacao
+            ].map(textoLegivelEquipamentoOS).find(Boolean) || '';
+            const patrimonio = textoLegivelEquipamentoOS(e.patrimonio)
+                || textoLegivelEquipamentoOS(e.numeroPatrimonio)
+                || textoLegivelEquipamentoOS(e.numero_patrimonio);
+            const marca = textoLegivelEquipamentoOS(e.marca)
+                || textoLegivelEquipamentoOS(e.fabricante)
+                || textoLegivelEquipamentoOS(e.brand);
+            const modelo = textoLegivelEquipamentoOS(e.modelo)
+                || textoLegivelEquipamentoOS(e.model)
+                || textoLegivelEquipamentoOS(e.modelName);
+            const capacidade = textoLegivelEquipamentoOS(e.capacidade)
+                || textoLegivelEquipamentoOS(e.capacidadeBtu)
+                || textoLegivelEquipamentoOS(e.btus)
+                || textoLegivelEquipamentoOS(e.capacity);
             const ambiente = obterAmbienteEquipamento(e);
-            const serie = String(e.serie || e.numeroSerie || '').trim();
+            const serie = textoLegivelEquipamentoOS(e.serie)
+                || textoLegivelEquipamentoOS(e.numeroSerie)
+                || textoLegivelEquipamentoOS(e.serial_number);
 
-            const primary = tipo || tag || modelo || 'Equipamento sem identificação';
-            const codeParts = [];
-            if (tag && normalizarBuscaEquipamentoOS(tag) !== normalizarBuscaEquipamentoOS(primary)) codeParts.push(tag);
-            if (patrimonio && normalizarBuscaEquipamentoOS(patrimonio) !== normalizarBuscaEquipamentoOS(tag)) codeParts.push('Patrimônio ' + patrimonio);
+            const primary = tipo || modelo || marca || (tag ? 'Equipamento identificado' : 'Equipamento sem identificação');
+            const metaParts = [];
+            if (tag) metaParts.push('TAG ' + tag);
+            if (patrimonio && normalizarBuscaEquipamentoOS(patrimonio) !== normalizarBuscaEquipamentoOS(tag)) {
+                metaParts.push('Patrimônio ' + patrimonio);
+            }
             const technicalParts = [];
             if (marca && modelo) technicalParts.push(marca + ' ' + modelo);
-            else if (modelo) technicalParts.push(modelo);
-            else if (marca) technicalParts.push(marca);
+            else if (modelo && normalizarBuscaEquipamentoOS(modelo) !== normalizarBuscaEquipamentoOS(primary)) technicalParts.push(modelo);
+            else if (marca && normalizarBuscaEquipamentoOS(marca) !== normalizarBuscaEquipamentoOS(primary)) technicalParts.push(marca);
             if (capacidade) technicalParts.push(capacidade);
             if (!technicalParts.length && serie) technicalParts.push('Série ' + serie);
 
-            const meta = [...codeParts, ...technicalParts].filter(Boolean).join(' · ');
-            const shortLabel = [primary, tag && normalizarBuscaEquipamentoOS(tag) !== normalizarBuscaEquipamentoOS(primary) ? tag : ''].filter(Boolean).join(' · ');
-            const searchText = [tipo, e.nome, e.descricao, tag, patrimonio, e.numeroPatrimonio, e.codigo, e.identificacao, marca, modelo, capacidade, ambiente, serie, e.ambienteNome, e.environmentName, e.environment_name, e.roomName, e.room_name, e.locationName, e.location_name].filter(Boolean).join(' ');
+            const meta = [...metaParts, ...technicalParts].filter(Boolean).join(' · ');
+            const shortLabel = [primary, tag].filter(Boolean).join(' · ');
+            const searchText = [
+                tipo, e.nome, e.descricao, tag, patrimonio, e.numeroPatrimonio, e.numero_patrimonio,
+                e.codigo, e.identificacao, marca, modelo, capacidade, ambiente, serie,
+                e.ambienteNome, e.ambiente_nome, e.environmentName, e.environment_name,
+                e.roomName, e.room_name, e.locationName, e.location_name
+            ].map(value => String(value ?? '').trim()).filter(value => value && !ehReferenciaOpacaOS(value)).join(' ');
 
             return {
                 id: String(e.id ?? ''),
                 primary,
+                tag,
                 meta,
                 environment: ambiente,
                 shortLabel,
