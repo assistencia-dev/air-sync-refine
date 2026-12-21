@@ -109,12 +109,14 @@ assert.match(backend, /if \(!isScopedCollaborator && orderRows\.length\)/,
   "O marcador administrativo não deve ser enviado à hidratação do colaborador.");
 assert.match(backend, /retroactive_confirmation = \{[\s\S]*?confirmed: true[\s\S]*?confirmed_at:[\s\S]*?confirmed_by_user_id:[\s\S]*?scheduled_at:/,
   "A confirmação precisa ser registrada com autor, hora e agendamento.");
-assert.match(backend, /const scheduleWasManuallyEdited = order\?\.scheduledAtManuallyEdited !== false;/,
-  "O servidor deve distinguir agendamento automático de alteração manual.");
+assert.match(backend, /const scheduleWasManuallyEdited = order\?\.scheduledAtManuallyEdited === true[\s\S]*?retroactiveConfirmed === true/,
+  "O servidor deve distinguir agendamento manual e preservar rascunhos antigos já confirmados.");
 assert.match(backend, /Math\.floor\(scheduledTimestamp \/ 60_000\) < Math\.floor\(Date\.now\(\) \/ 60_000\)/,
   "O servidor deve comparar horários pela precisão de minuto do campo.");
 assert.match(backend, /code: "DBS_OS_RETROACTIVE_CONFIRMATION_REQUIRED"[\s\S]*?continue;/,
   "Uma OS pendente de confirmação deve ser isolada sem abortar o restante do lote.");
+assert.match(route, /"DBS_OS_RETROACTIVE_CONFIRMATION_REQUIRED"/,
+  "O cliente deve guardar a confirmação pendente como conflito permanente apenas daquela OS.");
 assert.match(backend, /event_type: isRetroactiveCreate \? "work_order_backdated_created"/,
   "A emissão retroativa deve deixar evento próprio na trilha.");
 assert.match(backend, /work_order_backdated_created[\s\S]*?OS criada retroativamente/,
