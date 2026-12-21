@@ -40,7 +40,7 @@ export function RhBenefitNotificationSettings() {
   };
 
   return (
-    <section className="rounded-xl border border-[#dfdbd0] bg-white/90 p-4 shadow-[0_10px_22px_rgba(35,48,62,.03)] sm:p-5">
+    <section className="mb-5 rounded-xl border border-[#dfdbd0] bg-white/90 p-4 shadow-[0_10px_22px_rgba(35,48,62,.03)] sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e5f6f4] text-[#278e86]">
