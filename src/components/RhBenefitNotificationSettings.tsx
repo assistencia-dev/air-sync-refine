@@ -88,7 +88,7 @@ export function RhBenefitNotificationSettings() {
                 onChange={(event) => update("enabled", event.target.checked)}
                 className="h-4 w-4 shrink-0 accent-[#278e86]"
               />
-              <span className="min-w-0">Emitir lembretes automaticamente</span>
+              <span className="min-w-0">Emitir notificações automaticamente</span>
             </label>
 
             <label className="flex min-w-0 flex-col gap-1 text-[11px] font-medium leading-4 text-slate-600">
