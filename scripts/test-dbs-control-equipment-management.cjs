@@ -43,7 +43,7 @@ assert.equal(osFormatContext.formatProtocol({id:"OS-001259"}),"OS-001259","IDs l
 assert.ok(formattedEquipment.searchText.includes("caixa 01"),"A pesquisa por ambiente deve continuar funcionando.");
 assert.match(html,/const protocolLabel = formatarProtocoloListaOS\(o\)/,"A grade deve renderizar o protocolo comercial, nunca o UUID como número da OS.");
 assert.match(html,/equipmentDisplay\.environment/,"A grade deve apresentar a identificação legível do ambiente.");
-assert.match(css,/min-width: 1070px/,"A grade desktop deve caber no conteúdo disponível em 1366px sem forçar 1600px.");
+assert.match(osTheme,/min-width: 1070px/,"A grade desktop deve caber no conteúdo disponível em 1366px sem forçar 1600px.");
 assert.ok((html.match(/item\.environment \? '<span class="dbs-equipment-environment"/g)||[]).length>=2,
   "O ambiente deve aparecer destacado nas opções e também no equipamento selecionado para a OS.");
 assert.match(html,/\.dbs-equipment-environment\{/,"O ambiente precisa de estilo visual próprio e destacado.");
