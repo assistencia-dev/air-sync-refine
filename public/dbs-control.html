@@ -5052,9 +5052,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         function formatarDataCurtaListaOS(value) {
             const raw = String(value || '').trim();
             if (!raw) return '—';
-            const iso = raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+            const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
             if (iso) return iso[3] + '/' + iso[2] + '/' + iso[1];
-            const br = raw.match(/^(\\d{2}\\/\\d{2}\\/\\d{4})/);
+            const br = raw.match(/^(\d{2}\/\d{2}\/\d{4})/);
             if (br) return br[1];
             const parsed = new Date(raw);
             return Number.isNaN(parsed.getTime()) ? raw.slice(0, 10) : parsed.toLocaleDateString('pt-BR');
@@ -8062,6 +8062,24 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             salvarOrdemColunasOSTabela(DBS_OS_COLUMN_DEFAULT_ORDER);
             aplicarOrdemColunasOSTabela();
         }
+
+        function toggleOSActionPopover(event, popoverId) {
+            const trigger = event && event.currentTarget;
+            const popover = document.getElementById(String(popoverId || ''));
+            if (!trigger || !popover || typeof popover.showPopover !== 'function') return;
+            if (popover.matches(':popover-open')) {
+                popover.hidePopover();
+                return;
+            }
+            popover.showPopover();
+            const triggerRect = trigger.getBoundingClientRect();
+            const menuRect = popover.getBoundingClientRect();
+            const top = Math.max(8, Math.min(triggerRect.bottom + 6, window.innerHeight - menuRect.height - 8));
+            const left = Math.max(8, Math.min(triggerRect.right - menuRect.width, window.innerWidth - menuRect.width - 8));
+            popover.style.top = top + 'px';
+            popover.style.left = left + 'px';
+        }
+
         function alternarArquivoOS(osId) {
             const os = (ERP_STATE.ordens || []).find(item => String(item.id) === String(osId));
             if (!os || os.excluidaEm) return;
@@ -8795,7 +8813,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                             <div class="os-row-actions">
                                 <button type="button" class="os-row-action" title="Visualizar OS" aria-label="Visualizar OS" onclick="abrirVisualizacaoOS('${o.id}')">Ver</button>
                                 <button type="button" class="os-row-action" title="Baixar PDF" aria-label="Baixar PDF" onclick="baixarPDFIndividual('${o.id}')">PDF</button>
-                                <button type="button" class="os-action-menu-trigger" popovertarget="${menuPopoverId}" aria-label="Mais ações da OS ${escDbsControl(protocolLabel || '')}" title="Mais ações">⋯</button>
+                                <button type="button" class="os-action-menu-trigger" onclick="toggleOSActionPopover(event, '${menuPopoverId}')" aria-label="Mais ações da OS ${escDbsControl(protocolLabel || '')}" title="Mais ações">⋯</button>
                             </div>
                             <div id="${menuPopoverId}" popover="auto" class="os-action-menu-popover" aria-label="Mais ações da ordem de serviço">
                                 <button type="button" onclick="alternarArquivoOS('${o.id}')">${archived ? 'Restaurar' : 'Arquivar'}</button>
