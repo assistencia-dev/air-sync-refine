@@ -653,8 +653,8 @@ assert.match(html, /<td data-column-key="client" data-label="Cliente"/, "Cada c�
 assert.match(html, /const cellsByKey = new Map\([\s\S]*?cell\.getAttribute\('data-column-key'\)/, "A reordenação deve associar as células pela chave, não pela posição anterior.");
 assert.match(osTheme, /#tab-ordens #os-table\s*\{[\s\S]*?table-layout:\s*fixed/, "A grade desktop deve reservar largura consistente para cada coluna.");
 assert.match(osTheme, /@media \(max-width: 640px\)[\s\S]*?grid-template-areas:[\s\S]*?"date date"[\s\S]*?"actions actions"/, "A grade deve virar cartões organizados em telas pequenas.");
-assert.match(html, /20261221-os-grid-readable-1/, "A página deve carregar a nova versão da camada visual da grade OS.");
-assert.match(route, /20261221-os-grid-readable-1/, "A rota autenticada deve atualizar o cache após a melhoria da grade.");
+assert.match(html, /20261221-os-grid-finish-2/, "A página deve carregar a nova versão da camada visual da grade OS.");
+assert.match(route, /20261221-os-grid-finish-2/, "A rota autenticada deve atualizar o cache após a melhoria da grade.");
 assert.match(osTheme, /@media \(max-width: 760px\)/, "A tela de OS deve se adaptar a telas menores.");
 assert.match(html, /id="os-table-body"/, "A padronização deve manter o mesmo corpo de tabela ligado aos dados existentes.");
 assert.match(html, /baixarPDFIndividual/, "A padronização deve preservar a ação de exportar PDF.");
