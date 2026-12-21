@@ -11,7 +11,7 @@ const vaTab = fs.readFileSync("src/routes/admin/rh-dashboard/TabValeAlimentacao.
 const employeeRegistry = fs.readFileSync("src/components/RhEmployeeRegistry.tsx", "utf8");
 const notificationSettings = fs.readFileSync("src/components/RhBenefitNotificationSettings.tsx", "utf8");
 const notificationListener = fs.readFileSync("src/components/TicketNotificationListener.tsx", "utf8");
-const notificationMigration = fs.readFileSync("supabase/migrations/20261221180000_rh_vt_renewal_notifications.sql", "utf8");
+const notificationMigration = fs.readFileSync("supabase/migrations/20261221160437_rh_vt_renewal_notifications.sql", "utf8");
 
 assert.match(vtTab, /RhBenefitPanel benefitType="passagem"/);
 assert.match(vaTab, /RhBenefitPanel benefitType="alimentacao"/);
