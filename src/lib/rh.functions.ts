@@ -474,6 +474,80 @@ export const reactivateRhEmployeeRecord = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export type RhBenefitNotificationFrequency = "daily" | "once";
+
+export type RhBenefitNotificationSettings = {
+  enabled: boolean;
+  advance_days: 1 | 2;
+  frequency: RhBenefitNotificationFrequency;
+  send_time: string;
+};
+
+const RH_BENEFIT_NOTIFICATION_DEFAULTS: RhBenefitNotificationSettings = {
+  enabled: true,
+  advance_days: 2,
+  frequency: "daily",
+  send_time: "09:00",
+};
+
+export const getRhBenefitNotificationSettings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireNativeOperator(context);
+    const { data, error } = await supabaseAdmin
+      .from("rh_benefit_notification_settings")
+      .select("enabled, advance_days, frequency, send_time")
+      .eq("id", true)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) return RH_BENEFIT_NOTIFICATION_DEFAULTS;
+    return {
+      enabled: data.enabled === true,
+      advance_days: Number(data.advance_days) === 1 ? 1 as const : 2 as const,
+      frequency: data.frequency === "once" ? "once" as const : "daily" as const,
+      send_time: String(data.send_time ?? "09:00").slice(0, 5),
+    };
+  });
+
+export const saveRhBenefitNotificationSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: RhBenefitNotificationSettings) => {
+    if (typeof input.enabled !== "boolean") throw new Error("Informe se os alertas ficarão ativos.");
+    if (!Number.isInteger(input.advance_days) || ![1, 2].includes(input.advance_days)) {
+      throw new Error("A antecedência deve ser de 1 ou 2 dias úteis.");
+    }
+    if (input.frequency !== "daily" && input.frequency !== "once") {
+      throw new Error("Selecione uma frequência válida.");
+    }
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.send_time)) {
+      throw new Error("Informe um horário válido.");
+    }
+    return input;
+  })
+  .handler(async ({ context, data }) => {
+    const operator = await requireNativeOperator(context);
+    const { data: saved, error } = await supabaseAdmin
+      .from("rh_benefit_notification_settings")
+      .upsert({
+        id: true,
+        enabled: data.enabled,
+        advance_days: data.advance_days,
+        frequency: data.frequency,
+        send_time: data.send_time,
+        updated_by: operator.id,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "id" })
+      .select("enabled, advance_days, frequency, send_time")
+      .single();
+    if (error) throw new Error(error.message);
+    return {
+      enabled: saved.enabled === true,
+      advance_days: Number(saved.advance_days) === 1 ? 1 as const : 2 as const,
+      frequency: saved.frequency === "once" ? "once" as const : "daily" as const,
+      send_time: String(saved.send_time ?? "09:00").slice(0, 5),
+    };
+  });
+
 export const listRhTopups = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator(validateBenefit)

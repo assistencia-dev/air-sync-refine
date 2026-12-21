@@ -9,6 +9,9 @@ const rhFunctions = fs.readFileSync("src/lib/rh.functions.ts", "utf8");
 const vtTab = fs.readFileSync("src/routes/admin/rh-dashboard/TabValePassagem.tsx", "utf8");
 const vaTab = fs.readFileSync("src/routes/admin/rh-dashboard/TabValeAlimentacao.tsx", "utf8");
 const employeeRegistry = fs.readFileSync("src/components/RhEmployeeRegistry.tsx", "utf8");
+const notificationSettings = fs.readFileSync("src/components/RhBenefitNotificationSettings.tsx", "utf8");
+const notificationListener = fs.readFileSync("src/components/TicketNotificationListener.tsx", "utf8");
+const notificationMigration = fs.readFileSync("supabase/migrations/20261221180000_rh_vt_renewal_notifications.sql", "utf8");
 
 assert.match(vtTab, /RhBenefitPanel benefitType="passagem"/);
 assert.match(vaTab, /RhBenefitPanel benefitType="alimentacao"/);
@@ -47,6 +50,31 @@ assert.match(employeeRegistry, /saveRhEmployeeRecord/);
 assert.match(employeeRegistry, /Esta é a ficha mestre/);
 assert.doesNotMatch(vtTab + vaTab, /saveRhEmployeeRecord|createRhEmployee/);
 assert.doesNotMatch(panel, /saveRhEmployeeRecord|createRhEmployee/);
+
+assert.match(panel, /<RhBenefitNotificationSettings \/>/);
+assert.match(rhFunctions, /export const getRhBenefitNotificationSettings/);
+assert.match(rhFunctions, /export const saveRhBenefitNotificationSettings/);
+assert.match(notificationSettings, /Emitir notificações automaticamente/);
+assert.match(notificationSettings, /Até 2 dias úteis antes/);
+assert.match(notificationSettings, /Todos os dias até vencer/);
+assert.match(notificationSettings, /Uma única vez/);
+assert.match(notificationSettings, /Horário de emissão/);
+assert.match(notificationSettings, /America\/Sao_Paulo/);
+assert.match(notificationListener, /rh_benefit_notifications/);
+assert.match(notificationListener, /recipient_user_id=eq/);
+assert.match(notificationListener, /persistentId/);
+assert.match(notificationMigration, /create table if not exists public\.rh_benefit_notification_settings/);
+assert.match(notificationMigration, /create table if not exists public\.rh_benefit_notifications/);
+assert.match(notificationMigration, /rh_add_business_days_rio/);
+assert.match(notificationMigration, /rh_business_days_remaining_rio/);
+assert.match(notificationMigration, /v_settings\.frequency = 'daily'/);
+assert.match(notificationMigration, /v_settings\.advance_days/);
+assert.match(notificationMigration, /America\/Sao_Paulo/);
+assert.match(notificationMigration, /cron\.schedule\(/);
+assert.match(notificationMigration, /dbs-rh-vt-renewal-notifications/);
+assert.match(notificationMigration, /on conflict \(employee_id, topup_id, recipient_user_id, reminder_date\) do nothing/);
+assert.match(notificationMigration, /app_user\.role_key in \('SUPER_ADMIN', 'ADMIN_OPERACIONAL'\)/);
+assert.doesNotMatch(notificationMigration, /\b(drop table|truncate|delete from)\b/i);
 
 const sandbox = { exports: {} };
 const compiled = ts.transpileModule(calendarSource, {

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { RhBenefitNotificationSettings } from "@/components/RhBenefitNotificationSettings";
 import { matchesRhGridFilters, rhGridUnits } from "@/utils/rhGridFilters";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -273,7 +274,9 @@ export function RhBenefitPanel({ benefitType }: { benefitType: RhBenefitType }) 
         )}
 
         {benefitType === "passagem" && section === "overview" && !employees.isLoading && !topups.isLoading && (
-          <PassageOverview
+          <>
+            <RhBenefitNotificationSettings />
+            <PassageOverview
             activeEmployees={activeEmployees}
             latestCoverage={latestCoverage}
             monthTopupCount={monthRows.length}
@@ -282,7 +285,8 @@ export function RhBenefitPanel({ benefitType }: { benefitType: RhBenefitType }) 
             onEmployees={() => setSection("employees")}
             onTopup={() => { setTopupEdit(null); setTopupOpen(true); }}
             onHistory={() => setSection("history")}
-          />
+            />
+          </>
         )}
 
         {benefitType !== "passagem" && section === "overview" && !employees.isLoading && !topups.isLoading && (
