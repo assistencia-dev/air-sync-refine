@@ -648,6 +648,13 @@ assert.match(osUx, /wrapOsDetailWithoutDuplicateLocation/, "A visão administrat
 assert.match(html, /dbs-os-clean-layout-20261027/, "A emissão deve usar o layout limpo e responsivo da OS.");
 assert.strictEqual((html.match(/<style\b/g) || []).length, (html.match(/<\/style>/g) || []).length, "O HTML do DBS Control deve manter todos os blocos de estilo fechados.");
 assert.match(osTheme, /#tab-ordens #os-table thead th/, "A lista de OS deve ter cabeçalho padronizado e legível.");
+assert.match(html, /<td data-column-key="select" data-label="Selecionar"/, "A seleção da OS deve permanecer identificada após reordenação.");
+assert.match(html, /<td data-column-key="client" data-label="Cliente"/, "Cada célula da grade deve manter a chave e o rótulo estáveis.");
+assert.match(html, /const cellsByKey = new Map\([\s\S]*?cell\.getAttribute\('data-column-key'\)/, "A reordenação deve associar as células pela chave, não pela posição anterior.");
+assert.match(osTheme, /#tab-ordens #os-table\s*\{[\s\S]*?table-layout:\s*fixed/, "A grade desktop deve reservar largura consistente para cada coluna.");
+assert.match(osTheme, /@media \(max-width: 640px\)[\s\S]*?grid-template-areas:[\s\S]*?"date date"[\s\S]*?"actions actions"/, "A grade deve virar cartões organizados em telas pequenas.");
+assert.match(html, /20261221-os-grid-readable-1/, "A página deve carregar a nova versão da camada visual da grade OS.");
+assert.match(route, /20261221-os-grid-readable-1/, "A rota autenticada deve atualizar o cache após a melhoria da grade.");
 assert.match(osTheme, /@media \(max-width: 760px\)/, "A tela de OS deve se adaptar a telas menores.");
 assert.match(html, /id="os-table-body"/, "A padronização deve manter o mesmo corpo de tabela ligado aos dados existentes.");
 assert.match(html, /baixarPDFIndividual/, "A padronização deve preservar a ação de exportar PDF.");
