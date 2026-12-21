@@ -2059,3 +2059,379 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
 @media (prefers-reduced-motion: reduce) {
   #tab-ordens #os-table tbody tr { transition: none !important; }
 }
+
+
+/* Grade OS — densidade, hierarquia de leitura e ações agrupadas (2026-12-21). */
+#tab-ordens > .data-card {
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+#tab-ordens .os-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto !important;
+  overflow-y: clip !important;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+#tab-ordens #os-table {
+  width: 100%;
+  min-width: 1055px !important;
+  table-layout: fixed !important;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+#tab-ordens #os-table th[data-column-key="select"],
+#tab-ordens #os-table td[data-column-key="select"] { width: 34px !important; }
+#tab-ordens #os-table th[data-column-key="protocol"],
+#tab-ordens #os-table td[data-column-key="protocol"] { width: 76px !important; }
+#tab-ordens #os-table th[data-column-key="date"],
+#tab-ordens #os-table td[data-column-key="date"] { width: 116px !important; }
+#tab-ordens #os-table th[data-column-key="client"],
+#tab-ordens #os-table td[data-column-key="client"] { width: 128px !important; }
+#tab-ordens #os-table th[data-column-key="equipment"],
+#tab-ordens #os-table td[data-column-key="equipment"] { width: 160px !important; }
+#tab-ordens #os-table th[data-column-key="technician"],
+#tab-ordens #os-table td[data-column-key="technician"] { width: 98px !important; }
+#tab-ordens #os-table th[data-column-key="type"],
+#tab-ordens #os-table td[data-column-key="type"] { width: 100px !important; }
+#tab-ordens #os-table th[data-column-key="value"],
+#tab-ordens #os-table td[data-column-key="value"] { width: 82px !important; }
+#tab-ordens #os-table th[data-column-key="status"],
+#tab-ordens #os-table td[data-column-key="status"] { width: 116px !important; }
+#tab-ordens #os-table th[data-column-key="actions"],
+#tab-ordens #os-table td[data-column-key="actions"] { width: 145px !important; }
+#tab-ordens #os-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  padding: 9px 8px;
+  white-space: nowrap;
+  background: #eef5fb;
+}
+#tab-ordens #os-table tbody td {
+  min-width: 0;
+  padding: 8px 8px;
+  vertical-align: middle;
+  line-height: 1.35;
+  overflow: hidden;
+}
+#tab-ordens #os-table tbody tr { min-height: 54px; }
+#tab-ordens #os-table td[data-column-key="protocol"] { white-space: nowrap; }
+#tab-ordens #os-table .os-protocol-text {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #075da8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.4;
+  text-align: left;
+}
+#tab-ordens #os-table .os-protocol-text.is-missing {
+  display: inline-flex;
+  width: auto;
+  max-width: 100%;
+  padding: 3px 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 5px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 650;
+}
+#tab-ordens #os-table .os-archived-note {
+  display: block;
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 9px;
+}
+#tab-ordens #os-table .os-date-cell { cursor: help; }
+#tab-ordens #os-table .os-date-primary {
+  display: block;
+  overflow: hidden;
+  color: #1e3a56;
+  font-size: 11px;
+  font-weight: 850;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#tab-ordens #os-table .os-date-secondary {
+  display: block;
+  max-width: 100%;
+  margin-top: 3px;
+  overflow: hidden;
+  color: #687f95;
+  font-size: 9px;
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#tab-ordens #os-table .os-client-name,
+#tab-ordens #os-table .os-technician-name {
+  display: -webkit-box;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  color: #294b68;
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+#tab-ordens #os-table .os-equipment-summary strong,
+#tab-ordens #os-table .os-equipment-meta,
+#tab-ordens #os-table .os-equipment-environment,
+#tab-ordens #os-table .os-equipment-count {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+#tab-ordens #os-table .os-equipment-summary strong,
+#tab-ordens #os-table .os-equipment-meta {
+  -webkit-line-clamp: 2;
+}
+#tab-ordens #os-table .os-equipment-environment {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+#tab-ordens #os-table .os-equipment-count {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#tab-ordens #os-table .os-type-pill {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#tab-ordens #os-table .os-value-cell {
+  text-align: right !important;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+#tab-ordens #os-table .os-value-cell span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#tab-ordens #os-table .os-status-stack {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+#tab-ordens #os-table .os-status-stack > .badge {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 4px 7px;
+  font-size: 9px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: none;
+}
+#tab-ordens #os-table .os-classification-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-height: 34px;
+  max-width: 100%;
+  margin-top: 0;
+  overflow: hidden;
+}
+#tab-ordens #os-table .os-classification-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 5px;
+  border-radius: 5px;
+  font-size: 8px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#tab-ordens #os-table .os-actions-cell {
+  min-width: 0 !important;
+  white-space: nowrap;
+  overflow: visible !important;
+}
+#tab-ordens #os-table .os-row-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+#tab-ordens #os-table .os-row-action {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 31px;
+  min-height: 28px;
+  padding: 4px 7px;
+  border: 1px solid #d5e1ed;
+  border-radius: 6px;
+  background: #fff;
+  color: #204565;
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+#tab-ordens #os-table .os-action-menu-trigger {
+  display: inline-flex;
+  flex: 0 0 29px;
+  align-items: center;
+  justify-content: center;
+  width: 29px;
+  min-width: 29px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #d5e1ed;
+  border-radius: 6px;
+  background: #fff;
+  color: #31536f;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+#tab-ordens #os-table .os-action-menu-trigger:hover,
+#tab-ordens #os-table .os-row-action:hover {
+  border-color: #a8c8e4;
+  background: #eef7ff;
+}
+#tab-ordens #os-table .os-action-menu-popover {
+  position: fixed;
+  inset: auto;
+  min-width: 176px;
+  max-width: min(240px, calc(100vw - 24px));
+  max-height: min(70vh, 420px);
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  border: 1px solid #d8e4ef;
+  border-radius: 9px;
+  background: #fff;
+  color: #213f5b;
+  box-shadow: 0 14px 35px rgba(15, 42, 68, .18);
+}
+#tab-ordens #os-table .os-action-menu-popover:popover-open {
+  display: grid;
+  gap: 2px;
+}
+#tab-ordens #os-table .os-action-menu-popover button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #294b68;
+  font-size: 11px;
+  font-weight: 650;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#tab-ordens #os-table .os-action-menu-popover button:hover { background: #f1f7fc; }
+#tab-ordens #os-table .os-action-menu-divider {
+  display: block;
+  height: 1px;
+  margin: 4px 2px;
+  background: #e8eef4;
+}
+#tab-ordens #os-table .os-action-menu-popover button.os-action-menu-danger {
+  color: #b4232e;
+  font-weight: 800;
+}
+#tab-ordens #os-table .os-action-menu-popover button.os-action-menu-danger:hover { background: #fff1f1; }
+#tab-ordens .os-bulk-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+#tab-ordens .os-bulk-toolbar .btn {
+  min-height: 34px;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  #tab-ordens .os-table-scroll { max-width: 100%; }
+  #tab-ordens .os-bulk-toolbar { align-items: stretch; }
+  #tab-ordens .os-bulk-toolbar .btn { flex: 1 1 145px; }
+  #tab-ordens #os-table { min-width: 1055px !important; }
+}
+@media (max-width: 640px) {
+  #tab-ordens .os-table-scroll {
+    overflow: visible !important;
+    overflow-y: visible !important;
+  }
+  #tab-ordens #os-table {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+    table-layout: auto !important;
+  }
+  #tab-ordens #os-table tbody tr {
+    overflow: visible;
+  }
+  #tab-ordens #os-table tbody td {
+    overflow: visible;
+    align-items: start;
+  }
+  #tab-ordens #os-table td[data-column-key="value"] {
+    text-align: right !important;
+  }
+  #tab-ordens #os-table .os-row-actions {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+  }
+  #tab-ordens #os-table .os-action-menu-trigger {
+    margin-left: auto;
+  }
+}
+
+@media (min-width: 641px) {
+  #tab-ordens .os-table-scroll {
+    max-height: calc(100vh - 320px);
+    overflow-x: auto !important;
+    overflow-y: auto !important;
+  }
+}

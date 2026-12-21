@@ -653,11 +653,40 @@ assert.match(html, /<td data-column-key="client" data-label="Cliente"/, "Cada c�
 assert.match(html, /const cellsByKey = new Map\([\s\S]*?cell\.getAttribute\('data-column-key'\)/, "A reordenação deve associar as células pela chave, não pela posição anterior.");
 assert.match(osTheme, /#tab-ordens #os-table\s*\{[\s\S]*?table-layout:\s*fixed/, "A grade desktop deve reservar largura consistente para cada coluna.");
 assert.match(osTheme, /@media \(max-width: 640px\)[\s\S]*?grid-template-areas:[\s\S]*?"date date"[\s\S]*?"actions actions"/, "A grade deve virar cartões organizados em telas pequenas.");
-assert.match(html, /20261221-os-grid-finish-2/, "A página deve carregar a nova versão da camada visual da grade OS.");
-assert.match(route, /20261221-os-grid-finish-2/, "A rota autenticada deve atualizar o cache após a melhoria da grade.");
+assert.match(html, /20261221-os-grid-actions-density-1/, "A página deve carregar a nova versão da camada visual da grade OS.");
+assert.match(route, /20261221-os-grid-actions-density-1/, "A rota autenticada deve atualizar o cache após a melhoria da grade.");
 assert.match(osTheme, /@media \(max-width: 760px\)/, "A tela de OS deve se adaptar a telas menores.");
 assert.match(html, /id="os-table-body"/, "A padronização deve manter o mesmo corpo de tabela ligado aos dados existentes.");
 assert.match(html, /baixarPDFIndividual/, "A padronização deve preservar a ação de exportar PDF.");
+
+assert.ok(html.includes("function formatarDataCurtaListaOS(value)"), "A coluna de data deve usar um formatador sem alterar o valor original.");
+assert.ok(html.includes("os-id-link os-protocol-text"), "O protocolo deve preservar o handler de abertura e usar uma classe própria para tipografia monoespaçada e truncamento.");
+assert.ok(html.includes('class="os-date-secondary"'), "A linha de data deve resumir agendamento e etapa.");
+assert.ok(html.includes('title="Agendada: ${escDbsControl(scheduleTooltip)} · Criada: ${escDbsControl(createdAtLabel)} · Início: ${escDbsControl(startedAtLabel)} · Conclusão: ${escDbsControl(completedAtLabel)}"'), "O tooltip da data deve incluir agendamento, criação, início e conclusão.");
+assert.ok(html.includes('class="os-client-name" title='), "O nome completo do cliente deve continuar disponível no tooltip.");
+assert.ok(html.includes('os-equipment-summary" title="${escDbsControl(equipmentTooltip)}"'), "Todos os equipamentos e metadados devem continuar acessíveis pelo tooltip.");
+assert.ok(html.includes('os-type-pill" title='), "O tipo de OS deve ser exibido em pill compacta com o rótulo completo no tooltip.");
+assert.ok(html.includes('class="os-value-cell"'), "A coluna de valor deve ter classe de alinhamento tabular à direita.");
+assert.ok(html.includes('class="os-status-stack"'), "Os badges de status devem ficar agrupados em uma área compacta.");
+assert.ok(html.includes('class="os-action-menu-trigger"'), "Cada linha deve limitar as ações visíveis a Ver, PDF e reticências.");
+assert.ok(html.includes('popover="auto" class="os-action-menu-popover"'), "As ações adicionais devem abrir em um popover fora do recorte da tabela.");
+
+const osMenuStart = html.indexOf('popover="auto" class="os-action-menu-popover"');
+const archiveMenuAction = html.indexOf("alternarArquivoOS", osMenuStart);
+const lifecycleMenuAction = html.indexOf("transicionarStatusOS", osMenuStart);
+const deleteMenuAction = html.indexOf("excluirOSComSeguranca", osMenuStart);
+assert.ok(osMenuStart >= 0 && archiveMenuAction > osMenuStart && lifecycleMenuAction > archiveMenuAction && deleteMenuAction > lifecycleMenuAction, "O menu deve preservar arquivar/restaurar, iniciar, concluir, cancelar e excluir, nessa ordem.");
+assert.ok(html.includes("function toggleOSActionPopover"), "O popover precisa se posicionar junto do botão de reticências.");
+assert.ok(osTheme.includes("font-family: ui-monospace"), "O número da OS deve usar fonte monoespaçada.");
+assert.ok(osTheme.includes("-webkit-line-clamp: 2"), "Cliente e equipamento devem truncar em duas linhas.");
+assert.ok(osTheme.includes("text-overflow: ellipsis"), "Datas, cliente e equipamento devem evitar estouro horizontal.");
+assert.ok(osTheme.includes("text-align: right !important;"), "O valor deve ficar alinhado à direita.");
+assert.ok(osTheme.includes(".os-action-menu-danger"), "Excluir deve receber estilo de alerta.");
+assert.ok(osTheme.includes("overflow-y: auto !important;"), "A área da tabela deve conter a rolagem vertical e horizontal.");
+assert.ok(osTheme.includes("position: sticky;"), "O cabeçalho da tabela deve permanecer fixo durante a rolagem.");
+assert.ok(osTheme.includes("max-height: calc(100vh - 320px);"), "A altura da grade deve ser limitada para manter o cabeçalho funcional.");
+
+
 
 
 const persistence = fs.readFileSync("src/lib/dbs-control.functions.ts", "utf8");
