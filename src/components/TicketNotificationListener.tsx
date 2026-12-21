@@ -15,6 +15,7 @@ type Toast = {
   title: string;
   message: string;
   tone: "blue" | "green";
+  persistentId?: string;
 };
 
 const statusLabels: Record<string, string> = {
@@ -56,6 +57,37 @@ export function TicketNotificationListener() {
       mounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!profile || !isAdmin) return;
+    let active = true;
+    void (async () => {
+      const { data, error } = await (supabase as any)
+        .from("rh_benefit_notifications")
+        .select("id, title, body, created_at")
+        .eq("recipient_user_id", profile.id)
+        .is("read_at", null)
+        .order("created_at", { ascending: false })
+        .limit(3);
+      if (!active || error || !data?.length) return;
+      setToasts((current) => {
+        const existing = new Set(current.map((item) => item.persistentId));
+        const restored = data
+          .filter((row: any) => !existing.has(String(row.id)))
+          .map((row: any) => ({
+            id: `rh-benefit:${row.id}`,
+            persistentId: String(row.id),
+            title: String(row.title ?? "Alerta do RH"),
+            message: String(row.body ?? "Há um Vale Passagem próximo do vencimento."),
+            tone: "blue" as const,
+          }));
+        return [...restored, ...current].slice(0, 5);
+      });
+    })();
+    return () => {
+      active = false;
+    };
+  }, [profile, isAdmin]);
 
   useEffect(() => {
     if (!profile) return;
@@ -106,6 +138,35 @@ export function TicketNotificationListener() {
           );
         },
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "rh_benefit_notifications",
+          filter: `recipient_user_id=eq.${profile.id}`,
+        },
+        (payload) => {
+          if (!isAdmin) return;
+          const notification = payload.new as {
+            id: string;
+            title?: string;
+            body?: string;
+          };
+          const toast: Toast = {
+            id: `rh-benefit:${notification.id}`,
+            persistentId: notification.id,
+            title: notification.title ?? "Alerta do RH",
+            message: notification.body ?? "Há um Vale Passagem próximo do vencimento.",
+            tone: "blue",
+          };
+          notifyNative(toast.title, toast.message);
+          setToasts((current) => [
+            toast,
+            ...current.filter((item) => item.persistentId !== toast.persistentId),
+          ].slice(0, 5));
+        },
+      )
       .subscribe();
     return () => {
       void supabase.removeChannel(channel);
@@ -117,7 +178,7 @@ export function TicketNotificationListener() {
     const next = await Notification.requestPermission();
     setPermission(next);
     if (next === "granted") {
-      notifyNative("Notificações ativadas", "Você receberá atualizações importantes dos chamados.");
+      notifyNative("Notificações ativadas", "Você receberá alertas importantes do sistema e do RH.");
       setToasts((current) => current.filter((item) => item.id !== "permission"));
     }
   }
@@ -130,15 +191,27 @@ export function TicketNotificationListener() {
         : [
             {
               id: "permission",
-              title: "Ative os avisos de chamados",
+              title: "Ative os avisos do sistema",
               message:
-                "Receba novos chamados no painel e acompanhe as mudanças de status dos seus atendimentos.",
+                "Receba novos chamados, mudanças de status e alertas de renovação do Vale Passagem.",
               tone: "blue",
             },
             ...current,
           ],
     );
   }, [permission, profile]);
+
+  async function dismissToast(toast: Toast) {
+    setToasts((current) => current.filter((item) => item.id !== toast.id));
+    if (!toast.persistentId || !profile) return;
+    const { error } = await (supabase as any)
+      .from("rh_benefit_notifications")
+      .update({ read_at: new Date().toISOString() })
+      .eq("id", toast.persistentId)
+      .eq("recipient_user_id", profile.id)
+      .is("read_at", null);
+    if (error) console.warn("Não foi possível marcar o alerta do RH como lido:", error.message);
+  }
 
   if (!profile || toasts.length === 0) return null;
   return (
@@ -172,7 +245,7 @@ export function TicketNotificationListener() {
             </div>
             <button
               aria-label="Fechar aviso"
-              onClick={() => setToasts((current) => current.filter((item) => item.id !== toast.id))}
+              onClick={() => void dismissToast(toast)}
               className="text-slate-400 hover:text-slate-700"
             >
               <X className="h-4 w-4" />
