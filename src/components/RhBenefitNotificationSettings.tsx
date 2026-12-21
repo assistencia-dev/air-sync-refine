@@ -160,7 +160,7 @@ export function RhBenefitNotificationSettings() {
 
           <div className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-2">
             <p className="min-w-0 flex-1 text-[10px] leading-4 text-slate-500">
-              Horário de Brasília · frequência diária respeita os dias úteis restantes.
+              Horário de Brasília (America/Sao_Paulo) · frequência diária respeita os dias úteis restantes.
             </p>
             <button
               type="button"
