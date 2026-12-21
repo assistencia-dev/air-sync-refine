@@ -2427,3 +2427,11 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
     margin-left: auto;
   }
 }
+
+@media (min-width: 641px) {
+  #tab-ordens .os-table-scroll {
+    max-height: calc(100vh - 320px);
+    overflow-x: auto !important;
+    overflow-y: auto !important;
+  }
+}
