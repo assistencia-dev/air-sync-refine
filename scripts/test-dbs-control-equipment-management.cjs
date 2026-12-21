@@ -15,15 +15,35 @@ assert.ok(html.includes("siteId:siteId||null,localId:siteId||null"),
 const osFormatStart=html.indexOf("        function normalizarBuscaEquipamentoOS(value) {");
 const osFormatEnd=html.indexOf("        function renderizarOpcoesEquipamentosOS(query)",osFormatStart);
 assert.ok(osFormatStart>=0&&osFormatEnd>osFormatStart,"A formatação de equipamentos para a OS deve existir.");
-const osFormatContext={};
-vm.runInNewContext(html.slice(osFormatStart,osFormatEnd)+"\nthis.formatEquipment=formatarEquipamentoOS;",osFormatContext);
+const osFormatContext={
+  atob:value=>Buffer.from(value,"base64").toString("binary")
+};
+vm.runInNewContext(html.slice(osFormatStart,osFormatEnd)+"\\nthis.formatEquipment=formatarEquipamentoOS;this.formatProtocol=formatarProtocoloListaOS;",osFormatContext);
 const formattedEquipment=osFormatContext.formatEquipment({
   tipo:"Split Hi-Wall",tag:"AC-CAIXA-01",marca:"Midea",modelo:"42ZQVE60M5",
   capacidade:"60.000 BTU/h",ambiente:"Caixa 01",serie:"SERIE-001"
 });
 assert.equal(formattedEquipment.environment,"Caixa 01","O nome do ambiente deve ficar disponível como campo independente.");
-assert.ok(!formattedEquipment.meta.includes("Caixa 01"),"O ambiente não deve ficar perdido no texto técnico combinado.");
+assert.ok(formattedEquipment.meta.includes("TAG AC-CAIXA-01"),"A TAG deve ser identificada explicitamente na grade.");
+assert.ok(!formattedEquipment.meta.includes("Caixa 01"),"O ambiente deve ficar em linha própria, não perdido no texto técnico.");
+const opaqueUuid="46e96c6d-93c1-4a7b-bf6e-8d1697b11234";
+const encodedUuid=Buffer.from(opaqueUuid,"utf8").toString("base64");
+const safeEquipment=osFormatContext.formatEquipment({
+  tipo:encodedUuid,tag:encodedUuid,modelo:"42TFCA2255",marca:"Midea",
+  ambiente:encodedUuid,serie:opaqueUuid
+});
+assert.equal(safeEquipment.primary,"42TFCA2255","UUID/base64 não pode aparecer como tipo; o modelo legível deve prevalecer.");
+assert.equal(safeEquipment.tag,"","UUID/base64 não pode ser apresentado como TAG.");
+assert.equal(safeEquipment.environment,"","UUID/base64 não pode ser apresentado como ambiente.");
+assert.ok(!safeEquipment.meta.includes(encodedUuid),"A grade não pode exibir o identificador codificado.");
+assert.equal(osFormatContext.formatProtocol({protocolo:"OS-001257",id:opaqueUuid}),"OS-001257","O protocolo comercial deve prevalecer sobre o UUID interno.");
+assert.equal(osFormatContext.formatProtocol({protocol:"001258",id:opaqueUuid}),"OS-001258","Protocolo numérico deve receber o prefixo OS-.");
+assert.equal(osFormatContext.formatProtocol({protocol:opaqueUuid,id:opaqueUuid}),"","Sem protocolo comercial não se deve expor o UUID.");
+assert.equal(osFormatContext.formatProtocol({id:"OS-001259"}),"OS-001259","IDs legados já formatados como OS devem continuar legíveis.");
 assert.ok(formattedEquipment.searchText.includes("caixa 01"),"A pesquisa por ambiente deve continuar funcionando.");
+assert.match(html,/const protocolLabel = formatarProtocoloListaOS\(o\)/,"A grade deve renderizar o protocolo comercial, nunca o UUID como número da OS.");
+assert.match(html,/equipmentDisplay\.environment/,"A grade deve apresentar a identificação legível do ambiente.");
+assert.match(css,/min-width: 1070px/,"A grade desktop deve caber no conteúdo disponível em 1366px sem forçar 1600px.");
 assert.ok((html.match(/item\.environment \? '<span class="dbs-equipment-environment"/g)||[]).length>=2,
   "O ambiente deve aparecer destacado nas opções e também no equipamento selecionado para a OS.");
 assert.match(html,/\.dbs-equipment-environment\{/,"O ambiente precisa de estilo visual próprio e destacado.");
