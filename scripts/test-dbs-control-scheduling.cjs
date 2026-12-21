@@ -109,8 +109,8 @@ assert.match(backend, /if \(!isScopedCollaborator && orderRows\.length\)/,
   "O marcador administrativo não deve ser enviado à hidratação do colaborador.");
 assert.match(backend, /retroactive_confirmation = \{[\s\S]*?confirmed: true[\s\S]*?confirmed_at:[\s\S]*?confirmed_by_user_id:[\s\S]*?scheduled_at:/,
   "A confirmação precisa ser registrada com autor, hora e agendamento.");
-assert.match(backend, /const scheduleWasManuallyEdited = order\?\.scheduledAtManuallyEdited !== false;/,
-  "O servidor deve manter a validação conservadora para rascunhos antigos sem marcador.");
+assert.match(backend, /const scheduleWasManuallyEdited = order\?\.scheduledAtManuallyEdited === true;/,
+  "Somente uma escolha manual explicitamente marcada pode exigir confirmação; rascunhos antigos sem marcador não podem travar a fila.");
 assert.match(backend, /Math\.floor\(scheduledTimestamp \/ 60_000\) < Math\.floor\(Date\.now\(\) \/ 60_000\)/,
   "O servidor deve comparar horários pela precisão de minuto do campo.");
 assert.match(backend, /code: "DBS_OS_RETROACTIVE_CONFIRMATION_REQUIRED"[\s\S]*?continue;/,
