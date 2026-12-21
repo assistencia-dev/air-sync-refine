@@ -9,8 +9,8 @@
         pecas:{key:'SKU',fields:['sku','nome','qtd','custo','venda'],aliases:{sku:['sku','codigo','código','codigo peça','código peça'],nome:['nome','descricao','descrição','peca','peça'],qtd:['qtd','quantidade','estoque'],custo:['custo','preco custo','preço custo'],venda:['venda','preco venda','preço venda']}},
         vinculos:{key:'Cliente + TAG/Série',fields:['cliente','tag','serie','localizacao','observacoes'],aliases:{cliente:['cliente','cliente proprietário','cliente proprietario','razao social','empresa','cnpj cliente'],tag:['tag','codigo tag','código tag','patrimonio','identificador'],serie:['serie','série','numero de serie','número de série'],localizacao:['localizacao','localização','setor','ambiente'],observacoes:['observacoes','observações','notas']}}
     };
-    const norm=v=>String(v??'').trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/\\s+/g,' ');
-    const digits=v=>String(v??'').replace(/\\D/g,'');
+    const norm=v=>String(v??'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ');
+    const digits=v=>String(v??'').replace(/\D/g,'');
     const text=v=>String(v??'').trim();
     const money=v=>{if(typeof v==='number')return v;const n=Number(String(v||'').replace(/R\$|\s/g,'').replace(/\./g,'').replace(',','.'));return Number.isFinite(n)?n:0};
     const nextId=list=>list.reduce((m,x)=>Math.max(m,Number(x.id)||0),0)+1;
