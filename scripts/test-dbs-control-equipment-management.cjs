@@ -18,7 +18,7 @@ assert.ok(osFormatStart>=0&&osFormatEnd>osFormatStart,"A formatação de equipam
 const osFormatContext={
   atob:value=>Buffer.from(value,"base64").toString("binary")
 };
-vm.runInNewContext(html.slice(osFormatStart,osFormatEnd)+"\\nthis.formatEquipment=formatarEquipamentoOS;this.formatProtocol=formatarProtocoloListaOS;",osFormatContext);
+vm.runInNewContext(html.slice(osFormatStart,osFormatEnd)+"\nthis.formatEquipment=formatarEquipamentoOS;this.formatProtocol=formatarProtocoloListaOS;",osFormatContext);
 const formattedEquipment=osFormatContext.formatEquipment({
   tipo:"Split Hi-Wall",tag:"AC-CAIXA-01",marca:"Midea",modelo:"42ZQVE60M5",
   capacidade:"60.000 BTU/h",ambiente:"Caixa 01",serie:"SERIE-001"
