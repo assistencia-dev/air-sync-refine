@@ -653,11 +653,32 @@ assert.match(html, /<td data-column-key="client" data-label="Cliente"/, "Cada c�
 assert.match(html, /const cellsByKey = new Map\([\s\S]*?cell\.getAttribute\('data-column-key'\)/, "A reordenação deve associar as células pela chave, não pela posição anterior.");
 assert.match(osTheme, /#tab-ordens #os-table\s*\{[\s\S]*?table-layout:\s*fixed/, "A grade desktop deve reservar largura consistente para cada coluna.");
 assert.match(osTheme, /@media \(max-width: 640px\)[\s\S]*?grid-template-areas:[\s\S]*?"date date"[\s\S]*?"actions actions"/, "A grade deve virar cartões organizados em telas pequenas.");
-assert.match(html, /20261221-os-grid-finish-2/, "A página deve carregar a nova versão da camada visual da grade OS.");
-assert.match(route, /20261221-os-grid-finish-2/, "A rota autenticada deve atualizar o cache após a melhoria da grade.");
+assert.match(html, /20261221-os-grid-actions-density-1/, "A página deve carregar a nova versão da camada visual da grade OS.");
+assert.match(route, /20261221-os-grid-actions-density-1/, "A rota autenticada deve atualizar o cache após a melhoria da grade.");
 assert.match(osTheme, /@media \(max-width: 760px\)/, "A tela de OS deve se adaptar a telas menores.");
 assert.match(html, /id="os-table-body"/, "A padronização deve manter o mesmo corpo de tabela ligado aos dados existentes.");
 assert.match(html, /baixarPDFIndividual/, "A padronização deve preservar a ação de exportar PDF.");
+
+assert.ok(html.includes("function formatarDataCurtaListaOS(value)"), "A coluna de data deve usar um formatador sem alterar o valor original.");
+assert.ok(html.includes('class="os-protocol-text'), "O protocolo deve usar uma classe própria para tipografia monoespaçada e truncamento.");
+assert.ok(html.includes('class="os-date-secondary"'), "A linha de data deve resumir agendamento e etapa.");
+assert.ok(html.includes("const dateTooltip ="), "O tooltip da data deve incluir agendamento, criação, início e conclusão.");
+assert.ok(html.includes('class="os-client-name" title='), "O nome completo do cliente deve continuar disponível no tooltip.");
+assert.ok(html.includes('os-equipment-summary" title="${escDbsControl(equipmentTooltip)}"'), "Todos os equipamentos e metadados devem continuar acessíveis pelo tooltip.");
+assert.ok(html.includes('class="os-type-pill" title='), "O tipo de OS deve ser exibido em pill compacta com o rótulo completo no tooltip.");
+assert.ok(html.includes('class="os-value-cell"'), "A coluna de valor deve ter classe de alinhamento tabular à direita.");
+assert.ok(html.includes('class="os-status-stack"'), "Os badges de status devem ficar agrupados em uma área compacta.");
+assert.ok(html.includes('class="os-action-menu-trigger"'), "Cada linha deve limitar as ações visíveis a Ver, PDF e reticências.");
+assert.ok(html.includes('popover="auto" class="os-action-menu-popover"'), "As ações adicionais devem abrir em um popover fora do recorte da tabela.");
+assert.match(html, /os-action-menu-popover[\\s\\S]*?alternarArquivoOS[\\s\\S]*?transicionarStatusOS[\\s\\S]*?excluirOSComSeguranca/, "O menu deve preservar arquivar/restaurar, iniciar, concluir, cancelar e excluir.");
+assert.ok(html.includes("function toggleOSActionPopover"), "O popover precisa se posicionar junto do botão de reticências.");
+assert.match(osTheme, /os-protocol-text[\\s\\S]*?font-family:\\s*ui-monospace/, "O número da OS deve usar fonte monoespaçada.");
+assert.match(osTheme, /os-client-name[\\s\\S]*?-webkit-line-clamp:\\s*2/, "O nome do cliente deve truncar em duas linhas e quebrar códigos extensos.");
+assert.match(osTheme, /os-date-secondary[\\s\\S]*?text-overflow:\\s*ellipsis/, "O resumo da data deve permanecer em uma única linha compacta.");
+assert.match(osTheme, /os-value-cell[\\s\\S]*?text-align:\\s*right/, "O valor deve ficar alinhado à direita.");
+assert.match(osTheme, /os-action-menu-popover button\\.os-action-menu-danger/, "Excluir deve ser a última ação e receber estilo de alerta.");
+assert.match(osTheme, /#tab-ordens \\.os-table-scroll[\\s\\S]*?overflow-y:\\s*auto/, "A área de rolagem da tabela deve conter o scroll vertical e horizontal.");
+
 
 
 const persistence = fs.readFileSync("src/lib/dbs-control.functions.ts", "utf8");
