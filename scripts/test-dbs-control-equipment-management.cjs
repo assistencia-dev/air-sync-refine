@@ -2,6 +2,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const vm=require("node:vm");
 const html=fs.readFileSync("public/dbs-control.html","utf8");
+const osTheme=fs.readFileSync("public/dbs-control-theme.css","utf8");
 const backend=fs.readFileSync("src/lib/dbs-control.functions.ts","utf8");
 const pkg=JSON.parse(fs.readFileSync("package.json","utf8"));
 for(const id of ["eq-filter-loja","eq-filter-marca","eq-filter-modelo","eq-filter-tag","eq-data-instalacao","eq-ambiente","eq-status","eq-gas","eq-observacoes","eq-edit-id","eq-cancel-edit","eq-submit-button"])
