@@ -660,7 +660,7 @@ assert.match(html, /id="os-table-body"/, "A padronização deve manter o mesmo c
 assert.match(html, /baixarPDFIndividual/, "A padronização deve preservar a ação de exportar PDF.");
 
 assert.ok(html.includes("function formatarDataCurtaListaOS(value)"), "A coluna de data deve usar um formatador sem alterar o valor original.");
-assert.ok(html.includes('class="os-protocol-text'), "O protocolo deve usar uma classe própria para tipografia monoespaçada e truncamento.");
+assert.ok(html.includes("os-id-link os-protocol-text"), "O protocolo deve preservar o handler de abertura e usar uma classe própria para tipografia monoespaçada e truncamento.");
 assert.ok(html.includes('class="os-date-secondary"'), "A linha de data deve resumir agendamento e etapa.");
 assert.ok(html.includes("const dateTooltip ="), "O tooltip da data deve incluir agendamento, criação, início e conclusão.");
 assert.ok(html.includes('class="os-client-name" title='), "O nome completo do cliente deve continuar disponível no tooltip.");
