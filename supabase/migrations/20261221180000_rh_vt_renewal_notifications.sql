@@ -406,9 +406,9 @@ grant execute on function public.rh_add_business_days_rio(date, integer) to post
 grant execute on function public.rh_business_days_remaining_rio(date, date) to postgres;
 grant execute on function public.rh_process_vt_renewal_notifications() to postgres;
 
-create extension if not exists pg_cron with schema pg_catalog;
-grant usage on schema cron to postgres;
-grant all privileges on all tables in schema cron to postgres;
+-- pg_cron já está instalado no projeto e a role postgres já possui
+-- USAGE no schema, leitura de cron.job e EXECUTE em cron.schedule.
+-- Não reconfigurar privilégios globais gerenciados pelo Supabase.
 
 do $schedule$
 declare

@@ -71,6 +71,8 @@ assert.match(notificationMigration, /v_settings\.frequency = 'daily'/);
 assert.match(notificationMigration, /v_settings\.advance_days/);
 assert.match(notificationMigration, /America\/Sao_Paulo/);
 assert.match(notificationMigration, /cron\.schedule\(/);
+assert.doesNotMatch(notificationMigration, /grant all privileges on all tables in schema cron/i);
+assert.doesNotMatch(notificationMigration, /create extension if not exists pg_cron/i);
 assert.match(notificationMigration, /dbs-rh-vt-renewal-notifications/);
 assert.match(notificationMigration, /on conflict \(employee_id, topup_id, recipient_user_id, reminder_date\) do nothing/);
 assert.match(notificationMigration, /app_user\.role_key in \('SUPER_ADMIN', 'ADMIN_OPERACIONAL'\)/);
