@@ -3827,11 +3827,24 @@ export const applyDbsControlDelta = createServerFn({ method: "POST" })
       const fullPatch = buildDbsControlWorkOrderPatch(orderForPatch, maps, validEmployeeIds);
       const isNewWorkOrder = !mappedCanonical && !currentCanonicalOrder;
       const scheduledTimestamp = Date.parse(String((fullPatch as any).scheduled_at || ""));
+      // Só classificamos como retroativa quando houve edição manual. Um horário
+      // automático pode ter sido salvo offline e sincronizado depois sem virar
+      // uma emissão retroativa.
+      const scheduleWasManuallyEdited = order?.scheduledAtManuallyEdited !== false;
+      const isBeforeCurrentMinute = Number.isFinite(scheduledTimestamp)
+        && Math.floor(scheduledTimestamp / 60_000) < Math.floor(Date.now() / 60_000);
       const isRetroactiveCreate = isNewWorkOrder
-        && Number.isFinite(scheduledTimestamp)
-        && scheduledTimestamp < Date.now();
+        && scheduleWasManuallyEdited
+        && isBeforeCurrentMinute;
       if (isRetroactiveCreate && order?.retroactiveConfirmed !== true) {
-        throw new Error("DBS_OS_RETROACTIVE_CONFIRMATION_REQUIRED: esta OS possui agendamento anterior ao momento atual. Confirme explicitamente a emissão retroativa antes de salvar.");
+        // Uma OS pendente de confirmação não pode abortar o lote nem bloquear
+        // cancelamentos e atualizações independentes.
+        conflicts.push({
+          code: "DBS_OS_RETROACTIVE_CONFIRMATION_REQUIRED",
+          protocol: orderLabel,
+          message: "A data/hora informada manualmente está em um minuto anterior. Confirme a emissão retroativa desta OS para enviá-la.",
+        });
+        continue;
       }
       if (isRetroactiveCreate) {
         (fullPatch as any).retroactive_confirmation = {

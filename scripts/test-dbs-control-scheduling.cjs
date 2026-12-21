@@ -29,6 +29,10 @@ assert.match(html, /function atualizarAvisoAgendamentoOS\(\)/,
   "A tela deve explicar quando o agendamento está no passado ou no futuro.");
 assert.match(html, /function agendamentoOSFicouNoPassado\(value, now = new Date\(\)\)/,
   "A comparação de data/hora deve considerar o minuto local.");
+assert.match(html, /if \(scheduleInput && scheduleInput\.dataset\.userEdited !== 'true'\)[\s\S]*?formatarDataHoraInputLocal\(new Date\(\)\)/,
+  "O horário automático deve ser atualizado no momento do envio quando não houve edição manual.");
+assert.match(html, /scheduledAtManuallyEdited: scheduleWasManuallyEdited/,
+  "A intenção manual do agendamento deve acompanhar a OS até sincronizar.");
 const comparatorStart = html.indexOf("function agendamentoOSFicouNoPassado");
 const comparatorEnd = html.indexOf("function atualizarAvisoAgendamentoOS", comparatorStart);
 assert.ok(comparatorStart >= 0 && comparatorEnd > comparatorStart, "O comparador de agendamento deve estar isolado para teste.");
@@ -61,8 +65,10 @@ assert.equal(defaultInput.value, "2026-12-20T08:15",
   "O preenchimento automático não pode sobrescrever a data/hora escolhida pelo usuário.");
 
 const now = new Date("2026-12-16T12:30:45-03:00");
-assert.equal(comparatorContext.compareSchedule(new Date("2026-12-16T12:30:00-03:00"), now), true,
-  "Uma data/hora anterior por segundos também deve exigir confirmação.");
+assert.equal(comparatorContext.compareSchedule(new Date("2026-12-16T12:30:00-03:00"), now), false,
+  "Uma diferença de segundos dentro do mesmo minuto não deve exigir confirmação.");
+assert.equal(comparatorContext.compareSchedule(new Date("2026-12-16T12:29:00-03:00"), now), true,
+  "Um agendamento manual em minuto anterior deve exigir confirmação.");
 assert.equal(comparatorContext.compareSchedule(new Date("2026-12-16T12:31:00-03:00"), now), false,
   "Um agendamento futuro não deve exigir confirmação.");
 
@@ -103,8 +109,12 @@ assert.match(backend, /if \(!isScopedCollaborator && orderRows\.length\)/,
   "O marcador administrativo não deve ser enviado à hidratação do colaborador.");
 assert.match(backend, /retroactive_confirmation = \{[\s\S]*?confirmed: true[\s\S]*?confirmed_at:[\s\S]*?confirmed_by_user_id:[\s\S]*?scheduled_at:/,
   "A confirmação precisa ser registrada com autor, hora e agendamento.");
-assert.match(backend, /DBS_OS_RETROACTIVE_CONFIRMATION_REQUIRED/,
-  "O servidor deve rejeitar a criação retroativa sem confirmação.");
+assert.match(backend, /const scheduleWasManuallyEdited = order\?\.scheduledAtManuallyEdited !== false;/,
+  "O servidor deve distinguir agendamento automático de alteração manual.");
+assert.match(backend, /Math\.floor\(scheduledTimestamp \/ 60_000\) < Math\.floor\(Date\.now\(\) \/ 60_000\)/,
+  "O servidor deve comparar horários pela precisão de minuto do campo.");
+assert.match(backend, /code: "DBS_OS_RETROACTIVE_CONFIRMATION_REQUIRED"[\s\S]*?continue;/,
+  "Uma OS pendente de confirmação deve ser isolada sem abortar o restante do lote.");
 assert.match(backend, /event_type: isRetroactiveCreate \? "work_order_backdated_created"/,
   "A emissão retroativa deve deixar evento próprio na trilha.");
 assert.match(backend, /work_order_backdated_created[\s\S]*?OS criada retroativamente/,

@@ -10291,7 +10291,9 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
         function agendamentoOSFicouNoPassado(value, now = new Date()) {
             const scheduled = value instanceof Date ? value : new Date(value);
             if (Number.isNaN(scheduled.getTime())) return false;
-            return scheduled.getTime() < now.getTime();
+            // O campo datetime-local trabalha com precisão de minuto.
+            // Segundos decorridos durante o preenchimento não são retroatividade.
+            return Math.floor(scheduled.getTime() / 60000) < Math.floor(now.getTime() / 60000);
         }
 
         function atualizarAvisoAgendamentoOS() {
@@ -10331,7 +10333,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             // O serviço é legado e opcional na nova emissão. Mantemos a leitura
             // para preservar valor/compatibilidade quando alguém o preencher.
             const srvId = String(document.getElementById('os-select-servico')?.value || '').trim();
-            const scheduledValue = String(document.getElementById('os-scheduled-at')?.value || '').trim();
+            const scheduleInput = document.getElementById('os-scheduled-at');
+            // O horário automático representa o instante da emissão, não o momento
+            // em que a tela foi aberta. Atualize no clique de envio.
+            // Uma data escolhida manualmente permanece intocada.
+            if (scheduleInput && scheduleInput.dataset.userEdited !== 'true') {
+                scheduleInput.value = formatarDataHoraInputLocal(new Date());
+                atualizarAvisoAgendamentoOS();
+            }
+            const scheduleWasManuallyEdited = scheduleInput?.dataset.userEdited === 'true';
+            const scheduledValue = String(scheduleInput?.value || '').trim();
             const scheduledDate = scheduledValue ? new Date(scheduledValue) : null;
             if (!scheduledDate || Number.isNaN(scheduledDate.getTime())) {
                 alert('Informe uma data e hora válidas para o atendimento.');
@@ -10369,6 +10380,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 protocolo: null,
                 data: scheduledDate.toLocaleDateString('pt-BR'),
                 scheduledAt: scheduledDate.toISOString(),
+                scheduledAtManuallyEdited: scheduleWasManuallyEdited,
                 retroactiveConfirmed,
                 clienteId: cliId,
                 equipamentoId: equipId,
