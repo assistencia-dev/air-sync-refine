@@ -7,7 +7,8 @@ new vm.Script(source, { filename: "public/dbs-control-import.js" });
 const start = source.indexOf("    function client(name){");
 const end = source.indexOf("    function esc(v)", start);
 assert.ok(start >= 0 && end > start, "Os resolvedores de cliente/equipamento devem existir.");
-const resolverSource = source.slice(start, end) + `
+const helpers = source.slice(source.indexOf("    const norm="), start);
+const resolverSource = helpers + source.slice(start, end) + `
 this.resolveClient = client;
 this.resolveEquipment = equipment;
 this.equipmentCandidates = equipmentCandidates;
