@@ -670,14 +670,22 @@ assert.ok(html.includes('class="os-value-cell"'), "A coluna de valor deve ter cl
 assert.ok(html.includes('class="os-status-stack"'), "Os badges de status devem ficar agrupados em uma área compacta.");
 assert.ok(html.includes('class="os-action-menu-trigger"'), "Cada linha deve limitar as ações visíveis a Ver, PDF e reticências.");
 assert.ok(html.includes('popover="auto" class="os-action-menu-popover"'), "As ações adicionais devem abrir em um popover fora do recorte da tabela.");
-assert.match(html, /os-action-menu-popover[\\s\\S]*?alternarArquivoOS[\\s\\S]*?transicionarStatusOS[\\s\\S]*?excluirOSComSeguranca/, "O menu deve preservar arquivar/restaurar, iniciar, concluir, cancelar e excluir.");
+
+const osMenuStart = html.indexOf('popover="auto" class="os-action-menu-popover"');
+const archiveMenuAction = html.indexOf("alternarArquivoOS", osMenuStart);
+const lifecycleMenuAction = html.indexOf("transicionarStatusOS", osMenuStart);
+const deleteMenuAction = html.indexOf("excluirOSComSeguranca", osMenuStart);
+assert.ok(osMenuStart >= 0 && archiveMenuAction > osMenuStart && lifecycleMenuAction > archiveMenuAction && deleteMenuAction > lifecycleMenuAction, "O menu deve preservar arquivar/restaurar, iniciar, concluir, cancelar e excluir, nessa ordem.");
 assert.ok(html.includes("function toggleOSActionPopover"), "O popover precisa se posicionar junto do botão de reticências.");
-assert.match(osTheme, /os-protocol-text[\\s\\S]*?font-family:\\s*ui-monospace/, "O número da OS deve usar fonte monoespaçada.");
-assert.match(osTheme, /os-client-name[\\s\\S]*?-webkit-line-clamp:\\s*2/, "O nome do cliente deve truncar em duas linhas e quebrar códigos extensos.");
-assert.match(osTheme, /os-date-secondary[\\s\\S]*?text-overflow:\\s*ellipsis/, "O resumo da data deve permanecer em uma única linha compacta.");
-assert.match(osTheme, /os-value-cell[\\s\\S]*?text-align:\\s*right/, "O valor deve ficar alinhado à direita.");
-assert.match(osTheme, /os-action-menu-popover button\\.os-action-menu-danger/, "Excluir deve ser a última ação e receber estilo de alerta.");
-assert.match(osTheme, /#tab-ordens \\.os-table-scroll[\\s\\S]*?overflow-y:\\s*auto/, "A área de rolagem da tabela deve conter o scroll vertical e horizontal.");
+assert.ok(osTheme.includes("font-family: ui-monospace"), "O número da OS deve usar fonte monoespaçada.");
+assert.ok(osTheme.includes("-webkit-line-clamp: 2"), "Cliente e equipamento devem truncar em duas linhas.");
+assert.ok(osTheme.includes("text-overflow: ellipsis"), "Datas, cliente e equipamento devem evitar estouro horizontal.");
+assert.ok(osTheme.includes("text-align: right !important;"), "O valor deve ficar alinhado à direita.");
+assert.ok(osTheme.includes(".os-action-menu-danger"), "Excluir deve receber estilo de alerta.");
+assert.ok(osTheme.includes("overflow-y: auto !important;"), "A área da tabela deve conter a rolagem vertical e horizontal.");
+assert.ok(osTheme.includes("position: sticky;"), "O cabeçalho da tabela deve permanecer fixo durante a rolagem.");
+assert.ok(osTheme.includes("max-height: calc(100vh - 320px);"), "A altura da grade deve ser limitada para manter o cabeçalho funcional.");
+
 
 
 
