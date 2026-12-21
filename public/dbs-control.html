@@ -4341,7 +4341,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                         <section class="os-premium-schedule-panel" aria-label="Agendamento da ordem de serviço">
                             <div class="form-group">
                                 <label for="os-scheduled-at">Data e hora do atendimento</label>
-                                <input id="os-scheduled-at" type="datetime-local" step="60" required oninput="this.dataset.userEdited=\'true\'; atualizarAvisoAgendamentoOS()" onchange="this.dataset.userEdited=\'true\'; atualizarAvisoAgendamentoOS()" aria-describedby="os-scheduled-at-help">
+                                <input id="os-scheduled-at" type="datetime-local" step="60" required oninput="this.dataset.userEdited='true'; atualizarAvisoAgendamentoOS()" onchange="this.dataset.userEdited='true'; atualizarAvisoAgendamentoOS()" aria-describedby="os-scheduled-at-help">
                                 <small id="os-scheduled-at-help">Preenchida automaticamente com o momento atual. Altere somente quando necessário.</small>
                                 <p id="os-scheduled-at-feedback" role="status" aria-live="polite"></p>
                             </div>
