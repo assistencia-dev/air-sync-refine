@@ -665,7 +665,7 @@ assert.ok(html.includes('class="os-date-secondary"'), "A linha de data deve resu
 assert.ok(html.includes("const dateTooltip ="), "O tooltip da data deve incluir agendamento, criação, início e conclusão.");
 assert.ok(html.includes('class="os-client-name" title='), "O nome completo do cliente deve continuar disponível no tooltip.");
 assert.ok(html.includes('os-equipment-summary" title="${escDbsControl(equipmentTooltip)}"'), "Todos os equipamentos e metadados devem continuar acessíveis pelo tooltip.");
-assert.ok(html.includes('class="os-type-pill" title='), "O tipo de OS deve ser exibido em pill compacta com o rótulo completo no tooltip.");
+assert.ok(html.includes('os-type-pill" title='), "O tipo de OS deve ser exibido em pill compacta com o rótulo completo no tooltip.");
 assert.ok(html.includes('class="os-value-cell"'), "A coluna de valor deve ter classe de alinhamento tabular à direita.");
 assert.ok(html.includes('class="os-status-stack"'), "Os badges de status devem ficar agrupados em uma área compacta.");
 assert.ok(html.includes('class="os-action-menu-trigger"'), "Cada linha deve limitar as ações visíveis a Ver, PDF e reticências.");
