@@ -7163,9 +7163,9 @@ async function getDbsControlClientProfileVisibleIds(
     .in("id", baseIds);
   if (basesError) throw new Error("Não foi possível validar as empresas dos clientes: " + basesError.message);
   const companiesByClient = new Map<string, Set<string>>();
-  const activeBaseCompany = new Map((bases ?? [])
+  const activeBaseCompany = new Map<string, string>((bases ?? [])
     .filter((base: any) => normalizeDbsStatus(base.status) === "ativo")
-    .map((base: any) => [String(base.id), String(base.company_id ?? "")]));
+    .map((base: any): [string, string] => [String(base.id), String(base.company_id ?? "")]));
   for (const link of links ?? []) {
     const companyId = activeBaseCompany.get(String(link.base_id ?? ""));
     if (!companyId) continue;
