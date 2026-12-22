@@ -7019,6 +7019,10 @@ export const fulfillDbsMaterialRequest = createServerFn({ method: "POST" })
 type DbsControlClientProfileAction =
   | "load"
   | "list_due_reminders"
+  | "central_list"
+  | "update_note"
+  | "list_note_history"
+  | "update_reminder"
   | "create_note"
   | "create_reminder"
   | "complete_reminder"
@@ -7037,6 +7041,8 @@ type DbsControlClientProfileInput = {
   details?: string;
   dueAt?: string;
   reminderId?: string;
+  noteId?: string;
+  reminderStatus?: "pending" | "cancelled";
   checklistId?: string;
   checklistItems?: string[];
   items?: Array<{ id: string; label: string; completed: boolean }>;
@@ -7124,14 +7130,54 @@ async function assertDbsControlClientProfileWorkOrder(
   if (!data || data.deleted_at) throw new Error("A OS selecionada não pertence a este cliente ou foi excluída.");
 }
 
+async function getDbsControlClientProfileVisibleIds(
+  user: DbsControlUser,
+  scope: { scopeKey: string; ownerUserId: string; companyId: string | null },
+  clientIds: string[],
+) {
+  const uniqueIds = [...new Set(clientIds.map(String).filter(Boolean))];
+  if (user.role_key !== "ADMIN_OPERACIONAL") return new Set(uniqueIds);
+  if (!scope.companyId) {
+    throw new Error("A conta ADMIN_OPERACIONAL não possui empresa vinculada; a central foi bloqueada por segurança.");
+  }
+  if (!uniqueIds.length) return new Set<string>();
+  const { data: links, error: linksError } = await (supabaseAdmin as any)
+    .from("dbs_control_base_clients")
+    .select("client_id,base_id")
+    .in("client_id", uniqueIds);
+  if (linksError) throw new Error("Não foi possível validar o escopo dos clientes: " + linksError.message);
+  const baseIds = [...new Set((links ?? []).map((row: any) => String(row.base_id ?? "")).filter(Boolean))];
+  if (!baseIds.length) return new Set<string>();
+  const { data: bases, error: basesError } = await (supabaseAdmin as any)
+    .from("dbs_control_bases")
+    .select("id,company_id,status")
+    .in("id", baseIds);
+  if (basesError) throw new Error("Não foi possível validar as empresas dos clientes: " + basesError.message);
+  const companiesByClient = new Map<string, Set<string>>();
+  const activeBaseCompany = new Map((bases ?? [])
+    .filter((base: any) => normalizeDbsStatus(base.status) === "ativo")
+    .map((base: any) => [String(base.id), String(base.company_id ?? "")]));
+  for (const link of links ?? []) {
+    const companyId = activeBaseCompany.get(String(link.base_id ?? ""));
+    if (!companyId) continue;
+    const clientId = String(link.client_id ?? "");
+    if (!companiesByClient.has(clientId)) companiesByClient.set(clientId, new Set());
+    companiesByClient.get(clientId)!.add(companyId);
+  }
+  return new Set([...companiesByClient.entries()]
+    .filter(([, companies]) => companies.size === 1 && companies.has(String(scope.companyId)))
+    .map(([clientId]) => clientId));
+}
+
 export const manageDbsControlClientProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: any): DbsControlClientProfileInput => {
     const action = String(input?.action ?? "") as DbsControlClientProfileAction;
     const clientId = clientProfileOptionalUuid(input?.clientId, "Cliente");
-    if (action !== "list_due_reminders" && !clientId) throw new Error("Cliente inválido.");
+    if (!["list_due_reminders", "central_list"].includes(action) && !clientId) throw new Error("Cliente inválido.");
     const supported: DbsControlClientProfileAction[] = [
-      "load", "list_due_reminders", "create_note", "create_reminder", "complete_reminder", "mark_reminder_notified",
+      "load", "list_due_reminders", "central_list", "update_note", "list_note_history", "update_reminder",
+      "create_note", "create_reminder", "complete_reminder", "mark_reminder_notified",
       "create_checklist", "update_checklist", "create_part_followup", "update_part_followup",
     ];
     if (!supported.includes(action)) throw new Error("Ação do perfil do cliente inválida.");
@@ -7148,6 +7194,23 @@ export const manageDbsControlClientProfile = createServerFn({ method: "POST" })
       if (!Number.isFinite(dueAt.getTime())) throw new Error("Data e hora do lembrete inválidas.");
       result.dueAt = dueAt.toISOString();
       result.details = String(input?.details ?? "").trim().slice(0, 3000);
+    } else if (action === "update_note" || action === "list_note_history") {
+      const noteId = clientProfileOptionalUuid(input?.noteId, "Anotação");
+      if (!noteId) throw new Error("Anotação inválida.");
+      result.noteId = noteId;
+      if (action === "update_note") result.content = clientProfileRequiredText(input?.content, "Anotação", 6000);
+    } else if (action === "update_reminder") {
+      const reminderId = clientProfileOptionalUuid(input?.reminderId, "Lembrete");
+      if (!reminderId) throw new Error("Lembrete inválido.");
+      const dueAt = new Date(String(input?.dueAt ?? ""));
+      if (!Number.isFinite(dueAt.getTime())) throw new Error("Data e hora do lembrete inválidas.");
+      const reminderStatus = String(input?.reminderStatus ?? "pending");
+      if (!["pending", "cancelled"].includes(reminderStatus)) throw new Error("Situação do lembrete inválida.");
+      result.reminderId = reminderId;
+      result.title = clientProfileRequiredText(input?.title, "Lembrete", 180);
+      result.details = String(input?.details ?? "").trim().slice(0, 3000);
+      result.dueAt = dueAt.toISOString();
+      result.reminderStatus = reminderStatus as "pending" | "cancelled";
     } else if (action === "complete_reminder" || action === "mark_reminder_notified") {
       const reminderId = clientProfileOptionalUuid(input?.reminderId, "Lembrete");
       if (!reminderId) throw new Error("Lembrete inválido.");
@@ -7203,6 +7266,28 @@ export const manageDbsControlClientProfile = createServerFn({ method: "POST" })
     const scope = await resolveDbsControlScope(user);
     const admin = supabaseAdmin as any;
 
+    if (data.action === "central_list") {
+      const [notesResult, remindersResult] = await Promise.all([
+        admin.from("dbs_control_client_notes")
+          .select("id,client_id,work_order_id,content,created_by_user_id,created_at,updated_at,updated_by_user_id")
+          .eq("scope_key", scope.scopeKey).order("created_at", { ascending: false }).limit(500),
+        admin.from("dbs_control_client_reminders")
+          .select("id,client_id,work_order_id,title,details,due_at,status,created_by_user_id,assigned_to_user_id,notified_at,completed_at,created_at,updated_at")
+          .eq("scope_key", scope.scopeKey).order("due_at", { ascending: false }).limit(500),
+      ]);
+      if (notesResult.error) throw new Error("Não foi possível carregar as anotações: " + notesResult.error.message);
+      if (remindersResult.error) throw new Error("Não foi possível carregar os lembretes: " + remindersResult.error.message);
+      const notesRows = notesResult.data ?? [];
+      const reminderRows = remindersResult.data ?? [];
+      const visibleIds = await getDbsControlClientProfileVisibleIds(
+        user, scope, [...notesRows, ...reminderRows].map((row: any) => String(row.client_id ?? "")),
+      );
+      return {
+        notes: notesRows.filter((row: any) => visibleIds.has(String(row.client_id))),
+        reminders: reminderRows.filter((row: any) => visibleIds.has(String(row.client_id))),
+      };
+    }
+
     if (data.action === "list_due_reminders") {
       const { data: reminders, error } = await admin.from("dbs_control_client_reminders")
         .select("id,client_id,work_order_id,title,details,due_at,status,notified_at")
@@ -7248,6 +7333,56 @@ export const manageDbsControlClientProfile = createServerFn({ method: "POST" })
         checklists: checklists.data ?? [],
         partFollowups: partFollowups.data ?? [],
       };
+    }
+
+    if (data.action === "update_note") {
+      const { data: row, error } = await admin.from("dbs_control_client_notes")
+        .update({
+          content: data.content,
+          updated_at: new Date().toISOString(),
+          updated_by_user_id: user.id,
+        })
+        .eq("id", data.noteId).eq("scope_key", scope.scopeKey).eq("client_id", data.clientId)
+        .select("id,client_id,work_order_id,content,created_by_user_id,created_at,updated_at,updated_by_user_id").maybeSingle();
+      if (error) throw new Error("Não foi possível atualizar a anotação: " + error.message);
+      if (!row) throw new Error("A anotação não existe mais ou pertence a outro cliente.");
+      return { note: row };
+    }
+
+    if (data.action === "list_note_history") {
+      const { data: note, error: noteError } = await admin.from("dbs_control_client_notes")
+        .select("id")
+        .eq("id", data.noteId).eq("scope_key", scope.scopeKey).eq("client_id", data.clientId)
+        .maybeSingle();
+      if (noteError) throw new Error("Não foi possível validar a anotação: " + noteError.message);
+      if (!note) throw new Error("A anotação não existe ou não está disponível neste perfil.");
+      const { data: revisions, error } = await admin.from("dbs_control_client_note_revisions")
+        .select("id,previous_content,changed_by_user_id,created_at")
+        .eq("note_id", data.noteId).eq("scope_key", scope.scopeKey)
+        .order("created_at", { ascending: false }).limit(100);
+      if (error) throw new Error("Não foi possível consultar o histórico da anotação: " + error.message);
+      return { revisions: revisions ?? [] };
+    }
+
+    if (data.action === "update_reminder") {
+      const changes: Record<string, unknown> = {
+        title: data.title,
+        details: data.details || null,
+        due_at: data.dueAt,
+        status: data.reminderStatus,
+        completed_at: null,
+        updated_at: new Date().toISOString(),
+        updated_by_user_id: user.id,
+      };
+      if (data.reminderStatus === "pending") changes.notified_at = null;
+      const { data: row, error } = await admin.from("dbs_control_client_reminders")
+        .update(changes)
+        .eq("id", data.reminderId).eq("scope_key", scope.scopeKey).eq("client_id", data.clientId)
+        .select("id,client_id,work_order_id,title,details,due_at,status,created_by_user_id,assigned_to_user_id,notified_at,completed_at,created_at,updated_at")
+        .maybeSingle();
+      if (error) throw new Error("Não foi possível atualizar o lembrete: " + error.message);
+      if (!row) throw new Error("O lembrete não existe mais ou pertence a outro cliente.");
+      return { reminder: row };
     }
 
     if (data.action === "create_note") {
