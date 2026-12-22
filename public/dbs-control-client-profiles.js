@@ -409,12 +409,18 @@
       return;
     }
     const isNote = activityCenterCreateMode === "note";
+    const formKind = isNote ? "create-note" : "create-reminder";
+    const existingForm = host.querySelector("form[data-cp-center-form]");
+    if (existingForm && existingForm.dataset.cpCenterForm === formKind) {
+      updateActivityCenterClientOptions(existingForm);
+      return;
+    }
     const clients = activityCenterData.clients.slice().sort((a, b) =>
       clientName(a).localeCompare(clientName(b), "pt-BR")
     );
     const dueAt = toLocalDateTime();
     host.innerHTML =
-      '<form class="dbs-cp-center-create-form" data-cp-center-form="' + (isNote ? "create-note" : "create-reminder") + '">' +
+      '<form class="dbs-cp-center-create-form" data-cp-center-form="' + formKind + '">' +
         '<div class="dbs-cp-center-create-heading"><div><strong>' + (isNote ? "Nova anotação" : "Novo lembrete") + '</strong>' +
           '<span>Escolha o cliente aqui mesmo, sem abrir o perfil.</span></div>' +
           '<button type="button" class="dbs-cp-center-create-dismiss" data-cp-center-action="cancel-create" aria-label="Fechar formulário">×</button></div>' +
