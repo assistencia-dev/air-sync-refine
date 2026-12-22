@@ -7272,14 +7272,23 @@ export const manageDbsControlClientProfile = createServerFn({ method: "POST" })
     }
 
     if (data.action === "complete_reminder" || data.action === "mark_reminder_notified") {
-      const update = data.action === "complete_reminder"
-        ? { status: "completed", completed_at: new Date().toISOString(), updated_at: new Date().toISOString(), updated_by_user_id: user.id }
-        : { notified_at: new Date().toISOString(), updated_at: new Date().toISOString(), updated_by_user_id: user.id };
-      const { data: row, error } = await admin.from("dbs_control_client_reminders")
-        .update(update).eq("id", data.reminderId).eq("scope_key", scope.scopeKey).eq("client_id", data.clientId)
+      const isAcknowledgement = data.action === "mark_reminder_notified";
+      const update = isAcknowledgement
+        ? { notified_at: new Date().toISOString(), updated_at: new Date().toISOString(), updated_by_user_id: user.id }
+        : { status: "completed", completed_at: new Date().toISOString(), updated_at: new Date().toISOString(), updated_by_user_id: user.id };
+      let reminderUpdate = admin.from("dbs_control_client_reminders")
+        .update(update)
+        .eq("id", data.reminderId)
+        .eq("scope_key", scope.scopeKey)
+        .eq("client_id", data.clientId)
+        .eq("status", "pending");
+      if (isAcknowledgement) {
+        reminderUpdate = reminderUpdate.eq("assigned_to_user_id", user.id).is("notified_at", null);
+      }
+      const { data: row, error } = await reminderUpdate
         .select("id,status,notified_at,completed_at,updated_at").maybeSingle();
       if (error) throw new Error("Não foi possível atualizar o lembrete: " + error.message);
-      if (!row) throw new Error("O lembrete não existe mais ou pertence a outro perfil.");
+      if (!row) throw new Error("O lembrete não está pendente, não pertence a este usuário ou já foi notificado.");
       return { reminder: row };
     }
 
@@ -7298,10 +7307,27 @@ export const manageDbsControlClientProfile = createServerFn({ method: "POST" })
     }
 
     if (data.action === "update_checklist") {
-      const allCompleted = (data.items ?? []).every((item) => item.completed);
+      const { data: existing, error: existingError } = await admin.from("dbs_control_client_checklists")
+        .select("items")
+        .eq("id", data.checklistId)
+        .eq("scope_key", scope.scopeKey)
+        .eq("client_id", data.clientId)
+        .eq("version", data.version)
+        .maybeSingle();
+      if (existingError) throw new Error("Não foi possível conferir a versão do checklist: " + existingError.message);
+      if (!existing) throw new Error("O checklist foi atualizado em outro acesso. Recarregue o perfil antes de marcar os itens.");
+      const existingItems = Array.isArray(existing.items) ? existing.items : [];
+      const incomingItems = data.items ?? [];
+      const existingById = new Map(existingItems.map((item: any) => [String(item?.id ?? ""), String(item?.label ?? "")]));
+      if (incomingItems.length !== existingItems.length || incomingItems.some((item) =>
+        !existingById.has(item.id) || existingById.get(item.id) !== item.label
+      )) {
+        throw new Error("O checklist permite marcar ou desmarcar itens existentes; a lista original não pode ser substituída.");
+      }
+      const allCompleted = incomingItems.every((item) => item.completed);
       const { data: row, error } = await admin.from("dbs_control_client_checklists")
         .update({
-          items: data.items, status: allCompleted ? "completed" : "active",
+          items: incomingItems, status: allCompleted ? "completed" : "active",
           version: Number(data.version) + 1, updated_at: new Date().toISOString(), updated_by_user_id: user.id,
         }).eq("id", data.checklistId).eq("scope_key", scope.scopeKey).eq("client_id", data.clientId).eq("version", data.version)
         .select("id,work_order_id,title,items,status,version,updated_at").maybeSingle();
