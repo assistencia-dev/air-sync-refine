@@ -10,6 +10,7 @@ const route = read("src/routes/_authenticated/dbs-control.tsx");
 const functions = read("src/lib/dbs-control.functions.ts");
 const migration = read("supabase/migrations/20261222163122_dbs_control_client_profiles.sql");
 const aclMigration = read("supabase/migrations/20261222163200_dbs_control_client_profile_service_acl_guard.sql");
+const activityMigration = read("supabase/migrations/20261222172500_dbs_control_client_activity_center.sql");
 
 new vm.Script(ui, { filename: "public/dbs-control-client-profiles.js" });
 
@@ -33,6 +34,20 @@ assert.match(ui, /function openProfile\s*\(/);
 assert.match(ui, /DBS_CONTROL_CLIENT_PROFILE_REQUEST/);
 assert.match(ui, /DBS_CONTROL_CLIENT_PROFILE_RESULT/);
 assert.match(ui, /function applyOrderFilters\s*\(/);
+assert.match(ui, /function ensureClientGridTools\s*\(/);
+assert.match(ui, /dbs-cp-client-group/);
+assert.match(ui, /dbs-cp-client-sort/);
+assert.match(ui, /dbs-cp-client-activity/);
+assert.match(ui, /Central de atividades/);
+assert.match(ui, /function applyClientGridEnhancements\s*\(/);
+assert.match(ui, /function openActivityCenter\s*\(/);
+assert.match(ui, /function renderActivityCenter\s*\(/);
+assert.match(ui, /central_list/);
+assert.match(ui, /update_note/);
+assert.match(ui, /list_note_history/);
+assert.match(ui, /update_reminder/);
+assert.match(ui, /completeActivityReminder/);
+assert.match(ui, /activityCenterHistory/);
 assert.match(ui, /concluida_com_pendencia/);
 assert.match(ui, /getOrders\(activeClient\.id\)/);
 assert.match(ui, /window\.abrirVisualizacaoOS/);
@@ -86,6 +101,16 @@ for (const table of [
 assert.ok(aclMigration.includes("revoke all on table") && aclMigration.includes("from service_role;"), "A ACL deve revogar privilégios anteriores do service_role.");
 assert.ok(aclMigration.includes("grant select, insert, update on table") && aclMigration.includes("to service_role;"), "A ACL deve conceder somente leitura/inclusão/atualização.");
 assert.doesNotMatch(aclMigration, /grant [^;]*delete|grant [^;]*truncate/i);
+assert.match(activityMigration, /add column if not exists updated_at/i);
+assert.match(activityMigration, /create table if not exists public\.dbs_control_client_note_revisions/i);
+assert.match(activityMigration, /enable row level security/i);
+assert.match(activityMigration, /grant select, insert on table public\.dbs_control_client_note_revisions to service_role/i);
+assert.match(activityMigration, /after update of content on public\.dbs_control_client_notes/i);
+assert.match(activityMigration, /trg_dbs_control_client_note_revision/i);
+assert.doesNotMatch(activityMigration, /\b(?:truncate|delete\s+from|drop\s+table)\b/i);
+assert.match(activityMigration, /revoke all on table[\s\S]*from service_role/i);
+assert.match(activityMigration, /grant select, insert, update on table[\s\S]*to service_role/i);
+assert.doesNotMatch(activityMigration, /grant [^;]*delete|grant [^;]*truncate/i);
 
 
 const guardStart = functions.indexOf("async function assertDbsControlClientProfileClient");
@@ -107,6 +132,12 @@ assert.match(guards, /companyIds\.size !== 1/);
 assert.match(action, /\.eq\("version", data\.version\)/,
   "A edição do checklist deve usar controle otimista de versão.");
 assert.match(action, /list_due_reminders/);
+assert.match(action, /central_list/);
+assert.match(action, /getDbsControlClientProfileVisibleIds/);
+assert.match(action, /update_note/);
+assert.match(action, /list_note_history/);
+assert.match(action, /update_reminder/);
+assert.match(action, /dbs_control_client_note_revisions/);
 assert.match(action, /assigned_to_user_id", user\.id/);
 assert.match(action, /existingById/);
 assert.match(action, /lista original não pode ser substituída/);
