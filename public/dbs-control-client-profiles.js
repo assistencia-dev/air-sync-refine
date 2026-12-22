@@ -432,7 +432,7 @@
         const items = Array.isArray(checklist.items) ? checklist.items : [];
         const done = items.filter((item) => item.completed === true).length;
         return '<article class="dbs-cp-checklist"><div class="dbs-cp-record-top"><div><strong>' + esc(checklist.title) +
-          '</strong><span class="dbs-cp-checklist-progress">' + done + " de " + items.length + " concluídos</span></div><time>' + esc(dateTime(checklist.created_at)) + '</time></div>' +
+          '</strong><span class="dbs-cp-checklist-progress">' + done + " de " + items.length + ' concluídos</span></div><time>' + esc(dateTime(checklist.created_at)) + '</time></div>' +
           (checklist.work_order_id ? '<small>OS ' + esc(orderTitle(checklist.work_order_id)) + '</small>' : '') +
           '<div class="dbs-cp-checklist-items">' + items.map((item) =>
             '<label class="dbs-cp-check-item"><input type="checkbox" data-checklist-id="' + esc(checklist.id) + '" data-cp-checklist-item="' + esc(item.id) + '"' + (item.completed ? " checked" : "") + '><span>' + esc(item.label) + '</span></label>'
