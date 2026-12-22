@@ -415,9 +415,6 @@
       updateActivityCenterClientOptions(existingForm);
       return;
     }
-    const clients = activityCenterData.clients.slice().sort((a, b) =>
-      clientName(a).localeCompare(clientName(b), "pt-BR")
-    );
     const dueAt = toLocalDateTime();
     host.innerHTML =
       '<form class="dbs-cp-center-create-form" data-cp-center-form="' + formKind + '">' +
@@ -444,6 +441,7 @@
     const search = norm(form.querySelector("#dbs-cp-create-client-search")?.value || "");
     const select = form.querySelector('select[name="clientId"]');
     if (!select) return;
+    const selectedClientId = select.value;
     const clients = activityCenterData.clients.slice();
     const filtered = search.length ? clients.filter((client) =>
       norm([client.trade_name, client.legal_name, client.cnpj, client.address].join(" ")).includes(search)
@@ -458,6 +456,9 @@
         return '<option value="' + esc(client.id) + '">' + esc(label + (detail ? " — " + detail : "")) + '</option>';
       }).join("") +
       (filtered.length > shown.length ? '<option value="" disabled>Mais de 60 resultados. Refine a busca.</option>' : "");
+    if (selectedClientId && shown.some((client) => String(client.id) === selectedClientId)) {
+      select.value = selectedClientId;
+    }
   }
 
   function renderActivityCenter() {
