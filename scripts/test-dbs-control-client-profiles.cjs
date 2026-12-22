@@ -106,6 +106,8 @@ assert.match(activityMigration, /create table if not exists public\.dbs_control_
 assert.match(activityMigration, /enable row level security/i);
 assert.match(activityMigration, /grant select, insert on table public\.dbs_control_client_note_revisions to service_role/i);
 assert.match(activityMigration, /after update of content on public\.dbs_control_client_notes/i);
+assert.match(activityMigration, /set search_path = pg_catalog, public\\s+as \\$\\$[\\s\\S]*?end;\\s+\\$\\$;/i);
+assert.doesNotMatch(activityMigration, /\\n\\$;\\n/);
 assert.match(activityMigration, /trg_dbs_control_client_note_revision/i);
 assert.match(activityMigration, /revoke all on function public\.dbs_control_client_note_revision_on_update\(\)[\s\S]*from public, anon, authenticated/i);
 assert.match(activityMigration, /grant execute on function public\.dbs_control_client_note_revision_on_update\(\)[\s\S]*to service_role/i);
