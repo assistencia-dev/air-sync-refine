@@ -41,7 +41,8 @@
   let activeClient = null;
   let profileData = { notes: [], reminders: [], checklists: [], partFollowups: [] };
   let activeTab = "orders";
-  let reminderTimer = null;
+  let reminderPollTimer = null;
+  let reminderPollInFlight = false;
   let notifiedInSession = new Set();
 
   function request(action, clientId, payload) {
@@ -517,61 +518,85 @@
       profileData.partFollowups = Array.isArray(profileData.partFollowups) ? profileData.partFollowups : [];
       refreshSummary();
       setTab(activeTab);
-      await notifyDueReminders();
+      void pollDueReminders();
       setSaveState("Dados atualizados");
     } catch (error) {
       if (content) content.innerHTML = '<div class="dbs-cp-error"><strong>Não foi possível carregar o perfil.</strong><p>' +
         esc(error.message) + '</p><p>O cadastro do cliente e as ordens de serviço não foram alterados.</p><button type="button" class="dbs-cp-secondary" data-cp-action="retry-load">Tentar novamente</button></div>';
       setSaveState("");
     }
-    window.clearInterval(reminderTimer);
-    reminderTimer = window.setInterval(() => { if (!modal.hidden) void notifyDueReminders(); }, 60000);
+    void pollDueReminders();
   }
 
   function closeProfile() {
     const modal = document.getElementById("dbs-client-profile-modal");
     if (modal) modal.hidden = true;
     document.body.classList.remove("dbs-cp-modal-open");
-    window.clearInterval(reminderTimer);
-    reminderTimer = null;
     activeClient = null;
   }
 
-  async function notifyDueReminders() {
-    if (!activeClient) return;
-    const due = profileData.reminders.filter((reminder) =>
-      reminder.status === "pending" &&
-      new Date(reminder.due_at).getTime() <= Date.now() &&
-      !reminder.notified_at &&
-      !notifiedInSession.has(String(reminder.id))
-    );
-    if (!due.length) return;
-    const permission = "Notification" in window ? Notification.permission : "unsupported";
-    if (permission === "granted") {
-      for (const reminder of due) {
+  async function pollDueReminders() {
+    if (reminderPollInFlight) return;
+    reminderPollInFlight = true;
+    try {
+      const result = await request("list_due_reminders", "", {});
+      const due = Array.isArray(result.reminders) ? result.reminders : [];
+      const fresh = due.filter((reminder) =>
+        !reminder.notified_at && !notifiedInSession.has(String(reminder.id))
+      );
+      if (!fresh.length) return;
+      const permission = "Notification" in window ? Notification.permission : "unsupported";
+      for (const reminder of fresh) {
+        const client = (Array.isArray(state().clientes) ? state().clientes : [])
+          .find((row) => String(row.id) === String(reminder.client_id));
+        const clientName = client?.nome || client?.legal_name || client?.trade_name || "Cliente DBS Air";
+        const order = getOrders(reminder.client_id).find((row) => String(row.id) === String(reminder.work_order_id));
+        const osText = reminder.work_order_id ? " · OS " + (order ? osLabel(order) : "vinculada") : "";
+        let delivered = false;
         try {
           const title = "Lembrete DBS Air · " + reminder.title;
           const options = {
-            body: (activeClient.nome || activeClient.legal_name || "Cliente") + " · " +
-              (reminder.details || "Acompanhamento agendado") +
-              (reminder.work_order_id ? " · OS " + orderTitle(reminder.work_order_id) : ""),
+            body: clientName + " · " + (reminder.details || "Acompanhamento agendado") + osText,
             tag: "dbs-client-reminder-" + reminder.id,
             renotify: false
           };
-          const registration = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null;
-          if (registration && typeof registration.showNotification === "function") await registration.showNotification(title, options);
-          else new Notification(title, options);
-          notifiedInSession.add(String(reminder.id));
-          await request("mark_reminder_notified", activeClient.id, { reminderId: reminder.id });
-          reminder.notified_at = new Date().toISOString();
+          if (permission === "granted") {
+            const registration = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null;
+            if (registration && typeof registration.showNotification === "function") await registration.showNotification(title, options);
+            else new Notification(title, options);
+            delivered = true;
+          } else {
+            toast("Lembrete: " + reminder.title + " · " + clientName + osText, "warning");
+            delivered = true;
+          }
         } catch (error) {
           console.warn("DBS client reminder notification:", error);
         }
+        if (!delivered) continue;
+        notifiedInSession.add(String(reminder.id));
+        try {
+          await request("mark_reminder_notified", reminder.client_id, { reminderId: reminder.id });
+          reminder.notified_at = new Date().toISOString();
+          if (activeClient && String(activeClient.id) === String(reminder.client_id)) {
+            const inProfile = profileData.reminders.find((row) => String(row.id) === String(reminder.id));
+            if (inProfile) inProfile.notified_at = reminder.notified_at;
+          }
+        } catch (error) {
+          console.warn("DBS reminder notification acknowledgement:", error);
+        }
       }
       renderRemindersIfActive();
-    } else {
-      toast(due.length + " lembrete(s) vencido(s) neste perfil. Ative as notificações para receber o alerta do navegador.", "warning");
+    } catch (error) {
+      console.warn("DBS client reminder polling:", error);
+    } finally {
+      reminderPollInFlight = false;
     }
+  }
+
+  function startReminderPolling() {
+    if (reminderPollTimer) return;
+    window.setTimeout(() => void pollDueReminders(), 1500);
+    reminderPollTimer = window.setInterval(() => void pollDueReminders(), 60000);
   }
 
   function renderRemindersIfActive() {
@@ -729,7 +754,7 @@
       Notification.requestPermission().then((permission) => {
         if (permission === "granted") {
           toast("Notificações ativadas neste navegador.", "success");
-          void notifyDueReminders();
+          void pollDueReminders();
         } else toast("A permissão de notificação não foi concedida.", "warning");
       });
     } else if (action.dataset.cpAction === "retry-load" && activeClient) {
@@ -742,11 +767,18 @@
   });
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", installClientRenderHook, { once: true });
+    document.addEventListener("DOMContentLoaded", () => {
+      installClientRenderHook();
+      startReminderPolling();
+    }, { once: true });
   } else {
     installClientRenderHook();
+    startReminderPolling();
   }
-  window.addEventListener("load", installClientRenderHook, { once: true });
+  window.addEventListener("load", () => {
+    installClientRenderHook();
+    startReminderPolling();
+  }, { once: true });
   [120, 500, 1200].forEach((delay) => window.setTimeout(installClientRenderHook, delay));
   window.dbsOpenClientProfile = openProfile;
 })();
