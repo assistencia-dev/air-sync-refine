@@ -9,7 +9,7 @@ import { MobileAdminNavigation } from "@/components/MobileAdminNavigation";
 import { DbsOperationalInventoryPage } from "@/components/DbsOperationalInventoryPage";
 import { DbsControlOfflinePreparation } from "@/components/DbsControlOfflinePreparation";
 import { supabase } from "@/integrations/supabase/client";
-import { applyDbsControlDelta, deleteDbsControlWorkOrder, getDbsControlCloudState, getDbsControlSyncCursor, getDbsControlDashboardSummary, auditDbsControlDatabase, uploadDbsControlOsAttachment, getDbsControlWorkOrderAudit, getDbsControlOperationalHistory, getDbsControlCatalogMasterData, saveDbsControlSiteMapCoordinates, geocodeDbsControlSiteAddress, saveDbsControlTechnicalResponsibilityProfile } from "@/lib/dbs-control.functions";
+import { applyDbsControlDelta, deleteDbsControlWorkOrder, getDbsControlCloudState, getDbsControlSyncCursor, getDbsControlDashboardSummary, auditDbsControlDatabase, uploadDbsControlOsAttachment, getDbsControlWorkOrderAudit, getDbsControlOperationalHistory, getDbsControlCatalogMasterData, saveDbsControlSiteMapCoordinates, geocodeDbsControlSiteAddress, saveDbsControlTechnicalResponsibilityProfile, manageDbsControlClientProfile } from "@/lib/dbs-control.functions";
 import {
   deleteDbsControlLocalSyncCommand,
   getDbsControlLocalSyncSummary,
@@ -2060,6 +2060,37 @@ function DbsControlPage() {
             type: "DBS_CONTROL_DB_AUDIT_RESULT",
             ok: false,
             error: err instanceof Error ? err.message : "Não foi possível auditar a base de produção.",
+          }, window.location.origin);
+        }
+        return;
+      }
+
+      if (msg.type === "DBS_CONTROL_CLIENT_PROFILE_REQUEST") {
+        const requestId = String(msg.requestId || "");
+        try {
+          if (employeeModeRef.current) {
+            throw new Error("Perfis de clientes estão disponíveis somente para a administração.");
+          }
+          const payload = msg.payload && typeof msg.payload === "object" && !Array.isArray(msg.payload)
+            ? msg.payload as Record<string, unknown>
+            : {};
+          const result = await manageDbsControlClientProfile({ data: {
+            ...payload,
+            action: String(msg.action || ""),
+            clientId: String(msg.clientId || ""),
+          } as any });
+          iframeRef.current?.contentWindow?.postMessage({
+            type: "DBS_CONTROL_CLIENT_PROFILE_RESULT",
+            requestId,
+            ok: true,
+            result,
+          }, window.location.origin);
+        } catch (error) {
+          iframeRef.current?.contentWindow?.postMessage({
+            type: "DBS_CONTROL_CLIENT_PROFILE_RESULT",
+            requestId,
+            ok: false,
+            error: error instanceof Error ? error.message : "Não foi possível atualizar o perfil do cliente.",
           }, window.location.origin);
         }
         return;
