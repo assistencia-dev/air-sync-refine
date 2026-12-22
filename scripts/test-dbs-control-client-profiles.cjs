@@ -81,7 +81,7 @@ for (const table of [
   "dbs_control_client_checklists",
   "dbs_control_client_part_followups",
 ]) {
-  assert.match(aclMigration, new RegExp("public\\\\." + table, "g"));
+  assert.ok(aclMigration.includes("public." + table), "A ACL complementar deve referenciar " + table + ".");
 }
 assert.match(aclMigration, /revoke all on table[\\s\\S]*?from service_role;/i);
 assert.match(aclMigration, /grant select, insert, update on table[\\s\\S]*?to service_role;/i);
