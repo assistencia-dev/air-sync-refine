@@ -28,6 +28,22 @@ for (const id of [
 assert.match(html, /function limparFiltrosOS\s*\(/,
   "A função original de limpar filtros deve permanecer.");
 
+
+assert.match(ui, /function installClientGridToolbar\s*\(/, "A grade deve receber controles próprios de organização.");
+assert.match(ui, /function applyClientGridControls\s*\(/, "Os filtros adicionais devem ser aplicados à grade sem alterar os dados.");
+for (const id of [
+  "dbs-cp-client-grid-group", "dbs-cp-client-grid-sort",
+  "dbs-cp-client-grid-equipment", "dbs-cp-client-grid-orders",
+]) {
+  assert.ok(ui.includes('id="' + id + '"'), "O controle de grade deve existir: " + id);
+}
+assert.match(ui, /Por letra do nome/);
+assert.match(ui, /Com histórico de OS/);
+assert.match(ui, /Mais equipamentos/);
+assert.match(css, /\.dbs-cp-client-grid-toolbar/);
+assert.match(css, /#cli-table-body > tr\.dbs-cp-client-group-row/);
+assert.match(css, /@media \(max-width:680px\)/);
+
 assert.match(ui, /function addProfileButtons\s*\(/);
 assert.match(ui, /function openProfile\s*\(/);
 assert.match(ui, /DBS_CONTROL_CLIENT_PROFILE_REQUEST/);

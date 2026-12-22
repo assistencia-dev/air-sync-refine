@@ -7,7 +7,7 @@
 
   const style = document.createElement("link");
   style.rel = "stylesheet";
-  style.href = "/dbs-control-client-profiles.css?v=20261222-profile-workspace-1";
+  style.href = "/dbs-control-client-profiles.css?v=20261222-client-grid-flex-1";
   document.head.appendChild(style);
 
   const state = () => {
@@ -111,16 +111,181 @@
     });
   }
 
+
+  function clientGridName(client, row) {
+    return text(client?.nome || client?.legal_name || client?.razaoSocial || client?.trade_name ||
+      row?.querySelector("td:first-child strong")?.textContent || "").trim();
+  }
+
+  function clientGridCountMap(items, getClientId, includeItem) {
+    const counts = new Map();
+    (Array.isArray(items) ? items : []).forEach((item) => {
+      if (includeItem && !includeItem(item)) return;
+      const clientId = text(getClientId(item));
+      if (!clientId) return;
+      counts.set(clientId, (counts.get(clientId) || 0) + 1);
+    });
+    return counts;
+  }
+
+  function installClientGridToolbar() {
+    const body = document.getElementById("cli-table-body");
+    const table = body?.closest("table");
+    const tableWrap = table?.parentElement;
+    if (!body || !tableWrap || !tableWrap.parentElement) return null;
+
+    let toolbar = document.getElementById("dbs-cp-client-grid-controls");
+    if (toolbar) return toolbar;
+
+    toolbar = document.createElement("section");
+    toolbar.id = "dbs-cp-client-grid-controls";
+    toolbar.className = "dbs-cp-client-grid-toolbar";
+    toolbar.setAttribute("aria-label", "Organização da grade de clientes");
+    toolbar.innerHTML =
+      '<div class="dbs-cp-client-grid-heading"><strong>Organizar clientes</strong><span>Combine agrupamento, ordenação e filtros sem alterar os cadastros.</span></div>' +
+      '<label class="dbs-cp-client-grid-field"><span>Agrupar</span><select id="dbs-cp-client-grid-group">' +
+        '<option value="none">Sem agrupamento</option><option value="initial">Por letra do nome</option></select></label>' +
+      '<label class="dbs-cp-client-grid-field"><span>Ordenar por</span><select id="dbs-cp-client-grid-sort">' +
+        '<option value="name-asc">Nome · A–Z</option><option value="name-desc">Nome · Z–A</option>' +
+        '<option value="equipment-desc">Mais equipamentos</option><option value="orders-desc">Mais OS no histórico</option></select></label>' +
+      '<label class="dbs-cp-client-grid-field"><span>Equipamentos</span><select id="dbs-cp-client-grid-equipment">' +
+        '<option value="all">Todos</option><option value="with">Com equipamentos</option><option value="without">Sem equipamentos</option></select></label>' +
+      '<label class="dbs-cp-client-grid-field"><span>Ordens de serviço</span><select id="dbs-cp-client-grid-orders">' +
+        '<option value="all">Todos</option><option value="with">Com histórico de OS</option><option value="without">Sem histórico de OS</option></select></label>' +
+      '<button type="button" class="dbs-cp-client-grid-reset" id="dbs-cp-client-grid-reset">Limpar organização</button>';
+
+    tableWrap.parentElement.insertBefore(toolbar, tableWrap);
+    toolbar.querySelectorAll("select").forEach((control) => {
+      control.addEventListener("change", applyClientGridControls);
+    });
+    toolbar.querySelector("#dbs-cp-client-grid-reset")?.addEventListener("click", () => {
+      toolbar.querySelector("#dbs-cp-client-grid-group").value = "none";
+      toolbar.querySelector("#dbs-cp-client-grid-sort").value = "name-asc";
+      toolbar.querySelector("#dbs-cp-client-grid-equipment").value = "all";
+      toolbar.querySelector("#dbs-cp-client-grid-orders").value = "all";
+      applyClientGridControls();
+    });
+    return toolbar;
+  }
+
+  function applyClientGridControls() {
+    const body = document.getElementById("cli-table-body");
+    const toolbar = installClientGridToolbar();
+    if (!body || !toolbar) return;
+
+    body.querySelectorAll(".dbs-cp-client-group-row").forEach((row) => row.remove());
+    const rows = Array.from(body.querySelectorAll("tr")).filter((row) => !row.classList.contains("dbs-cp-client-group-row"));
+    const equipmentCounts = clientGridCountMap(state().equipamentos, (item) => item.clienteId || item.client_id);
+    const orderCounts = clientGridCountMap(
+      state().ordens,
+      (order) => order.clienteId || order.client_id,
+      (order) => !(order.deleted_at || order.deletedAt || order.excluidaEm || order.excluidoEm)
+    );
+    const entries = rows.map((row) => {
+      const client = getClientFromRow(row);
+      const clientId = String(client?.id || "");
+      return {
+        row,
+        client,
+        name: clientGridName(client, row),
+        equipment: client
+          ? (equipmentCounts.get(clientId) || 0)
+          : (Number.parseInt(text(row?.cells?.[4]?.textContent).replace(/[^\d]/g, ""), 10) || 0),
+        orders: client ? (orderCounts.get(clientId) || 0) : 0
+      };
+    });
+
+    const equipmentFilter = toolbar.querySelector("#dbs-cp-client-grid-equipment")?.value || "all";
+    const ordersFilter = toolbar.querySelector("#dbs-cp-client-grid-orders")?.value || "all";
+    const sort = toolbar.querySelector("#dbs-cp-client-grid-sort")?.value || "name-asc";
+    const group = toolbar.querySelector("#dbs-cp-client-grid-group")?.value || "none";
+
+    const visible = entries.filter((entry) => {
+      if (!entry.client) return true;
+      if (equipmentFilter === "with" && entry.equipment < 1) return false;
+      if (equipmentFilter === "without" && entry.equipment > 0) return false;
+      if (ordersFilter === "with" && entry.orders < 1) return false;
+      if (ordersFilter === "without" && entry.orders > 0) return false;
+      return true;
+    });
+
+    const compareName = (a, b) => norm(a.name).localeCompare(norm(b.name), "pt-BR", { sensitivity: "base" });
+    visible.sort((a, b) => {
+      if (sort === "name-desc") return compareName(b, a);
+      if (sort === "equipment-desc") return (b.equipment - a.equipment) || compareName(a, b);
+      if (sort === "orders-desc") return (b.orders - a.orders) || compareName(a, b);
+      return compareName(a, b);
+    });
+
+    rows.forEach((row) => { row.hidden = true; });
+    const appendEntry = (entry) => {
+      entry.row.hidden = false;
+      body.appendChild(entry.row);
+    };
+
+    if (group === "initial") {
+      const groups = new Map();
+      visible.forEach((entry) => {
+        const first = norm(entry.name).charAt(0).toLocaleUpperCase("pt-BR");
+        const key = first && /[A-ZÀ-Ý0-9]/.test(first) ? first : "#";
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(entry);
+      });
+      const orderedLetters = Array.from(groups.keys()).sort((a, b) =>
+        a.localeCompare(b, "pt-BR", { sensitivity: "base" })
+      );
+      for (const letter of orderedLetters) {
+        const groupedEntries = groups.get(letter) || [];
+        const heading = document.createElement("tr");
+        heading.className = "dbs-cp-client-group-row";
+        const cell = document.createElement("td");
+        cell.colSpan = Math.max(1, rows[0]?.cells?.length || 7);
+        const title = document.createElement("strong");
+        title.textContent = letter;
+        const count = document.createElement("span");
+        count.textContent = groupedEntries.length + (groupedEntries.length === 1 ? " cliente" : " clientes");
+        cell.append(title, count);
+        heading.appendChild(cell);
+        body.appendChild(heading);
+        groupedEntries.forEach(appendEntry);
+      }
+    } else {
+      visible.forEach(appendEntry);
+    }
+
+    entries.filter((entry) => !visible.includes(entry)).forEach((entry) => body.appendChild(entry.row));
+
+    const count = document.getElementById("cli-count");
+    if (count) {
+      const shown = visible.length;
+      const base = entries.length;
+      count.textContent = shown === base
+        ? shown + (shown === 1 ? " cliente" : " clientes")
+        : shown + " de " + base + " clientes";
+    }
+    const empty = document.getElementById("cli-empty");
+    if (empty) {
+      empty.style.display = visible.length ? "none" : "block";
+      if (!visible.length) empty.textContent = "Nenhum cliente encontrado com a organização selecionada.";
+    }
+  }
+
   function installClientRenderHook() {
     if (typeof window.renderizarClientes === "function" && !window.__dbsClientProfilesRenderWrapped) {
       const original = window.renderizarClientes;
       window.renderizarClientes = function () {
         const result = original.apply(this, arguments);
-        window.requestAnimationFrame(addProfileButtons);
+        window.requestAnimationFrame(() => {
+          installClientGridToolbar();
+          applyClientGridControls();
+          addProfileButtons();
+        });
         return result;
       };
       window.__dbsClientProfilesRenderWrapped = true;
     }
+    installClientGridToolbar();
+    applyClientGridControls();
     addProfileButtons();
     const body = document.getElementById("cli-table-body");
     if (body && !body.dataset.dbsCpObserver) {
