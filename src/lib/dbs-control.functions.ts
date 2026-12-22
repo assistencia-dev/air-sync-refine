@@ -7276,7 +7276,10 @@ export const manageDbsControlClientProfile = createServerFn({ method: "POST" })
     const admin = supabaseAdmin as any;
 
     if (data.action === "central_list") {
-      const [notesResult, pendingRemindersResult, archivedRemindersResult] = await Promise.all([
+      const [clientsResult, notesResult, pendingRemindersResult, archivedRemindersResult] = await Promise.all([
+        admin.from("dbs_control_clients")
+          .select("id,legal_name,trade_name,cnpj,address,archived_at")
+          .is("deleted_at", null).order("trade_name", { ascending: true }).limit(1000),
         admin.from("dbs_control_client_notes")
           .select("id,client_id,work_order_id,content,created_by_user_id,created_at,updated_at,updated_by_user_id")
           .eq("scope_key", scope.scopeKey).order("updated_at", { ascending: false }).limit(500),
@@ -7289,15 +7292,22 @@ export const manageDbsControlClientProfile = createServerFn({ method: "POST" })
           .eq("scope_key", scope.scopeKey).in("status", ["completed", "cancelled"])
           .order("updated_at", { ascending: false }).limit(250),
       ]);
+      if (clientsResult.error) throw new Error("Não foi possível carregar a lista de clientes: " + clientsResult.error.message);
       if (notesResult.error) throw new Error("Não foi possível carregar as anotações: " + notesResult.error.message);
       if (pendingRemindersResult.error) throw new Error("Não foi possível carregar os lembretes pendentes: " + pendingRemindersResult.error.message);
       if (archivedRemindersResult.error) throw new Error("Não foi possível carregar o histórico de lembretes: " + archivedRemindersResult.error.message);
+      const clientRows = clientsResult.data ?? [];
       const notesRows = notesResult.data ?? [];
       const reminderRows = [...(pendingRemindersResult.data ?? []), ...(archivedRemindersResult.data ?? [])];
       const visibleIds = await getDbsControlClientProfileVisibleIds(
-        user, scope, [...notesRows, ...reminderRows].map((row: any) => String(row.client_id ?? "")),
+        user, scope, [
+          ...clientRows.map((row: any) => String(row.id ?? "")),
+          ...notesRows.map((row: any) => String(row.client_id ?? "")),
+          ...reminderRows.map((row: any) => String(row.client_id ?? "")),
+        ],
       );
       return {
+        clients: clientRows.filter((row: any) => visibleIds.has(String(row.id))),
         notes: notesRows.filter((row: any) => visibleIds.has(String(row.client_id))),
         reminders: reminderRows.filter((row: any) => visibleIds.has(String(row.client_id))),
       };
