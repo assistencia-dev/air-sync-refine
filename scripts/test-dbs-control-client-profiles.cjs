@@ -72,6 +72,7 @@ assert.doesNotMatch(migration, /\b(?:truncate|delete\s+from|drop\s+table)\b/i);
 assert.doesNotMatch(migration, /alter\s+table\s+public\.(?:dbs_control_work_orders|dbs_control_clients|dbs_control_parts|dbs_control_outbox|dbs_control_snapshots)/i,
   "A migração não pode alterar tabelas operacionais existentes.");
 assert.match(migration, /on delete restrict/i);
+assert.equal((migration.match(/references public\\.dbs_control_work_orders\\(id\\) on delete restrict/gi) || []).length, 4, "As referências ao histórico de OS não podem ser removidas por exclusão física da OS.");
 assert.match(migration, /version bigint not null default 1/i);
 
 const guardStart = functions.indexOf("async function assertDbsControlClientProfileClient");
