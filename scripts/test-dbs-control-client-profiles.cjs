@@ -73,8 +73,10 @@ assert.doesNotMatch(migration, /alter\s+table\s+public\.(?:dbs_control_work_orde
 assert.match(migration, /on delete restrict/i);
 assert.match(migration, /version bigint not null default 1/i);
 
+const guardStart = functions.indexOf("async function assertDbsControlClientProfileClient");
 const actionStart = functions.indexOf("export const manageDbsControlClientProfile");
-assert.ok(actionStart >= 0, "A ação autenticada do perfil precisa existir.");
+assert.ok(guardStart >= 0 && actionStart > guardStart, "As validações de acesso do perfil precisam existir antes da ação autenticada.");
+const guards = functions.slice(guardStart, actionStart);
 const action = functions.slice(actionStart);
 assert.match(action, /requireSupabaseAuth/);
 assert.match(action, /requireDbsControlUser\(context\)/);
@@ -83,9 +85,9 @@ assert.match(action, /scope\.scopeKey/);
 assert.match(action, /assigned_to_user_id/);
 assert.match(action, /assertDbsControlClientProfileWorkOrder/);
 assert.match(action, /assertDbsControlClientProfileClient\\(user, scope, data\\.clientId\\)/);
-assert.match(action, /user\\.role_key !== "ADMIN_OPERACIONAL"/);
-assert.match(action, /dbs_control_base_clients/);
-assert.match(action, /companyIds\\.size !== 1/);
+assert.match(guards, /user\\.role_key !== "ADMIN_OPERACIONAL"/);
+assert.match(guards, /dbs_control_base_clients/);
+assert.match(guards, /companyIds\\.size !== 1/);
 
 assert.match(action, /\.eq\("version", data\.version\)/,
   "A edição do checklist deve usar controle otimista de versão.");
