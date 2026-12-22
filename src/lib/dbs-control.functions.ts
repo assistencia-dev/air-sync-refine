@@ -7067,16 +7067,63 @@ function clientProfileOptionalUuid(value: unknown, label: string) {
   return normalized;
 }
 
-async function assertDbsControlClientProfileWorkOrder(clientId: string, workOrderId?: string) {
+async function assertDbsControlClientProfileClient(
+  user: DbsControlUser,
+  scope: { scopeKey: string; ownerUserId: string; companyId: string | null },
+  clientId: string,
+) {
+  const { data: client, error: clientError } = await (supabaseAdmin as any)
+    .from("dbs_control_clients")
+    .select("id,deleted_at")
+    .eq("id", clientId)
+    .maybeSingle();
+  if (clientError) throw new Error("Não foi possível validar o cliente: " + clientError.message);
+  if (!client || client.deleted_at) throw new Error("Cliente não encontrado ou excluído.");
+
+  // SUPER_ADMIN keeps the global operational visibility already granted by
+  // DBS CONTROL. ADMIN_OPERACIONAL is limited to clients mapped exclusively
+  // to an active base in the administrator's company.
+  if (user.role_key !== "ADMIN_OPERACIONAL") return client;
+  if (!scope.companyId) {
+    throw new Error("A conta ADMIN_OPERACIONAL não possui empresa vinculada; o perfil foi bloqueado por segurança.");
+  }
+
+  const { data: links, error: linksError } = await (supabaseAdmin as any)
+    .from("dbs_control_base_clients")
+    .select("base_id")
+    .eq("client_id", clientId);
+  if (linksError) throw new Error("Não foi possível validar as bases do cliente: " + linksError.message);
+  const baseIds = [...new Set((links ?? []).map((row: any) => String(row.base_id ?? "")).filter(Boolean))];
+  if (!baseIds.length) throw new Error("Este cliente não está vinculado a uma base operacional ativa da sua empresa.");
+
+  const { data: bases, error: basesError } = await (supabaseAdmin as any)
+    .from("dbs_control_bases")
+    .select("id,company_id,status")
+    .in("id", baseIds);
+  if (basesError) throw new Error("Não foi possível validar a empresa das bases: " + basesError.message);
+  const activeBases = (bases ?? []).filter((base: any) => normalizeDbsStatus(base.status) === "ativo");
+  const companyIds = new Set(activeBases.map((base: any) => String(base.company_id ?? "")));
+  if (!activeBases.length || companyIds.size !== 1 || !companyIds.has(String(scope.companyId))) {
+    throw new Error("Este cliente está fora da empresa autorizada ou possui vínculo entre empresas. O perfil não foi aberto.");
+  }
+  return client;
+}
+
+async function assertDbsControlClientProfileWorkOrder(
+  user: DbsControlUser,
+  scope: { scopeKey: string; ownerUserId: string; companyId: string | null },
+  clientId: string,
+  workOrderId?: string,
+) {
   if (!workOrderId) return;
   const { data, error } = await (supabaseAdmin as any)
     .from("dbs_control_work_orders")
-    .select("id")
+    .select("id,deleted_at")
     .eq("id", workOrderId)
     .eq("client_id", clientId)
     .maybeSingle();
   if (error) throw new Error("Não foi possível validar a OS vinculada: " + error.message);
-  if (!data) throw new Error("A OS selecionada não pertence a este cliente.");
+  if (!data || data.deleted_at) throw new Error("A OS selecionada não pertence a este cliente ou foi excluída.");
 }
 
 export const manageDbsControlClientProfile = createServerFn({ method: "POST" })
@@ -7172,15 +7219,8 @@ export const manageDbsControlClientProfile = createServerFn({ method: "POST" })
       return { reminders: reminders ?? [] };
     }
 
-    const { data: client, error: clientError } = await admin
-      .from("dbs_control_clients")
-      .select("id")
-      .eq("id", data.clientId)
-      .maybeSingle();
-    if (clientError) throw new Error("Não foi possível validar o cliente: " + clientError.message);
-    if (!client) throw new Error("Cliente não encontrado ou indisponível para este acesso.");
-
-    await assertDbsControlClientProfileWorkOrder(data.clientId, data.workOrderId);
+    await assertDbsControlClientProfileClient(user, scope, data.clientId);
+    await assertDbsControlClientProfileWorkOrder(user, scope, data.clientId, data.workOrderId);
 
     if (data.action === "load") {
       const [notes, reminders, checklists, partFollowups] = await Promise.all([
