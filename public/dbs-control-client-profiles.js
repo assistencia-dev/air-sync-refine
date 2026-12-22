@@ -220,12 +220,10 @@
     const group = document.getElementById("dbs-cp-client-group")?.value || "none";
     const sort = document.getElementById("dbs-cp-client-sort")?.value || "name-asc";
     const activity = document.getElementById("dbs-cp-client-activity")?.value || "all";
-    const rows = [...body.querySelectorAll("tr")].filter((row) => !row.classList.contains("dbs-cp-group-row"));
     const noteIds = new Set(activityCenterData.notes.map((row) => String(row.client_id)));
     const reminderIds = new Set(activityCenterData.reminders.filter((row) => row.status === "pending").map((row) => String(row.client_id)));
     const overdueIds = new Set(activityCenterData.reminders.filter(activityReminderOverdue).map((row) => String(row.client_id)));
-    const visible = [];
-    for (const row of rows) {
+    const entries = [...body.querySelectorAll("tr")].filter((row) => !row.classList.contains("dbs-cp-group-row")).map((row) => {
       const client = getClientFromRow(row);
       if (client?.id) row.dataset.dbsCpClientId = String(client.id);
       const clientId = String(client?.id || row.dataset.dbsCpClientId || "");
@@ -234,9 +232,9 @@
         (activity === "reminders" && reminderIds.has(clientId)) ||
         (activity === "overdue" && overdueIds.has(clientId));
       row.hidden = !matches;
-      if (matches) visible.push({ row, client });
-    }
-    visible.sort((a, b) => {
+      return { row, client };
+    });
+    entries.sort((a, b) => {
       const av = clientSortValue(a.client, a.row, sort);
       const bv = clientSortValue(b.client, b.row, sort);
       if (typeof av === "number" && typeof bv === "number") return bv - av;
@@ -245,23 +243,25 @@
     });
     const fragment = document.createDocumentFragment();
     if (group === "none") {
-      visible.forEach((entry) => fragment.appendChild(entry.row));
+      entries.forEach((entry) => fragment.appendChild(entry.row));
     } else {
       const groups = new Map();
-      for (const entry of visible) {
+      for (const entry of entries) {
         const label = clientGroupLabel(entry.client, entry.row, group);
         if (!groups.has(label)) groups.set(label, []);
-        groups.get(label).push(entry.row);
+        groups.get(label).push(entry);
       }
-      [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], "pt-BR")).forEach(([label, groupRows]) => {
+      [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], "pt-BR")).forEach(([label, groupEntries]) => {
+        const visibleCount = groupEntries.filter((entry) => !entry.row.hidden).length;
         const heading = document.createElement("tr");
         heading.className = "dbs-cp-group-row";
+        heading.hidden = visibleCount === 0;
         const cell = document.createElement("td");
         cell.colSpan = 7;
-        cell.textContent = label + " · " + groupRows.length + (groupRows.length === 1 ? " cliente" : " clientes");
+        cell.textContent = label + " · " + visibleCount + (visibleCount === 1 ? " cliente" : " clientes");
         heading.appendChild(cell);
         fragment.appendChild(heading);
-        groupRows.forEach((row) => fragment.appendChild(row));
+        groupEntries.forEach((entry) => fragment.appendChild(entry.row));
       });
     }
     body.replaceChildren(fragment);
