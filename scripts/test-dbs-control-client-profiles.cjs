@@ -42,6 +42,13 @@ assert.match(ui, /Central de atividades/);
 assert.match(ui, /function applyClientGridEnhancements\s*\(/);
 assert.match(ui, /function openActivityCenter\s*\(/);
 assert.match(ui, /function renderActivityCenter\s*\(/);
+assert.match(ui, /function renderActivityCenterCreateForm\s*\(/);
+assert.match(ui, /function updateActivityCenterClientOptions\s*\(/);
+assert.match(ui, /data-cp-center-action="new-note"/);
+assert.match(ui, /data-cp-center-action="new-reminder"/);
+assert.match(ui, /request\("create_note"/);
+assert.match(ui, /request\("create_reminder"/);
+assert.match(ui, /dbs-cp-create-client-search/);
 assert.match(ui, /central_list/);
 assert.match(ui, /update_note/);
 assert.match(ui, /list_note_history/);
@@ -68,6 +75,8 @@ assert.doesNotMatch(ui, /function renderizarOrdens|window\.renderizarOrdens/,
 assert.ok(css.includes(".dbs-cp-filter-grid"));
 assert.ok(css.includes("@media (max-width:760px)"));
 assert.ok(css.includes(".dbs-cp-orders-mobile"));
+assert.ok(css.includes(".dbs-cp-center-create-form"));
+assert.ok(css.includes(".dbs-cp-center-create-tools"));
 assert.doesNotMatch(css, /#tab-ordens|#os-filter-|#os-table|body\s*\{/,
   "O CSS do perfil não deve alterar a grade global de OS.");
 
@@ -140,6 +149,8 @@ assert.match(action, /\.eq\("version", data\.version\)/,
 assert.match(action, /list_due_reminders/);
 assert.match(action, /central_list/);
 assert.match(action, /getDbsControlClientProfileVisibleIds/);
+assert.match(action, /clients: clientRows\.filter/);
+assert.match(action, /from\("dbs_control_clients"\)[\s\S]*\.is\("deleted_at", null\)[\s\S]*\.limit\(1000\)/);
 assert.match(action, /update_note/);
 assert.match(action, /list_note_history/);
 assert.match(action, /update_reminder/);
