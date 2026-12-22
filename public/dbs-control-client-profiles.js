@@ -222,7 +222,7 @@
       if (orderButton) {
         const order = getOrders(activeClient.id).find((row) => String(row.id) === String(orderButton.dataset.cpOrder));
         closeProfile();
-        if (order && typeof window.dbsOpenOsDetail === "function") window.dbsOpenOsDetail(order.id);
+        if (order && typeof window.abrirVisualizacaoOS === "function") window.abrirVisualizacaoOS(order.id);
       }
       const doneButton = event.target.closest("[data-cp-reminder-done]");
       if (doneButton) void completeReminder(doneButton.dataset.cpReminderDone);
