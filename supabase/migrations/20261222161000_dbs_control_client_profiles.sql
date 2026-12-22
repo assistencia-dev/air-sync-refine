@@ -23,6 +23,7 @@ create table if not exists public.dbs_control_client_reminders (
   assigned_to_user_id uuid not null references public.users(id) on delete restrict,
   notified_at timestamptz null,
   completed_at timestamptz null,
+  updated_by_user_id uuid not null references public.users(id) on delete restrict,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -38,6 +39,7 @@ create table if not exists public.dbs_control_client_checklists (
   version bigint not null default 1 check (version > 0),
   created_by_user_id uuid not null references public.users(id) on delete restrict,
   created_at timestamptz not null default now(),
+  updated_by_user_id uuid not null references public.users(id) on delete restrict,
   updated_at timestamptz not null default now()
 );
 
@@ -53,6 +55,7 @@ create table if not exists public.dbs_control_client_part_followups (
   status text not null default 'pending' check (status in ('pending','requested','received','applied','cancelled')),
   notes text null check (notes is null or char_length(notes) <= 2000),
   created_by_user_id uuid not null references public.users(id) on delete restrict,
+  updated_by_user_id uuid not null references public.users(id) on delete restrict,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
