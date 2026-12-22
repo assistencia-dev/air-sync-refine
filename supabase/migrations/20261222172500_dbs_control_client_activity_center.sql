@@ -57,7 +57,7 @@ create trigger trg_dbs_control_client_note_revision
   when (old.content is distinct from new.content)
   execute function public.dbs_control_client_note_revision_on_update();
 
--- Reaplica a ACL mínima sem conceder DELETE ou TRUNCATE às tabelas do perfil.
+-- Reaplica somente os privilégios mínimos necessários às tabelas do perfil.
 revoke all on table
   public.dbs_control_client_notes,
   public.dbs_control_client_reminders,
