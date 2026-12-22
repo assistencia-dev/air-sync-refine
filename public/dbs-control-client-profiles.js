@@ -117,17 +117,15 @@
       row?.querySelector("td:first-child strong")?.textContent || "").trim();
   }
 
-  function clientGridEquipmentCount(client, row) {
-    if (!client) return Number.parseInt(text(row?.cells?.[4]?.textContent).replace(/[^\d]/g, ""), 10) || 0;
-    return (Array.isArray(state().equipamentos) ? state().equipamentos : [])
-      .filter((item) => String(item.clienteId || item.client_id || "") === String(client.id)).length;
-  }
-
-  function clientGridOrderCount(client) {
-    if (!client) return 0;
-    return (Array.isArray(state().ordens) ? state().ordens : [])
-      .filter((order) => String(order.clienteId || order.client_id || "") === String(client.id))
-      .filter((order) => !(order.deleted_at || order.deletedAt || order.excluidaEm || order.excluidoEm)).length;
+  function clientGridCountMap(items, getClientId, includeItem) {
+    const counts = new Map();
+    (Array.isArray(items) ? items : []).forEach((item) => {
+      if (includeItem && !includeItem(item)) return;
+      const clientId = text(getClientId(item));
+      if (!clientId) return;
+      counts.set(clientId, (counts.get(clientId) || 0) + 1);
+    });
+    return counts;
   }
 
   function installClientGridToolbar() {
@@ -177,14 +175,23 @@
 
     body.querySelectorAll(".dbs-cp-client-group-row").forEach((row) => row.remove());
     const rows = Array.from(body.querySelectorAll("tr")).filter((row) => !row.classList.contains("dbs-cp-client-group-row"));
+    const equipmentCounts = clientGridCountMap(state().equipamentos, (item) => item.clienteId || item.client_id);
+    const orderCounts = clientGridCountMap(
+      state().ordens,
+      (order) => order.clienteId || order.client_id,
+      (order) => !(order.deleted_at || order.deletedAt || order.excluidaEm || order.excluidoEm)
+    );
     const entries = rows.map((row) => {
       const client = getClientFromRow(row);
+      const clientId = String(client?.id || "");
       return {
         row,
         client,
         name: clientGridName(client, row),
-        equipment: clientGridEquipmentCount(client, row),
-        orders: clientGridOrderCount(client)
+        equipment: client
+          ? (equipmentCounts.get(clientId) || 0)
+          : (Number.parseInt(text(row?.cells?.[4]?.textContent).replace(/[^\d]/g, ""), 10) || 0),
+        orders: client ? (orderCounts.get(clientId) || 0) : 0
       };
     });
 
@@ -224,7 +231,11 @@
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(entry);
       });
-      for (const [letter, groupedEntries] of groups) {
+      const orderedLetters = Array.from(groups.keys()).sort((a, b) =>
+        a.localeCompare(b, "pt-BR", { sensitivity: "base" })
+      );
+      for (const letter of orderedLetters) {
+        const groupedEntries = groups.get(letter) || [];
         const heading = document.createElement("tr");
         heading.className = "dbs-cp-client-group-row";
         const cell = document.createElement("td");
