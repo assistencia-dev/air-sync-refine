@@ -7136,15 +7136,24 @@ async function getDbsControlClientProfileVisibleIds(
   clientIds: string[],
 ) {
   const uniqueIds = [...new Set(clientIds.map(String).filter(Boolean))];
-  if (user.role_key !== "ADMIN_OPERACIONAL") return new Set(uniqueIds);
+  if (!uniqueIds.length) return new Set<string>();
+  const { data: activeClients, error: clientsError } = await (supabaseAdmin as any)
+    .from("dbs_control_clients")
+    .select("id,deleted_at")
+    .in("id", uniqueIds);
+  if (clientsError) throw new Error("Não foi possível validar os clientes da central: " + clientsError.message);
+  const activeClientIds = (activeClients ?? [])
+    .filter((client: any) => !client.deleted_at)
+    .map((client: any) => String(client.id));
+  if (user.role_key !== "ADMIN_OPERACIONAL") return new Set(activeClientIds);
   if (!scope.companyId) {
     throw new Error("A conta ADMIN_OPERACIONAL não possui empresa vinculada; a central foi bloqueada por segurança.");
   }
-  if (!uniqueIds.length) return new Set<string>();
+  if (!activeClientIds.length) return new Set<string>();
   const { data: links, error: linksError } = await (supabaseAdmin as any)
     .from("dbs_control_base_clients")
     .select("client_id,base_id")
-    .in("client_id", uniqueIds);
+    .in("client_id", activeClientIds);
   if (linksError) throw new Error("Não foi possível validar o escopo dos clientes: " + linksError.message);
   const baseIds = [...new Set((links ?? []).map((row: any) => String(row.base_id ?? "")).filter(Boolean))];
   if (!baseIds.length) return new Set<string>();
