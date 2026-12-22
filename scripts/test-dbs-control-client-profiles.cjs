@@ -33,7 +33,7 @@ assert.match(ui, /DBS_CONTROL_CLIENT_PROFILE_REQUEST/);
 assert.match(ui, /DBS_CONTROL_CLIENT_PROFILE_RESULT/);
 assert.match(ui, /function applyOrderFilters\s*\(/);
 assert.match(ui, /getOrders\(activeClient\.id\)/);
-assert.match(ui, /window\\.abrirVisualizacaoOS/);
+assert.match(ui, /window\.abrirVisualizacaoOS/);
 assert.doesNotMatch(ui, /dbsOpenOsDetail/);
 assert.match(ui, /data-cp-tab="orders"/);
 assert.match(ui, /data-cp-tab="notes"/);
@@ -84,15 +84,15 @@ assert.match(action, /isDbsControlAdminRole\(user\.role_key\)/);
 assert.match(action, /scope\.scopeKey/);
 assert.match(action, /assigned_to_user_id/);
 assert.match(action, /assertDbsControlClientProfileWorkOrder/);
-assert.match(action, /assertDbsControlClientProfileClient\\(user, scope, data\\.clientId\\)/);
-assert.match(guards, /user\\.role_key !== "ADMIN_OPERACIONAL"/);
+assert.match(action, /assertDbsControlClientProfileClient\(user, scope, data\.clientId\)/);
+assert.match(guards, /user\.role_key !== "ADMIN_OPERACIONAL"/);
 assert.match(guards, /dbs_control_base_clients/);
-assert.match(guards, /companyIds\\.size !== 1/);
+assert.match(guards, /companyIds\.size !== 1/);
 
 assert.match(action, /\.eq\("version", data\.version\)/,
   "A edição do checklist deve usar controle otimista de versão.");
 assert.match(action, /list_due_reminders/);
-assert.match(action, /assigned_to_user_id", user\\.id/);
+assert.match(action, /assigned_to_user_id", user\.id/);
 assert.match(action, /existingById/);
 assert.match(action, /lista original não pode ser substituída/);
 
