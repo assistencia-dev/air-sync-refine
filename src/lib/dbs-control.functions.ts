@@ -7012,3 +7012,277 @@ export const fulfillDbsMaterialRequest = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return result;
   });
+
+
+// Client profiles are an isolated administrative workspace. These writes never
+// enter the work-order delta/outbox path and never modify inventory quantities.
+type DbsControlClientProfileAction =
+  | "load"
+  | "create_note"
+  | "create_reminder"
+  | "complete_reminder"
+  | "mark_reminder_notified"
+  | "create_checklist"
+  | "update_checklist"
+  | "create_part_followup"
+  | "update_part_followup";
+
+type DbsControlClientProfileInput = {
+  action: DbsControlClientProfileAction;
+  clientId: string;
+  workOrderId?: string;
+  content?: string;
+  title?: string;
+  details?: string;
+  dueAt?: string;
+  reminderId?: string;
+  checklistId?: string;
+  checklistItems?: string[];
+  items?: Array<{ id: string; label: string; completed: boolean }>;
+  version?: number;
+  partFollowupId?: string;
+  partId?: string;
+  partLabel?: string;
+  referenceCode?: string;
+  quantity?: number;
+  status?: "pending" | "requested" | "received" | "applied" | "cancelled";
+  notes?: string;
+};
+
+function clientProfileRequiredText(value: unknown, label: string, maxLength: number) {
+  const normalized = String(value ?? "").trim();
+  if (!normalized || normalized.length > maxLength) {
+    throw new Error(label + " inválido.");
+  }
+  return normalized;
+}
+
+function clientProfileOptionalUuid(value: unknown, label: string) {
+  const normalized = String(value ?? "").trim();
+  if (!normalized) return undefined;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(normalized)) {
+    throw new Error(label + " inválido.");
+  }
+  return normalized;
+}
+
+async function assertDbsControlClientProfileWorkOrder(clientId: string, workOrderId?: string) {
+  if (!workOrderId) return;
+  const { data, error } = await (supabaseAdmin as any)
+    .from("dbs_control_work_orders")
+    .select("id")
+    .eq("id", workOrderId)
+    .eq("client_id", clientId)
+    .maybeSingle();
+  if (error) throw new Error("Não foi possível validar a OS vinculada: " + error.message);
+  if (!data) throw new Error("A OS selecionada não pertence a este cliente.");
+}
+
+export const manageDbsControlClientProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: any): DbsControlClientProfileInput => {
+    const clientId = clientProfileOptionalUuid(input?.clientId, "Cliente");
+    if (!clientId) throw new Error("Cliente inválido.");
+    const action = String(input?.action ?? "") as DbsControlClientProfileAction;
+    const supported: DbsControlClientProfileAction[] = [
+      "load", "create_note", "create_reminder", "complete_reminder", "mark_reminder_notified",
+      "create_checklist", "update_checklist", "create_part_followup", "update_part_followup",
+    ];
+    if (!supported.includes(action)) throw new Error("Ação do perfil do cliente inválida.");
+
+    const result: DbsControlClientProfileInput = { action, clientId };
+    const workOrderId = clientProfileOptionalUuid(input?.workOrderId, "OS");
+    if (workOrderId) result.workOrderId = workOrderId;
+
+    if (action === "create_note") {
+      result.content = clientProfileRequiredText(input?.content, "Anotação", 6000);
+    } else if (action === "create_reminder") {
+      result.title = clientProfileRequiredText(input?.title, "Lembrete", 180);
+      const dueAt = new Date(String(input?.dueAt ?? ""));
+      if (!Number.isFinite(dueAt.getTime())) throw new Error("Data e hora do lembrete inválidas.");
+      result.dueAt = dueAt.toISOString();
+      result.details = String(input?.details ?? "").trim().slice(0, 3000);
+    } else if (action === "complete_reminder" || action === "mark_reminder_notified") {
+      const reminderId = clientProfileOptionalUuid(input?.reminderId, "Lembrete");
+      if (!reminderId) throw new Error("Lembrete inválido.");
+      result.reminderId = reminderId;
+    } else if (action === "create_checklist") {
+      result.title = clientProfileRequiredText(input?.title, "Checklist", 180);
+      if (!Array.isArray(input?.checklistItems) || input.checklistItems.length < 1 || input.checklistItems.length > 30) {
+        throw new Error("Informe de 1 a 30 itens para o checklist.");
+      }
+      result.checklistItems = input.checklistItems.map((item: unknown) => clientProfileRequiredText(item, "Item do checklist", 250));
+    } else if (action === "update_checklist") {
+      const checklistId = clientProfileOptionalUuid(input?.checklistId, "Checklist");
+      const version = Number(input?.version);
+      if (!checklistId || !Number.isSafeInteger(version) || version < 1) throw new Error("Versão do checklist inválida.");
+      if (!Array.isArray(input?.items) || input.items.length < 1 || input.items.length > 30) throw new Error("Itens do checklist inválidos.");
+      result.checklistId = checklistId;
+      result.version = version;
+      result.items = input.items.map((item: any) => {
+        const id = clientProfileOptionalUuid(item?.id, "Item do checklist");
+        if (!id) throw new Error("Item do checklist inválido.");
+        return {
+          id,
+          label: clientProfileRequiredText(item?.label, "Item do checklist", 250),
+          completed: item?.completed === true,
+        };
+      });
+    } else if (action === "create_part_followup") {
+      result.partLabel = clientProfileRequiredText(input?.partLabel, "Peça", 180);
+      result.referenceCode = String(input?.referenceCode ?? "").trim().slice(0, 100);
+      result.partId = clientProfileOptionalUuid(input?.partId, "Cadastro da peça");
+      const quantity = Number(input?.quantity ?? 1);
+      if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 999999) throw new Error("Quantidade da peça inválida.");
+      result.quantity = quantity;
+      result.status = "pending";
+      result.notes = String(input?.notes ?? "").trim().slice(0, 2000);
+    } else if (action === "update_part_followup") {
+      const partFollowupId = clientProfileOptionalUuid(input?.partFollowupId, "Acompanhamento de peça");
+      const status = String(input?.status ?? "") as DbsControlClientProfileInput["status"];
+      if (!partFollowupId || !["pending", "requested", "received", "applied", "cancelled"].includes(status ?? "")) {
+        throw new Error("Atualização de peça inválida.");
+      }
+      result.partFollowupId = partFollowupId;
+      result.status = status;
+      result.notes = String(input?.notes ?? "").trim().slice(0, 2000);
+    }
+    return result;
+  })
+  .handler(async ({ context, data }) => {
+    const user = await requireDbsControlUser(context);
+    if (!isDbsControlAdminRole(user.role_key)) {
+      throw new Error("Somente a administração do DBS CONTROL pode acessar perfis e anotações de clientes.");
+    }
+    const scope = await resolveDbsControlScope(user);
+    const admin = supabaseAdmin as any;
+
+    const { data: client, error: clientError } = await admin
+      .from("dbs_control_clients")
+      .select("id")
+      .eq("id", data.clientId)
+      .maybeSingle();
+    if (clientError) throw new Error("Não foi possível validar o cliente: " + clientError.message);
+    if (!client) throw new Error("Cliente não encontrado ou indisponível para este acesso.");
+
+    await assertDbsControlClientProfileWorkOrder(data.clientId, data.workOrderId);
+
+    if (data.action === "load") {
+      const [notes, reminders, checklists, partFollowups] = await Promise.all([
+        admin.from("dbs_control_client_notes")
+          .select("id,work_order_id,content,created_by_user_id,created_at")
+          .eq("scope_key", scope.scopeKey).eq("client_id", data.clientId)
+          .order("created_at", { ascending: false }).limit(100),
+        admin.from("dbs_control_client_reminders")
+          .select("id,work_order_id,title,details,due_at,status,created_by_user_id,assigned_to_user_id,notified_at,completed_at,created_at,updated_at")
+          .eq("scope_key", scope.scopeKey).eq("client_id", data.clientId)
+          .order("due_at", { ascending: true }).limit(100),
+        admin.from("dbs_control_client_checklists")
+          .select("id,work_order_id,title,items,status,version,created_by_user_id,created_at,updated_at")
+          .eq("scope_key", scope.scopeKey).eq("client_id", data.clientId)
+          .order("created_at", { ascending: false }).limit(50),
+        admin.from("dbs_control_client_part_followups")
+          .select("id,work_order_id,part_id,part_label,reference_code,quantity,status,notes,created_by_user_id,created_at,updated_at")
+          .eq("scope_key", scope.scopeKey).eq("client_id", data.clientId)
+          .order("created_at", { ascending: false }).limit(100),
+      ]);
+      for (const result of [notes, reminders, checklists, partFollowups]) {
+        if (result.error) throw new Error("Falha ao carregar o perfil do cliente: " + result.error.message);
+      }
+      return {
+        notes: notes.data ?? [],
+        reminders: reminders.data ?? [],
+        checklists: checklists.data ?? [],
+        partFollowups: partFollowups.data ?? [],
+      };
+    }
+
+    if (data.action === "create_note") {
+      const { data: row, error } = await admin.from("dbs_control_client_notes")
+        .insert({
+          scope_key: scope.scopeKey, client_id: data.clientId, work_order_id: data.workOrderId ?? null,
+          content: data.content, created_by_user_id: user.id,
+        }).select("id,work_order_id,content,created_by_user_id,created_at").single();
+      if (error) throw new Error("Não foi possível salvar a anotação: " + error.message);
+      return { note: row };
+    }
+
+    if (data.action === "create_reminder") {
+      const { data: row, error } = await admin.from("dbs_control_client_reminders")
+        .insert({
+          scope_key: scope.scopeKey, client_id: data.clientId, work_order_id: data.workOrderId ?? null,
+          title: data.title, details: data.details || null, due_at: data.dueAt, status: "pending",
+          created_by_user_id: user.id, assigned_to_user_id: user.id, updated_by_user_id: user.id,
+        }).select("id,work_order_id,title,details,due_at,status,created_by_user_id,assigned_to_user_id,notified_at,completed_at,created_at,updated_at").single();
+      if (error) throw new Error("Não foi possível salvar o lembrete: " + error.message);
+      return { reminder: row };
+    }
+
+    if (data.action === "complete_reminder" || data.action === "mark_reminder_notified") {
+      const update = data.action === "complete_reminder"
+        ? { status: "completed", completed_at: new Date().toISOString(), updated_at: new Date().toISOString(), updated_by_user_id: user.id }
+        : { notified_at: new Date().toISOString(), updated_at: new Date().toISOString(), updated_by_user_id: user.id };
+      const { data: row, error } = await admin.from("dbs_control_client_reminders")
+        .update(update).eq("id", data.reminderId).eq("scope_key", scope.scopeKey).eq("client_id", data.clientId)
+        .select("id,status,notified_at,completed_at,updated_at").maybeSingle();
+      if (error) throw new Error("Não foi possível atualizar o lembrete: " + error.message);
+      if (!row) throw new Error("O lembrete não existe mais ou pertence a outro perfil.");
+      return { reminder: row };
+    }
+
+    if (data.action === "create_checklist") {
+      const items = (data.checklistItems ?? []).map((label) => ({
+        id: crypto.randomUUID(), label, completed: false,
+      }));
+      const { data: row, error } = await admin.from("dbs_control_client_checklists")
+        .insert({
+          scope_key: scope.scopeKey, client_id: data.clientId, work_order_id: data.workOrderId ?? null,
+          title: data.title, items, status: "active", version: 1,
+          created_by_user_id: user.id, updated_by_user_id: user.id,
+        }).select("id,work_order_id,title,items,status,version,created_by_user_id,created_at,updated_at").single();
+      if (error) throw new Error("Não foi possível criar o checklist: " + error.message);
+      return { checklist: row };
+    }
+
+    if (data.action === "update_checklist") {
+      const allCompleted = (data.items ?? []).every((item) => item.completed);
+      const { data: row, error } = await admin.from("dbs_control_client_checklists")
+        .update({
+          items: data.items, status: allCompleted ? "completed" : "active",
+          version: Number(data.version) + 1, updated_at: new Date().toISOString(), updated_by_user_id: user.id,
+        }).eq("id", data.checklistId).eq("scope_key", scope.scopeKey).eq("client_id", data.clientId).eq("version", data.version)
+        .select("id,work_order_id,title,items,status,version,updated_at").maybeSingle();
+      if (error) throw new Error("Não foi possível atualizar o checklist: " + error.message);
+      if (!row) throw new Error("O checklist foi atualizado em outro acesso. Recarregue o perfil antes de marcar os itens.");
+      return { checklist: row };
+    }
+
+    if (data.action === "create_part_followup") {
+      if (data.partId) {
+        const { data: part, error: partError } = await admin.from("dbs_control_parts").select("id").eq("id", data.partId).maybeSingle();
+        if (partError) throw new Error("Não foi possível validar a peça: " + partError.message);
+        if (!part) throw new Error("A peça selecionada não existe mais no catálogo.");
+      }
+      const { data: row, error } = await admin.from("dbs_control_client_part_followups")
+        .insert({
+          scope_key: scope.scopeKey, client_id: data.clientId, work_order_id: data.workOrderId ?? null,
+          part_id: data.partId ?? null, part_label: data.partLabel, reference_code: data.referenceCode || null,
+          quantity: data.quantity, status: "pending", notes: data.notes || null,
+          created_by_user_id: user.id, updated_by_user_id: user.id,
+        }).select("id,work_order_id,part_id,part_label,reference_code,quantity,status,notes,created_by_user_id,created_at,updated_at").single();
+      if (error) throw new Error("Não foi possível registrar a peça pendente: " + error.message);
+      return { partFollowup: row };
+    }
+
+    if (data.action === "update_part_followup") {
+      const { data: row, error } = await admin.from("dbs_control_client_part_followups")
+        .update({ status: data.status, notes: data.notes || null, updated_at: new Date().toISOString(), updated_by_user_id: user.id })
+        .eq("id", data.partFollowupId).eq("scope_key", scope.scopeKey).eq("client_id", data.clientId)
+        .select("id,status,notes,updated_at").maybeSingle();
+      if (error) throw new Error("Não foi possível atualizar a peça: " + error.message);
+      if (!row) throw new Error("O acompanhamento da peça não existe mais ou pertence a outro perfil.");
+      return { partFollowup: row };
+    }
+
+    throw new Error("Ação do perfil do cliente não implementada.");
+  });
