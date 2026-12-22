@@ -443,9 +443,12 @@
     if (!select) return;
     const selectedClientId = select.value;
     const clients = activityCenterData.clients.slice();
-    const filtered = search.length ? clients.filter((client) =>
-      norm([client.trade_name, client.legal_name, client.cnpj, client.address].join(" ")).includes(search)
-    ).sort((a, b) => clientName(a).localeCompare(clientName(b), "pt-BR")) : [];
+    const digitSearch = search.replace(/\D/g, "");
+    const filtered = search.length ? clients.filter((client) => {
+      const textMatch = norm([client.trade_name, client.legal_name, client.address].join(" ")).includes(search);
+      const documentMatch = digitSearch.length >= 3 && text(client.cnpj).replace(/\D/g, "").includes(digitSearch);
+      return textMatch || documentMatch;
+    }).sort((a, b) => clientName(a).localeCompare(clientName(b), "pt-BR")) : [];
     const shown = filtered.slice(0, 60);
     select.innerHTML = '<option value="">' +
       (search.length ? (shown.length ? "Selecione o cliente encontrado" : "Nenhum cliente encontrado") : "Digite acima para localizar o cliente") +
