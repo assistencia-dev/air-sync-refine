@@ -615,12 +615,14 @@
     event.preventDefault();
     const data = new FormData(form);
     const submit = form.querySelector('button[type="submit"]');
+    let createSaved = false;
     if (submit) { submit.disabled = true; submit.textContent = "Salvando…"; }
     try {
       const clientId = form.dataset.clientId || String(data.get("clientId") || "");
       if (form.dataset.cpCenterForm === "create-note") {
         if (!clientId) throw new Error("Selecione o cliente antes de salvar a anotação.");
         await request("create_note", clientId, { content: String(data.get("content") || "") });
+        createSaved = true;
         activityCenterCreateMode = null;
         activityCenterTab = "notes";
         activityCenterFilter = "all";
@@ -634,6 +636,7 @@
           details: String(data.get("details") || ""),
           dueAt: dueAt.toISOString()
         });
+        createSaved = true;
         activityCenterCreateMode = null;
         activityCenterTab = "reminders";
         activityCenterFilter = "pending";
@@ -663,6 +666,12 @@
       renderActivityCenterCreateForm();
       renderActivityCenter();
     } catch (error) {
+      if (createSaved) {
+        activityCenterCreateMode = null;
+        renderActivityCenterCreateForm();
+        toast("Registro salvo, mas a lista não atualizou. Use Atualizar para conferir.", "warning");
+        return;
+      }
       toast(error.message || "Não foi possível salvar as alterações.", "error");
       if (submit) { submit.disabled = false; submit.textContent = "Tentar novamente"; }
     }
