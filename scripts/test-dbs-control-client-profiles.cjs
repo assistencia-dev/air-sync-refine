@@ -90,6 +90,10 @@ assert.match(action, /companyIds\\.size !== 1/);
 assert.match(action, /\.eq\("version", data\.version\)/,
   "A edição do checklist deve usar controle otimista de versão.");
 assert.match(action, /list_due_reminders/);
+assert.match(action, /assigned_to_user_id", user\\.id/);
+assert.match(action, /existingById/);
+assert.match(action, /lista original não pode ser substituída/);
+
 assert.doesNotMatch(action, /from\("dbs_control_work_orders"\)[\s\S]{0,160}\.update\(/,
   "O perfil não deve alterar registros canônicos de OS.");
 assert.doesNotMatch(action, /from\("dbs_control_parts"\)[\s\S]{0,160}\.update\(/,
