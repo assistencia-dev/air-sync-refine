@@ -47,7 +47,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 -- Trigger-only routine: keep execution unavailable to direct client/API calls.
 revoke all on function public.dbs_control_client_note_revision_on_update()
