@@ -8,7 +8,8 @@ const ui = read("public/dbs-control-client-profiles.js");
 const css = read("public/dbs-control-client-profiles.css");
 const route = read("src/routes/_authenticated/dbs-control.tsx");
 const functions = read("src/lib/dbs-control.functions.ts");
-const migration = read("supabase/migrations/20261222161000_dbs_control_client_profiles.sql");
+const migration = read("supabase/migrations/20261222163122_dbs_control_client_profiles.sql");
+const aclMigration = read("supabase/migrations/20261222163200_dbs_control_client_profile_service_acl_guard.sql");
 
 new vm.Script(ui, { filename: "public/dbs-control-client-profiles.js" });
 
@@ -74,6 +75,18 @@ assert.doesNotMatch(migration, /alter\s+table\s+public\.(?:dbs_control_work_orde
 assert.match(migration, /on delete restrict/i);
 assert.equal((migration.match(/references public\.dbs_control_work_orders\(id\) on delete restrict/gi) || []).length, 4, "As referências ao histórico de OS não podem ser removidas por exclusão física da OS.");
 assert.match(migration, /version bigint not null default 1/i);
+for (const table of [
+  "dbs_control_client_notes",
+  "dbs_control_client_reminders",
+  "dbs_control_client_checklists",
+  "dbs_control_client_part_followups",
+]) {
+  assert.ok(aclMigration.includes("public." + table), "A ACL complementar deve referenciar " + table + ".");
+}
+assert.ok(aclMigration.includes("revoke all on table") && aclMigration.includes("from service_role;"), "A ACL deve revogar privilégios anteriores do service_role.");
+assert.ok(aclMigration.includes("grant select, insert, update on table") && aclMigration.includes("to service_role;"), "A ACL deve conceder somente leitura/inclusão/atualização.");
+assert.doesNotMatch(aclMigration, /grant [^;]*delete|grant [^;]*truncate/i);
+
 
 const guardStart = functions.indexOf("async function assertDbsControlClientProfileClient");
 const actionStart = functions.indexOf("export const manageDbsControlClientProfile");
