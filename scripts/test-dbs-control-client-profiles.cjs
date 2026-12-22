@@ -24,33 +24,33 @@ for (const id of [
 ]) {
   assert.ok(html.includes('id="' + id + '"'), "O filtro global existente precisa permanecer: " + id);
 }
-assert.match(html, /function limparFiltrosOS\\s*\\(/,
+assert.match(html, /function limparFiltrosOS\s*\(/,
   "A função original de limpar filtros deve permanecer.");
 
-assert.match(ui, /function addProfileButtons\\s*\\(/);
-assert.match(ui, /function openProfile\\s*\\(/);
+assert.match(ui, /function addProfileButtons\s*\(/);
+assert.match(ui, /function openProfile\s*\(/);
 assert.match(ui, /DBS_CONTROL_CLIENT_PROFILE_REQUEST/);
 assert.match(ui, /DBS_CONTROL_CLIENT_PROFILE_RESULT/);
-assert.match(ui, /function applyOrderFilters\\s*\\(/);
-assert.match(ui, /getOrders\\(activeClient\\.id\\)/);
+assert.match(ui, /function applyOrderFilters\s*\(/);
+assert.match(ui, /getOrders\(activeClient\.id\)/);
 assert.match(ui, /dbsOpenOsDetail/);
 assert.match(ui, /data-cp-tab="orders"/);
 assert.match(ui, /data-cp-tab="notes"/);
 assert.match(ui, /data-cp-tab="reminders"/);
 assert.match(ui, /data-cp-tab="checklists"/);
 assert.match(ui, /data-cp-tab="parts"/);
-assert.match(ui, /function startReminderPolling\\s*\\(/);
-assert.match(ui, /Notification\\.requestPermission/);
-assert.match(ui, /request\\("list_due_reminders"/);
+assert.match(ui, /function startReminderPolling\s*\(/);
+assert.match(ui, /Notification\.requestPermission/);
+assert.match(ui, /request\("list_due_reminders"/);
 assert.match(ui, /Nenhuma movimentação de estoque foi feita/);
-assert.doesNotMatch(ui, /localStorage\\.(?:clear|removeItem)|indexedDB\\.deleteDatabase/);
-assert.doesNotMatch(ui, /function renderizarOrdens|window\\.renderizarOrdens/,
+assert.doesNotMatch(ui, /localStorage\.(?:clear|removeItem)|indexedDB\.deleteDatabase/);
+assert.doesNotMatch(ui, /function renderizarOrdens|window\.renderizarOrdens/,
   "O perfil não deve substituir nem envolver o renderizador global de OS.");
 
 assert.ok(css.includes(".dbs-cp-filter-grid"));
 assert.ok(css.includes("@media (max-width:760px)"));
 assert.ok(css.includes(".dbs-cp-orders-mobile"));
-assert.doesNotMatch(css, /#tab-ordens|#os-filter-|#os-table|body\\s*\\{/,
+assert.doesNotMatch(css, /#tab-ordens|#os-filter-|#os-table|body\s*\{/,
   "O CSS do perfil não deve alterar a grade global de OS.");
 
 for (const table of [
@@ -66,8 +66,8 @@ for (const table of [
   assert.match(migration, new RegExp("grant select, insert, update on table public\\." + table + " to service_role", "i"),
     "Somente a camada de serviço recebe grants em " + table + ".");
 }
-assert.doesNotMatch(migration, /\\b(?:truncate|delete\\s+from|drop\\s+table)\\b/i);
-assert.doesNotMatch(migration, /alter\\s+table\\s+public\\.(?:dbs_control_work_orders|dbs_control_clients|dbs_control_parts|dbs_control_outbox|dbs_control_snapshots)/i,
+assert.doesNotMatch(migration, /\b(?:truncate|delete\s+from|drop\s+table)\b/i);
+assert.doesNotMatch(migration, /alter\s+table\s+public\.(?:dbs_control_work_orders|dbs_control_clients|dbs_control_parts|dbs_control_outbox|dbs_control_snapshots)/i,
   "A migração não pode alterar tabelas operacionais existentes.");
 assert.match(migration, /on delete restrict/i);
 assert.match(migration, /version bigint not null default 1/i);
@@ -77,21 +77,21 @@ assert.ok(actionStart >= 0, "A ação autenticada do perfil precisa existir.");
 const action = functions.slice(actionStart);
 assert.match(action, /requireSupabaseAuth/);
 assert.match(action, /requireDbsControlUser\(context\)/);
-assert.match(action, /isDbsControlAdminRole\(user\\.role_key\)/);
-assert.match(action, /scope\\.scopeKey/);
+assert.match(action, /isDbsControlAdminRole\(user\.role_key\)/);
+assert.match(action, /scope\.scopeKey/);
 assert.match(action, /assigned_to_user_id/);
 assert.match(action, /assertDbsControlClientProfileWorkOrder/);
-assert.match(action, /\\.eq\("version", data\\.version\)/,
+assert.match(action, /\.eq\("version", data\.version\)/,
   "A edição do checklist deve usar controle otimista de versão.");
 assert.match(action, /list_due_reminders/);
-assert.doesNotMatch(action, /from\("dbs_control_work_orders"\)[\\s\\S]{0,160}\\.update\(/,
+assert.doesNotMatch(action, /from\("dbs_control_work_orders"\)[\s\S]{0,160}\.update\(/,
   "O perfil não deve alterar registros canônicos de OS.");
-assert.doesNotMatch(action, /from\("dbs_control_parts"\)[\\s\\S]{0,160}\\.update\(/,
+assert.doesNotMatch(action, /from\("dbs_control_parts"\)[\s\S]{0,160}\.update\(/,
   "O acompanhamento no perfil não pode alterar estoque/catálogo.");
 
 assert.match(route, /manageDbsControlClientProfile/);
 assert.match(route, /DBS_CONTROL_CLIENT_PROFILE_REQUEST/);
 assert.match(route, /DBS_CONTROL_CLIENT_PROFILE_RESULT/);
-assert.match(route, /employeeModeRef\\.current/);
+assert.match(route, /employeeModeRef\.current/);
 
 console.log("OK: perfis de clientes isolados, filtros globais preservados, permissões administrativas, lembretes, checklists e acompanhamento de peças sem alterar OS/estoque.");
