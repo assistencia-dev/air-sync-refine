@@ -83,8 +83,8 @@ for (const table of [
 ]) {
   assert.ok(aclMigration.includes("public." + table), "A ACL complementar deve referenciar " + table + ".");
 }
-assert.match(aclMigration, /revoke all on table[\\s\\S]*?from service_role;/i);
-assert.match(aclMigration, /grant select, insert, update on table[\\s\\S]*?to service_role;/i);
+assert.ok(aclMigration.includes("revoke all on table") && aclMigration.includes("from service_role;"), "A ACL deve revogar privilégios anteriores do service_role.");
+assert.ok(aclMigration.includes("grant select, insert, update on table") && aclMigration.includes("to service_role;"), "A ACL deve conceder somente leitura/inclusão/atualização.");
 assert.doesNotMatch(aclMigration, /grant [^;]*delete|grant [^;]*truncate/i);
 
 
