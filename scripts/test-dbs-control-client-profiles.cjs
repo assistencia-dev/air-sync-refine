@@ -107,9 +107,9 @@ assert.match(activityMigration, /enable row level security/i);
 assert.match(activityMigration, /grant select, insert on table public\.dbs_control_client_note_revisions to service_role/i);
 assert.match(activityMigration, /after update of content on public\.dbs_control_client_notes/i);
 assert.match(activityMigration, /trg_dbs_control_client_note_revision/i);
-assert.match(activityMigration, /revoke all on function public\\.dbs_control_client_note_revision_on_update\\(\\)[\\s\\S]*from public, anon, authenticated/i);
-assert.match(activityMigration, /grant execute on function public\\.dbs_control_client_note_revision_on_update\\(\\)[\\s\\S]*to service_role/i);
-assert.match(activityMigration, /has_function_privilege\\('anon', 'public\\.dbs_control_client_note_revision_on_update\\(\\)', 'EXECUTE'\\)/i);
+assert.match(activityMigration, /revoke all on function public\.dbs_control_client_note_revision_on_update\(\)[\s\S]*from public, anon, authenticated/i);
+assert.match(activityMigration, /grant execute on function public\.dbs_control_client_note_revision_on_update\(\)[\s\S]*to service_role/i);
+assert.match(activityMigration, /has_function_privilege\\('anon', 'public\.dbs_control_client_note_revision_on_update\(\)', 'EXECUTE'\)/i);
 
 assert.doesNotMatch(activityMigration, /\b(?:truncate|delete\s+from|drop\s+table)\b/i);
 assert.match(activityMigration, /revoke all on table[\s\S]*from service_role/i);
