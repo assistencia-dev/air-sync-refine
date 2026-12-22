@@ -7,7 +7,7 @@
 
   const style = document.createElement("link");
   style.rel = "stylesheet";
-  style.href = "/dbs-control-client-profiles.css?v=20261222-profile-workspace-1";
+  style.href = "/dbs-control-client-profiles.css?v=20261222-activity-center-1";
   document.head.appendChild(style);
 
   const state = () => {
