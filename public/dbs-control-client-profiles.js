@@ -44,7 +44,8 @@
   let reminderPollTimer = null;
   let reminderPollInFlight = false;
   let notifiedInSession = new Set();
-  let activityCenterData = { notes: [], reminders: [] };
+  let activityCenterData = { clients: [], notes: [], reminders: [] };
+  let activityCenterCreateMode = null;
   let activityCenterLoaded = false;
   let activityCenterTab = "reminders";
   let activityCenterFilter = "pending";
@@ -53,6 +54,7 @@
   let activityCenterEditingReminderId = null;
   let activityCenterHistoryNoteId = null;
   let activityCenterHistory = [];
+  let activityCenterMenuReturn = null;
 
   function request(action, clientId, payload) {
     return new Promise((resolve, reject) => {
@@ -126,7 +128,8 @@
 
   function activityClient(clientId) {
     const clients = Array.isArray(state().clientes) ? state().clientes : [];
-    return clients.find((client) => String(client.id) === String(clientId)) || null;
+    return clients.find((client) => String(client.id) === String(clientId)) ||
+      activityCenterData.clients.find((client) => String(client.id) === String(clientId)) || null;
   }
 
   function activityReminderOverdue(reminder) {
@@ -150,6 +153,7 @@
     try {
       const result = await request("central_list", "", {});
       activityCenterData = {
+        clients: Array.isArray(result.clients) ? result.clients : [],
         notes: Array.isArray(result.notes) ? result.notes : [],
         reminders: Array.isArray(result.reminders) ? result.reminders : []
       };
@@ -184,7 +188,7 @@
         '<option value="all">Todos os clientes</option><option value="notes">Com anotações</option>' +
         '<option value="reminders">Com lembretes pendentes</option><option value="overdue">Com lembretes vencidos</option>' +
       '</select></label>' +
-      '<button type="button" class="dbs-cp-center-launch" id="dbs-cp-open-center">Central de atividades <span id="dbs-cp-center-badge"></span></button>' +
+      '<button type="button" class="dbs-cp-center-launch" id="dbs-cp-open-center">Lembretes <span id="dbs-cp-center-badge"></span></button>' +
       '<span class="dbs-cp-grid-tools-hint" id="dbs-cp-grid-tools-hint" role="status">Anotações e lembretes dos clientes</span>';
     tabs.insertAdjacentElement("afterend", tools);
     tools.addEventListener("change", applyClientGridEnhancements);
@@ -278,9 +282,12 @@
     modal.innerHTML =
       '<section class="dbs-cp-center-panel" role="dialog" aria-modal="true" aria-labelledby="dbs-cp-center-title">' +
         '<header class="dbs-cp-center-header"><div><div class="dbs-cp-eyebrow">DBS CONTROL · RELACIONAMENTO</div>' +
-          '<h2 id="dbs-cp-center-title">Central de atividades</h2><p>Administre as anotações e os lembretes dos perfis de clientes.</p></div>' +
+          '<h2 id="dbs-cp-center-title">Lembretes</h2><p>Acompanhe lembretes e anotações dos clientes em um só lugar.</p></div>' +
           '<button type="button" class="dbs-cp-close" data-cp-center-action="close" aria-label="Fechar central">×</button></header>' +
         '<div id="dbs-cp-center-stats" class="dbs-cp-center-stats"></div>' +
+        '<div class="dbs-cp-center-create-tools"><button type="button" class="dbs-cp-primary" data-cp-center-action="new-note">+ Nova anotação</button>' +
+          '<button type="button" class="dbs-cp-secondary" data-cp-center-action="new-reminder">+ Novo lembrete</button></div>' +
+        '<div id="dbs-cp-center-create-host" class="dbs-cp-center-create-host"></div>' +
         '<nav class="dbs-cp-center-tabs" aria-label="Atividades"><button type="button" data-cp-center-tab="reminders" class="active">Lembretes</button>' +
           '<button type="button" data-cp-center-tab="notes">Anotações</button></nav>' +
         '<div class="dbs-cp-center-filters"><label class="dbs-cp-field"><span>Pesquisar</span>' +
@@ -306,7 +313,14 @@
       const kind = action.dataset.cpCenterAction;
       if (kind === "close") closeActivityCenter();
       else if (kind === "refresh") void refreshActivityCenter();
-      else if (kind === "open-client") {
+      else if (kind === "new-note" || kind === "new-reminder") {
+        activityCenterCreateMode = kind === "new-note" ? "note" : "reminder";
+        renderActivityCenterCreateForm();
+        modal.querySelector("#dbs-cp-create-client-search")?.focus();
+      } else if (kind === "cancel-create") {
+        activityCenterCreateMode = null;
+        renderActivityCenterCreateForm();
+      } else if (kind === "open-client") {
         const clientId = action.dataset.clientId;
         closeActivityCenter();
         if (clientId) void openProfile(clientId);
@@ -335,6 +349,8 @@
         renderActivityCenter();
         const input = modal.querySelector("#dbs-cp-center-search");
         if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+      } else if (event.target.id === "dbs-cp-create-client-search") {
+        updateActivityCenterClientOptions(event.target.closest("form"));
       }
     });
     modal.addEventListener("change", (event) => {
@@ -351,6 +367,22 @@
     const modal = document.getElementById("dbs-client-activity-center");
     if (modal) modal.hidden = true;
     document.body.classList.remove("dbs-cp-modal-open");
+    if (activityCenterMenuReturn) {
+      document.querySelectorAll(".nav-menu .nav-item").forEach((item) => {
+        item.classList.remove("active");
+        item.removeAttribute("aria-current");
+      });
+      const returnItem = activityCenterMenuReturn.item;
+      if (returnItem && returnItem.isConnected) {
+        returnItem.classList.add("active");
+        returnItem.setAttribute("aria-current", "page");
+      }
+      const title = document.getElementById("view-title");
+      const subtitle = document.getElementById("view-subtitle");
+      if (title && activityCenterMenuReturn.title !== null) title.textContent = activityCenterMenuReturn.title;
+      if (subtitle && activityCenterMenuReturn.subtitle !== null) subtitle.textContent = activityCenterMenuReturn.subtitle;
+      activityCenterMenuReturn = null;
+    }
   }
 
   async function openActivityCenter() {
@@ -362,6 +394,8 @@
     activityCenterSearch = "";
     activityCenterEditingNoteId = null;
     activityCenterEditingReminderId = null;
+    activityCenterCreateMode = null;
+    renderActivityCenterCreateForm();
     const search = modal.querySelector("#dbs-cp-center-search");
     if (search) search.value = "";
     const content = modal.querySelector("#dbs-cp-center-content");
@@ -369,17 +403,105 @@
     await refreshActivityCenter();
   }
 
+  function openActivityCenterFromMenu() {
+    const menuItem = document.querySelector('.nav-menu .nav-item[data-dbs-client-activity-nav="true"]');
+    if (menuItem && !activityCenterMenuReturn) {
+      const title = document.getElementById("view-title");
+      const subtitle = document.getElementById("view-subtitle");
+      activityCenterMenuReturn = {
+        item: document.querySelector(".nav-menu .nav-item.active"),
+        title: title ? title.textContent : null,
+        subtitle: subtitle ? subtitle.textContent : null,
+      };
+      document.querySelectorAll(".nav-menu .nav-item").forEach((item) => {
+        item.classList.remove("active");
+        item.removeAttribute("aria-current");
+      });
+      menuItem.classList.add("active");
+      menuItem.setAttribute("aria-current", "page");
+      if (title) title.textContent = "Lembretes";
+      if (subtitle) subtitle.textContent = "Acompanhe anotações e lembretes dos clientes.";
+    }
+    void openActivityCenter();
+  }
+
+  window.openDbsClientActivityCenter = openActivityCenterFromMenu;
+
   async function refreshActivityCenter() {
     const content = document.getElementById("dbs-cp-center-content");
     if (content) content.innerHTML = '<div class="dbs-cp-loading">Atualizando central…</div>';
     try {
       await loadActivityCenterData();
+      renderActivityCenterCreateForm();
       activityCenterHistoryNoteId = null;
       activityCenterHistory = [];
       renderActivityCenter();
     } catch (error) {
       if (content) content.innerHTML = '<div class="dbs-cp-error"><strong>Não foi possível carregar a central.</strong><p>' +
         esc(error.message || "Falha ao consultar as atividades.") + '</p><button type="button" class="dbs-cp-secondary" data-cp-center-action="refresh">Tentar novamente</button></div>';
+    }
+  }
+
+  function renderActivityCenterCreateForm() {
+    const host = document.getElementById("dbs-cp-center-create-host");
+    if (!host) return;
+    if (!activityCenterCreateMode) {
+      host.innerHTML = "";
+      return;
+    }
+    const isNote = activityCenterCreateMode === "note";
+    const formKind = isNote ? "create-note" : "create-reminder";
+    const existingForm = host.querySelector("form[data-cp-center-form]");
+    if (existingForm && existingForm.dataset.cpCenterForm === formKind) {
+      updateActivityCenterClientOptions(existingForm);
+      return;
+    }
+    const dueAt = toLocalDateTime();
+    host.innerHTML =
+      '<form class="dbs-cp-center-create-form" data-cp-center-form="' + formKind + '">' +
+        '<div class="dbs-cp-center-create-heading"><div><strong>' + (isNote ? "Nova anotação" : "Novo lembrete") + '</strong>' +
+          '<span>Escolha o cliente aqui mesmo, sem abrir o perfil.</span></div>' +
+          '<button type="button" class="dbs-cp-center-create-dismiss" data-cp-center-action="cancel-create" aria-label="Fechar formulário">×</button></div>' +
+        '<label class="dbs-cp-field"><span>Localizar cliente</span>' +
+          '<input id="dbs-cp-create-client-search" type="search" autocomplete="off" placeholder="Digite nome, nome fantasia ou CNPJ" required></label>' +
+        '<label class="dbs-cp-field"><span>Cliente</span><select name="clientId" required>' +
+          '<option value="">Digite acima para localizar o cliente</option></select></label>' +
+        (isNote
+          ? '<label class="dbs-cp-field"><span>Anotação</span><textarea name="content" rows="4" maxlength="6000" required placeholder="Registre contexto, decisões, riscos ou próximos passos…"></textarea></label>'
+          : '<div class="dbs-cp-center-create-fields"><label class="dbs-cp-field"><span>Título</span><input name="title" maxlength="180" required placeholder="Ex.: Cobrar retorno sobre compressor"></label>' +
+            '<label class="dbs-cp-field"><span>Data e hora</span><input name="dueAt" type="datetime-local" required value="' + esc(dueAt) + '"></label></div>' +
+            '<label class="dbs-cp-field"><span>Detalhes (opcional)</span><textarea name="details" rows="3" maxlength="3000" placeholder="O que precisa ser acompanhado?"></textarea></label>') +
+        '<div class="dbs-cp-center-create-footer"><button class="dbs-cp-primary" type="submit">' + (isNote ? "Salvar anotação" : "Criar lembrete") + '</button>' +
+          '<button class="dbs-cp-secondary" type="button" data-cp-center-action="cancel-create">Cancelar</button></div>' +
+      '</form>';
+    updateActivityCenterClientOptions(host.querySelector("form"));
+  }
+
+  function updateActivityCenterClientOptions(form) {
+    if (!form) return;
+    const search = norm(form.querySelector("#dbs-cp-create-client-search")?.value || "");
+    const select = form.querySelector('select[name="clientId"]');
+    if (!select) return;
+    const selectedClientId = select.value;
+    const clients = activityCenterData.clients.slice();
+    const digitSearch = search.replace(/\D/g, "");
+    const filtered = search.length ? clients.filter((client) => {
+      const textMatch = norm([client.trade_name, client.legal_name, client.address].join(" ")).includes(search);
+      const documentMatch = digitSearch.length >= 3 && text(client.cnpj).replace(/\D/g, "").includes(digitSearch);
+      return textMatch || documentMatch;
+    }).sort((a, b) => clientName(a).localeCompare(clientName(b), "pt-BR")) : [];
+    const shown = filtered.slice(0, 60);
+    select.innerHTML = '<option value="">' +
+      (search.length ? (shown.length ? "Selecione o cliente encontrado" : "Nenhum cliente encontrado") : "Digite acima para localizar o cliente") +
+      '</option>' +
+      shown.map((client) => {
+        const label = clientName(client);
+        const detail = [client.legal_name && client.trade_name && client.legal_name !== client.trade_name ? client.legal_name : "", client.cnpj].filter(Boolean).join(" · ");
+        return '<option value="' + esc(client.id) + '">' + esc(label + (detail ? " — " + detail : "")) + '</option>';
+      }).join("") +
+      (filtered.length > shown.length ? '<option value="" disabled>Mais de 60 resultados. Refine a busca.</option>' : "");
+    if (selectedClientId && shown.some((client) => String(client.id) === selectedClientId)) {
+      select.value = selectedClientId;
     }
   }
 
@@ -537,10 +659,33 @@
     event.preventDefault();
     const data = new FormData(form);
     const submit = form.querySelector('button[type="submit"]');
+    let createSaved = false;
     if (submit) { submit.disabled = true; submit.textContent = "Salvando…"; }
     try {
-      const clientId = form.dataset.clientId;
-      if (form.dataset.cpCenterForm === "note") {
+      const clientId = form.dataset.clientId || String(data.get("clientId") || "");
+      if (form.dataset.cpCenterForm === "create-note") {
+        if (!clientId) throw new Error("Selecione o cliente antes de salvar a anotação.");
+        await request("create_note", clientId, { content: String(data.get("content") || "") });
+        createSaved = true;
+        activityCenterCreateMode = null;
+        activityCenterTab = "notes";
+        activityCenterFilter = "all";
+        toast("Anotação criada para o cliente.", "success");
+      } else if (form.dataset.cpCenterForm === "create-reminder") {
+        if (!clientId) throw new Error("Selecione o cliente antes de criar o lembrete.");
+        const dueAt = new Date(String(data.get("dueAt") || ""));
+        if (!Number.isFinite(dueAt.getTime())) throw new Error("Informe uma data e hora válidas.");
+        await request("create_reminder", clientId, {
+          title: String(data.get("title") || ""),
+          details: String(data.get("details") || ""),
+          dueAt: dueAt.toISOString()
+        });
+        createSaved = true;
+        activityCenterCreateMode = null;
+        activityCenterTab = "reminders";
+        activityCenterFilter = "pending";
+        toast("Lembrete criado e vinculado ao cliente.", "success");
+      } else if (form.dataset.cpCenterForm === "note") {
         await request("update_note", clientId, {
           noteId: form.dataset.noteId,
           content: String(data.get("content") || "")
@@ -562,8 +707,15 @@
         toast("Lembrete atualizado.", "success");
       }
       await loadActivityCenterData();
+      renderActivityCenterCreateForm();
       renderActivityCenter();
     } catch (error) {
+      if (createSaved) {
+        activityCenterCreateMode = null;
+        renderActivityCenterCreateForm();
+        toast("Registro salvo, mas a lista não atualizou. Use Atualizar para conferir.", "warning");
+        return;
+      }
       toast(error.message || "Não foi possível salvar as alterações.", "error");
       if (submit) { submit.disabled = false; submit.textContent = "Tentar novamente"; }
     }

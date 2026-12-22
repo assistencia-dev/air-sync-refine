@@ -16,19 +16,54 @@
     });
   }
 
-  function injectUI() {
-    if (document.getElementById("tab-orcamentos")) return;
-    var nav = document.querySelector(".nav-menu");
-    if (nav) {
-      var section = document.createElement("div");
-      section.className = "nav-section";
-      section.textContent = "Comercial";
-      var item = document.createElement("li");
-      item.className = "nav-item";
-      item.innerHTML = "<span>Orçamentos</span>";
-      item.onclick = function () { window.switchTab("tab-orcamentos", item); };
-      nav.insertBefore(item, nav.firstChild);
+  function ensureMenuNavigation(nav) {
+    var quoteItem = nav.querySelector('[data-dbs-quote-nav="true"]') ||
+      Array.from(nav.querySelectorAll(".nav-item")).find(function (item) {
+        return String(item.getAttribute("onclick") || "").includes("tab-orcamentos");
+      });
+    if (!quoteItem) {
+      quoteItem = document.createElement("li");
+      quoteItem.className = "nav-item";
+      quoteItem.innerHTML = "<span>Orçamentos</span>";
+      quoteItem.setAttribute("data-dbs-quote-nav", "true");
+      quoteItem.setAttribute("role", "button");
+      quoteItem.tabIndex = 0;
+      quoteItem.onclick = function () { window.switchTab("tab-orcamentos", quoteItem); };
+      nav.insertBefore(quoteItem, nav.firstChild);
+    } else {
+      quoteItem.setAttribute("data-dbs-quote-nav", "true");
     }
+
+    var reminderItem = nav.querySelector('[data-dbs-client-activity-nav="true"]');
+    if (!reminderItem) {
+      reminderItem = document.createElement("li");
+      reminderItem.className = "nav-item";
+      reminderItem.innerHTML = "<span>Lembretes</span>";
+      reminderItem.setAttribute("data-dbs-client-activity-nav", "true");
+      reminderItem.setAttribute("role", "button");
+      reminderItem.tabIndex = 0;
+      reminderItem.title = "Acompanhe anotações e lembretes dos clientes";
+      reminderItem.onclick = function () {
+        if (typeof window.openDbsClientActivityCenter === "function") {
+          window.openDbsClientActivityCenter();
+        } else {
+          console.warn("O painel de Lembretes ainda não está disponível.");
+        }
+      };
+      reminderItem.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          reminderItem.click();
+        }
+      });
+    }
+    nav.insertBefore(reminderItem, quoteItem.nextSibling);
+  }
+
+  function injectUI() {
+    var nav = document.querySelector(".nav-menu");
+    if (nav) ensureMenuNavigation(nav);
+    if (document.getElementById("tab-orcamentos")) return;
     var main = document.querySelector("main");
     if (!main) return;
     var tab = document.createElement("div");
