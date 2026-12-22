@@ -54,6 +54,7 @@
   let activityCenterEditingReminderId = null;
   let activityCenterHistoryNoteId = null;
   let activityCenterHistory = [];
+  let activityCenterMenuReturn = null;
 
   function request(action, clientId, payload) {
     return new Promise((resolve, reject) => {
@@ -187,7 +188,7 @@
         '<option value="all">Todos os clientes</option><option value="notes">Com anotações</option>' +
         '<option value="reminders">Com lembretes pendentes</option><option value="overdue">Com lembretes vencidos</option>' +
       '</select></label>' +
-      '<button type="button" class="dbs-cp-center-launch" id="dbs-cp-open-center">Central de atividades <span id="dbs-cp-center-badge"></span></button>' +
+      '<button type="button" class="dbs-cp-center-launch" id="dbs-cp-open-center">Lembretes <span id="dbs-cp-center-badge"></span></button>' +
       '<span class="dbs-cp-grid-tools-hint" id="dbs-cp-grid-tools-hint" role="status">Anotações e lembretes dos clientes</span>';
     tabs.insertAdjacentElement("afterend", tools);
     tools.addEventListener("change", applyClientGridEnhancements);
@@ -281,7 +282,7 @@
     modal.innerHTML =
       '<section class="dbs-cp-center-panel" role="dialog" aria-modal="true" aria-labelledby="dbs-cp-center-title">' +
         '<header class="dbs-cp-center-header"><div><div class="dbs-cp-eyebrow">DBS CONTROL · RELACIONAMENTO</div>' +
-          '<h2 id="dbs-cp-center-title">Central de atividades</h2><p>Administre as anotações e os lembretes dos perfis de clientes.</p></div>' +
+          '<h2 id="dbs-cp-center-title">Lembretes</h2><p>Acompanhe lembretes e anotações dos clientes em um só lugar.</p></div>' +
           '<button type="button" class="dbs-cp-close" data-cp-center-action="close" aria-label="Fechar central">×</button></header>' +
         '<div id="dbs-cp-center-stats" class="dbs-cp-center-stats"></div>' +
         '<div class="dbs-cp-center-create-tools"><button type="button" class="dbs-cp-primary" data-cp-center-action="new-note">+ Nova anotação</button>' +
@@ -366,6 +367,22 @@
     const modal = document.getElementById("dbs-client-activity-center");
     if (modal) modal.hidden = true;
     document.body.classList.remove("dbs-cp-modal-open");
+    if (activityCenterMenuReturn) {
+      document.querySelectorAll(".nav-menu .nav-item").forEach((item) => {
+        item.classList.remove("active");
+        item.removeAttribute("aria-current");
+      });
+      const returnItem = activityCenterMenuReturn.item;
+      if (returnItem && returnItem.isConnected) {
+        returnItem.classList.add("active");
+        returnItem.setAttribute("aria-current", "page");
+      }
+      const title = document.getElementById("view-title");
+      const subtitle = document.getElementById("view-subtitle");
+      if (title && activityCenterMenuReturn.title !== null) title.textContent = activityCenterMenuReturn.title;
+      if (subtitle && activityCenterMenuReturn.subtitle !== null) subtitle.textContent = activityCenterMenuReturn.subtitle;
+      activityCenterMenuReturn = null;
+    }
   }
 
   async function openActivityCenter() {
@@ -385,6 +402,30 @@
     if (content) content.innerHTML = '<div class="dbs-cp-loading">Carregando lembretes e anotações…</div>';
     await refreshActivityCenter();
   }
+
+  function openActivityCenterFromMenu() {
+    const menuItem = document.querySelector('.nav-menu .nav-item[data-dbs-client-activity-nav="true"]');
+    if (menuItem && !activityCenterMenuReturn) {
+      const title = document.getElementById("view-title");
+      const subtitle = document.getElementById("view-subtitle");
+      activityCenterMenuReturn = {
+        item: document.querySelector(".nav-menu .nav-item.active"),
+        title: title ? title.textContent : null,
+        subtitle: subtitle ? subtitle.textContent : null,
+      };
+      document.querySelectorAll(".nav-menu .nav-item").forEach((item) => {
+        item.classList.remove("active");
+        item.removeAttribute("aria-current");
+      });
+      menuItem.classList.add("active");
+      menuItem.setAttribute("aria-current", "page");
+      if (title) title.textContent = "Lembretes";
+      if (subtitle) subtitle.textContent = "Acompanhe anotações e lembretes dos clientes.";
+    }
+    void openActivityCenter();
+  }
+
+  window.openDbsClientActivityCenter = openActivityCenterFromMenu;
 
   async function refreshActivityCenter() {
     const content = document.getElementById("dbs-cp-center-content");
