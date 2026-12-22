@@ -32,6 +32,7 @@ assert.match(ui, /function openProfile\s*\(/);
 assert.match(ui, /DBS_CONTROL_CLIENT_PROFILE_REQUEST/);
 assert.match(ui, /DBS_CONTROL_CLIENT_PROFILE_RESULT/);
 assert.match(ui, /function applyOrderFilters\s*\(/);
+assert.match(ui, /concluida_com_pendencia/);
 assert.match(ui, /getOrders\(activeClient\.id\)/);
 assert.match(ui, /window\.abrirVisualizacaoOS/);
 assert.doesNotMatch(ui, /dbsOpenOsDetail/);
