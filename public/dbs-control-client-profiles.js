@@ -551,7 +551,7 @@
       } else if (form.dataset.cpCenterForm === "reminder") {
         const dueAt = new Date(String(data.get("dueAt") || ""));
         if (!Number.isFinite(dueAt.getTime())) throw new Error("Informe uma data e hora válidas.");
-        const result = await request("update_reminder", clientId, {
+        await request("update_reminder", clientId, {
           reminderId: form.dataset.reminderId,
           title: String(data.get("title") || ""),
           details: String(data.get("details") || ""),
