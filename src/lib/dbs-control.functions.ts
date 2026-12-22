@@ -7018,6 +7018,7 @@ export const fulfillDbsMaterialRequest = createServerFn({ method: "POST" })
 // enter the work-order delta/outbox path and never modify inventory quantities.
 type DbsControlClientProfileAction =
   | "load"
+  | "list_due_reminders"
   | "create_note"
   | "create_reminder"
   | "complete_reminder"
@@ -7081,16 +7082,16 @@ async function assertDbsControlClientProfileWorkOrder(clientId: string, workOrde
 export const manageDbsControlClientProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: any): DbsControlClientProfileInput => {
-    const clientId = clientProfileOptionalUuid(input?.clientId, "Cliente");
-    if (!clientId) throw new Error("Cliente inválido.");
     const action = String(input?.action ?? "") as DbsControlClientProfileAction;
+    const clientId = clientProfileOptionalUuid(input?.clientId, "Cliente");
+    if (action !== "list_due_reminders" && !clientId) throw new Error("Cliente inválido.");
     const supported: DbsControlClientProfileAction[] = [
-      "load", "create_note", "create_reminder", "complete_reminder", "mark_reminder_notified",
+      "load", "list_due_reminders", "create_note", "create_reminder", "complete_reminder", "mark_reminder_notified",
       "create_checklist", "update_checklist", "create_part_followup", "update_part_followup",
     ];
     if (!supported.includes(action)) throw new Error("Ação do perfil do cliente inválida.");
 
-    const result: DbsControlClientProfileInput = { action, clientId };
+    const result: DbsControlClientProfileInput = { action, clientId: clientId ?? "" };
     const workOrderId = clientProfileOptionalUuid(input?.workOrderId, "OS");
     if (workOrderId) result.workOrderId = workOrderId;
 
@@ -7156,6 +7157,20 @@ export const manageDbsControlClientProfile = createServerFn({ method: "POST" })
     }
     const scope = await resolveDbsControlScope(user);
     const admin = supabaseAdmin as any;
+
+    if (data.action === "list_due_reminders") {
+      const { data: reminders, error } = await admin.from("dbs_control_client_reminders")
+        .select("id,client_id,work_order_id,title,details,due_at,status,notified_at")
+        .eq("scope_key", scope.scopeKey)
+        .eq("assigned_to_user_id", user.id)
+        .eq("status", "pending")
+        .is("notified_at", null)
+        .lte("due_at", new Date().toISOString())
+        .order("due_at", { ascending: true })
+        .limit(50);
+      if (error) throw new Error("Não foi possível consultar os lembretes vencidos: " + error.message);
+      return { reminders: reminders ?? [] };
+    }
 
     const { data: client, error: clientError } = await admin
       .from("dbs_control_clients")
