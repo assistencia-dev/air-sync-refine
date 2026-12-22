@@ -36,7 +36,7 @@
 .dbs-cp-filter-grid { display:grid; grid-template-columns:minmax(175px,1.45fr) repeat(2,minmax(112px,.8fr)) minmax(125px,1fr) minmax(120px,1fr) repeat(2,minmax(110px,.75fr)) auto; gap:8px; align-items:end; padding:11px; border:1px solid #e3eaf2; border-radius:12px; background:#fff; }
 .dbs-cp-field { display:flex; flex-direction:column; gap:5px; min-width:0; color:#5c728b; font-size:9px; font-weight:800; }
 .dbs-cp-field > span { display:block; }
-.dbs-cp-field input,.dbs-cp-field select,.dbs-cp-field textarea { width:100%; min-width:0; min-height:35px; padding:7px 9px; border:1px solid #dce5ee; border-radius:8px; outline:none; background:#fff; color:#203b59; font:500 11px/1.35 inherit; }
+.dbs-cp-field input,.dbs-cp-field select,.dbs-cp-field textarea { width:100%; min-width:0; min-height:35px; padding:7px 9px; border:1px solid #dce5ee; border-radius:8px; outline:none; background:#fff; color:#203b59; font:inherit; font-size:11px; font-weight:500; line-height:1.35; }
 .dbs-cp-field textarea { min-height:68px; resize:vertical; }
 .dbs-cp-field input:focus,.dbs-cp-field select:focus,.dbs-cp-field textarea:focus { border-color:#6ca7df; box-shadow:0 0 0 3px rgba(37,116,192,.11); }
 .dbs-cp-clear-filters { min-height:35px; padding:0 9px; border:1px solid #dce5ee; border-radius:8px; background:#f8fafc; color:#526b85; font-size:10px; font-weight:750; white-space:nowrap; cursor:pointer; }
