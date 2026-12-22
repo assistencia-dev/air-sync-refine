@@ -146,7 +146,7 @@
     return norm(order.status || order.situacao || order.statusOS).replace(/[\s-]+/g, "_");
   }
   function isCompleted(order) {
-    return ["concluida", "concluido", "completed", "complete"].includes(statusKey(order));
+    return ["concluida", "concluido", "concluida_com_pendencia", "completed", "complete"].includes(statusKey(order));
   }
   function isCancelled(order) {
     return ["cancelada", "cancelado", "cancelled", "canceled", "cancel"].includes(statusKey(order));
