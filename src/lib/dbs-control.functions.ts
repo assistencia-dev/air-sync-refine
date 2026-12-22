@@ -7276,18 +7276,24 @@ export const manageDbsControlClientProfile = createServerFn({ method: "POST" })
     const admin = supabaseAdmin as any;
 
     if (data.action === "central_list") {
-      const [notesResult, remindersResult] = await Promise.all([
+      const [notesResult, pendingRemindersResult, archivedRemindersResult] = await Promise.all([
         admin.from("dbs_control_client_notes")
           .select("id,client_id,work_order_id,content,created_by_user_id,created_at,updated_at,updated_by_user_id")
-          .eq("scope_key", scope.scopeKey).order("created_at", { ascending: false }).limit(500),
+          .eq("scope_key", scope.scopeKey).order("updated_at", { ascending: false }).limit(500),
         admin.from("dbs_control_client_reminders")
           .select("id,client_id,work_order_id,title,details,due_at,status,created_by_user_id,assigned_to_user_id,notified_at,completed_at,created_at,updated_at")
-          .eq("scope_key", scope.scopeKey).order("due_at", { ascending: false }).limit(500),
+          .eq("scope_key", scope.scopeKey).eq("status", "pending")
+          .order("due_at", { ascending: true }).limit(500),
+        admin.from("dbs_control_client_reminders")
+          .select("id,client_id,work_order_id,title,details,due_at,status,created_by_user_id,assigned_to_user_id,notified_at,completed_at,created_at,updated_at")
+          .eq("scope_key", scope.scopeKey).in("status", ["completed", "cancelled"])
+          .order("updated_at", { ascending: false }).limit(250),
       ]);
       if (notesResult.error) throw new Error("Não foi possível carregar as anotações: " + notesResult.error.message);
-      if (remindersResult.error) throw new Error("Não foi possível carregar os lembretes: " + remindersResult.error.message);
+      if (pendingRemindersResult.error) throw new Error("Não foi possível carregar os lembretes pendentes: " + pendingRemindersResult.error.message);
+      if (archivedRemindersResult.error) throw new Error("Não foi possível carregar o histórico de lembretes: " + archivedRemindersResult.error.message);
       const notesRows = notesResult.data ?? [];
-      const reminderRows = remindersResult.data ?? [];
+      const reminderRows = [...(pendingRemindersResult.data ?? []), ...(archivedRemindersResult.data ?? [])];
       const visibleIds = await getDbsControlClientProfileVisibleIds(
         user, scope, [...notesRows, ...reminderRows].map((row: any) => String(row.client_id ?? "")),
       );
