@@ -7110,8 +7110,6 @@ async function assertDbsControlClientProfileClient(
 }
 
 async function assertDbsControlClientProfileWorkOrder(
-  user: DbsControlUser,
-  scope: { scopeKey: string; ownerUserId: string; companyId: string | null },
   clientId: string,
   workOrderId?: string,
 ) {
@@ -7220,7 +7218,7 @@ export const manageDbsControlClientProfile = createServerFn({ method: "POST" })
     }
 
     await assertDbsControlClientProfileClient(user, scope, data.clientId);
-    await assertDbsControlClientProfileWorkOrder(user, scope, data.clientId, data.workOrderId);
+    await assertDbsControlClientProfileWorkOrder(data.clientId, data.workOrderId);
 
     if (data.action === "load") {
       const [notes, reminders, checklists, partFollowups] = await Promise.all([
