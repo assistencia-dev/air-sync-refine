@@ -47,7 +47,15 @@ begin
   end if;
   return new;
 end;
-$$;
+$;
+
+-- Trigger-only routine: keep execution unavailable to direct client/API calls.
+revoke all on function public.dbs_control_client_note_revision_on_update()
+  from public, anon, authenticated;
+grant execute on function public.dbs_control_client_note_revision_on_update()
+  to service_role;
+comment on function public.dbs_control_client_note_revision_on_update()
+  is 'Internal trigger handler for client note history. Direct execution is restricted to service_role.';
 
 drop trigger if exists trg_dbs_control_client_note_revision
   on public.dbs_control_client_notes;
@@ -71,3 +79,13 @@ grant select, insert, update on table
   public.dbs_control_client_checklists,
   public.dbs_control_client_part_followups
 to service_role;
+
+do $postflight$
+begin
+  if has_function_privilege('anon', 'public.dbs_control_client_note_revision_on_update()', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.dbs_control_client_note_revision_on_update()', 'EXECUTE')
+     or not has_function_privilege('service_role', 'public.dbs_control_client_note_revision_on_update()', 'EXECUTE') then
+    raise exception 'DBS_CLIENT_NOTE_TRIGGER_ACL_POSTFLIGHT_FAILED';
+  end if;
+end;
+$postflight$;
