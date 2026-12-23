@@ -231,6 +231,7 @@
     ]).join(' · ');
     const status = first(order.status, order.situacao, 'Em atendimento');
     const statusNorm = normalize(status);
+    const completedOrder = /conclu/.test(statusNorm);
     const statusFill = /conclu/.test(statusNorm) ? [220, 252, 231] : /cancel/.test(statusNorm) ? [254, 226, 226] : /atendimento|andamento|aberta/.test(statusNorm) ? [219, 234, 254] : [241, 245, 249];
     const statusInk = /conclu/.test(statusNorm) ? [22, 101, 52] : /cancel/.test(statusNorm) ? [153, 27, 27] : /atendimento|andamento|aberta/.test(statusNorm) ? [30, 64, 175] : theme.muted;
     const lineHeight = 3.35;
@@ -462,7 +463,15 @@
     ]);
     const evidenceText = attachmentRows.length ? attachmentRows.join(' · ') : 'Nenhum anexo registrado';
     const totalValue = order.total_cents != null ? numeric(order.total_cents) / 100 : numeric(order.valor);
-    const signatureSource = first(order.assinatura, order.signature_data, order.signatureData, order.assinatura_url, order.signature_url, order.assinaturaStoragePath, order.assinatura_path, order.signature_path);
+    const signatureStoragePath = first(order.assinaturaStoragePath, order.assinatura_path, order.signature_path);
+    const storedSignatureUrl = text(order.assinatura);
+    const isSignedPrivateStorageUrl = /^https?:\/\//i.test(storedSignatureUrl)
+      && /\/storage\/v1\/object\/sign\/[^?]+\?[^#]*\btoken=/i.test(storedSignatureUrl);
+    // A private Storage path is not an image URL. When it exists, only the
+    // freshly hydrated signed URL for that exact path may be rendered.
+    const signatureSource = signatureStoragePath
+      ? (isSignedPrivateStorageUrl ? storedSignatureUrl : '')
+      : first(order.assinatura, order.signature_data, order.signatureData, order.assinatura_url, order.signature_url);
 
     page.y = drawHeader(true);
 
@@ -676,6 +685,12 @@
 
     drawSectionHeader(nextSectionNumber++, 'Responsáveis e aceite do cliente');
     const signature = await loadImage(signatureSource, 'assinatura do cliente');
+    if (signatureStoragePath && !signature) {
+      throw new Error(`A assinatura original da OS ${protocol} está registrada, mas o link seguro da imagem não foi carregado. Atualize a OS e tente novamente. O PDF não foi gerado sem a assinatura.`);
+    }
+    if (completedOrder && !signature) {
+      throw new Error(`A OS ${protocol} está concluída, mas a assinatura do cliente não pôde ser carregada. O PDF foi bloqueado para evitar um documento incompleto.`);
+    }
     const technicianSignatureSource = first(order.assinaturaTecnico, order.assinatura_tecnico, order.technical_signature, order.technical_signature_url, technician.assinatura, technician.signature, technician.signature_url);
     const technicianSignature = await loadImage(technicianSignatureSource, 'assinatura do técnico');
     const signatureHeight = 38;

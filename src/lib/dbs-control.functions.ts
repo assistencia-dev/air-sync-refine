@@ -1365,17 +1365,39 @@ async function hydrateStoredAttachmentUrls(state: Record<string, unknown>) {
       const path = String(copy[pathField] ?? "").trim();
       if (!path) continue;
       const signedUrl = await getDbsControlAttachmentSignedUrl(path);
-      if (signedUrl) copy[valueField] = signedUrl;
+      if (signedUrl) {
+        copy[valueField] = signedUrl;
+        if (pathField === "assinaturaStoragePath") copy.assinaturaUrlUnavailable = false;
+      } else if (pathField === "assinaturaStoragePath") {
+        // Never retain a snapshot's stale signature URL when the canonical
+        // private object could not be signed. The original path remains intact.
+        copy.assinatura = null;
+        copy.assinaturaUrlUnavailable = true;
+      }
     }
 
     const attachments = attachmentsByOrder.get(String(copy.id)) ?? [];
     const latest = (type: string) => [...attachments].reverse().find((item) => item.attachment_type === type);
-    const signature = latest("assinatura");
+    const storedSignaturePath = String(
+      copy.assinaturaStoragePath ?? copy.assinatura_path ?? copy.signature_path ?? "",
+    ).trim();
+    // The relational OS path is authoritative. Do not replace it with a
+    // different, newer-looking attachment from the same order's history.
+    const signature = storedSignaturePath
+      ? attachments.find((item) =>
+          item.attachment_type === "assinatura"
+          && String(item.storage_path ?? "").trim() === storedSignaturePath
+        )
+      : latest("assinatura");
     if (signature?.storage_path) {
       copy.assinaturaStoragePath = String(signature.storage_path);
       copy.assinatura_path = String(signature.storage_path);
       copy.signature_path = String(signature.storage_path);
-      if (signature.signedUrl) copy.assinatura = signature.signedUrl;
+      // Null is intentional on failure: never fall back to an old snapshot image.
+      copy.assinatura = signature.signedUrl ?? null;
+      copy.assinaturaUrlUnavailable = !signature.signedUrl;
+    } else if (storedSignaturePath && !copy.assinatura) {
+      copy.assinaturaUrlUnavailable = true;
     }
 
     const before = latest("foto_antes");

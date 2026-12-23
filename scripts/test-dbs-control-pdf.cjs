@@ -96,8 +96,25 @@ const baseState = {
 };
 
 async function render(order, extraState = {}) {
-  const state = { ...baseState, ...extraState, ordens: [order] };
-  const doc = await windowObject.DbsControlPdf.generate(state, order.id);
+  const normalizedOrder = { ...order };
+  const allowMissingSignature = normalizedOrder.__testAllowMissingSignature === true;
+  delete normalizedOrder.__testAllowMissingSignature;
+  const completed = /conclu/i.test(String(normalizedOrder.status || normalizedOrder.situacao || ""));
+  const hasSignatureSource = [
+    normalizedOrder.assinatura,
+    normalizedOrder.signature_data,
+    normalizedOrder.signatureData,
+    normalizedOrder.assinatura_url,
+    normalizedOrder.signature_url,
+  ].some(value => typeof value === "string" && value.trim());
+  // Most PDF cases validate layout/content, not signature enforcement. Model
+  // their normal completed-order prerequisite with a test-only signature.
+  if (completed && !hasSignatureSource && !normalizedOrder.assinaturaStoragePath
+    && !normalizedOrder.assinatura_path && !normalizedOrder.signature_path && !allowMissingSignature) {
+    normalizedOrder.assinatura = "data:image/png;base64,VEVTVF9TSUdOQVRVUkU=";
+  }
+  const state = { ...baseState, ...extraState, ordens: [normalizedOrder] };
+  const doc = await windowObject.DbsControlPdf.generate(state, normalizedOrder.id);
   return {
     text: doc.calls.filter(call => call.type === "text").map(call => call.value).join("\n"),
     imageCount: doc.calls.filter(call => call.type === "image").length,
@@ -165,6 +182,32 @@ async function main() {
   const withoutPhotos = await render({
     id: "os-6", protocolo: "OS-6", clienteId: "client-1", tipo: "Corretiva", status: "Concluída",
   });
+
+  await assert.rejects(
+    () => render({
+      id: "os-15", protocolo: "OS-15", clienteId: "client-1", status: "Concluída",
+      __testAllowMissingSignature: true,
+    }),
+    /A OS OS-15 está concluída, mas a assinatura do cliente não pôde ser carregada/,
+    "a PDF for a completed order must never be generated without a customer signature",
+  );
+  await assert.rejects(
+    () => render({
+      id: "os-16", protocolo: "OS-16", clienteId: "client-1", status: "Concluída",
+      assinaturaStoragePath: "os-16/assinatura/original.png",
+      assinatura: "data:image/png;base64,U1R BTEU=",
+      signature_data: "data:image/png;base64,U1R BTEU=",
+    }),
+    /A assinatura original da OS OS-16 está registrada, mas o link seguro da imagem não foi carregado/,
+    "a PDF must not reuse a stale in-memory signature when a private Storage path is canonical",
+  );
+  const hydratedPrivateSignature = await render({
+    id: "os-17", protocolo: "OS-17", clienteId: "client-1", status: "Concluída",
+    assinaturaStoragePath: "os-17/assinatura/original.png",
+    assinatura: "https://gdglototcrehvhkvcqsq.supabase.co/storage/v1/object/sign/dbs-control-os/os-17/assinatura/original.png?token=valid",
+  });
+  assert.ok(hydratedPrivateSignature.imageCount >= 2,
+    "a completed order must render the freshly signed private Storage image in its PDF");
 
   // Problem description and technician execution must survive together in the
   // same PDF; execution must never replace the customer's original report.
@@ -323,6 +366,22 @@ async function main() {
   assert.doesNotMatch(noInternalIdentifiers.text, /N2MxM2QzMGYtNWQyZi00ZWY5LWJjNGEtZTBjZWQ2MGQ5ZWY3/);
   assert.match(noInternalIdentifiers.text, /Piso teto/);
   assert.doesNotMatch(noInternalIdentifiers.text, /UUID DO COLABORADOR|UUID DA OS|MATRÍCULA\/ID/);
+  assert.match(source, /const signatureStoragePath = first\(order\.assinaturaStoragePath/);
+  assert.match(source, /isSignedPrivateStorageUrl/);
+  assert.match(source, /A assinatura original da OS/);
+  assert.match(viewerSource, /const sig = signatureStoragePath/);
+
+  const attachmentHydrator = backendSource.slice(
+    backendSource.indexOf("async function hydrateStoredAttachmentUrls"),
+    backendSource.indexOf("// A realtime burst"),
+  );
+  assert.match(attachmentHydrator, /const storedSignaturePath = String\([\s\S]*?copy\.assinaturaStoragePath/);
+  assert.match(attachmentHydrator, /copy\.assinatura = signature\.signedUrl \?\? null/,
+    "a failed or stale attachment must never preserve an old snapshot signature URL");
+  assert.match(attachmentHydrator, /copy\.assinaturaUrlUnavailable = !signature\.signedUrl/,
+    "the hydration must expose when the original signature image could not be signed");
+  assert.match(attachmentHydrator, /attachments\.find\(\(item\) =>[\s\S]*?String\(item\.storage_path \?\? ""\)\.trim\(\) === storedSignaturePath/,
+    "the hydrated signature must match the exact canonical OS storage path");
 
   assert.match(mobileSource, /id="tab-responsabilidade-tecnica"/,
     "a administração deve ter uma tela em português para cadastrar a responsabilidade técnica uma única vez");
