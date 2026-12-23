@@ -96,8 +96,25 @@ const baseState = {
 };
 
 async function render(order, extraState = {}) {
-  const state = { ...baseState, ...extraState, ordens: [order] };
-  const doc = await windowObject.DbsControlPdf.generate(state, order.id);
+  const normalizedOrder = { ...order };
+  const allowMissingSignature = normalizedOrder.__testAllowMissingSignature === true;
+  delete normalizedOrder.__testAllowMissingSignature;
+  const completed = /conclu/i.test(String(normalizedOrder.status || normalizedOrder.situacao || ""));
+  const hasSignatureSource = [
+    normalizedOrder.assinatura,
+    normalizedOrder.signature_data,
+    normalizedOrder.signatureData,
+    normalizedOrder.assinatura_url,
+    normalizedOrder.signature_url,
+  ].some(value => typeof value === "string" && value.trim());
+  // Most PDF cases validate layout/content, not signature enforcement. Model
+  // their normal completed-order prerequisite with a test-only signature.
+  if (completed && !hasSignatureSource && !normalizedOrder.assinaturaStoragePath
+    && !normalizedOrder.assinatura_path && !normalizedOrder.signature_path && !allowMissingSignature) {
+    normalizedOrder.assinatura = "data:image/png;base64,VEVTVF9TSUdOQVRVUkU=";
+  }
+  const state = { ...baseState, ...extraState, ordens: [normalizedOrder] };
+  const doc = await windowObject.DbsControlPdf.generate(state, normalizedOrder.id);
   return {
     text: doc.calls.filter(call => call.type === "text").map(call => call.value).join("\n"),
     imageCount: doc.calls.filter(call => call.type === "image").length,
@@ -167,7 +184,10 @@ async function main() {
   });
 
   await assert.rejects(
-    () => render({ id: "os-15", protocolo: "OS-15", clienteId: "client-1", status: "Concluída" }),
+    () => render({
+      id: "os-15", protocolo: "OS-15", clienteId: "client-1", status: "Concluída",
+      __testAllowMissingSignature: true,
+    }),
     /A OS OS-15 está concluída, mas a assinatura do cliente não pôde ser carregada/,
     "a PDF for a completed order must never be generated without a customer signature",
   );
