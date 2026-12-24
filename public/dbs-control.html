@@ -7967,9 +7967,11 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const companySummary = companyFilter ? ' · Empresa: ' + selectedCompany : '';
                 summary.textContent = `${visible.toLocaleString('pt-BR')} de ${rows.length.toLocaleString('pt-BR')} OS exibidas${companySummary}${classificationFilter ? ' · ' + (ROTULOS_CLASSIFICACAO_OS[classificationFilter] || classificationFilter) : ''}${typeSummary}.`;
             }
-            const currentPreset = statusFilter === 'TODOS' && !classificationFilter
-                ? 'TODAS'
-                : classificationFilter || 'ATIVAS';
+            const currentPreset = statusFilter === 'ATIVAS'
+                ? (classificationFilter || 'ATIVAS')
+                : statusFilter === 'TODOS' && !classificationFilter
+                    ? 'TODAS'
+                    : '';
             document.querySelectorAll('[data-os-filter-preset]').forEach(button => {
                 button.setAttribute('aria-pressed', String(button.getAttribute('data-os-filter-preset') === currentPreset));
             });
