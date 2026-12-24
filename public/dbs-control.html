@@ -3952,7 +3952,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     body.dbs-control-employee-mode .employee-agenda-controls .employee-agenda-today { grid-column:1 / -1; grid-row:2; }
   }
 </style>
-    <link rel="stylesheet" href="/dbs-design-system.css?v=20261123-brand-header-cleanup-1&rev=20261207-filter-ux-1">
+    <link rel="stylesheet" href="/dbs-design-system.css?v=20261123-brand-header-cleanup-1&rev=20261223-responsive-experience-1">
 </head>
 <body>
 
@@ -4237,7 +4237,17 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             <div class="data-card">
                 <div class="data-header os-table-workspace-header">
                     <section class="filter-bar os-filter-panel" role="group" aria-label="Filtros da lista de ordens de serviço">
-                        <div class="os-filter-heading"><strong>Filtros da lista de OS</strong><span>Pesquise e combine os critérios para localizar exatamente as ordens desejadas.</span></div>
+                        <div class="os-filter-heading"><strong>Filtros da lista de OS</strong><span>Combine os critérios ou escolha uma visualização rápida. Todos os filtros detalhados continuam disponíveis abaixo.</span></div>
+                        <div class="os-filter-presets dbs-filter-presets" role="group" aria-label="Visualizações rápidas de ordens de serviço">
+                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="ATIVAS" aria-pressed="true" onclick="definirFiltroRapidoOS('ATIVAS')">Ativas</button>
+                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="TODAS" aria-pressed="false" onclick="definirFiltroRapidoOS('TODAS')">Todas</button>
+                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="URGENTES" aria-pressed="false" onclick="definirFiltroRapidoOS('URGENTES')">Urgentes</button>
+                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="ATRASADAS" aria-pressed="false" onclick="definirFiltroRapidoOS('ATRASADAS')">Atrasadas</button>
+                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="SEM_TECNICO" aria-pressed="false" onclick="definirFiltroRapidoOS('SEM_TECNICO')">Sem técnico</button>
+                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="AGUARDANDO" aria-pressed="false" onclick="definirFiltroRapidoOS('AGUARDANDO')">Aguardando</button>
+                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="CONFERIR_CONCLUSAO" aria-pressed="false" onclick="definirFiltroRapidoOS('CONFERIR_CONCLUSAO')">Conferir conclusão</button>
+                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="CONCLUIDA" aria-pressed="false" onclick="definirFiltroRapidoOS('CONCLUIDA')">Concluídas</button>
+                        </div>
                         <div class="os-filter-grid">
                             <label class="os-filter-field os-filter-field-search"><span>Busca rápida</span><input type="search" id="os-search-input" aria-label="Buscar ordens de serviço" oninput="agendarFiltrosOS()" placeholder="OS, empresa, filial, cliente, TAG ou técnico"></label>
                             <label class="os-filter-field os-filter-field-company"><span>Empresa / grupo</span><select id="os-filter-empresa" aria-label="Filtrar por empresa ou grupo" onchange="aplicarFiltrosOS()"><option value="">Todas as empresas</option></select></label>
@@ -7887,6 +7897,26 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             if (select) select.value = classificacao || '';
             aplicarFiltrosOS();
         }
+        function definirFiltroRapidoOS(preset) {
+            const presets = {
+                ATIVAS: { status: 'ATIVAS', classification: '' },
+                TODAS: { status: 'TODOS', classification: '' },
+                URGENTES: { status: 'ATIVAS', classification: 'URGENTE' },
+                ATRASADAS: { status: 'ATIVAS', classification: 'ATRASADA' },
+                SEM_TECNICO: { status: 'ATIVAS', classification: 'SEM_TECNICO' },
+                AGUARDANDO: { status: 'ATIVAS', classification: 'AGUARDANDO' },
+                CONFERIR_CONCLUSAO: { status: 'ATIVAS', classification: 'CONFERIR_CONCLUSAO' },
+                CONCLUIDA: { status: 'ATIVAS', classification: 'CONCLUIDA' }
+            };
+            const selected = presets[preset];
+            if (!selected) return;
+            const status = document.getElementById('os-filter-status');
+            const classification = document.getElementById('os-filter-classificacao');
+            if (status) status.value = selected.status;
+            if (classification) classification.value = selected.classification;
+            aplicarFiltrosOS();
+        }
+
         function aplicarFiltrosOS() {
             popularFiltrosOS();
             const search = String(document.getElementById('os-search-input')?.value || '').trim().toLocaleLowerCase('pt-BR');
@@ -7937,6 +7967,14 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const companySummary = companyFilter ? ' · Empresa: ' + selectedCompany : '';
                 summary.textContent = `${visible.toLocaleString('pt-BR')} de ${rows.length.toLocaleString('pt-BR')} OS exibidas${companySummary}${classificationFilter ? ' · ' + (ROTULOS_CLASSIFICACAO_OS[classificationFilter] || classificationFilter) : ''}${typeSummary}.`;
             }
+            const currentPreset = statusFilter === 'ATIVAS'
+                ? (classificationFilter || 'ATIVAS')
+                : statusFilter === 'TODOS' && !classificationFilter
+                    ? 'TODAS'
+                    : '';
+            document.querySelectorAll('[data-os-filter-preset]').forEach(button => {
+                button.setAttribute('aria-pressed', String(button.getAttribute('data-os-filter-preset') === currentPreset));
+            });
         }
         function limparFiltrosOS() {
             ['os-search-input','os-filter-empresa','os-filter-search-tipo','os-filter-search-cliente','os-filter-search-tecnico','os-filter-from','os-filter-to','os-filter-classificacao','os-filter-cliente','os-filter-tecnico','os-filter-prioridade','os-filter-tipo'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
