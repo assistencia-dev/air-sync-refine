@@ -1015,3 +1015,138 @@ body:has(> aside .nav-menu) #tab-ordens .os-filter-field :is(input, select):focu
 @media (prefers-reduced-motion: reduce) {
   .dbs-filter-preset { transition: none; }
 }
+
+
+/* Responsive filter layouts for the remaining workspaces. Each rule is
+   scoped to its module so filters do not change unrelated flex/grid layouts. */
+body:has(> aside .nav-menu) #tab-clientes .data-header .filter-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(150px, .8fr);
+  align-items: end;
+  gap: 10px;
+  width: min(100%, 620px);
+}
+body:has(> aside .nav-menu) #tab-clientes .data-header .filter-bar > * {
+  width: 100%;
+  min-width: 0 !important;
+  max-width: 100%;
+}
+body:has(> aside .nav-menu) #tab-clientes .data-header .filter-bar :is(input, select) {
+  min-height: var(--dbs-control-height);
+  border-radius: 9px;
+}
+
+body:has(> aside .nav-menu) #tab-equipamentos .filter-bar {
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  align-items: end;
+}
+body:has(> aside .nav-menu) #tab-equipamentos .filter-bar > * {
+  min-width: 0;
+  width: 100%;
+}
+body:has(> aside .nav-menu) #tab-equipamentos .filter-bar :is(input, select) {
+  min-height: var(--dbs-control-height);
+  border-radius: 9px;
+}
+
+body:has(> aside .nav-menu) #tab-atividades .day-toolbar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  align-items: end;
+  gap: 10px;
+}
+body:has(> aside .nav-menu) #tab-atividades .day-toolbar .form-group,
+body:has(> aside .nav-menu) #tab-atividades .day-toolbar .form-group.search {
+  min-width: 0;
+  width: 100%;
+  flex: initial;
+}
+body:has(> aside .nav-menu) #tab-atividades .day-toolbar :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--dbs-control-height);
+}
+body:has(> aside .nav-menu) #tab-atividades .history-filter-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+body:has(> aside .nav-menu) #tab-atividades .history-filter-grid .form-group {
+  min-width: 0;
+}
+
+body:has(.sidebar-brand) #mod-passivos .treasury-passive-filters {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+}
+body:has(.sidebar-brand) #mod-passivos .treasury-filter-heading,
+body:has(.sidebar-brand) #mod-passivos .treasury-filter-actions {
+  grid-column: 1 / -1;
+}
+body:has(.sidebar-brand) #mod-passivos .treasury-filter-search {
+  grid-column: span 6;
+  min-width: 0;
+}
+body:has(.sidebar-brand) #mod-passivos .filter-group:not(.treasury-filter-search) {
+  grid-column: span 3;
+  min-width: 0;
+}
+body:has(.sidebar-brand) #mod-passivos .filter-group :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 1023px) {
+  body:has(.sidebar-brand) #mod-passivos .treasury-filter-search,
+  body:has(.sidebar-brand) #mod-passivos .filter-group:not(.treasury-filter-search) {
+    grid-column: span 6;
+  }
+  body:has(> aside .nav-menu) #tab-dashboard .dbs-dashboard-order-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body:has(> aside .nav-menu) #tab-atividades .history-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  body:has(> aside .nav-menu) #tab-clientes .data-header .filter-bar {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+  body:has(> aside .nav-menu) #tab-equipamentos .filter-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body:has(> aside .nav-menu) #tab-atividades .day-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body:has(.sidebar-brand) #mod-passivos .treasury-passive-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body:has(.sidebar-brand) #mod-passivos .treasury-filter-search,
+  body:has(.sidebar-brand) #mod-passivos .filter-group:not(.treasury-filter-search),
+  body:has(.sidebar-brand) #mod-passivos .treasury-filter-heading,
+  body:has(.sidebar-brand) #mod-passivos .treasury-filter-actions {
+    grid-column: 1 / -1;
+  }
+  body:has(> aside .nav-menu) #tab-dashboard .dbs-dashboard-order-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px;
+  }
+  body:has(> aside .nav-menu) #tab-atividades .history-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  body:has(> aside .nav-menu) #tab-equipamentos .filter-bar,
+  body:has(> aside .nav-menu) #tab-atividades .day-toolbar,
+  body:has(> aside .nav-menu) #tab-atividades .history-filter-grid,
+  body:has(> aside .nav-menu) #tab-dashboard .dbs-dashboard-order-filters,
+  body:has(.sidebar-brand) #mod-passivos .treasury-passive-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
