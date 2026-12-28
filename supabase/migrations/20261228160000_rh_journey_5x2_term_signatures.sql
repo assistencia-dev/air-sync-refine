@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS public.rh_document_campaigns (
   company_signature_name text,
   company_signature_data text,
   company_signed_at timestamptz,
-  created_by_user_id uuid REFERENCES public.users(id) ON DELETE SET NULL,
+  company_signed_by_user_id uuid REFERENCES public.users(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT rh_document_campaigns_company_signature_pair_check
