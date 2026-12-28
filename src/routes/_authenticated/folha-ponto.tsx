@@ -9,6 +9,7 @@ import { hasMyDbsControlAccess } from "@/lib/rh.functions";
 import { RhPontoEmployeePortal } from "@/components/RhPontoWorkspace";
 import { EmployeeRhRequestsPanel } from "@/components/EmployeeRhRequestsPanel";
 import { BrandLogo } from "@/components/BrandLogo";
+import { EmployeeJourneyTermCard } from "@/components/EmployeeJourneyTermCard";
 
 export const Route = createFileRoute("/_authenticated/folha-ponto")({
   head: () => ({ meta: [{ title: "Folha de Ponto · DBS Air" }, { name: "robots", content: "noindex" }] }),
@@ -64,6 +65,7 @@ function FolhaPontoPage() {
           </div>
         </div>
         <RhPontoEmployeePortal />
+        {!isRh && <EmployeeJourneyTermCard />}
         {!isRh && <EmployeeRhRequestsPanel />}
       </div>
     </main>
