@@ -4264,26 +4264,29 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                     <div id="os-filter-summary" class="os-filter-summary" role="status" aria-live="polite">Carregando filtros…</div>
                     <div class="dbs-table-help"><span aria-hidden="true">↔</span> Arraste os cabeçalhos para escolher a ordem das colunas · clique no título para ordenar</div>
                     <div class="os-bulk-toolbar" aria-label="Ações em lote">
-                        <span class="os-selected-count" id="os-selected-count">0 selecionadas</span>
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="alternarArquivoSelecionadas()">Arquivar / restaurar selecionadas</button>
-                        <button type="button" class="btn btn-danger btn-sm" onclick="excluirSelecionadasOS()">Excluir selecionadas</button>
-                        <button type="button" class="btn btn-success btn-sm" onclick="concluirSelecionadasLote()">Concluir selecionadas</button>
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="exportarSelecionadasPDF()">Exportar PDF / ZIP</button>
+                        <span class="os-selected-count" id="os-selected-count">Nenhum item selecionado</span>
+                        <div class="os-bulk-actions">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="alternarArquivoSelecionadas()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h17v12h-17zM2.5 4.5h19v3h-19zM9 12h6"></path></svg> Arquivar / restaurar</button>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="excluirSelecionadasOS()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9 7V4.5h6V7m-8.5 0 1 13h9l1-13M10 10.5v6m4-6v6"></path></svg> Excluir</button>
+                            <button type="button" class="btn btn-success btn-sm" onclick="concluirSelecionadasLote()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19.5 7"></path><circle cx="12" cy="12" r="9"></circle></svg> Concluir selecionadas</button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="exportarSelecionadasPDF()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11m-4-4 4 4 4-4M4 17v3h16v-3"></path></svg> Exportar PDF / ZIP</button>
+                        </div>
                     </div>
                 </div>
                 <div class="os-table-scroll">
                 <table id="os-table" class="dbs-interactive-table">
                     <thead>
                         <tr>
-                            <th class="dbs-lock-column" data-column-key="select" style="width:30px;"><input type="checkbox" id="chk-select-all" onclick="toggleSelectAllOS(this)" aria-label="Selecionar todas as OS visíveis"></th>
+                            <th class="dbs-lock-column" data-column-key="select" style="width:34px;"><input type="checkbox" id="chk-select-all" onclick="toggleSelectAllOS(this)" aria-label="Selecionar todas as OS visíveis"></th>
                             <th draggable="true" data-column-key="protocol" data-sort-key="protocol" title="Clique para ordenar ou arraste para reposicionar">Nº OS <span class="dbs-column-handle" aria-hidden="true">⋮⋮</span></th>
-                            <th draggable="true" data-column-key="date" data-sort-key="date" title="Clique para ordenar ou arraste para reposicionar">Data <span class="dbs-column-handle" aria-hidden="true">⋮⋮</span></th>
-                            <th draggable="true" data-column-key="client" data-sort-key="client" title="Clique para ordenar ou arraste para reposicionar">Cliente <span class="dbs-column-handle" aria-hidden="true">⋮⋮</span></th>
+                            <th draggable="true" data-column-key="client" data-sort-key="client" title="Clique para ordenar ou arraste para reposicionar">Cliente / Empresa <span class="dbs-column-handle" aria-hidden="true">⋮⋮</span></th>
                             <th draggable="true" data-column-key="equipment" data-sort-key="equipment" title="Clique para ordenar ou arraste para reposicionar">Equipamento <span class="dbs-column-handle" aria-hidden="true">⋮⋮</span></th>
                             <th draggable="true" data-column-key="technician" data-sort-key="technician" title="Clique para ordenar ou arraste para reposicionar">Técnico <span class="dbs-column-handle" aria-hidden="true">⋮⋮</span></th>
                             <th draggable="true" data-column-key="type" data-sort-key="type" title="Clique para ordenar ou arraste para reposicionar">Tipo de OS <span class="dbs-column-handle" aria-hidden="true">⋮⋮</span></th>
-                            <th draggable="true" data-column-key="value" data-sort-key="value" title="Clique para ordenar ou arraste para reposicionar">Valor <span class="dbs-column-handle" aria-hidden="true">⋮⋮</span></th>
                             <th draggable="true" data-column-key="status" data-sort-key="status" title="Clique para ordenar ou arraste para reposicionar">Status <span class="dbs-column-handle" aria-hidden="true">⋮⋮</span></th>
+                            <th draggable="true" data-column-key="priority" data-sort-key="priority" title="Clique para ordenar ou arraste para reposicionar">Prioridade <span class="dbs-column-handle" aria-hidden="true">⋮⋮</span></th>
+                            <th draggable="true" data-column-key="date" data-sort-key="date" title="Clique para ordenar ou arraste para reposicionar">Data <span class="dbs-column-handle" aria-hidden="true">⋮⋮</span></th>
+                            <th draggable="true" data-column-key="value" data-sort-key="value" title="Clique para ordenar ou arraste para reposicionar">Valor <span class="dbs-column-handle" aria-hidden="true">⋮⋮</span></th>
                             <th class="dbs-lock-column" data-column-key="actions" style="text-align:right;">Ações</th>
                         </tr>
                     </thead>
@@ -7944,7 +7947,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             aplicarFiltrosOS();
         }
 
-        const DBS_OS_COLUMN_DEFAULT_ORDER = ['select','protocol','date','client','equipment','technician','type','value','status','actions'];
+        const DBS_OS_COLUMN_DEFAULT_ORDER = ['select','protocol','client','equipment','technician','type','status','priority','date','value','actions'];
         const DBS_OS_COLUMN_STORAGE_KEY = 'dbs-control-os-column-order-v1';
         let DBS_OS_TABLE_SORT = { key: 'date', direction: 'desc' };
 
