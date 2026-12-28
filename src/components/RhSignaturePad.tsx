@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type PointerEvent } from "react";
 
 type Props = {
   label: string;
@@ -12,7 +12,7 @@ export function RhSignaturePad({ label, description, onChange, disabled = false 
   const drawingRef = useRef(false);
   const [hasInk, setHasInk] = useState(false);
 
-  const point = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  const point = (event: PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
