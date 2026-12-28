@@ -10,6 +10,7 @@ const pdf = read("src/lib/rh.journey-term.pdf.ts");
 const employeeCard = read("src/components/EmployeeJourneyTermCard.tsx");
 const rhPanel = read("src/components/RhJourneyTermPanel.tsx");
 const signaturePad = read("src/components/RhSignaturePad.tsx");
+const brandLogo = read("src/components/BrandLogo.tsx");
 const hrWorkspace = read("src/components/HrWorkspace.tsx");
 const pointPortal = read("src/routes/_authenticated/folha-ponto.tsx");
 const dbsControlRoute = read("src/routes/_authenticated/dbs-control.tsx");
@@ -45,6 +46,9 @@ assert.match(server, /createSignedUrl\(storagePath, 600\)/);
 assert.match(server, /TERMO_JORNADA_5X2/);
 assert.match(server, /TERMO_JORNADA_5X2_ASSINATURA_EMPRESA/);
 assert.match(server, /TERMO_JORNADA_5X2_ASSINATURA_COLABORADOR/);
+const signHandler = server.slice(server.indexOf("export const signMyRhJourneyTerm"), server.indexOf("export const saveMyRhJourneyTermPdf"));
+assert.match(signHandler, /if \\(ack\\.status === "assinado"\\)/, "O endpoint deve tratar um segundo envio como aceite já concluído.");
+assert.match(signHandler, /\\.eq\\("status", "pendente"\\)/, "A atualização condicional deve impedir duas assinaturas concorrentes.");
 
 assert.match(employeeCard, /Li o termo completo/);
 assert.match(employeeCard, /signMyRhJourneyTerm/);
