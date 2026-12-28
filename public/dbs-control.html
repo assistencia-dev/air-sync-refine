@@ -2720,7 +2720,7 @@
     .dbs-history-body { padding:12px 14px 16px; }
   }
 </style>
-    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261211-day-activities-list-only-1-20261216-company-os-filter-1-20261221-os-datetime-default-compact-1-20261221-os-grid-actions-density-1">
+    <link rel="stylesheet" href="/dbs-control-theme.css?v=20261211-day-activities-list-only-1-20261216-company-os-filter-1-20261221-os-datetime-default-compact-1-20261221-os-grid-actions-density-1-20261228-os-workspace-redesign-2">
     <style id="dbs-employee-experience-v2">
       body.dbs-control-employee-mode { background:#f3f7fc !important; color:#14243a; }
       /* Colaborador: área de trabalho própria, sem menu administrativo lateral. Ocultar navegação não remove nem altera funções/dados administrativos. */
@@ -7931,8 +7931,16 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const companySummary = companyFilter ? ' · Empresa: ' + selectedCompany : '';
                 summary.textContent = `${visible.toLocaleString('pt-BR')} de ${rows.length.toLocaleString('pt-BR')} OS exibidas${companySummary}${classificationFilter ? ' · ' + (ROTULOS_CLASSIFICACAO_OS[classificationFilter] || classificationFilter) : ''}${typeSummary}.`;
             }
+            const presetByClassification = {
+                URGENTE: 'URGENTES',
+                ATRASADA: 'ATRASADAS',
+                SEM_TECNICO: 'SEM_TECNICO',
+                AGUARDANDO: 'AGUARDANDO',
+                CONFERIR_CONCLUSAO: 'CONFERIR_CONCLUSAO',
+                CONCLUIDA: 'CONCLUIDA'
+            };
             const currentPreset = statusFilter === 'ATIVAS'
-                ? (classificationFilter || 'ATIVAS')
+                ? (classificationFilter ? (presetByClassification[classificationFilter] || '') : 'ATIVAS')
                 : statusFilter === 'TODOS' && !classificationFilter
                     ? 'TODAS'
                     : '';
@@ -8775,6 +8783,15 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const classificationCodes = classificacoesOS(o);
                 const classificationLabels = classificationCodes.map(code => ROTULOS_CLASSIFICACAO_OS[code] || code);
                 const priority = normalizarTextoOperacional(o.prioridade || o.priority || 'normal');
+                const priorityLabel = ['urgente','emergencia','emergencial'].includes(priority) ? 'Urgente'
+                    : ['alta','alto'].includes(priority) ? 'Alta'
+                    : ['programada','programado'].includes(priority) ? 'Programada' : 'Normal';
+                const priorityClass = priorityLabel === 'Urgente' ? 'critical'
+                    : priorityLabel === 'Alta' ? 'high'
+                    : priorityLabel === 'Programada' ? 'planned' : 'normal';
+                const priorityHtml = '<span class="os-priority-chip ' + priorityClass + '"><i aria-hidden="true"></i>' + escDbsControl(priorityLabel) + '</span>';
+                const companyMeta = companyGroup.label && normalizarTextoOperacional(companyGroup.label) !== normalizarTextoOperacional(cli.nome || '')
+                    ? String(companyGroup.label) : '';
                 const protocolLabel = formatarProtocoloListaOS(o);
                 const searchText = [o.id,protocolLabel,o.data,o.status,o.tipo,o.desc,o.diagnostico,o.trabalhoExecutado,o.observacao,o.observacaoTecnico,o.observacaoComplementarTecnico,o.localAtendimento,o.prioridade,o.sla,classificationLabels.join(' '),companyGroup.label,cli.nome,cli.cnpj,cli.endereco,equipmentSearchText,tec.nome,o.tecnicoNome].join(' ').replace(/"/g,'&quot;');
                 const classificationHtml = classificationLabels.map((label, index) => `<span class="os-classification-chip ${classeVisualClassificacao(classificationCodes[index])}">${escDbsControl(label)}</span>`).join('');
@@ -8800,16 +8817,17 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const menuPopoverId = 'os-actions-' + String(o.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
 
                 return `
-                    <tr data-status="${escDbsControl(o.status)}" data-archived="${archived ? 'true' : 'false'}" data-date="${normalizarDataFiltroOS(o.data)}" data-client="${escDbsControl(o.clienteId || '')}" data-technician="${escDbsControl(technicianId)}" data-priority="${escDbsControl(priority)}" data-type-filter="${escDbsControl(chaveFiltroTipoOS(o.tipo ?? o.type ?? o.tipoOS))}" data-company-group="${escDbsControl(companyGroup.key)}" data-classifications="${escDbsControl(classificationCodes.join('|'))}" data-search="${escDbsControl(searchText)}" data-sort-protocol="${escDbsControl(protocolLabel)}" data-sort-client="${escDbsControl(cli.nome || '')}" data-sort-equipment="${escDbsControl(equipmentDisplay?.searchText || '')}" data-sort-technician="${escDbsControl(tec.nome || o.tecnicoNome || '')}" data-sort-type="${escDbsControl(o.tipo || '')}" data-sort-value="${Number(o.valor || 0)}" data-sort-status="${escDbsControl(statusLabel)}">
+                    <tr data-status="${escDbsControl(o.status)}" data-archived="${archived ? 'true' : 'false'}" data-date="${normalizarDataFiltroOS(o.data)}" data-client="${escDbsControl(o.clienteId || '')}" data-technician="${escDbsControl(technicianId)}" data-priority="${escDbsControl(priority)}" data-type-filter="${escDbsControl(chaveFiltroTipoOS(o.tipo ?? o.type ?? o.tipoOS))}" data-company-group="${escDbsControl(companyGroup.key)}" data-classifications="${escDbsControl(classificationCodes.join('|'))}" data-search="${escDbsControl(searchText)}" data-sort-protocol="${escDbsControl(protocolLabel)}" data-sort-client="${escDbsControl(cli.nome || '')}" data-sort-equipment="${escDbsControl(equipmentDisplay?.searchText || '')}" data-sort-technician="${escDbsControl(tec.nome || o.tecnicoNome || '')}" data-sort-type="${escDbsControl(o.tipo || '')}" data-sort-value="${Number(o.valor || 0)}" data-sort-status="${escDbsControl(statusLabel)}" data-sort-priority="${escDbsControl(priorityLabel)}">
                         <td data-column-key="select" data-label="Selecionar"><input type="checkbox" class="chk-os-item" value="${escDbsControl(o.id)}" onchange="atualizarSelecaoOS()" ${archived ? 'disabled' : ''}></td>
                         <td data-column-key="protocol" data-label="Nº OS"><button type="button" class="os-id-link os-protocol-text ${protocolLabel ? '' : 'is-missing'}" title="${escDbsControl(protocolLabel || 'Protocolo não informado')}" aria-label="Abrir ${escDbsControl(protocolLabel || 'OS sem protocolo')}" onclick="abrirVisualizacaoOS('${o.id}')">${escDbsControl(protocolLabel || 'Sem protocolo')}</button>${archived ? '<small class="os-archived-note">Arquivada</small>' : ''}</td>
                         <td data-column-key="date" data-label="Data" class="os-date-cell" title="Agendada: ${escDbsControl(scheduleTooltip)} · Criada: ${escDbsControl(createdAtLabel)} · Início: ${escDbsControl(startedAtLabel)} · Conclusão: ${escDbsControl(completedAtLabel)}" aria-label="Agendada: ${escDbsControl(scheduleTooltip)} · Criada: ${escDbsControl(createdAtLabel)} · Início: ${escDbsControl(startedAtLabel)} · Conclusão: ${escDbsControl(completedAtLabel)}"><strong class="os-date-primary">${escDbsControl(dateCellLabel)}</strong><small class="os-date-secondary">Agend. ${escDbsControl(scheduleCellLabel)} · ${escDbsControl(compactStatusLabel)}</small></td>
-                        <td data-column-key="client" data-label="Cliente"><span class="os-client-name" title="${escDbsControl(cli.nome || 'Cliente não informado')}">${escDbsControl(cli.nome || '-')}</span></td>
+                        <td data-column-key="client" data-label="Cliente / Empresa"><div class="os-client-summary"><strong class="os-client-name" title="${escDbsControl(cli.nome || 'Cliente não informado')}">${escDbsControl(cli.nome || '-')}</strong>${companyMeta ? '<small class="os-client-company">' + escDbsControl(companyMeta) + '</small>' : ''}</div></td>
                         <td data-column-key="equipment" data-label="Equipamento">${equipmentDisplay ? `<div class="os-equipment-summary" title="${escDbsControl(equipmentTooltip)}"><strong>${escDbsControl(equipmentDisplay.primary)}</strong>${equipmentDisplay.meta ? `<span class="os-equipment-meta">${escDbsControl(equipmentDisplay.meta)}</span>` : ''}${equipmentDisplay.environment ? `<small class="os-equipment-environment"><b>Ambiente</b> · ${escDbsControl(equipmentDisplay.environment)}</small>` : ''}${additionalEquipmentCount ? `<small class="os-equipment-count" title="${additionalEquipmentCount} equipamento(s) adicional(is)">+ ${additionalEquipmentCount} equipamento(s)</small>` : ''}</div>` : '<span class="os-equipment-empty">Não vinculado</span>'}</td>
                         <td data-column-key="technician" data-label="Técnico"><span class="os-technician-name" title="${escDbsControl(tec.nome || o.tecnicoNome || 'Não atribuído')}">${escDbsControl(tec.nome || o.tecnicoNome || '-')}</span></td>
                         <td data-column-key="type" data-label="Tipo de OS"><span class="badge badge-pmoc dbs-os-type-chip os-type-pill" title="${escDbsControl(typeLabelFull)}">${escDbsControl(typeLabelCompact)}</span></td>
                         <td data-column-key="value" data-label="Valor" class="os-value-cell"><span>R$ ${Number(o.valor||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</span></td>
                         <td data-column-key="status" data-label="Status"><div class="os-status-stack"><span class="badge ${badgeClass}" title="${escDbsControl(statusLabel)}">${escDbsControl(statusLabel)}</span>${classificationHtml ? `<div class="os-classification-list" aria-label="Classificações">${classificationHtml}</div>` : ''}</div></td>
+                        <td data-column-key="priority" data-label="Prioridade" data-sort-value="${escDbsControl(priorityLabel)}">${priorityHtml}</td>
                         <td class="os-actions-cell" data-column-key="actions" data-label="Ações">
                             <div class="os-row-actions">
                                 <button type="button" class="os-row-action" title="Visualizar OS" aria-label="Visualizar OS" onclick="abrirVisualizacaoOS('${o.id}')">Ver</button>
@@ -12416,7 +12434,7 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
     <script src="/dbs-control-orcamentos-flex.js?v=20261204-draft-save-2"></script>
     <script src="/dbs-control-employee-nav.js?v=20261029-ops-workspace-1"></script>
     <script src="/dbs-control-os-viewer.js?v=20261223-signature-hydration-1"></script>
-    <script src="/dbs-control-ux.js?v=20261114-erp-clean-ui-2&rev=20261209-os-filter-combo-ux-1-20261211-safe-media-url-1"></script>
+    <script src="/dbs-control-ux.js?v=20261114-erp-clean-ui-2&rev=20261209-os-filter-combo-ux-1-20261211-safe-media-url-1-20261228-os-quick-counts-1"></script>
     <script src="/dbs-control-client-profiles.js?v=20261222-lembretes-menu-1"></script>
     <script id="dbs-employee-stability-20261027">
     (function enforceDbsEmployeeStableShell(){
