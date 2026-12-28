@@ -4237,68 +4237,29 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
             <div class="data-card">
                 <div class="data-header os-table-workspace-header">
                     <section class="filter-bar os-filter-panel" role="group" aria-label="Filtros da lista de ordens de serviço">
-                        <div class="os-filter-heading"><strong>Filtros da lista de OS</strong><span>Combine os critérios ou escolha uma visualização rápida. Todos os filtros detalhados continuam disponíveis abaixo.</span></div>
+                        <div class="os-filter-heading"><strong>Filtros da Lista de OS</strong><span>Selecione uma visualização rápida ou combine critérios para buscar ordens de serviço.</span></div>
                         <div class="os-filter-presets dbs-filter-presets" role="group" aria-label="Visualizações rápidas de ordens de serviço">
-                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="ATIVAS" aria-pressed="true" onclick="definirFiltroRapidoOS('ATIVAS')">Ativas</button>
-                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="TODAS" aria-pressed="false" onclick="definirFiltroRapidoOS('TODAS')">Todas</button>
-                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="URGENTES" aria-pressed="false" onclick="definirFiltroRapidoOS('URGENTES')">Urgentes</button>
-                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="ATRASADAS" aria-pressed="false" onclick="definirFiltroRapidoOS('ATRASADAS')">Atrasadas</button>
-                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="SEM_TECNICO" aria-pressed="false" onclick="definirFiltroRapidoOS('SEM_TECNICO')">Sem técnico</button>
-                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="AGUARDANDO" aria-pressed="false" onclick="definirFiltroRapidoOS('AGUARDANDO')">Aguardando</button>
-                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="CONFERIR_CONCLUSAO" aria-pressed="false" onclick="definirFiltroRapidoOS('CONFERIR_CONCLUSAO')">Conferir conclusão</button>
-                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="CONCLUIDA" aria-pressed="false" onclick="definirFiltroRapidoOS('CONCLUIDA')">Concluídas</button>
+                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="ATIVAS" aria-pressed="true" onclick="definirFiltroRapidoOS('ATIVAS')"><span class="os-filter-pill-label">Ativas</span><span class="os-filter-count" data-os-filter-count="ATIVAS">—</span></button>
+                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="TODAS" aria-pressed="false" onclick="definirFiltroRapidoOS('TODAS')"><span class="os-filter-pill-label">Todas</span><span class="os-filter-count" data-os-filter-count="TODAS">—</span></button>
+                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="URGENTES" aria-pressed="false" onclick="definirFiltroRapidoOS('URGENTES')"><span class="os-filter-pill-label">Urgentes</span><span class="os-filter-count" data-os-filter-count="URGENTES">—</span></button>
+                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="ATRASADAS" aria-pressed="false" onclick="definirFiltroRapidoOS('ATRASADAS')"><span class="os-filter-pill-label">Atrasadas</span><span class="os-filter-count" data-os-filter-count="ATRASADAS">—</span></button>
+                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="SEM_TECNICO" aria-pressed="false" onclick="definirFiltroRapidoOS('SEM_TECNICO')"><span class="os-filter-pill-label">Sem técnico</span><span class="os-filter-count" data-os-filter-count="SEM_TECNICO">—</span></button>
+                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="AGUARDANDO" aria-pressed="false" onclick="definirFiltroRapidoOS('AGUARDANDO')"><span class="os-filter-pill-label">Aguardando</span><span class="os-filter-count" data-os-filter-count="AGUARDANDO">—</span></button>
+                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="CONFERIR_CONCLUSAO" aria-pressed="false" onclick="definirFiltroRapidoOS('CONFERIR_CONCLUSAO')"><span class="os-filter-pill-label">Conferir conclusão</span><span class="os-filter-count" data-os-filter-count="CONFERIR_CONCLUSAO">—</span></button>
+                            <button type="button" class="dbs-filter-preset" data-os-filter-preset="CONCLUIDA" aria-pressed="false" onclick="definirFiltroRapidoOS('CONCLUIDA')"><span class="os-filter-pill-label">Concluídas</span><span class="os-filter-count" data-os-filter-count="CONCLUIDA">—</span></button>
                         </div>
                         <div class="os-filter-grid">
-                            <label class="os-filter-field os-filter-field-search"><span>Busca rápida</span><input type="search" id="os-search-input" aria-label="Buscar ordens de serviço" oninput="agendarFiltrosOS()" placeholder="OS, empresa, filial, cliente, TAG ou técnico"></label>
-                            <label class="os-filter-field os-filter-field-company"><span>Empresa / grupo</span><select id="os-filter-empresa" aria-label="Filtrar por empresa ou grupo" onchange="aplicarFiltrosOS()"><option value="">Todas as empresas</option></select></label>
-                            <label class="os-filter-field os-filter-field-status"><span>Situação</span><select id="os-filter-status" aria-label="Filtrar por situação da OS" onchange="aplicarFiltrosOS()">
-                                <option value="ATIVAS">OS ativas (padrão)</option>
-                                <option value="TODOS">Todas as não arquivadas</option>
-                                <option value="Em Atendimento">Em Atendimento</option>
-                                <option value="Concluída">Concluída</option>
-                                <option value="Arquivadas">Arquivadas</option>
-                            </select></label>
-                            <div class="dbs-searchable-filter os-filter-field os-filter-field-type" role="group" aria-label="Filtrar por tipo de OS">
-                                <label for="os-filter-search-tipo">Tipo de OS</label>
-                                <input type="text" id="os-filter-search-tipo" class="os-filter-combo-input" autocomplete="off" placeholder="Pesquisar ou selecionar tipo" aria-label="Pesquisar e selecionar tipo de OS">
-                                <select id="os-filter-tipo" aria-label="Filtrar por tipo de OS" onchange="aplicarFiltrosOS()"><option value="">Todos os tipos de OS</option></select>
-                            </div>
-                            <label class="os-filter-field os-filter-field-classification"><span>Classificação operacional</span><select id="os-filter-classificacao" aria-label="Classificação operacional" onchange="aplicarFiltrosOS()">
-                                <option value="">Todas as classificações</option>
-                                <option value="URGENTE">Urgentes</option>
-                                <option value="ATRASADA">Atrasadas</option>
-                                <option value="HOJE">Vencem hoje</option>
-                                <option value="SEM_TECNICO">Sem técnico</option>
-                                <option value="AGUARDANDO">Aguardando retorno</option>
-                                <option value="PENDENCIA_EXECUCAO">Pendência de execução</option>
-                                <option value="CONFERIR_CONCLUSAO">Conferir conclusão</option>
-                                <option value="CONCLUIDA">Concluídas</option>
-                                <option value="ALTA">Prioridade alta</option>
-                                <option value="RETROATIVA">Emissões retroativas confirmadas</option>
-                            </select></label>
-                            <div class="dbs-searchable-filter os-filter-field" role="group" aria-label="Filtrar por cliente">
-                                <label for="os-filter-search-cliente">Cliente</label>
-                                <input type="text" id="os-filter-search-cliente" class="os-filter-combo-input" autocomplete="off" placeholder="Pesquisar ou selecionar cliente" aria-label="Pesquisar e selecionar cliente">
-                                <select id="os-filter-cliente" aria-label="Filtrar por cliente" onchange="aplicarFiltrosOS()"><option value="">Todos os clientes</option></select>
-                            </div>
-                            <div class="dbs-searchable-filter os-filter-field" role="group" aria-label="Filtrar por técnico">
-                                <label for="os-filter-search-tecnico">Técnico</label>
-                                <input type="text" id="os-filter-search-tecnico" class="os-filter-combo-input" autocomplete="off" placeholder="Pesquisar ou selecionar técnico" aria-label="Pesquisar e selecionar técnico">
-                                <select id="os-filter-tecnico" aria-label="Filtrar por técnico" onchange="aplicarFiltrosOS()"><option value="">Todos os técnicos</option></select>
-                            </div>
-                            <label class="os-filter-field os-filter-field-priority"><span>Prioridade</span><select id="os-filter-prioridade" aria-label="Filtrar por prioridade" onchange="aplicarFiltrosOS()">
-                                <option value="">Todas as prioridades</option>
-                                <option value="urgente">Urgente</option>
-                                <option value="alta">Alta</option>
-                                <option value="programada">Programada</option>
-                                <option value="normal">Normal</option>
-                            </select></label>
-                            <div class="os-filter-field os-filter-field-dates"><span>Período da OS</span><div class="os-filter-date-range"><input type="date" id="os-filter-from" aria-label="Data inicial" title="Data inicial" onchange="aplicarFiltrosOS()"><span aria-hidden="true">até</span><input type="date" id="os-filter-to" aria-label="Data final" title="Data final" onchange="aplicarFiltrosOS()"></div></div>
-                            <div class="os-filter-actions">
-                                <button type="button" class="btn btn-secondary btn-sm" onclick="limparFiltrosOS()">Limpar filtros</button>
-                                <button type="button" class="btn btn-secondary btn-sm" onclick="resetarOrdemColunasOSTabela()" title="Voltar as colunas para a ordem padrão">Restaurar colunas</button>
-                            </div>
-                        </div>
+<label class="os-filter-field os-filter-field-search"><span class="os-filter-label">Busca rápida</span><div class="os-search-control"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"></circle><path d="m16 16 4.2 4.2"></path></svg><input type="search" id="os-search-input" aria-label="Buscar ordens de serviço" oninput="agendarFiltrosOS()" placeholder="Buscar por OS, cliente, empresa, TAG ou técnico..."></div></label>
+<label class="os-filter-field os-filter-field-company"><span class="os-filter-label">Empresa / Grupo</span><select id="os-filter-empresa" aria-label="Filtrar por empresa ou grupo" onchange="aplicarFiltrosOS()"><option value="">Todas as empresas</option></select></label>
+<label class="os-filter-field os-filter-field-status"><span class="os-filter-label">Situação</span><select id="os-filter-status" aria-label="Filtrar por situação da OS" onchange="aplicarFiltrosOS()"><option value="ATIVAS">Ativas (padrão)</option><option value="TODOS">Todas as não arquivadas</option><option value="Em Atendimento">Em Atendimento</option><option value="Concluída">Concluída</option><option value="Arquivadas">Arquivadas</option></select></label>
+<label class="os-filter-field os-filter-field-priority"><span class="os-filter-label">Prioridade</span><select id="os-filter-prioridade" aria-label="Filtrar por prioridade" onchange="aplicarFiltrosOS()"><option value="">Todas as prioridades</option><option value="urgente">Urgente</option><option value="alta">Alta</option><option value="programada">Programada</option><option value="normal">Normal</option></select></label>
+<div class="dbs-searchable-filter os-filter-field os-filter-field-type" role="group" aria-label="Filtrar por tipo de OS"><label for="os-filter-search-tipo">Tipo de OS</label><input type="text" id="os-filter-search-tipo" class="os-filter-combo-input" autocomplete="off" placeholder="Pesquisar ou selecionar tipo" aria-label="Pesquisar e selecionar tipo de OS"><select id="os-filter-tipo" aria-label="Filtrar por tipo de OS" onchange="aplicarFiltrosOS()"><option value="">Todos os tipos de OS</option></select></div>
+<label class="os-filter-field os-filter-field-classification"><span class="os-filter-label">Classificação operacional</span><select id="os-filter-classificacao" aria-label="Classificação operacional" onchange="aplicarFiltrosOS()"><option value="">Todas as classificações</option><option value="URGENTE">Urgentes</option><option value="ATRASADA">Atrasadas</option><option value="HOJE">Vencem hoje</option><option value="SEM_TECNICO">Sem técnico</option><option value="AGUARDANDO">Aguardando retorno</option><option value="PENDENCIA_EXECUCAO">Pendência de execução</option><option value="CONFERIR_CONCLUSAO">Conferir conclusão</option><option value="CONCLUIDA">Concluídas</option><option value="ALTA">Prioridade alta</option><option value="RETROATIVA">Emissões retroativas confirmadas</option></select></label>
+<div class="dbs-searchable-filter os-filter-field os-filter-field-client" role="group" aria-label="Filtrar por cliente"><label for="os-filter-search-cliente">Cliente</label><input type="text" id="os-filter-search-cliente" class="os-filter-combo-input" autocomplete="off" placeholder="Pesquisar cliente" aria-label="Pesquisar e selecionar cliente"><select id="os-filter-cliente" aria-label="Filtrar por cliente" onchange="aplicarFiltrosOS()"><option value="">Todos os clientes</option></select></div>
+<div class="dbs-searchable-filter os-filter-field os-filter-field-technician" role="group" aria-label="Filtrar por técnico"><label for="os-filter-search-tecnico">Técnico</label><input type="text" id="os-filter-search-tecnico" class="os-filter-combo-input" autocomplete="off" placeholder="Pesquisar técnico" aria-label="Pesquisar e selecionar técnico"><select id="os-filter-tecnico" aria-label="Filtrar por técnico" onchange="aplicarFiltrosOS()"><option value="">Todos os técnicos</option></select></div>
+<div class="os-filter-field os-filter-field-dates"><span class="os-filter-label">Período da OS</span><div class="os-filter-date-range"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"></rect><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17"></path></svg><input type="date" id="os-filter-from" aria-label="Data inicial" title="Data inicial" onchange="aplicarFiltrosOS()"><span class="os-filter-date-separator" aria-hidden="true">até</span><input type="date" id="os-filter-to" aria-label="Data final" title="Data final" onchange="aplicarFiltrosOS()"></div></div>
+</div>
+<div class="os-filter-actions" aria-label="Ações dos filtros"><button type="button" class="btn btn-secondary btn-sm" onclick="limparFiltrosOS()">× Limpar filtros</button><button type="button" class="btn btn-secondary btn-sm" onclick="resetarOrdemColunasOSTabela()" title="Voltar as colunas para a ordem padrão">↺ Restaurar colunas</button></div>
                     </section>
                     <div id="os-filter-summary" class="os-filter-summary" role="status" aria-live="polite">Carregando filtros…</div>
                     <div class="dbs-table-help"><span aria-hidden="true">↔</span> Arraste os cabeçalhos para escolher a ordem das colunas · clique no título para ordenar</div>
