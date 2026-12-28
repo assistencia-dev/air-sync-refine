@@ -1,3 +1,5 @@
+import logoAsset from "@/assets/logo-dbs-air.jpg.asset.json";
+
 type JsPdfConstructor = new (options?: Record<string, unknown>) => any;
 
 declare global {
@@ -28,6 +30,22 @@ async function loadBrowserJsPdf(): Promise<JsPdfConstructor> {
 
   if (!window.jspdf?.jsPDF) throw new Error("O gerador de PDF não ficou disponível.");
   return window.jspdf.jsPDF;
+}
+
+async function loadDbsLogoDataUrl(): Promise<string | null> {
+  try {
+    const response = await fetch(logoAsset.url, { credentials: "same-origin" });
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    return await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
 }
 
 export type JourneyTermPdfInput = {
@@ -65,7 +83,14 @@ export async function buildJourneyTermPdfDataUrl(input: JourneyTermPdfInput) {
   const left = 20;
   const right = 190;
   const width = right - left;
-  let y = 22;
+  const brandLogoDataUrl = await loadDbsLogoDataUrl();
+  if (brandLogoDataUrl) pdf.addImage(brandLogoDataUrl, "JPEG", left, 10, 42, 16, undefined, "FAST");
+  pdf.setFont("times", "bold");
+  pdf.setFontSize(9);
+  pdf.setTextColor(26, 54, 86);
+  pdf.text("DBS AIR REFRIGERACAO LTDA", right, 18, { align: "right" });
+  pdf.setTextColor(0, 0, 0);
+  let y = 39;
 
   const paragraph = (text: string, size = 10.8, gap = 4.5) => {
     pdf.setFont("times", "normal");
@@ -120,7 +145,13 @@ export async function buildJourneyTermPdfDataUrl(input: JourneyTermPdfInput) {
   paragraph("O presente termo tem por finalidade formalizar a ciência do empregado quanto à organização da jornada de trabalho e à possibilidade de convocação eventual para trabalho aos sábados, não representando autorização para alterações contratuais prejudiciais ao empregado ou para o descumprimento da legislação trabalhista.");
 
   pdf.addPage();
-  y = 27;
+  if (brandLogoDataUrl) pdf.addImage(brandLogoDataUrl, "JPEG", left, 10, 42, 16, undefined, "FAST");
+  pdf.setFont("times", "bold");
+  pdf.setFontSize(9);
+  pdf.setTextColor(26, 54, 86);
+  pdf.text("DBS AIR REFRIGERACAO LTDA", right, 18, { align: "right" });
+  pdf.setTextColor(0, 0, 0);
+  y = 39;
   paragraph("Por estarem cientes e de acordo com as condições aqui estabelecidas, as partes assinam o presente termo.", 11, 9);
   pdf.setFont("times", "normal");
   pdf.setFontSize(10.5);
