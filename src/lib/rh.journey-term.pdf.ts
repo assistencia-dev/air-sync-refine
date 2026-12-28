@@ -1,4 +1,34 @@
-import { jsPDF } from "jspdf";
+type JsPdfConstructor = new (options?: Record<string, unknown>) => any;
+
+declare global {
+  interface Window {
+    jspdf?: { jsPDF?: JsPdfConstructor };
+  }
+}
+
+async function loadBrowserJsPdf(): Promise<JsPdfConstructor> {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    throw new Error("A geração do PDF está disponível somente no painel do colaborador.");
+  }
+  if (window.jspdf?.jsPDF) return window.jspdf.jsPDF;
+
+  await new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[data-rh-journey-jspdf="true"]');
+    const script = existing ?? document.createElement("script");
+    const onLoad = () => window.jspdf?.jsPDF ? resolve() : reject(new Error("O gerador de PDF não ficou disponível."));
+    const onError = () => reject(new Error("Não foi possível carregar o gerador de PDF local. Atualize a página e tente novamente."));
+    script.addEventListener("load", onLoad, { once: true });
+    script.addEventListener("error", onError, { once: true });
+    if (!existing) {
+      script.src = "/vendor/jspdf.umd.min.js";
+      script.dataset.rhJourneyJspdf = "true";
+      document.head.appendChild(script);
+    }
+  });
+
+  if (!window.jspdf?.jsPDF) throw new Error("O gerador de PDF não ficou disponível.");
+  return window.jspdf.jsPDF;
+}
 
 export type JourneyTermPdfInput = {
   companyName: string;
