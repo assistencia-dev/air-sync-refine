@@ -1103,3 +1103,67 @@
     if (!ok) item.setAttribute('aria-disabled','true');
   },true);
 })();
+
+
+/* DBS CONTROL — contadores reais das visualizações rápidas da lista de OS. */
+(function installDbsOsQuickFilterCounts() {
+  'use strict';
+  function updateCounts() {
+    const body = document.getElementById('os-table-body');
+    if (!body) return;
+    const rows = Array.from(body.querySelectorAll('tr[data-status]'));
+    const counts = {
+      ATIVAS: 0,
+      TODAS: 0,
+      URGENTES: 0,
+      ATRASADAS: 0,
+      SEM_TECNICO: 0,
+      AGUARDANDO: 0,
+      CONFERIR_CONCLUSAO: 0,
+      CONCLUIDA: 0
+    };
+    rows.forEach(row => {
+      if (row.getAttribute('data-archived') === 'true') return;
+      counts.TODAS += 1;
+      const status = String(row.getAttribute('data-status') || '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+      const classifications = new Set(String(row.getAttribute('data-classifications') || '').split('|').filter(Boolean));
+      const completed = classifications.has('CONCLUIDA') || /conclu[ií]d/.test(status);
+      const cancelled = classifications.has('CANCELADA') || /cancelad/.test(status);
+      const active = !completed && !cancelled;
+      if (active) counts.ATIVAS += 1;
+      // The quick URGENTES view combines the classification with the ATIVAS status.
+      if (active && classifications.has('URGENTE')) counts.URGENTES += 1;
+      if (classifications.has('ATRASADA')) counts.ATRASADAS += 1;
+      if (classifications.has('SEM_TECNICO')) counts.SEM_TECNICO += 1;
+      if (classifications.has('AGUARDANDO')) counts.AGUARDANDO += 1;
+      if (classifications.has('CONFERIR_CONCLUSAO')) counts.CONFERIR_CONCLUSAO += 1;
+      if (classifications.has('CONCLUIDA')) counts.CONCLUIDA += 1;
+    });
+    Object.entries(counts).forEach(([key, value]) => {
+      const target = document.querySelector('[data-os-filter-count="' + key + '"]');
+      if (target) target.textContent = value.toLocaleString('pt-BR');
+    });
+  }
+  function install() {
+    const apply = window.aplicarFiltrosOS;
+    if (typeof apply === 'function' && !apply.__dbsQuickCountsWrapped) {
+      const wrapped = function() {
+        const result = apply.apply(this, arguments);
+        updateCounts();
+        return result;
+      };
+      wrapped.__dbsQuickCountsWrapped = true;
+      window.aplicarFiltrosOS = wrapped;
+    }
+    const body = document.getElementById('os-table-body');
+    if (body && !window.__dbsOsQuickCountsObserver && typeof MutationObserver === 'function') {
+      window.__dbsOsQuickCountsObserver = new MutationObserver(updateCounts);
+      window.__dbsOsQuickCountsObserver.observe(body, { childList: true, subtree: true });
+    }
+    updateCounts();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true });
+  else install();
+  window.setTimeout(install, 500);
+})();
