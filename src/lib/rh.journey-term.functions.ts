@@ -68,12 +68,12 @@ async function getActiveCampaign(db: any) {
 
 async function resolveCurrentEmployee(contextUserId: string, db: any) {
   const { data: user, error: userError } = await db.from("users")
-    .select("id, auth_id, role_key, status, cpf")
+    .select("id, auth_id, username, role_key, status, cpf")
     .eq("auth_id", contextUserId)
     .maybeSingle();
   if (userError) throw new Error(userError.message);
   if (!user || user.status !== "ativo") throw new Error("Acesso não está ativo.");
-  if (["SUPER_ADMIN", "ADMIN_OPERACIONAL"].includes(String(user.role_key ?? ""))) {
+  if (["SUPER_ADMIN", "ADMIN_OPERACIONAL"].includes(String(user.role_key ?? "")) || ["DBS123", "DBSASSISTENCIA123"].includes(String(user.username ?? ""))) {
     throw new Error("Esta assinatura deve ser realizada pelo acesso individual do colaborador.");
   }
 
@@ -135,7 +135,7 @@ export const listRhJourneyTermCampaign = createServerFn({ method: "GET" })
       .eq("auth_id", context.userId)
       .maybeSingle();
     if (actorError || !actor || actor.status !== "ativo" ||
-        !["SUPER_ADMIN", "ADMIN_OPERACIONAL"].includes(actor.role_key ?? "") && !["DBS123", "DBSASSISTENCIA123"].includes(actor.username ?? "")) {
+        (!["SUPER_ADMIN", "ADMIN_OPERACIONAL"].includes(actor.role_key ?? "") && !["DBS123", "DBSASSISTENCIA123"].includes(actor.username ?? ""))) {
       throw new Error("Acesso restrito ao RH da DBS Air.");
     }
 
@@ -244,11 +244,11 @@ export const signRhJourneyTermForCompany = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const db = supabaseAdmin as any;
     const { data: actor, error: actorError } = await db.from("users")
-      .select("id, role_key, status")
+      .select("id, username, role_key, status")
       .eq("auth_id", context.userId)
       .maybeSingle();
     if (actorError || !actor || actor.status !== "ativo" ||
-        !["SUPER_ADMIN", "ADMIN_OPERACIONAL"].includes(actor.role_key ?? "")) {
+        (!["SUPER_ADMIN", "ADMIN_OPERACIONAL"].includes(actor.role_key ?? "") && !["DBS123", "DBSASSISTENCIA123"].includes(actor.username ?? ""))) {
       throw new Error("Acesso restrito ao RH da DBS Air.");
     }
     const campaign = await getActiveCampaign(db);
