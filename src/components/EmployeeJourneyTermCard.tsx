@@ -2,6 +2,7 @@ import { useState } from "react";
 import { getMyRhJourneyTerm, saveMyRhJourneyTermPdf, signMyRhJourneyTerm } from "@/lib/rh.journey-term.functions";
 import { buildJourneyTermPdfDataUrl } from "@/lib/rh.journey-term.pdf";
 import { RhSignaturePad } from "@/components/RhSignaturePad";
+import { BrandLogo } from "@/components/BrandLogo";
 import { useQuery } from "@tanstack/react-query";
 
 type Props = { compact?: boolean };
@@ -127,6 +128,31 @@ export function EmployeeJourneyTermCard({ compact = false }: Props) {
     }
   };
 
+  // Após o aceite, o formulário e o termo deixam de aparecer. Se o upload do PDF falhar,
+  // mostramos somente uma ação de recuperação, sem permitir novo preenchimento/assinatura.
+  if (signed && existingPdf) return null;
+  if (signed) {
+    return (
+      <div className={compact ? "fixed bottom-3 right-3 z-[60] w-[min(470px,calc(100vw-24px))]" : "w-full"}>
+        <section className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <BrandLogo imageClassName="h-9 w-auto max-w-[132px] object-contain" frameClassName="shrink-0" />
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-wide text-emerald-700">DBS Air · aceite registrado</p>
+              <h2 className="mt-1 text-sm font-black text-slate-900">Você já assinou este termo</h2>
+            </div>
+          </div>
+          <p className="mt-3 text-xs leading-5 text-slate-600">Sua assinatura foi gravada. Não é necessário preencher nem assinar novamente. Estamos apenas finalizando o PDF individual.</p>
+          <button type="button" onClick={handleGeneratePdf} disabled={busy}
+            className="mt-3 min-h-10 rounded-xl bg-slate-900 px-4 text-xs font-black text-white disabled:opacity-50">
+            {busy ? "Finalizando PDF..." : "Finalizar PDF"}
+          </button>
+          {error && <p role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] font-semibold text-rose-800">{error}</p>}
+        </section>
+      </div>
+    );
+  }
+
   const compactLabel = !available
     ? "Termo 5x2"
     : signed
@@ -144,10 +170,13 @@ export function EmployeeJourneyTermCard({ compact = false }: Props) {
       ) : (
         <section className={"overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm " + (compact ? "max-h-[min(82dvh,760px)] overflow-y-auto shadow-2xl" : "")}>
           <header className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-4 py-4 sm:px-5">
-            <div className="min-w-0">
-              <p className="text-[10px] font-black uppercase tracking-[.15em] text-sky-700">Documento do RH</p>
-              <h2 className="mt-1 text-base font-black text-slate-900">Termo de jornada - escala 5x2</h2>
-              <p className="mt-1 text-[11px] leading-5 text-slate-500">A empresa já assinou. Revise o termo e registre sua ciência.</p>
+            <div className="flex min-w-0 items-center gap-3">
+              <BrandLogo imageClassName="h-10 w-auto max-w-[138px] object-contain" frameClassName="shrink-0" />
+              <div className="min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-[.15em] text-sky-700">DBS Air · Documento do RH</p>
+                <h2 className="mt-1 text-base font-black text-slate-900">Termo de jornada - escala 5x2</h2>
+                <p className="mt-1 text-[11px] leading-5 text-slate-500">A empresa já assinou. Revise o termo e registre sua ciência.</p>
+              </div>
             </div>
             {compact && <button type="button" onClick={() => setExpanded(false)} className="min-h-9 shrink-0 rounded-lg border border-slate-200 bg-white px-3 text-[10px] font-bold text-slate-600">Recolher</button>}
           </header>
