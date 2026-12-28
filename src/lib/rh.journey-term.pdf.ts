@@ -44,7 +44,7 @@ export type JourneyTermPdfInput = {
 };
 
 const ptDate = (value: string) => {
-  const parsed = new Date(/^\\d{4}-\\d{2}-\\d{2}$/.test(value) ? value + "T12:00:00" : value);
+  const parsed = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value + "T12:00:00" : value);
   if (Number.isNaN(parsed.getTime())) return value;
   return new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "long" }).format(parsed);
 };
@@ -59,8 +59,9 @@ const ptDateTime = (value: string) => {
   }).format(parsed);
 };
 
-export function buildJourneyTermPdfDataUrl(input: JourneyTermPdfInput) {
-  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+export async function buildJourneyTermPdfDataUrl(input: JourneyTermPdfInput) {
+  const JsPdf = await loadBrowserJsPdf();
+  const pdf = new JsPdf({ orientation: "portrait", unit: "mm", format: "a4" });
   const left = 20;
   const right = 190;
   const width = right - left;
