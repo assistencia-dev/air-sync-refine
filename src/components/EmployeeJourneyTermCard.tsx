@@ -41,7 +41,7 @@ export function EmployeeJourneyTermCard({ compact = false }: Props) {
     if (!companySignatureData || !companySignatureName || !companySignedTime) {
       throw new Error("A assinatura do representante da empresa não está disponível.");
     }
-    const pdfDataUrl = buildJourneyTermPdfDataUrl({
+    const pdfDataUrl = await buildJourneyTermPdfDataUrl({
       companyName: campaign.company_name,
       companyCnpj: campaign.company_cnpj,
       companySignerName: companySignatureName,
