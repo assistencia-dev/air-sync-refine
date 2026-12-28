@@ -28,6 +28,10 @@ const theme = fs.readFileSync("public/dbs-control-theme.css", "utf8");
 
 const employeeNavigation = fs.readFileSync("public/dbs-control-employee-nav.js", "utf8");
 
+assert.match(html, /Usuários com uma ordem de colunas salva/, "A coluna Prioridade deve entrar na ordem salva sem apagar a preferência do usuário.");
+assert.match(theme, /#tab-ordens \.os-table-scroll #os-table[\s\S]*?min-width: 1142px !important/, "A tabela deve preservar todas as colunas em telas estreitas com rolagem horizontal.");
+
+
 // OS workspace redesign: preserve all filter controls while validating the two-row hierarchy,
 // real quick-filter counts, responsive layout, and the added sortable priority column.
 assert.match(html, /data-os-filter-count="ATIVAS"/, "A visualização rápida deve exibir o contador real de OS ativas.");
