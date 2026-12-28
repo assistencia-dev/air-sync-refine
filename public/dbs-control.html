@@ -7964,6 +7964,13 @@ table{max-width:100%}.table-responsive,.table-container,.overflow-x-auto{max-wid
                 const stored = JSON.parse(localStorage.getItem(DBS_OS_COLUMN_STORAGE_KEY) || 'null');
                 if (!Array.isArray(stored)) return [...DBS_OS_COLUMN_DEFAULT_ORDER];
                 const valid = stored.filter(key => DBS_OS_COLUMN_DEFAULT_ORDER.includes(key));
+                // Usuários com uma ordem de colunas salva antes da coluna Prioridade
+                // recebem o novo campo antes da Data, sem perder a ordem personalizada.
+                if (!valid.includes('priority')) {
+                    const dateIndex = valid.indexOf('date');
+                    if (dateIndex >= 0) valid.splice(dateIndex, 0, 'priority');
+                    else valid.push('priority');
+                }
                 return [...new Set(valid.concat(DBS_OS_COLUMN_DEFAULT_ORDER))];
             } catch (_) {
                 return [...DBS_OS_COLUMN_DEFAULT_ORDER];
