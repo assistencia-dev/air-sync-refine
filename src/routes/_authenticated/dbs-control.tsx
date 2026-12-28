@@ -7,6 +7,7 @@ import { hasMyDbsControlAccess, listRhEmployeeRegistry, listRhEmployeeRegistryFo
 import { getMyProfile } from "@/lib/admin-profile.functions";
 import { MobileAdminNavigation } from "@/components/MobileAdminNavigation";
 import { DbsOperationalInventoryPage } from "@/components/DbsOperationalInventoryPage";
+import { EmployeeJourneyTermCard } from "@/components/EmployeeJourneyTermCard";
 import { DbsControlOfflinePreparation } from "@/components/DbsControlOfflinePreparation";
 import { supabase } from "@/integrations/supabase/client";
 import { applyDbsControlDelta, deleteDbsControlWorkOrder, getDbsControlCloudState, getDbsControlSyncCursor, getDbsControlDashboardSummary, auditDbsControlDatabase, uploadDbsControlOsAttachment, getDbsControlWorkOrderAudit, getDbsControlOperationalHistory, getDbsControlCatalogMasterData, saveDbsControlSiteMapCoordinates, geocodeDbsControlSiteAddress, saveDbsControlTechnicalResponsibilityProfile, manageDbsControlClientProfile } from "@/lib/dbs-control.functions";
@@ -3646,6 +3647,7 @@ function DbsControlPage() {
           </section>
         )}
         <iframe ref={iframeRef} title="DBS CONTROL" src={src} onLoad={handleEmployeeFrameLoad} className="min-h-0 w-full flex-1 border-0" allow="camera; geolocation" />
+        <EmployeeJourneyTermCard compact />
         <DbsControlOfflinePreparation
           state={employeeOfflineState}
           identity={{
