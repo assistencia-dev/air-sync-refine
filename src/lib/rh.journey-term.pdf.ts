@@ -48,6 +48,22 @@ async function loadDbsLogoDataUrl(): Promise<string | null> {
   }
 }
 
+function addDbsLogo(pdf: any, dataUrl: string, x: number, y: number) {
+  // Use the image's intrinsic dimensions; never force the DBS logo into a fixed aspect ratio.
+  const image = pdf.getImageProperties(dataUrl);
+  const intrinsicWidth = Number(image.width);
+  const intrinsicHeight = Number(image.height);
+  if (!Number.isFinite(intrinsicWidth) || !Number.isFinite(intrinsicHeight) || intrinsicWidth <= 0 || intrinsicHeight <= 0) {
+    throw new Error("Não foi possível identificar as proporções da logo DBS.");
+  }
+  const maxWidth = 56;
+  const maxHeight = 22;
+  const scale = Math.min(maxWidth / intrinsicWidth, maxHeight / intrinsicHeight);
+  const renderedWidth = intrinsicWidth * scale;
+  const renderedHeight = intrinsicHeight * scale;
+  pdf.addImage(dataUrl, "JPEG", x, y, renderedWidth, renderedHeight, undefined, "FAST");
+}
+
 export type JourneyTermPdfInput = {
   companyName: string;
   companyCnpj: string;
@@ -84,7 +100,7 @@ export async function buildJourneyTermPdfDataUrl(input: JourneyTermPdfInput) {
   const right = 190;
   const width = right - left;
   const brandLogoDataUrl = await loadDbsLogoDataUrl();
-  if (brandLogoDataUrl) pdf.addImage(brandLogoDataUrl, "JPEG", left, 10, 42, 16, undefined, "FAST");
+  if (brandLogoDataUrl) addDbsLogo(pdf, brandLogoDataUrl, left, 8);
   pdf.setFont("times", "bold");
   pdf.setFontSize(9);
   pdf.setTextColor(26, 54, 86);
@@ -145,7 +161,7 @@ export async function buildJourneyTermPdfDataUrl(input: JourneyTermPdfInput) {
   paragraph("O presente termo tem por finalidade formalizar a ciência do empregado quanto à organização da jornada de trabalho e à possibilidade de convocação eventual para trabalho aos sábados, não representando autorização para alterações contratuais prejudiciais ao empregado ou para o descumprimento da legislação trabalhista.");
 
   pdf.addPage();
-  if (brandLogoDataUrl) pdf.addImage(brandLogoDataUrl, "JPEG", left, 10, 42, 16, undefined, "FAST");
+  if (brandLogoDataUrl) addDbsLogo(pdf, brandLogoDataUrl, left, 8);
   pdf.setFont("times", "bold");
   pdf.setFontSize(9);
   pdf.setTextColor(26, 54, 86);
