@@ -47,8 +47,8 @@ assert.match(server, /TERMO_JORNADA_5X2/);
 assert.match(server, /TERMO_JORNADA_5X2_ASSINATURA_EMPRESA/);
 assert.match(server, /TERMO_JORNADA_5X2_ASSINATURA_COLABORADOR/);
 const signHandler = server.slice(server.indexOf("export const signMyRhJourneyTerm"), server.indexOf("export const saveMyRhJourneyTermPdf"));
-assert.match(signHandler, /if \\(ack\\.status === "assinado"\\)/, "O endpoint deve tratar um segundo envio como aceite já concluído.");
-assert.match(signHandler, /\\.eq\\("status", "pendente"\\)/, "A atualização condicional deve impedir duas assinaturas concorrentes.");
+assert.ok(signHandler.includes('if (ack.status === "assinado")'), "Um segundo envio deve ser tratado como aceite já concluído.");
+assert.ok(signHandler.includes('.eq("id", ack.id).eq("status", "pendente")'), "A atualização condicional deve impedir duas assinaturas concorrentes.");
 
 assert.match(employeeCard, /Li o termo completo/);
 assert.match(employeeCard, /signMyRhJourneyTerm/);
@@ -57,6 +57,11 @@ assert.match(employeeCard, /confirmation_checked: true/);
 assert.match(employeeCard, /Gerar PDF final/);
 assert.match(employeeCard, /Abrir \/ baixar PDF/);
 assert.match(employeeCard, /data\.acknowledgement\?\.status === "assinado"/);
+assert.ok(employeeCard.includes("if (signed && existingPdf) return null;"), "Depois das duas assinaturas e do PDF salvo, o termo deve sumir do painel.");
+assert.ok(employeeCard.includes("if (signed) {"), "O estado assinado deve ser tratado separadamente do formulário.");
+assert.ok(employeeCard.includes("Não é necessário preencher nem assinar novamente."), "O colaborador não deve ser convidado a preencher novamente.");
+assert.ok(employeeCard.includes("<BrandLogo"), "A tela do termo deve usar a marca oficial DBS.");
+assert.ok(brandLogo.includes("logo-dbs-air.jpg.asset.json"), "O componente de marca deve usar o arquivo oficial DBS.");
 
 assert.match(rhPanel, /signRhJourneyTermForCompany/);
 assert.match(rhPanel, /Assinar e liberar para todos/);
@@ -73,6 +78,9 @@ assert.match(pdf, /limite semanal de 42/);
 assert.match(pdf, /employeeSignatureData/);
 assert.match(pdf, /companySignatureData/);
 assert.match(pdf, /data:application\/pdf;base64/);
+assert.ok(pdf.includes('import logoAsset from "@/assets/logo-dbs-air.jpg.asset.json";'), "O PDF deve carregar a logo oficial DBS.");
+assert.ok((pdf.split('pdf.addImage(brandLogoDataUrl, "JPEG"').length - 1) >= 2, "As duas páginas do PDF devem conter a logo DBS.");
+assert.ok(pdf.includes("DBS AIR REFRIGERACAO LTDA"));
 
 assert.match(hrWorkspace, /label: "Termo 5x2"/);
 assert.match(hrWorkspace, /<RhJourneyTermPanel \/>/);
