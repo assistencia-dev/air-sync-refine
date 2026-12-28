@@ -40,11 +40,12 @@ function isDeletedOrArchived(employee: any) {
 }
 
 async function getActiveCampaign(db: any) {
-  let { data: campaign, error } = await db.from("rh_document_campaigns")
+  const { data: initialCampaign, error: campaignError } = await db.from("rh_document_campaigns")
     .select("*")
     .eq("document_key", DOCUMENT_KEY)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (campaignError) throw new Error(campaignError.message);
+  let campaign = initialCampaign;
   if (!campaign) {
     const created = await db.from("rh_document_campaigns").insert({
       document_key: DOCUMENT_KEY,
