@@ -148,7 +148,7 @@ function PortalPage() {
       </div>
 
       <main className="max-w-7xl mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-5 gap-8">
-        <section className="lg:col-span-5"><EmployeeJourneyTermCard /></section>
+        {profile.data?.role_key === "COLABORADOR" && <section className="lg:col-span-5"><EmployeeJourneyTermCard /></section>}
         <section className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-6 shadow-sm h-fit">
           <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2 mb-1">
             <PlusCircle className="w-5 h-5" style={{ color: "#16A34A" }} /> Abrir novo chamado
