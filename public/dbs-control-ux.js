@@ -1130,8 +1130,10 @@
       const classifications = new Set(String(row.getAttribute('data-classifications') || '').split('|').filter(Boolean));
       const completed = classifications.has('CONCLUIDA') || /conclu[ií]d/.test(status);
       const cancelled = classifications.has('CANCELADA') || /cancelad/.test(status);
-      if (!completed && !cancelled) counts.ATIVAS += 1;
-      if (classifications.has('URGENTE')) counts.URGENTES += 1;
+      const active = !completed && !cancelled;
+      if (active) counts.ATIVAS += 1;
+      // The quick URGENTES view combines the classification with the ATIVAS status.
+      if (active && classifications.has('URGENTE')) counts.URGENTES += 1;
       if (classifications.has('ATRASADA')) counts.ATRASADAS += 1;
       if (classifications.has('SEM_TECNICO')) counts.SEM_TECNICO += 1;
       if (classifications.has('AGUARDANDO')) counts.AGUARDANDO += 1;
