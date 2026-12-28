@@ -3476,3 +3476,15 @@ html body:not(.dbs-control-employee-mode) > aside .nav-menu .nav-item.active::be
   #tab-ordens .dbs-filter-preset,
   #tab-ordens .os-bulk-actions .btn { transition: none; }
 }
+
+
+/* Em telas estreitas, a grade mantém todas as colunas e usa rolagem horizontal,
+   em vez de comprimir texto, esconder equipamentos ou reduzir a prioridade a zero. */
+@media (max-width: 680px) {
+  #tab-ordens .os-table-scroll #os-table {
+    display: table !important;
+    width: 1142px !important;
+    min-width: 1142px !important;
+    table-layout: fixed !important;
+  }
+}
