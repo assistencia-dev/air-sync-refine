@@ -25,7 +25,25 @@ const pdf = fs.readFileSync("public/dbs-control-pdf.js", "utf8");
 const observations = fs.readFileSync("public/dbs-control-observations.js", "utf8");
 const osViewer = fs.readFileSync("public/dbs-control-os-viewer.js", "utf8");
 const theme = fs.readFileSync("public/dbs-control-theme.css", "utf8");
+
 const employeeNavigation = fs.readFileSync("public/dbs-control-employee-nav.js", "utf8");
+
+// OS workspace redesign: preserve all filter controls while validating the two-row hierarchy,
+// real quick-filter counts, responsive layout, and the added sortable priority column.
+assert.match(html, /data-os-filter-count="ATIVAS"/, "A visualização rápida deve exibir o contador real de OS ativas.");
+assert.match(html, /data-os-filter-count="URGENTES"/, "A visualização rápida deve exibir o contador de OS urgentes.");
+assert.match(html, /placeholder="Buscar por OS, cliente, empresa, TAG ou técnico..."/ , "A busca rápida deve explicar os principais campos pesquisáveis.");
+assert.match(html, /id="os-filter-from"[\s\S]*?id="os-filter-to"/, "O período deve preservar os dois limites de data do filtro original.");
+assert.match(html, /data-column-key="priority" data-sort-key="priority"/, "A tabela deve expor prioridade como coluna ordenável.");
+assert.match(html, /data-column-key="priority" data-label="Prioridade"/, "Cada OS deve exibir a sua prioridade na grade.");
+assert.match(html, /os-client-company/, "A coluna de cliente deve identificar também o grupo/empresa quando diferente da unidade.");
+assert.match(html, /presetByClassification/, "O estado visual das pills deve refletir a visualização rápida selecionada.");
+assert.match(theme, /"search search company status priority"[\s\S]*?"type classification client technician dates"/, "Os filtros devem ficar alinhados em duas linhas no desktop.");
+assert.match(theme, /@media \(max-width: 680px\)[\s\S]*?grid-template-columns: minmax\(0, 1fr\)/, "A grade de filtros deve se adaptar ao celular.");
+assert.match(ux, /installDbsOsQuickFilterCounts/, "Os contadores rápidos devem ser derivados das OS renderizadas.");
+assert.match(html, /20261228-os-workspace-redesign-2/, "A folha visual deve invalidar o cache do navegador.");
+assert.match(html, /20261228-os-quick-counts-1/, "A camada UX deve invalidar o cache do navegador.");
+
 
 assert.match(indexRoute, /beforeLoad:\s*\(\)\s*=>\s*\{\s*throw redirect\(\{ to: ["']\/login["'] \}\);/, "A entrada padrão deve levar o usuário à tela de login, não deixar o app operacional escondido atrás da landing page.");
 assert.match(siteRoute, /createFileRoute\(["']\/site["']\)/, "A landing page corporativa deve continuar disponível em /site.");
