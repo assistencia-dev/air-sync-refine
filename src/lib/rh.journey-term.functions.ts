@@ -297,7 +297,8 @@ export const getMyRhJourneyTerm = createServerFn({ method: "GET" })
     const registration = resolved.employee.registration_data && typeof resolved.employee.registration_data === "object"
       ? resolved.employee.registration_data as Record<string, unknown>
       : {};
-    const cpfCandidate = digits(registration.cpf || resolved.user.cpf);\n    const cpf = validCpf(cpfCandidate) ? cpfCandidate : null;
+    const cpfCandidate = digits(registration.cpf || resolved.user.cpf);
+    const cpf = validCpf(cpfCandidate) ? cpfCandidate : null;
     const seed = await db.from("rh_document_acknowledgements").upsert({
       campaign_id: campaign.id,
       employee_id: resolved.employee.id,
@@ -370,7 +371,8 @@ export const signMyRhJourneyTerm = createServerFn({ method: "POST" })
     const registration = resolved.employee.registration_data && typeof resolved.employee.registration_data === "object"
       ? resolved.employee.registration_data as Record<string, unknown>
       : {};
-    const knownCpfCandidate = digits(registration.cpf || resolved.user.cpf);\n    const knownCpf = validCpf(knownCpfCandidate) ? knownCpfCandidate : "";
+    const knownCpfCandidate = digits(registration.cpf || resolved.user.cpf);
+    const knownCpf = validCpf(knownCpfCandidate) ? knownCpfCandidate : "";
     const cpf = knownCpf || data.cpf || "";
     if (!validCpf(cpf)) throw new Error("Informe um CPF válido no campo de assinatura para concluir o termo.");
     const seed = await db.from("rh_document_acknowledgements").upsert({
