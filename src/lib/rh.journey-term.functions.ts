@@ -178,7 +178,7 @@ export const listRhJourneyTermCampaign = createServerFn({ method: "GET" })
         campaign_id: campaign.id,
         employee_id: employee.id,
         employee_name_snapshot: employee.full_name,
-        employee_cpf_snapshot: digits(registration.cpf) || null,
+        employee_cpf_snapshot: validCpf(digits(registration.cpf)) ? digits(registration.cpf) : null,
       };
     });
     if (acknowledgements.length) {
@@ -266,7 +266,7 @@ export const signRhJourneyTermForCompany = createServerFn({ method: "POST" })
       company_signature_name: data.signature_name,
       company_signature_data: data.signature_data,
       company_signed_at: signedAt,
-      created_by_user_id: actor.id,
+      company_signed_by_user_id: actor.id,
       updated_at: signedAt,
     }).eq("id", campaign.id).is("company_signed_at", null)
       .select("id, company_signature_name, company_signed_at").maybeSingle();
@@ -297,7 +297,7 @@ export const getMyRhJourneyTerm = createServerFn({ method: "GET" })
     const registration = resolved.employee.registration_data && typeof resolved.employee.registration_data === "object"
       ? resolved.employee.registration_data as Record<string, unknown>
       : {};
-    const cpf = digits(registration.cpf || resolved.user.cpf) || null;
+    const cpfCandidate = digits(registration.cpf || resolved.user.cpf);\n    const cpf = validCpf(cpfCandidate) ? cpfCandidate : null;
     const seed = await db.from("rh_document_acknowledgements").upsert({
       campaign_id: campaign.id,
       employee_id: resolved.employee.id,
@@ -308,6 +308,11 @@ export const getMyRhJourneyTerm = createServerFn({ method: "GET" })
     const { data: ack, error } = await db.from("rh_document_acknowledgements").select("*")
       .eq("campaign_id", campaign.id).eq("employee_id", resolved.employee.id).single();
     if (error) throw new Error(error.message);
+    if (!ack.employee_cpf_snapshot && cpf && ack.status === "pendente") {
+      const cpfUpdate = await db.from("rh_document_acknowledgements").update({ employee_cpf_snapshot: cpf }).eq("id", ack.id).eq("status", "pendente");
+      if (cpfUpdate.error) throw new Error(cpfUpdate.error.message);
+      ack.employee_cpf_snapshot = cpf;
+    }
     const signedPdfUrl = ack.final_pdf_storage_path ? await createPdfSignedUrl(db, ack.final_pdf_storage_path) : null;
     return {
       eligible: true,
@@ -365,7 +370,7 @@ export const signMyRhJourneyTerm = createServerFn({ method: "POST" })
     const registration = resolved.employee.registration_data && typeof resolved.employee.registration_data === "object"
       ? resolved.employee.registration_data as Record<string, unknown>
       : {};
-    const knownCpf = digits(registration.cpf || resolved.user.cpf);
+    const knownCpfCandidate = digits(registration.cpf || resolved.user.cpf);\n    const knownCpf = validCpf(knownCpfCandidate) ? knownCpfCandidate : "";
     const cpf = knownCpf || data.cpf || "";
     if (!validCpf(cpf)) throw new Error("Informe um CPF válido no campo de assinatura para concluir o termo.");
     const seed = await db.from("rh_document_acknowledgements").upsert({
