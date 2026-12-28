@@ -37,6 +37,7 @@ export function RhJourneyTermPanel() {
       <div><p className="text-[10px] font-black uppercase tracking-wider text-sky-700">Documento coletivo</p><h2 className="mt-1 text-xl font-black text-slate-900">Termo de jornada - escala 5x2</h2><p className="mt-1 max-w-3xl text-xs leading-5 text-slate-500">O RH assina uma vez como representante da empresa. Cada colaborador assina no próprio painel. O PDF individual só é liberado depois das duas assinaturas.</p></div>
       <button type="button" onClick={() => void campaign.refetch()} className="inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-xs font-bold"><RefreshCw className="h-3.5 w-3.5"/> Atualizar</button>
     </header>
+    <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">O termo recebido informa início da escala em 16/12/2026. Como essa data já passou, confirme com o RH/DP se ela deve ser mantida antes de assinar e liberar o documento.</p>
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Stat label="Colaboradores ativos" value={totals.employees}/>
       <Stat label="Assinados" value={totals.signed}/>
